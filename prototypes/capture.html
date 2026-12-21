@@ -1,0 +1,1063 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Pingo · Captura</title>
+<link rel="stylesheet" href="./palettes.css">
+<style>
+body {margin:0;background:#191614}
+#stage {display:grid;justify-items:center;padding-block:12px 88px}
+#stage * {box-sizing:border-box}
+.phone {
+  --sans:Inter,"SF Pro Text","Segoe UI",Roboto,Arial,sans-serif;
+  --ease:cubic-bezier(.23,1,.32,1);
+  text-align:left;font:15px/1.45 var(--sans); -webkit-font-smoothing:antialiased;
+  width:384px;height:820px;max-width:100%;position:relative;overflow:hidden;
+  border-radius:25px;color:var(--fg);background:var(--bg);
+  box-shadow:0 0 0 5px #111214,0 0 0 6px #656568,0 0 0 7px #262629,0 12px 28px #0002;
+  display:flex;flex-direction:column;isolation:isolate;
+  -webkit-tap-highlight-color:transparent;
+}
+.phone {
+  color-scheme:dark;--chip:12px;--radius:18px;--margin:23px;--gutter:17px;
+  --face:var(--sans);--tracking:-.18px;
+  --size:18px;--leading:1.58;
+}
+.phone :is(button,input,textarea) {font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;appearance:none}
+.phone button {display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;touch-action:manipulation;transition:transform .16s var(--ease)}
+.phone button:active {transform:scale(.96)}
+.phone button:focus-visible {outline:2px solid var(--accent);outline-offset:1px}
+.phone svg {display:block;flex:none}
+.phone .icon {width:20px;height:20px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.75}
+.phone .mini {width:15px;height:15px}
+.status,.brand,header,.actions,.scope,.meta,.row,.section,.caption,.name,.sheetHead,.cap,.line {display:flex;align-items:center}
+.status {height:32px;flex:none;padding:2px 19px 0;justify-content:space-between;font-size:13px;font-weight:600}
+.status:before,.gesture:before {content:'';position:absolute;left:50%;transform:translateX(-50%)}
+.status:before {top:10px;width:11px;height:11px;border-radius:50%;background:#060609;box-shadow:inset 0 0 0 2px #17171a}
+.gesture {height:18px;flex:none}
+.gesture:before {bottom:6px;border-radius:5px;width:112px;height:4px;background:currentColor;opacity:.66}
+.scroll,.sheet,.results,.phone textarea {overflow:auto;overscroll-behavior:contain;scrollbar-width:none}
+.scroll {display:flex;flex-direction:column;min-height:0;flex:1;overflow:hidden}
+header,.sheetHead {justify-content:space-between}
+header {flex:none;height:66px;margin:0 var(--gutter);gap:6px}
+.phone .round {width:44px;height:44px;border-radius:50%;flex:none}
+.phone .history {min-height:44px;font-size:14px;font-weight:550;padding-inline:7px}
+header button:last-child {margin-right:-7px}
+.page {display:flex;flex-direction:column;flex:1;min-height:0;padding:18px var(--margin) 0}
+.phone .title {flex:none;background:none;border-radius:0;padding:0;margin:0 0 13px;resize:none;field-sizing:content;height:auto;min-height:1.15lh;max-height:3lh;
+  font:650 27px/1.18 var(--sans);letter-spacing:-.95px;width:100%;outline:none;text-overflow:ellipsis}
+.phone .title:focus {box-shadow:inset 0 -1px var(--accent)}
+.writing {position:relative;flex:1;min-height:0;isolation:isolate}
+.phone textarea,.fulltext {line-height:var(--leading);font-size:var(--size);font-family:var(--face);letter-spacing:var(--tracking);overflow-wrap:anywhere}
+.phone .body {display:block;outline:none;width:100%;resize:none;height:100%;padding:0 0 8px;color:var(--text);background:transparent}
+.phone :is(.body,.title) {caret-color:var(--accent)}
+.phone textarea::placeholder,.phone input::placeholder {color:var(--soft);opacity:1}
+.phone textarea:focus-visible::placeholder {color:var(--soft)}
+.writing.above .body {--top:18px}
+.writing.below .body {--bottom:18px}
+.writing .body {mask-image:linear-gradient(transparent,#000 var(--top,0px),#000 calc(100% - var(--bottom,0px)), transparent)}
+.writing:focus-within .position:has(.thumb:not([hidden])) {background:color-mix(in srgb,var(--accent) 14%,transparent)}
+textarea:not(:placeholder-shown) ~ .art {display:none}
+.position {position:absolute;top:0;bottom:0;right:calc(8px - var(--margin));width:3px;pointer-events:none}
+.thumb {background:var(--accent);opacity:.7;width:100%;border-radius:3px}
+.tools {flex:none;padding:0 var(--gutter) 10px}
+.details {display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:41px;color:var(--soft);font-size:12px}
+.scope {gap:6px;font-size:12px;color:var(--soft)}
+.scope.work {color:var(--notice);font-weight:600}
+.phone .jump {color:var(--soft);min-height:42px;flex:none;gap:5px;font-size:12px;font-variant-numeric:tabular-nums}
+.phone .jump .icon {color:var(--accent)}
+.phone .jump:disabled {cursor:default;transform:none}
+.phone .jump:disabled .icon, .phone [hidden] {display:none}
+.actions {gap:8px;font-size:14px;font-weight:550}
+.phone .control {min-height:46px;position:relative;padding:0 11px;isolation:isolate;border-radius:var(--chip)}
+.control .icon {width:17px;height:17px}
+.control .work-plane {color:var(--accent)}
+.control .caret {width:13px;color:var(--soft)}
+.phone .new-note {color:var(--on);background:var(--solid);margin-left:auto;width:50px;min-height:46px;flex:none}
+.new-note .icon {width:23px;height:23px;stroke-width:2.1}
+.chosen {display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.chosen:not(:empty) {padding-bottom:6px}
+.phone .chosen button {background:var(--tint);border-radius:9px;color:var(--text);font-size:13px;min-height:35px;padding-inline:8px;flex:none;gap:3px}
+.phone .brand {font-size:25px;font-weight:750;letter-spacing:-1.35px;margin-right:auto;min-height:44px;gap:7px}
+.brand .logo {width:48px;height:48px;flex:none;overflow:visible;margin:0 -3px 0 -6px}
+.brand .icon {width:13px;color:var(--soft);margin-left:-2px}
+.phone .title::placeholder {font-size:18px;font-weight:500;letter-spacing:-.35px}
+.phone .title:placeholder-shown {margin-bottom:4px}
+.writing:focus-within:before {content:"";position:absolute;left:-11px;top:5px;height:1.1em;width:2px;background:var(--accent);border-radius:2px;opacity:.65}
+.writing:has(.body:placeholder-shown):focus-within:before {display:none}
+.art {position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.phone .control:not(.new-note) {background:var(--tint)}
+.phone .control {min-height:45px}
+.phone .new-note {box-shadow:inset 0 1px #ffffff40}
+.phone .history .icon {transition:color .15s}
+.phone .history.recorded .icon {color:var(--accent)}
+.phone .history .saved-mark,.phone .history.recorded .history-mark {display:none}
+.phone .history.recorded .saved-mark {display:block}
+.phone .history span {line-height:0}
+.phone .control .icon {flex:none}
+.phone .details .scope {min-width:0}
+.phone .details .scope svg {flex:none}
+.phone .actions .control {white-space:nowrap}
+.phone .control[data-action="labels"] {width:46px}
+.phone .control[data-action="labels"] .icon {width:19px;height:19px}
+.phone .history {font-weight:500}
+.phone .history .icon {width:19px;height:19px}
+.phone .history,.phone header .round {color:var(--text)}
+.phone .body:placeholder-shown::placeholder {font-size:1.09em;color:var(--text);letter-spacing:-.4px}
+.phone .details {padding-inline:3px}
+.mel header {height:76px;margin-inline:21px}
+.mel .page {padding-top:23px}
+.mel .title {font-size:28px}
+.mel .tools {background:var(--tools);padding-bottom:12px;border-top:1px solid var(--line)}
+.mel .gesture {background:var(--tools)}
+.mel .control:not(.new-note) {background:var(--control)}
+.mel .details {min-height:46px}
+.mel .row {border:1px solid var(--line);background:var(--panel);border-radius:14px;margin-bottom:9px;padding-inline:14px}
+.mel .preview {font-size:16px}
+.phone .motifs {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
+.phone .motif {display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--chip);overflow:hidden;background:var(--bg);padding:6px 0 12px;font-size:14px;font-weight:500}
+.phone .motif[aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--accent);border-color:var(--accent);color:var(--accent)}
+.motif>svg,.motif-preview {width:100%;height:82px}
+.motif-preview {display:grid;place-items:center;position:relative}
+.motif-preview .flight-zone {position:relative;bottom:auto;width:auto;height:100%;max-width:100%}
+.motif>.icon {width:24px}
+.phone h2 {font-size:21px;letter-spacing:-.55px;margin:8px 0}
+.sheet .section {position:relative}
+.phone .filter {padding-inline:7px;color:var(--fg)}
+.phone .filter:is(.active,[aria-expanded=true]) {color:var(--text)}
+.phone .filter:is(.active,[aria-expanded=true]) .icon {color:var(--accent)}
+.phone .filter.active {background:color-mix(in srgb,var(--accent) 9%,transparent);border-radius:var(--chip)}
+.filters {position:absolute;top:100%;right:0;z-index:2;width:183px;padding:5px;box-shadow:0 8px 28px #0006;background:var(--panel);border-radius:13px;border:1px solid var(--line);color:var(--fg);max-height:225px;overflow:auto}
+.phone .filters .option {min-height:42px;border-top:0;padding:8px 10px;border-radius:9px}
+.filters .option[aria-pressed=true] {background:var(--tint)}
+@media(max-width:379px) {
+  .phone .brand {font-size:21px;gap:5px}
+  .phone header {margin-inline:15px}
+  .phone .details {padding:0}
+}
+@media(max-width:339px) {
+  .phone .brand .icon {display:none}
+  .phone .brand {font-size:19px}
+}
+@media(max-height:590px) {
+  .phone .filters {max-height:100px}
+  .phone .motif>svg,.phone .motif-preview {height:43px}
+  .phone .motif {padding-block:3px}
+  .phone .tools {margin-bottom:0}
+}
+.library {display:flex;flex-direction:column;height:100%;min-height:0}
+.library .results {flex:1;min-height:0}
+.library .section {display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--soft);margin:8px 0 0}
+.library .section .filter {min-height:44px}
+.library .caption {font-size:14px}
+.row {border-bottom:1px solid var(--line);gap:8px;position:relative}
+.phone .note {display:block;flex:1;min-width:0;text-align:left;padding:16px 0}
+.preview {white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:15px;letter-spacing:-.18px;line-height:1.48}
+.note strong {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;margin-bottom:4px}
+.meta {margin-top:8px;gap:10px;flex-wrap:wrap;color:var(--soft);font-size:12px}
+.meta .name {gap:5px}
+.meta .icon {width:14px;height:14px}
+.meta time {margin-left:auto}
+.dot {width:8px;height:8px;flex:none;border-radius:50%;background:var(--dot)}
+.row .round {color:var(--soft);margin-right:-8px}
+.row .round .icon {width:17px;height:17px}
+.backdrop {position:absolute;inset:0;background:#0006;display:flex;align-items:flex-end;z-index:4;animation:fade .14s ease-out}
+.sheet {width:100%;background:var(--panel);border-radius:var(--radius) var(--radius) 0 0;padding:10px 19px 26px;max-height:90%;animation:arrive .22s var(--ease)}
+.sheetHead {margin:0 -8px 10px 0}
+.phone .option {width:100%;display:flex;justify-content:start;gap:12px;padding:12px 7px;border-top:1px solid var(--line);text-align:left;min-height:54px}
+.option small {display:block;color:var(--soft);font-size:12px}
+.option .dot {margin:0 6px}
+.option .tick {margin-left:auto;color:var(--accent)}
+.phone .primary {background:var(--solid);color:var(--on);min-height:44px;padding:0 16px;border-radius:var(--chip);font-weight:600;font-size:14px}
+.phone .done {width:100%;margin-top:14px}
+.phone input {width:100%;border-radius:var(--chip);padding:11px;background:var(--tint);outline-color:var(--accent);font-size:16px}
+
+.fulltext {white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;margin:12px 0 18px}
+.line {justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:20px}
+.line button {min-height:44px}
+.alert {position:absolute;bottom:28px;left:50%;translate:-50% 0;background:var(--fg);color:var(--bg);box-shadow:0 4px 14px #0002;padding:10px 14px;font-size:14px;border-radius:12px;z-index:7;width:max-content;max-width:90%;animation:arrive .18s var(--ease)}
+@media(hover:hover) {
+  .phone .round:hover,.phone .option:hover {background:var(--tint)}
+  .phone .note:hover {color:var(--text);background:var(--tint)}
+  .phone .note:hover strong {color:var(--fg)}
+  .phone .filter:hover .icon {color:var(--accent)}
+  .phone :is(.new-note,.primary):hover {filter:brightness(1.07)}
+}
+@keyframes arrive {from{opacity:0;transform:translateY(9px)}}
+@keyframes fade {from{opacity:0}}
+@media(prefers-reduced-motion:reduce) {
+  #stage * {animation:none!important;transition:none!important}
+}
+.phone .sheet:has(.library),.phone .sheet:has(.reading) {display:flex;flex-direction:column;height:100%;max-height:100%;border-radius:0;padding:4px var(--margin) 10px;background:var(--bg)}
+.sheetHead {flex:none}
+.phone .library input {flex:none}
+.reading {display:flex;flex:1;min-height:0;flex-direction:column}
+.content {overflow:auto;min-height:0;flex:1;scrollbar-width:thin;overscroll-behavior:contain}
+.content h3 {font:700 26px/1.15 var(--face);margin:12px 0;overflow-wrap:anywhere}
+.line {margin-top:10px}
+.reading .scope {margin-top:8px}
+.alert {top:54px;bottom:auto;pointer-events:none}
+@media(max-width:440px) {
+  #stage {display:block;padding-block:0 80px}
+  .phone {width:100%;border-radius:0;box-shadow:none;height:750px}
+  .gesture,.status {display:none}
+}
+@media(max-width:379px) {
+  .phone {--gutter:12px;--margin:19px}
+  .phone .control {padding-inline:7px;font-size:13px;gap:4px}
+  .phone .actions {gap:7px}
+  .phone .scope,.phone .jump {font-size:11px}
+  .phone .details {padding-inline:0}
+  .phone .history {font-size:13px;padding-inline:4px}
+}
+@media(max-width:339px) {
+  .phone .control {font-size:12px;padding-inline:6px}
+}
+@media(max-height:590px) {
+  .phone header {height:46px}
+  .phone .page {padding-top:4px}
+  .phone .title {min-height:1.1lh;max-height:2lh;margin:0 0 5px;font-size:21px}
+  .phone .sheet {max-height:100%}
+  .phone .art {display:none}
+  .phone .tools {padding-block:0 3px}
+  .phone .details,.phone .jump {min-height:32px}
+  .phone .chosen button {min-height:30px}
+  .phone .control {min-height:44px}
+  .phone .sheetHead {margin-bottom:2px}
+  .phone .library .section {margin:0}
+}
+@media(max-height:430px) {
+  .phone .brand {font-size:20px}
+  .phone header {height:40px}
+  .phone .chosen:not(:empty) {padding-bottom:0}
+  .phone .reading .scope {margin-top:2px}
+}
+@media(max-height:355px) {
+  .phone .title:not(:focus) {min-height:1lh;max-height:1lh}
+  .phone .details {min-height:26px}
+  .phone .page {padding-top:0}
+  .phone .chosen:not(:empty) {max-height:25px}
+}
+[data-bot="friend"],[data-bot="stamp"],[data-bot="logo"] {position:relative;display:block}
+#study {display:grid;grid-template-columns:minmax(0,384px) minmax(260px,298px);align-items:center;justify-content:center;gap:24px}
+#stage {padding-block:10px}
+.phone {height:690px}
+.flight-zone {position:absolute;bottom:6%;width:100%;aspect-ratio:336/182;left:0;pointer-events:none}
+.flight-zone>svg,.flight-frame>svg {position:absolute;inset:0;width:100%;height:100%}
+.flight-frame {position:absolute;inset:0;transform-origin:70% 53%;pointer-events:none}
+.flight-frame .pilot {position:absolute;left:56.7%;top:13%;width:23%;aspect-ratio:1;transform:rotate(-10deg)}
+.flight-frame .solo {left:50%;top:14%;width:36%;transform:rotate(7deg)}
+.phone .fly {pointer-events:auto;position:absolute;width:44%;height:70%;left:50%;top:13%;border-radius:45%}
+.phone .fly:active {transform:none}
+.writing:has(.body:not(:placeholder-shown)) .flight-zone {display:none}
+.phone .alert {display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 14px 4px 8px;background:var(--toast);color:var(--toast-text);border:1px solid var(--toast-line);top:64px}
+.phone .alert.receipt {top:auto;bottom:24%;padding-inline:14px;min-height:38px}
+.phone:has(.backdrop) .alert {top:10px;min-height:40px;padding-block:1px}
+.alert .stamp {width:38px;aspect-ratio:1;flex:none}
+#lab {box-sizing:border-box;background:var(--panel);color:var(--fg);border-radius:20px;font:14px/1.4 "Segoe UI",Roboto,Arial,sans-serif;overflow:hidden;padding:18px;box-shadow:0 0 0 1px var(--line) inset}
+#lab * {box-sizing:border-box}
+#lab h2 {font-size:20px;letter-spacing:-.65px;margin:0;font-weight:650}
+.labTop {display:flex;align-items:center;justify-content:space-between}
+#lab button {background:none;border:0;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation}
+#lab button:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+#lab .switch {font-size:12px;color:var(--text);padding:6px 0 6px 6px;display:flex;align-items:center;gap:6px}
+.track {display:inline-block;width:27px;height:16px;border-radius:9px;padding:3px;background:var(--line)}
+.track:before {content:"";display:block;background:var(--fg);border-radius:50%;width:10px;height:10px;transition:transform 140ms ease-out}
+.switch[aria-pressed=true] .track {background:var(--solid)}
+.switch[aria-pressed=true] .track:before {background:var(--on);transform:translateX(11px)}
+#lab .scene {position:relative;display:grid;place-items:center;width:100%;height:205px;isolation:isolate}
+.scene .friend {display:block;width:154px;aspect-ratio:1;transform-origin:50% 90%;margin-top:-8px}
+.scene:before {content:"";position:absolute;width:112px;height:14px;border-radius:50%;background:#170f0a;bottom:22px;left:calc(50% - 56px);filter:blur(3px);z-index:-1;transform:scale(var(--pingo-ground,1));opacity:var(--pingo-ground,1)}
+.scene .stars {position:absolute;width:100%;height:100%;inset:0;z-index:-1}
+#lab .caption {display:block;text-align:center;margin-bottom:16px;min-height:75px}
+#lab .caption strong {display:block;font-size:17px;letter-spacing:-.35px;margin-bottom:4px}
+#lab .caption span {display:block;color:var(--soft);font-size:13px;line-height:1.45;max-width:248px;margin:auto}
+#lab .states {display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#lab .states button {padding:0 9px;display:flex;gap:7px;align-items:center;min-height:43px;background:var(--tint);border-radius:10px;font-size:13px;font-weight:500;text-align:left}
+#lab .states button[aria-pressed=true] {background:var(--control);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+#lab .icon {width:16px;height:16px;fill:none;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round;stroke-width:1.7;flex:none}
+#lab .hint {margin:14px 0 0;font-size:12px;color:var(--soft);text-align:center}
+@media(hover:hover) and (pointer:fine){
+  #lab .states button:hover {background:var(--control)}
+  .fly:hover {cursor:pointer}
+}
+@media(max-width:680px){
+  #study {display:flex;flex-direction:column;gap:12px}
+  #lab,#stage {width:min(100%,384px)}
+  #lab {padding:16px}
+  #lab .scene {height:160px}
+  .scene .friend {width:118px}
+  .scene:before {bottom:15px}
+}
+@media(max-width:440px){
+  #stage {width:100%;padding:0}
+  #lab {width:100%}
+}
+@media(max-height:590px){
+  .art .flight-zone {display:none}
+  .phone .alert {top:44px}
+  .mel .brand .logo {width:40px;height:40px}
+}
+@media(prefers-reduced-motion:reduce){.track:before {transition:none}}
+
+.phone .palette-picker {margin:0 0 16px}
+.phone ::selection {background:var(--solid);color:var(--on)}
+.phone input[type=search]:focus {box-shadow:inset 0 0 0 2px var(--accent)}
+.phone .chosen button .icon {color:var(--soft)}
+.phone .chosen button:focus-visible {outline-offset:-2px}
+.phone .motifs {padding-bottom:4px}
+.phone .sheet:has(.motifs) .sheetHead {position:sticky;top:-10px;z-index:1;background:var(--panel)}
+.phone .tone-picker {margin-bottom:4px}
+.phone .appearance-action {color:var(--accent);font-size:14px;min-height:42px;justify-content:start}
+.phone .appearance {margin:0 0 8px;font-weight:600;color:var(--text);font-size:14px}
+.phone .sheet:has(.motifs) {overflow-y:auto}
+[data-compare] #lab,[data-compare] .status,[data-compare] .gesture {display:none}
+[data-compare] #study,[data-compare] #stage {display:block;width:100%;padding:0}
+[data-compare] .phone {width:100%;height:100dvh;box-shadow:none;border-radius:0}
+</style>
+<div id="study" data-palette="mel" data-tone="laranja">
+  <main id="stage"></main>
+  <aside id="lab" aria-label="Demonstração do mascote">
+    <div class="labTop"><h2>Reações</h2><button class="switch" aria-pressed="true">Movimento<span class="track"></span></button></div>
+    <button class="scene" aria-label="Brincar com o Pingo">
+      <svg aria-hidden="true" class="stars" viewBox="0 0 260 205">
+        <g fill="var(--ray)"><path d="M38 60q1 8 7 9-6 1-7 9-1-8-7-9 6-1 7-9M224 104q1 6 6 8-5 1-6 8-1-7-6-8 5-2 6-8M222 47q1 5 4 6-3 1-4 6-1-5-4-6 3-1 4-6"/>
+        <circle cx="55" cy="145" r="1.7"/><circle cx="76" cy="39" r="1.5"/></g>
+      </svg>
+      <span class="friend" data-bot="friend" aria-hidden="true"></span>
+    </button>
+    <div class="caption" aria-live="polite"><strong></strong><span></span></div>
+    <div class="states"></div>
+    <p class="hint">As reações de rede são simulações.</p>
+  </aside>
+</div>
+<script src="./vendor/open-bot-avatar-0.5.2.js"></script>
+<script src="./palette-picker.js"></script>
+<script src="./pingo-states.js"></script>
+<script src="./pingo-motion.js"></script>
+<script>
+const paths = {
+  none:'M5 5l14 14M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',
+  search:'M20.5 20.5l-5-5M17.5 10.4a7.1 7.1 0 1 0-14.2 0 7.1 7.1 0 0 0 14.2 0',
+  inbox:'M3 13l2.8-8h12.4l2.8 8v5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18zM3 13h5l1.5 2.5h5L16 13h5',
+  label:'M4 3h7l10 10a1.5 1.5 0 0 1 0 2l-6 6a1.5 1.5 0 0 1-2 0L3 11V4zM8.8 8a.85.85 0 1 0-1.7 0 .85.85 0 0 0 1.7 0',
+  lock:'M5 12a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zM8 10V7a4 4 0 1 1 8 0v3M12 14v3',
+  send:'M2 10 22 2l-7 20-4-9-9-3zM11 13 22 2',
+  pc:'M4 4h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V6q0-2 2-2M12 18v3m-4 0h8',
+  history:'M3 11a9 9 0 1 1 2 7m-2-8V5m0 5h5M12 7v5l3 2',
+  plus:'M12 4v16M4 12h16',
+  pen:'M13 5H6a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-7M10 14l1-4 7.5-7.5q1.5-1.5 3 0t0 3L14 13z',
+  copy:'M10 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2M15 5q0-2-2-2H5Q3 3 3 5v8q0 2 2 2',
+  up:'M12 20V4m-7 7 7-7 7 7', down:'M5.5 9 12 15.5 18.5 9', check:'M4 13l5 5 11-12', close:'M6 6l12 12M6 18 18 6',
+  filter:'M3 7h9m4 0h5M3 17h4m4 0h10M12 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0'
+}
+const icon=(name,cls='')=>`<svg aria-hidden="true" viewBox="0 0 24 24" class="icon ${cls}"><path d="${paths[name]}"/></svg>`
+function mark(){
+  return '<span class="logo" data-bot="logo" aria-hidden="true"></span>'
+}
+const motifs=['A bordo','Avião de papel','Pingo','Sem desenho']
+const defaults={mel:0}
+let motif=null
+function illustration(style,choice,live=false){
+  if(choice===3) return ''
+  const star=(x,y,size)=>`<path transform="translate(${x} ${y}) scale(${size})" fill="var(--ray)" d="M0-8Q1-1 6 0Q1 1 0 8Q-1 1-6 0Q-1-1 0-8"/>`
+  const cloud=(x,y,k)=>`<path transform="translate(${x} ${y}) scale(${k})" fill="var(--cloud)" opacity=".42" d="M0 0Q1-9 12-9C16-29 46-28 49-11Q63-15 67 0Z"/>`
+  const sky=`${star(82,66,.68)}${star(176,40,1)}${star(293,126,.76)}${star(45,114,.46)}
+    <g fill="var(--sky)"><circle cx="148" cy="112" r="1.6"/><circle cx="268" cy="20" r="1.7"/><circle cx="106" cy="158" r="1.5"/></g>
+    ${cloud(35,94,.67)}${cloud(255,164,.85)}`
+  const plane=`<path fill="var(--wing)" d="M174 99 310 57 256 146 225 116Z"/>
+    <path fill="var(--fold)" d="M215 112 217 141 240 125 310 57Z"/>
+    <path fill="var(--paper)" d="M310 57 215 112 217 141 229 117Z"/>
+    <path fill="var(--shade)" d="M310 57 256 146 229 117Z"/>
+    <path d="M174 99 310 57 229 117" fill="none" stroke="var(--edge)" stroke-width="1.35" stroke-linejoin="round"/>`
+  const trail='<path d="M-7 161C40 171 140 135 113 107 86 79 65 183 165 132Q182 123 195 109" fill="none" stroke="var(--sky)" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="4 7" opacity=".85"/>'
+  const background=choice===2?'<ellipse cx="229" cy="150" rx="42" ry="6" fill="var(--cloud)" opacity=".45"/>':trail
+  const figure=choice===1?'':`<div class="pilot${choice===2?' solo':''}" data-bot="${live?'pilot':'sample'}" aria-hidden="true"></div>`
+  const flyButton=live?'<button class="fly" data-action="fly" aria-label="Dar uma volta com o Pingo"></button>':''
+  const drawing=`<div class="flight-zone">
+    <svg viewBox="0 0 336 182" aria-hidden="true">${sky}${background}</svg>
+    <div class="flight-frame">${figure}${choice===2?'':`<svg viewBox="0 0 336 182" aria-hidden="true">${plane}</svg>`}</div>
+    ${flyButton}
+  </div>`
+  return live?drawing:`<div class="motif-preview">${drawing}</div>`
+}
+function art(style){
+  return `<div class="art">${illustration(style,motif??defaults[style],true)}</div>`
+}
+function personalize(){
+  const style=design
+  const options=motifs.map((name,i)=>`<button class="motif" data-action="motif:${i}" aria-pressed="${i===(motif??defaults[style])}">${illustration(style,i)||icon('none')}${name}</button>`).join('')
+  const picker=comparing?'':`
+    <div class="appearance">Tema</div>
+    <div class="palette-picker" aria-label="Tema"></div>
+    <div class="appearance">Cor do Pingo</div>
+    <div class="tone-picker" aria-label="Cor do Pingo"></div>`
+  sheet('Aparência',`${picker}<div class="appearance">Fundo da nota vazia</div><div class="motifs">${options}</div>`)
+  if(!comparing){
+    PingoPalettes.mount($('.palette-picker'),appearance.theme,id=>{
+      appearance.theme=id
+      updateAppearance()
+    },{mel:'Mel',grafite:'Grafite'})
+    PingoPalettes.mountTones($('.tone-picker'),study.dataset.tone,id=>{
+      appearance.colors[appearance.theme]=id
+      updateAppearance()
+      if(!instant()){
+        const sample=$(`button[data-tone="${id}"] span`)
+        sample.animate([{transform:'translateY(0)'},{transform:'translateY(-4px)',offset:.4},{transform:'translateY(0)'}],
+          {duration:240,easing:'ease-in-out'})
+      }
+    })
+  }
+  syncBots()
+}
+const destinations=['Inbox','Trabalho','Ideias','Leituras']
+const colors=['','#d99346','#6baf97','#64afcf']
+const labels=['Prompt','Referência','Revisar','Código']
+const example=`Hoje eu saí pra comprar pão e voltei por uma rua que eu nunca pego. Tinha uma oficina de bicicleta com um banco de madeira do lado de fora, duas pessoas conversando e um cachorro dormindo bem no meio da calçada.
+
+Fiquei pensando que, se eu tivesse aberto o mapa, ele teria me mandado de volta pela avenida. Teria economizado uns quatro minutos e perdido a melhor parte da caminhada.
+
+Queria fazer um mapa que levasse isso em conta. Quando eu digo que quero ir a pé, às vezes a única coisa que eu quero é chegar logo. Mas tem dia que eu tenho meia hora sobrando e queria descobrir alguma coisa pelo caminho. Podia ter um jeito bem simples de dizer quanto tempo a mais eu aceito gastar.
+
+Por exemplo, da minha casa até a livraria dá vinte minutos. Eu colocaria que tenho até trinta e cinco. Aí ele me daria um caminho passando pela praça, talvez pela rua das casas antigas, e me diria em qual esquina eu tenho que virar se quiser voltar pro trajeto mais curto.
+
+Acho que a parte mais difícil é saber o que torna uma rua boa de andar. Aqui, no meio da tarde, é a sombra. Uma rua com árvore dos dois lados ganha de quase qualquer outra coisa. De manhã cedo eu prefiro passar perto da feira, mesmo com o movimento. E à noite já muda tudo de novo.
+
+Preciso lembrar de perguntar à Bia como ela faz quando chega numa cidade nova. Ela sempre encontra umas lojinhas que eu só descubro no último dia da viagem. Tenho a impressão de que ela escolhe um lugar meio longe pra tomar café e vai improvisando a volta. Talvez dê pra começar com essa ideia da volta.
+
+Pensando melhor, eu posso testar isso sem montar mapa nenhum. No sábado eu faço o caminho de sempre até a livraria e volto por três ruas diferentes. Vou marcando onde eu parei, o motivo e quanto tempo demorou. Depois mando pra alguém só o roteiro escrito e vejo onde a pessoa se perde ou onde ela resolve fazer outra coisa.
+
+Tem uma esquina antes da ponte em que a gente ouve o pessoal ensaiando no primeiro andar de uma casa azul. Isso seria muito mais engraçado como instrução do que um número de rua. Só que, se não tiver ensaio, a pessoa fica procurando a música. Então tem que ter alguma referência que continue lá mesmo quando a cidade está quieta.
+
+Outra coisa que eu queria guardar antes de esquecer. Quando eu viajo, tiro um monte de foto no caminho e depois, olhando a galeria, lembro do restaurante e do museu, mas nunca lembro como fui de um pro outro. Seria muito bom conseguir abrir aquele pedaço do dia de novo. Talvez duas fotos e uma frase já sejam suficientes pra lembrar.
+
+Agora eu já estou misturando duas ideias. Uma é escolher um caminho e a outra é lembrar de um caminho que eu fiz. Acho que vou começar pela segunda porque consigo experimentar hoje. Tenho as fotos da semana passada e ainda lembro por que a gente atravessou a praça em vez de seguir pela avenida.
+
+Vou separar umas seis fotos, imprimir pequeno e tentar montar o passeio em uma folha dobrada. De um lado fica o desenho das ruas e do outro ficam as pequenas histórias. Se der pra seguir só com o papel, depois eu penso em como isso ficaria no celular.
+
+E na próxima vez que eu passar na oficina, perguntar o nome do cachorro.`
+let notes=[
+  {body:example,title:"Um mapa sem pressa",dest:2,tags:[],time:"09:40"},
+  {body:'E se o mapa do roteiro mostrasse só os lugares que dá pra visitar a pé?',dest:2,tags:[],time:'09:38'},
+  {body:'Revise o fluxo de cadastro e sugira três formas de reduzir o abandono.',dest:1,tags:[0],time:'09:15'},
+  {body:'Ouvir o episódio sobre arquitetura das cidades no caminho de volta.',dest:0,tags:[],time:'08:42'},
+  {body:'Amostras de cores para a capa do caderno de viagem',dest:2,tags:[2],time:'Ontem'},
+  {body:'A vida secreta das árvores — Peter Wohlleben',dest:3,tags:[1],time:'Ontem'}
+]
+const words=value=>(value.match(/\S+/g)||[]).length
+const exampleTitle=notes[0].title
+const demo=document.querySelector('#stage').hasAttribute('data-example')||new URLSearchParams(location.search).has('demo')
+let draft=demo?example:'', title=demo?exampleTitle:'', dest=demo?notes[0].dest:0, tags=[], filter=-1, timer, opener
+let position=0, start=0, end=0, query='', current=demo?notes[0]:null
+let pendingWrite, markTimer, hiddenAt=null
+const escapeText=value=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const $=sel=>document.querySelector('#stage '+sel)
+const circle=(action,label,name)=>`<button class="round" data-action="${action}" aria-label="${label}">${icon(name)}</button>`
+const dot=i=>i===0?icon('inbox'):`<span class="dot" style="--dot:${colors[i]}"></span>`
+const visibility=i=>i===1?'Visível também no PC do trabalho':'Só nos seus dispositivos pessoais'
+const scope=i=>`<div class="scope${i===1?' work':''}" role="status">${icon(i===1?'pc':'lock','mini')}${visibility(i)}</div>`
+const meta=n=>`<div class="meta"><span class="name">${dot(n.dest)}${destinations[n.dest]}</span>${n.tags.map(i=>`<span class="name">${icon('label')}${labels[i]}</span>`).join('')}<time>${n.time}</time></div>`
+function rows(list){
+  return list.map((n,index)=>{
+    const id=notes.indexOf(n)
+    return `<div class="row"><button class="note" data-action="open:${id}">${n.title?`<strong>${escapeText(n.title)}</strong>`:''}<span class="preview">${escapeText(n.body.slice(0,280))}</span>${meta(n)}</button>${circle('copy:'+id,'Copiar texto da nota '+(index+1),'copy')}</div>`
+  }).join('')||'<p>Nenhuma nota encontrada.</p>'
+}
+function controls(){
+  return `<div class="chosen">${tags.map(i=>`<button data-action="remove:${i}" aria-label="Remover ${labels[i]}">${labels[i]} ${icon('close','mini')}</button>`).join('')}</div>
+  <div class="actions">
+    <button class="control" data-action="dest" aria-label="Destino, ${destinations[dest]}">${dest===1?icon('send','work-plane'):dot(dest)}${destinations[dest]}${icon('down','caret')}</button>
+    <button class="control" data-action="labels" aria-label="Etiquetas" title="Etiquetas">${icon('label')}</button>
+    <button class="control new-note" data-action="new" aria-label="Nova nota" title="Nova nota (Ctrl/⌘ + Enter)" aria-keyshortcuts="Control+Enter Meta+Enter">${icon('plus')}</button>
+  </div>`
+}
+function screen(style){
+  return `<div class="phone ${style}">
+    <div class="status" aria-hidden="true">9:41<svg width="59" height="15" viewBox="0 0 59 15" fill="currentColor"><path d="M0 4q8-6 16 0L8 14zm18 9L30 1v12z"/><rect x="35" y="2" width="22" height="11" rx="3" opacity=".35"/><rect x="36.5" y="3.5" width="16" height="8" rx="2"/><path d="M58 6h1v3h-1z"/></svg></div>
+    <div class="scroll">
+      <header>
+        <button class="brand" data-action="personalize" aria-label="Pingo, personalizar aparência">${mark(style)}Pingo${icon('down')}</button>
+        <button class="history" data-action="notes"><span class="history-mark">${icon('history')}</span><span class="saved-mark">${icon('check')}</span>Notas</button>
+        ${circle('search','Buscar notas','search')}
+      </header>
+      <div class="page">
+        <textarea class="title" rows="1" aria-label="Título opcional" placeholder="Título opcional" enterkeyhint="next"></textarea>
+        <div class="writing">
+          <textarea class="body" aria-label="Texto da nota" placeholder="O que você quer guardar?" spellcheck="true"></textarea>
+          ${art(style)}
+          <div class="position" aria-hidden="true"><div class="thumb"></div></div>
+        </div>
+      </div>
+      <div class="tools">
+        <div class="details">${scope(dest)}<button class="jump" data-action="jump" hidden><span></span>${icon('down','mini')}</button></div>
+        <div class="controls">${controls()}</div>
+      </div>
+    </div>
+    <div class="gesture" aria-hidden="true"></div>
+  </div>`
+}
+const design='mel'
+function draw(){
+  stage.innerHTML=screen(design)
+  setup()
+  syncBots()
+  writing()
+}
+function progress(){
+  const field=$('.body')
+  if(!field) return
+  const range=field.scrollHeight-field.clientHeight
+  $('.writing').classList.toggle('above',field.scrollTop>2)
+  $('.writing').classList.toggle('below',range-field.scrollTop>2)
+  const jump=$('.jump')
+  const thumb=$('.thumb')
+  thumb.hidden=jump.disabled=range<=1
+  if(range<=1){
+    jump.removeAttribute('aria-label')
+    return
+  }
+  const atEnd=field.scrollTop>=range-2
+  const fraction=field.scrollTop/range
+  const height=Math.max(20,field.clientHeight**2/field.scrollHeight)
+  thumb.style.height=height+'px'
+  thumb.style.transform='translateY('+fraction*(field.clientHeight-height)+'px)'
+  jump.querySelector('svg').style.transform=atEnd?'rotate(180deg)':''
+  jump.setAttribute('aria-label',jump.textContent+(atEnd?', ir ao início':', ir ao fim'))
+}
+function count(){
+  const total=words(draft)
+  $('.jump').hidden=!total
+  $('.jump span').textContent=total+(total===1?' palavra':' palavras')
+  progress()
+}
+const resizeObserver=new ResizeObserver(progress)
+function setup(){
+  const field=$('.body')
+  if(!field) return
+  if(location.protocol==='file:' && window===window.top){
+    const small=window.innerWidth<=440
+    $('.phone').style.height=Math.max(230,Math.min(small?Infinity:820,window.innerHeight-(small?0:24)))+'px'
+  }
+  if(field.dataset.ready) return
+  field.dataset.ready='true'
+  $('.title').value=title
+  $('.title').addEventListener('blur',e=>{e.target.scrollTop=0})
+  field.value=draft
+  field.setSelectionRange(start,end)
+  field.scrollTop=position*Math.max(0,field.scrollHeight-field.clientHeight)
+  field.addEventListener('scroll',()=>{
+    if(!field.isConnected) return
+    position=field.scrollTop/Math.max(1,field.scrollHeight-field.clientHeight)
+    progress()
+  })
+  field.addEventListener('selectionchange',()=>{
+    if(field.isConnected){start=field.selectionStart;end=field.selectionEnd}
+  })
+  resizeObserver.disconnect()
+  resizeObserver.observe(field)
+  count()
+}
+// Local study only. A pause updates the same in-memory note. Flush before
+// navigating so the next editor can never be written into the previous note.
+function scheduleWrite(){
+  clearTimeout(pendingWrite)
+  pendingWrite=setTimeout(flushNote,550)
+}
+function flushNote(){
+  clearTimeout(pendingWrite)
+  // Empty input must not implicitly delete a previously recorded note.
+  if(!draft.trim() && !title.trim()) return
+  if(current && current.body===draft && current.title===title && current.dest===dest &&
+     current.tags.length===tags.length && tags.every((tag,i)=>tag===current.tags[i])) return
+  if(!current) current={}
+  else notes.splice(notes.indexOf(current),1)
+  notes.unshift(current)
+  Object.assign(current,{body:draft,title,dest,tags:[...tags],time:'Agora'})
+  const history=$('.history')
+  history.classList.add('recorded')
+  clearTimeout(markTimer)
+  markTimer=setTimeout(()=>history.classList.remove('recorded'),1300)
+}
+function newNote(focus=true){
+  flushNote()
+  closeSheet()
+  current=null
+  draft=title=query=''
+  dest=start=end=position=0
+  tags=[]
+  filter=-1
+  const field=$('.body')
+  field.value=$('.title').value=''
+  field.scrollTop=0
+  $('.alert')?.remove()
+  update()
+  count()
+  writing()
+  if(focus) field.focus({preventScroll:true})
+}
+function handleVisibility(){
+  stopFlight()
+  if(document.hidden){
+    flushNote()
+    hiddenAt=Date.now()
+  }else{
+    if(hiddenAt!==null && Date.now()-hiddenAt>=15*60*1000) newNote(false)
+    hiddenAt=null
+  }
+  applyCue()
+  restLater()
+}
+function notify(message){
+  clearTimeout(timer)
+  $('.alert')?.remove()
+  syncBots()
+  const el=document.createElement('div')
+  el.className='alert'
+  el.setAttribute('role','status')
+  el.textContent=message
+  $('.phone').append(el)
+  const key=message==='Texto copiado'?'copied':message.startsWith('Nota ')?'saved':null
+  if(key){
+    if(key==='saved') el.classList.add('receipt')
+    if(key==='copied') el.insertAdjacentHTML('afterbegin',`<span class="stamp" aria-hidden="true" data-bot="stamp" data-cue="${key}"></span>`)
+    syncBots()
+    react(key)
+  }
+  timer=setTimeout(()=>{el.remove();syncBots()},1900)
+}
+function closeSheet(){
+  if(!$('.backdrop')) return
+  $('.alert')?.remove()
+  $('.backdrop').remove()
+  syncBots()
+  $('.scroll').inert=false
+  if(opener?.isConnected) opener.focus({preventScroll:true})
+}
+function sheet(title,content,focusSearch=false){
+  if(!$('.backdrop')) opener=document.activeElement
+  $('.alert')?.remove()
+  $('.backdrop')?.remove()
+  syncBots()
+  $('.scroll').inert=true
+  $('.phone').insertAdjacentHTML('beforeend',`<div class="backdrop"><section class="sheet" role="dialog" aria-labelledby="sheetTitle">
+    <div class="sheetHead"><h2 id="sheetTitle">${title}</h2>${circle('close','Fechar','close')}</div>${content}</section></div>`)
+  ;((focusSearch && $('.sheet input'))||$('.sheet button')).focus({preventScroll:true})
+}
+function selectSheet(type){
+  const isLabel=type==='labels', isDest=type==='dest'
+  const options=isLabel?labels:destinations
+  const entries=options.map((text,i)=>[i,text])
+  if(type==='filter') entries.unshift([-1,'Todas'])
+  const content=entries.map(([i,name])=>{
+    const active=isLabel?tags.includes(i):i===(isDest?dest:filter)
+    return `<button class="option" data-action="pick-${type}:${i}" aria-pressed="${active}">${isLabel?icon('label'):i===-1?icon('filter'):dot(i)}
+      <span>${name}${isDest?`<small>${visibility(i)}</small>`:''}</span><span class="tick">${active?icon('check'):''}</span></button>`
+  }).join('')
+  if(type==='filter'){
+    const toggle=$('.filter')
+    if($('.filters')){dismissFilter();return}
+    toggle.setAttribute('aria-expanded','true')
+    toggle.insertAdjacentHTML('afterend',`<div class="filters" role="group" aria-label="Coleções">${content}</div>`)
+    $('.filters [aria-pressed=true]').focus({preventScroll:true})
+    return
+  }
+  sheet(isLabel?'Etiquetas':'Destino',content+(isLabel?'<button class="primary done" data-action="close">Concluir</button>':''))
+}
+function update(){
+  flushNote()
+  $('.controls').innerHTML=controls()
+  $('.scope').outerHTML=scope(dest)
+}
+function showNote(i,manual=false){
+  const n=notes[i]
+  sheet(manual?'Selecione e copie':'Nota',`<div class="reading">
+    <div class="content">${meta(n)}${n.title?`<h3>${escapeText(n.title)}</h3>`:''}<div class="fulltext" tabindex="0"></div></div>
+    ${scope(n.dest)}
+    <div class="line"><button data-action="edit:${i}">${icon('pen')}Editar</button><button class="primary" data-action="copy:${i}">${icon('copy')}Copiar texto</button></div></div>`)
+  const text=$('.fulltext')
+  text.textContent=n.body
+  if(manual){
+    text.focus()
+    const range=document.createRange()
+    range.selectNodeContents(text)
+    const selection=window.getSelection()
+    selection.removeAllRanges()
+    selection.addRange(range)
+  }
+}
+async function copy(i){
+  try{
+    await navigator.clipboard.writeText(notes[i].body)
+    closeSheet()
+    notify('Texto copiado')
+  }catch{showNote(i,true)}
+}
+function dismissFilter(){
+  $('.filters')?.remove()
+  $('.filter')?.setAttribute('aria-expanded','false')
+}
+function library(focusSearch=false){
+  flushNote()
+  sheet('Notas',`<div class="library"><input type="search" aria-label="Buscar notas" placeholder="Buscar por título, texto ou etiqueta">
+    <div class="section">Recentes<button class="filter${filter!==-1?' active':''}" aria-expanded="false" data-action="filter">${filter===-1?'Todas':destinations[filter]}${icon('filter','mini')}</button></div>
+    <div class="results"></div></div>`,focusSearch)
+  $('.library input').value=query
+  search(query)
+}
+function search(value){
+  query=value
+  const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+  const results=notes.filter(n=>(filter===-1||n.dest===filter)&&normalize([n.title,n.body,destinations[n.dest],...n.tags.map(i=>labels[i])].join(' ')).includes(normalize(query.trim())))
+  const showAppearance=!comparing && value.trim() && ['aparencia','tema','cor do pingo','destaques'].some(term=>term.startsWith(normalize(value.trim())))
+  const shortcut=showAppearance?`<button class="appearance-action" data-action="personalize">${icon('smile')}Aparência</button>`:''
+  $('.results').innerHTML=shortcut+(results.length || !showAppearance ? rows(results) : '')
+}
+function listen(){
+  new MutationObserver(setup).observe(stage,{childList:true})
+  window.addEventListener('resize',setup)
+  stage.addEventListener('input',e=>{
+    if(e.target.matches('.body')){draft=e.target.value;count();scheduleWrite()}
+    if(e.target.matches('.title')){title=e.target.value;scheduleWrite()}
+    if(e.target.matches('input[type=search]')) search(e.target.value)
+    if($('.alert')){$('.alert').remove();syncBots()}
+    if(e.target.matches('.body,.title')) writing()
+  })
+  stage.addEventListener('keydown',e=>{
+    if(e.isComposing) return
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){
+      e.preventDefault()
+      library(true)
+      return
+    }
+    if(e.key==='Enter' && e.target.matches('input[type=search]') && $('.appearance-action') && !$('.results .note')){
+      e.preventDefault()
+      personalize()
+      return
+    }
+    if(e.key==='Escape'){
+      if($('.filters')){dismissFilter();$('.filter').focus();return}
+      if($('.backdrop')) closeSheet()
+      else e.target.blur()
+    }
+    if(e.key==='Enter'&&!$('.backdrop')){
+      if((e.ctrlKey||e.metaKey)&&e.target.matches('.body,.title')){
+        e.preventDefault()
+        newNote()
+      }else if(e.target.matches('.title')){e.preventDefault();$('.body').focus()}
+    }
+  })
+  stage.addEventListener('click',e=>{
+    if($('.filters')&&!e.target.closest('.filters,.filter')){
+      dismissFilter()
+      if(!e.target.matches('input')) return
+    }
+    if(e.target.matches('.backdrop')) return closeSheet()
+    const button=e.target.closest('button[data-action]')
+    if(!button) return
+    const [action,arg]=button.dataset.action.split(':')
+    const i=Number(arg)
+    switch(action){
+      case 'fly':react('flight');break
+      case 'personalize':personalize();break
+      case 'motif':
+        motif=i
+        saveAppearance()
+        stopFlight()
+        $('.art').outerHTML=art(design)
+        syncBots()
+        closeSheet()
+        if(draft) notify('Fundo atualizado para notas vazias')
+        break
+      case 'notes':case 'search': query='';library(action==='search');break
+      case 'new':newNote();break
+      case 'jump':{
+        const field=$('.body')
+        const bottom=field.scrollHeight-field.clientHeight
+        const toStart=field.scrollTop>=bottom-2
+        const point=toStart?0:draft.length
+        field.focus({preventScroll:true})
+        field.setSelectionRange(point,point)
+        field.scrollTop=toStart?0:bottom
+        progress()
+        break
+      }
+      case 'open':showNote(i);break
+      case 'copy':copy(i);break
+      case 'close':closeSheet();break
+      case 'edit':
+        flushNote()
+        current=notes[i]
+        draft=current.body
+        title=current.title||''
+        dest=current.dest
+        tags=[...current.tags]
+        position=start=end=0
+        draw()
+        $('.body').focus()
+        break
+      case 'labels':case 'dest':case 'filter':selectSheet(action);break
+      case 'pick-filter':
+        filter=i
+        dismissFilter()
+        $('.filter').classList.toggle('active',i!==-1)
+        $('.filter').innerHTML=(i===-1?'Todas':destinations[i])+icon('filter','mini')
+        $('.filter').focus({preventScroll:true})
+        search(query)
+        $('.results').scrollTop=0
+        break
+      case 'pick-dest':
+        const sentToWork=i===1 && dest!==1
+        dest=i
+        closeSheet()
+        update()
+        $('[data-action="dest"]').focus({preventScroll:true})
+        if(sentToWork && !instant()){
+          $('.work-plane').animate([{transform:'translate(-4px,4px)'},{transform:'translate(2px,-2px)'},{transform:'none'}],
+            {duration:340,easing:'ease-out'})
+        }
+        break
+      case 'pick-labels':
+        tags=tags.includes(i)?tags.filter(t=>t!==i):tags.concat(i)
+        button.setAttribute('aria-pressed',String(tags.includes(i)))
+        button.querySelector('.tick').innerHTML=tags.includes(i)?icon('check'):''
+        update()
+        opener=$('[data-action="labels"]')
+        break
+      case 'remove':tags=tags.filter(t=>t!==i);update();$('[data-action="labels"]').focus({preventScroll:true});break
+    }
+  })
+}
+const stage=document.getElementById('stage')
+const lab=document.getElementById('lab')
+const {definition,mountAvatar,writing:quiet,nap,nod,wink}=PingoMotion
+const motionQuery=matchMedia('(prefers-reduced-motion: reduce)')
+const mouse=matchMedia('(hover:hover) and (pointer:fine)')
+let muted=false
+let state='idle', resetTimer, sleepTimer, journey, stunt
+const liveAvatars=new Map()
+const instant=()=> muted || motionQuery.matches
+
+const {poses}=PingoStates
+const variant='B'
+const study=document.getElementById('study')
+const comparing=window.parent!==window && (document.documentElement.hasAttribute('data-compare') || new URLSearchParams(location.search).has('compare'))
+if(comparing) document.documentElement.setAttribute('data-compare','')
+Object.assign(paths,{
+  smile:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M8 14q4 6 8 0M9 9v1m6-1v1',
+  moon:'M21 13a9 9 0 1 1-10-10 8 8 0 0 0 10 10Z',
+  sync:'M20 11a8 8 0 0 0-14-5l-3 3m0-5v5h5m-4 4a8 8 0 0 0 14 5l3-3m0 5v-5h-5',
+  cloud:'M5 18a5 5 0 0 1 0-9 7 7 0 0 1 1-2m4-3a7 7 0 0 1 9 7 4 4 0 0 1 2 6M8 18h7M3 3l18 18',
+  warning:'M12 8v5m0 3v.2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',
+  plane:'M2 9 22 2l-7 20-4-9-9-4ZM11 13 22 2',
+  star:'M10 4q0 9 8 9-8 0-8 9 0-9-8-9 8 0 8-9ZM19 2v6m-3-3h6'
+})
+// Label, icon, renderer state, description, optional mood and preview duration.
+const cues={
+  idle:['À toa','smile',poses.idle,'Pisca e olha ao redor. Toque no avião para dar uma volta.'],
+  writing:['Escrevendo','pen',quiet,'Ele acompanha uma linha com os olhos e deixa você continuar.'],
+  saved:['Salvou','check',nod,'Um aceno confirma que a nota entrou na lista local.','happy',1600],
+  copied:['Copiou','copy',wink,'Uma piscadinha depois de copiar o texto.',null,1500],
+  working:['Enviando','sync',poses.working,'Simulação de uma sincronização que está demorando.',null,7400],
+  waiting:['Sem rede','cloud',poses.waiting,'Simulação de uma nota pendente até a conexão voltar.'],
+  blocked:['Falhou','warning',poses.blocked,'Simulação de falha. O texto precisa continuar disponível.'],
+  nap:['Soneca','moon',nap,'De olhos fechados, ele respira devagar até você voltar.'],
+  flight:['Passeio','plane',poses.flight,'Uma volta de avião, só quando você pede.','happy',2500],
+  done:['Festa','star',poses.done,'Simulação da primeira nota que chega a outro aparelho.','happy',2100]
+}
+function options(role,key,tone=study.dataset.tone){
+  const [, , pose, , mood]=cues[key]
+  const still=role==='sample'||instant()||document.hidden
+  return {definition,variant,tone,cue:key,label:'',state:pose,mood:mood||'neutral',
+    view:{yaw:.23,pitch:-.14},depth:5,reducedMotion:still,
+    followPointer:!still&&mouse.matches&&key==='idle'&&role!=='logo'}
+}
+function applyCue(){
+  for(const [node,avatar] of liveAvatars){
+    const role=node.dataset.bot
+    // Keep the small mark calm. Network scenarios only play in the demo.
+    const key=role==='sample'?'idle':role==='friend'?state:role==='stamp'?node.dataset.cue:
+      (draft||title)?'writing':['working','waiting','blocked','done'].includes(state)?'idle':state
+    avatar.update(options(role,key,node.dataset.sample))
+  }
+}
+// Comparisons use transient overrides. The single editor stores only visual preferences.
+const appearanceKey='pingo.appearance.v1'
+const appearance={theme:'mel',colors:{mel:'laranja',grafite:'creme'}}
+function restoreAppearance(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(appearanceKey))
+    if(!saved) return
+    if(typeof saved.theme==='string' && Object.hasOwn(appearance.colors,saved.theme)) appearance.theme=saved.theme
+    for(const theme of Object.keys(appearance.colors)){
+      const id=saved.colors?.[theme]
+      if(typeof id==='string' && Object.hasOwn(PingoMotion.tones,id)) appearance.colors[theme]=id
+    }
+    if(Number.isInteger(saved.motif) && motifs[saved.motif]) motif=saved.motif
+  }catch{ /* Storage is optional in a private browser or a local file. */ }
+}
+function saveAppearance(){
+  if(comparing) return
+  try{ localStorage.setItem(appearanceKey,JSON.stringify({...appearance,motif})) }
+  catch{ /* Keep the session's choices in memory. */ }
+}
+function paint(palette,tone){
+  if(typeof palette!=='string' || !Object.hasOwn(PingoPalettes.names,palette)) return
+  if(typeof tone!=='string' || !Object.hasOwn(PingoMotion.tones,tone)) return
+  const changed=study.dataset.tone!==tone
+  study.dataset.palette=palette
+  study.dataset.tone=tone
+  const color=PingoMotion.tones[tone]
+  study.style.setProperty('--pigment',color.base)
+  study.style.setProperty('--wing',color.top)
+  study.style.setProperty('--paper',color.gleam)
+  study.style.setProperty('--fold',color.edge)
+  study.style.setProperty('--shade',color.shade)
+  study.style.setProperty('--edge',color.shine)
+  study.style.setProperty('--ray',color.glint)
+  if(changed) applyCue()
+}
+function updateAppearance(persist=true){
+  const {theme,colors}=appearance
+  paint(theme,colors[theme])
+  for(const button of study.querySelectorAll('.tone-picker button')){
+    button.setAttribute('aria-pressed',String(button.dataset.tone===colors[theme]))
+  }
+  if(persist) saveAppearance()
+}
+function syncBots(){
+  for(const [node,avatar] of liveAvatars){
+    if(!node.isConnected){avatar.destroy();liveAvatars.delete(node)}
+  }
+  for(const node of document.querySelectorAll('[data-bot]')){
+    if(!liveAvatars.has(node)){
+      liveAvatars.set(node,mountAvatar(node,options(node.dataset.bot,'idle',node.dataset.sample)))
+    }
+  }
+  applyCue()
+}
+function stopFlight(){
+  journey?.cancel()
+  stunt?.cancel()
+  journey=stunt=null
+}
+function fly(){
+  if(instant()) return
+  const frame=$('.flight-frame')
+  // An arcing departure, then a glide back from the opposite edge of the empty page.
+  if(frame && frame.offsetWidth && !draft && !$('.backdrop')){
+    const route=[
+      [0,0,0,0,1,1],[.07,-1,3,4,.98,1],[.23,42,-36,-10,1,1],
+      [.32,65,-63,-14,.94,0],[.33,-105,30,6,.74,0],[.45,-81,14,5,.8,1],
+      [.63,-49,-14,-4,.91,1],[.82,-14,-18,8,1,1],[.94,-2,2,4,1,1],[1,0,0,0,1,1]
+    ]
+    // Interpolate each leg separately. The plane crosses the edge only while invisible.
+    const frames=[]
+    for(let i=0;i<route.length-1;i++){
+      const a=route[i], b=route[i+1]
+      const prev=route[i-1]&&route[i-1][5]?route[i-1]:a
+      const next=route[i+2]&&route[i+2][5]?route[i+2]:b
+      for(let step=0;step<12;step++){
+        const t=step/12
+        const smooth=k=>{
+          const u=(b[k]-prev[k])/2,v=(next[k]-a[k])/2
+          return a[k]+(b[k]-a[k])*t*t*(3-2*t)+t*(1-t)*((1-t)*u-t*v)
+        }
+        frames.push({offset:a[0]+(b[0]-a[0])*t,opacity:a[5]+(b[5]-a[5])*t,
+          transform:`translate(${smooth(1)}%,${smooth(2)}%) rotate(${smooth(3)}deg) scale(${smooth(4)})`})
+      }
+    }
+    frames.push({offset:1,opacity:1,transform:'none'})
+    journey=frame.animate(frames,{duration:2100,easing:'linear'})
+  }
+  stunt=lab.querySelector('.friend').animate([
+    {transform:'none'},{transform:'translate(15%, -12%) rotate(12deg)'},
+    {transform:'translate(-16%, -16%) rotate(-15deg)'},{transform:'none'}
+  ],{duration:2050,easing:'ease-in-out'})
+}
+function restLater(){
+  clearTimeout(sleepTimer)
+  if(state==='idle'&&!draft&&!title&&!instant()){
+    sleepTimer=setTimeout(()=>{if(!$('.backdrop')&&!document.hidden) react('nap')},22000)
+  }
+}
+function react(key){
+  clearTimeout(resetTimer)
+  stopFlight()
+  state=key
+  const [name,,,description,,delay]=cues[key]
+  lab.querySelector('.caption strong').textContent=name
+  lab.querySelector('.caption span').textContent=description
+  for(const button of lab.querySelectorAll('[data-state]')){
+    button.setAttribute('aria-pressed',String(button.dataset.state===key))
+  }
+  applyCue()
+  if(key==='flight') fly()
+  if(delay) resetTimer=setTimeout(()=>react(draft||title?'writing':'idle'),delay)
+  restLater()
+}
+function writing(){
+  const next=draft||title?'writing':'idle'
+  if(state!==next) react(next)
+}
+function setMotion(){
+  const control=lab.querySelector('.switch')
+  control.setAttribute('aria-pressed',String(!instant()))
+  control.disabled=motionQuery.matches
+  control.title=motionQuery.matches?'Movimento reduzido pelo sistema':'Ativar ou pausar movimento'
+  if(instant()) stopFlight()
+  applyCue()
+  restLater()
+}
+lab.querySelector('.states').innerHTML=Object.entries(cues).map(([key,[name,ico]])=>
+  `<button data-state="${key}">${icon(ico)}${name}</button>`).join('')
+lab.addEventListener('click',event=>{
+  const button=event.target.closest('button')
+  if(!button) return
+  if(button.dataset.state){
+    // Replay a one-shot reaction even when its button is already selected.
+    if(button.dataset.state===state){
+      const preview=lab.querySelector('.friend')
+      liveAvatars.get(preview).destroy()
+      liveAvatars.set(preview,mountAvatar(preview,options('friend',state)))
+    }
+    react(button.dataset.state)
+  }
+  if(button.matches('.scene')) react('flight')
+  if(button.matches('.switch')){muted=!muted;setMotion()}
+})
+motionQuery.addEventListener('change',setMotion)
+document.addEventListener('visibilitychange',handleVisibility)
+stage.addEventListener('pointerdown',e=>{
+  if(e.target.closest('[data-action="new"]') && document.activeElement===$('.body')) e.preventDefault()
+  if(state==='nap') writing()
+  restLater()
+},true)
+new MutationObserver(syncBots).observe(stage,{childList:true})
+if(comparing) tags=[0]
+else restoreAppearance()
+updateAppearance(false)
+listen()
+draw()
+syncBots()
+setMotion()
+react(draft?'writing':'idle')
+if(!demo && !comparing && location.protocol==='file:') $('.body').focus({preventScroll:true})
+if(comparing){
+  // Only the local comparison controls can switch this view. Never send note data.
+  const sample=notes[0]
+  window.addEventListener('message',event=>{
+    if(event.source!==window.parent || event.data?.type!=='pingo-study') return
+    const {palette,scene,tone}=event.data
+    // The comparison controls are outside the editor's pointer event boundary.
+    if(state==='nap') writing()
+    restLater()
+    paint(palette,tone)
+    if(!scene) return
+    if(scene==='capture') closeSheet()
+    if(scene==='reading'){flushNote();showNote(notes.indexOf(sample))}
+    if(scene==='notes'){query='';filter=-1;library()}
+  })
+}
+
+</script>
+</html>

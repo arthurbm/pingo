@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pingo · Três rostos</title>
+<style>
+body {margin:0}
+main {
+  max-width:740px;margin:auto;padding:16px;
+  font:500 14px/1.3 var(--font-sans,system-ui);color:#ffeddf;
+  background:#261c18;border-radius:var(--radius,16px);
+  --peach:#ffb477;--muted-ink:#d3b4a1;--rule:#533b30;
+}
+.comparison, .logos {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}
+figure {margin:0}
+.scene {position:relative;display:grid;place-items:center;isolation:isolate;overflow:hidden}
+.comparison .scene {width:100%;max-width:232px;aspect-ratio:1.19;margin:auto}
+.comparison .scene::before {
+  content:'';position:absolute;inset:auto 24% 9%;height:6%;
+  border-radius:50%;background:#120b08;filter:blur(4px);z-index:-1;
+  transform:scale(var(--pingo-ground,1));opacity:var(--pingo-ground,1)
+}
+.rider {position:relative;width:68%;aspect-ratio:1;margin-top:-5%}
+[data-bot] {display:block;position:absolute;inset:0}
+.plane {display:none;position:absolute;left:-14%;width:128%;top:50%}
+.flying .plane {display:block}
+.flying .rider {transform:translate(-4%,-13%) scale(.8)}
+figcaption {display:flex;gap:7px;justify-content:center;align-items:center;font-size:15px;font-weight:650;letter-spacing:-.35px}
+figcaption b {color:var(--peach);font-weight:750}
+.scale {display:flex;align-items:center;gap:12px;color:var(--muted-ink);font-size:12px;margin:16px 0 2px}
+.scale::before,.scale::after {content:'';height:1px;flex:1;background:var(--rule)}
+.logos .scene {height:76px}
+.logos .rider {width:48px;margin:0}
+.flying .logos .rider {transform:translate(-4%,-13%)}
+header, .actions, button {display:flex;align-items:center}
+header {justify-content:space-between;margin:10px 0 12px;gap:4px}
+h2 {font-size:18px;letter-spacing:-.45px;margin:0}
+.actions {gap:6px}
+button {
+  appearance:none;border:1px solid transparent;background:#3a2a24;
+  border-radius:10px;min-width:0;min-height:42px;padding:0 10px;
+  font:inherit;font-size:13px;color:inherit;cursor:pointer;touch-action:manipulation;
+  justify-content:center;gap:6px
+}
+button:focus-visible {outline:2px solid var(--peach);outline-offset:1px}
+button:disabled {cursor:default;opacity:.5}
+button svg {width:16px;height:16px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none;flex:none}
+#run {background:#ffb477;color:#371b0a;font-weight:650}
+#motion[aria-pressed=true], nav button[aria-pressed=true] {color:#ffd3ac;background:#603820;border-color:#ffab63}
+nav {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+nav button {padding:0 2px}
+nav svg {color:var(--peach)}
+@media(hover:hover) {
+  button:enabled:hover {background:#513b31}
+  #run:enabled:hover {background:#ffc596}
+}
+@media(max-width:570px) {
+  main {padding:12px 8px}
+  .comparison .scene {aspect-ratio:1}
+  .comparison .rider {width:79%}
+  .comparison .scene::before {bottom:8%}
+  figcaption {font-size:clamp(11px,3.15vw,14px);gap:4px}
+  .scale {margin:12px 0 0}
+  h2 {font-size:16px}
+  header {margin:4px 0 10px}
+  .actions {gap:4px}
+  button {padding:0 8px;font-size:12px}
+  .actions span {display:none}
+  .actions button {min-width:40px}
+  nav {gap:4px}
+  nav button {flex-direction:column;gap:4px;min-height:54px;font-size:clamp(9px,3vw,12px);letter-spacing:-.2px}
+}
+@media(max-width:340px) {
+  figcaption {flex-direction:column;gap:1px}
+  .actions button {min-width:34px;padding:0 6px}
+  h2 {font-size:14px}
+  nav {gap:2px}
+}
+</style>
+<main>
+  <section class="comparison" aria-label="Rostos ampliados">
+    <figure><div class="scene"></div><figcaption><b>A</b> Sorriso largo</figcaption></figure>
+    <figure><div class="scene"></div><figcaption><b>B</b> Olhos maiores</figcaption></figure>
+    <figure><div class="scene"></div><figcaption><b>C</b> Só olhos</figcaption></figure>
+  </section>
+  <div class="scale">48 px</div>
+  <div class="logos" aria-hidden="true"><div class="scene"></div><div class="scene"></div><div class="scene"></div></div>
+  <header>
+    <h2 aria-live="polite">À toa</h2>
+    <div class="actions">
+      <button id="motion" aria-pressed="false" aria-label="Reduzir movimento" title="Reduzir movimento">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+      </button>
+      <button id="replay" aria-label="Repetir reação" title="Repetir reação">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7m-2-8V5m0 5h5"/></svg><span>Repetir</span>
+      </button>
+      <button id="run"></button>
+    </div>
+  </header>
+  <nav aria-label="Reações"></nav>
+</main>
+<template id="rider">
+  <div class="rider" aria-hidden="true">
+    <span data-bot="friend"></span>
+    <svg class="plane" viewBox="174 57 136 89">
+      <path fill="#ffac69" d="M174 99 310 57 256 146 225 116Z"/>
+      <path fill="#c65721" d="M215 112 217 141 240 125 310 57Z"/>
+      <path fill="#ffddad" d="M310 57 215 112 217 141 229 117Z"/>
+      <path fill="#fb813c" d="M310 57 256 146 229 117Z"/>
+      <path d="M174 99 310 57 229 117" fill="none" stroke="#ffce94" stroke-width="1.35"/>
+    </svg>
+  </div>
+</template>
+<script src="./vendor/open-bot-avatar-0.5.2.js"></script>
+<script src="./pingo-states.js"></script>
+<script src="./pingo-motion.js"></script>
+<script>
+const {definition,mountAvatar,writing,nap,nod,wink}=PingoMotion
+const poses={...PingoStates.poses,writing,nap,saved:nod,copied:wink}
+const clips=[
+  ['idle','À toa',3100,'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M8 14q4 6 8 0M9 9v1m6-1v1'],
+  ['writing','Escrevendo',3200,'M13 5H6a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-7M10 14l1-4 7.5-7.5q1.5-1.5 3 0t0 3L14 13z'],
+  ['saved','Salvou',1850,'M4 13l5 5 11-12'],
+  ['copied','Copiou',1750,'M10 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2M15 5q0-2-2-2H5Q3 3 3 5v8q0 2 2 2'],
+  ['working','Enviando',3700,'M20 11a8 8 0 0 0-14-5l-3 3m0-5v5h5m-4 4a8 8 0 0 0 14 5l3-3m0 5v-5h-5'],
+  ['waiting','Sem rede',3200,'M5 18a5 5 0 0 1 0-9 7 7 0 0 1 1-2m4-3a7 7 0 0 1 9 7 4 4 0 0 1 2 6M8 18h7M3 3l18 18'],
+  ['blocked','Falhou',2200,'M12 8v5m0 3v.2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0'],
+  ['nap','Soneca',4700,'M21 13a9 9 0 1 1-10-10 8 8 0 0 0 10 10Z'],
+  ['flight','Passeio',2500,'M2 9 22 2l-7 20-4-9-9-4ZM11 13 22 2'],
+  ['done','Festa',2100,'M10 4q0 9 8 9-8 0-8 9 0-9-8-9 8 0 8-9ZM19 2v6m-3-3h6']
+]
+const $=selector=>document.querySelector(selector)
+const motionQuery=matchMedia('(prefers-reduced-motion: reduce)')
+const icon=d=>`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${d}"/></svg>`
+const hosts=[...document.querySelectorAll('.scene')].map((scene,i)=>{
+  scene.append($('#rider').content.cloneNode(true))
+  return {el:scene.querySelector('[data-bot]'),variant:'ABC'[i%3]}
+})
+const buttons=clips.map(([,label,,path],i)=>{
+  const button=document.createElement('button')
+  button.innerHTML=icon(path)+label
+  button.onclick=()=>show(i)
+  $('nav').append(button)
+  return button
+})
+let current=0, muted=false, timer, avatars=[], flights=[]
+function stop(){
+  clearTimeout(timer)
+  timer=null
+  $('#run').innerHTML=icon('M6 3v18l14-9Z')+'Ver os 10'
+}
+function show(index){
+  stop()
+  current=index
+  const [cue,name]=clips[index]
+  const reducedMotion=motionQuery.matches||muted
+  $('#motion').setAttribute('aria-pressed',String(reducedMotion))
+  $('#motion').disabled=motionQuery.matches
+  $('#replay').disabled=reducedMotion
+  $('#run').disabled=reducedMotion
+  $('h2').textContent=name
+  buttons.forEach((btn,i)=>btn.setAttribute('aria-pressed',String(i===index)))
+  $('main').classList.toggle('flying',cue==='flight')
+  flights.forEach(f=>f.cancel())
+  flights=[]
+  // Restart every sample on the same frame, even when replaying a one-shot gesture.
+  avatars.forEach(a=>a.destroy())
+  avatars=hosts.map(({el,variant})=>mountAvatar(el,{
+    definition,variant,cue,state:poses[cue],view:{yaw:.23,pitch:-.14},depth:5,
+    mood:['saved','flight','done'].includes(cue)?'happy':'neutral',
+    reducedMotion,followPointer:false
+  }))
+  if(cue==='flight'&&!reducedMotion){
+    flights=hosts.map(({el})=>el.parentNode.animate([
+      {translate:'0 0'},{translate:'6% -6%',rotate:'5deg'},
+      {translate:'-6% -8%',rotate:'-5deg'},{translate:'0 0'}
+    ],{duration:2100,easing:'ease-in-out'}))
+  }
+}
+function play(index){
+  show(index)
+  $('#run').innerHTML=icon('M5 5h14v14H5Z')+'Parar'
+  timer=setTimeout(()=>index===clips.length-1?stop():play(index+1),clips[index][2])
+}
+$('#run').onclick=()=>timer?stop():play(0)
+$('#replay').onclick=()=>show(current)
+$('#motion').onclick=()=>{muted=!muted;show(current)}
+motionQuery.onchange=()=>show(current)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
+show(0)
+</script>
+</html>

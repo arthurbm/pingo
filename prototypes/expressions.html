@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pingo · Expressões</title>
+<style>
+body{margin:0}
+.space{max-width:760px;margin:auto;overflow:hidden;padding:16px;position:relative;border-radius:var(--radius,16px);background:#251c18;color:#f9e7d8;font:500 15px/1.2 var(--font-sans,system-ui)}
+.presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+button{font:inherit;background:none;border:0;color:inherit;padding:0;cursor:pointer}
+button:focus-visible{outline:2px solid #ffb173;outline-offset:2px}
+.select{border-radius:12px;display:grid;gap:8px;padding:12px 0 16px;text-align:center;place-items:center;position:relative}
+.select:hover,.select:focus-visible{background:#ffbd7b08}
+.scene{width:100%;max-width:223px;aspect-ratio:1.08;display:grid;place-items:center;position:relative;isolation:isolate}
+.scene:before{content:'';position:absolute;inset:auto 25% 9%;height:7%;background:#100b08;filter:blur(3px);border-radius:50%;z-index:-1;transform:scale(var(--pingo-ground,1));opacity:var(--pingo-ground,1)}
+.friend{position:relative;display:block;width:79%;aspect-ratio:1;margin-top:-6%}
+.scene:after {content:'✦';position:absolute;top:27%;left:7%;font-size:12px;color:#ffc68a;z-index:-1}
+.select:nth-child(2) .scene:after{left:auto;right:9%;top:43%;font-size:9px}
+.select:last-child .scene:after{top:55%;font-size:9px}
+.controls{display:flex;justify-content:center;margin-top:10px;gap:8px}
+.controls button{display:inline-flex;justify-content:center;align-items:center;gap:7px;font-size:13px;background:#413028;color:#f9d6b9;border-radius:10px;padding:0 14px;height:38px}
+.controls button:hover{background:#553b2c}
+.controls svg{width:15px;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7}
+.controls button:disabled{opacity:.7;cursor:default}
+@media(max-width:520px){.space{padding:12px 8px;font-size:13px}.presets{gap:1px}.select{padding-top:4px}.scene:after{display:none}.friend{width:88%}.controls{margin-top:2px}}
+</style>
+<main class="space"><div class="presets">
+<button class="select" aria-label="Fazer o Pingo piscar"><span class="scene"><span class="friend" data-bot="friend"></span></span>Sorriso</button>
+<button class="select" aria-label="Fazer o Pingo comemorar"><span class="scene"><span class="friend" data-bot="friend"></span></span>Escrevendo</button>
+<button class="select" aria-label="Acordar o Pingo"><span class="scene"><span class="friend" data-bot="friend"></span></span>Soneca</button>
+</div>
+<div class="controls">
+<button id="again"><svg viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg>Repetir</button>
+<button id="toggle">Reduzir movimento</button>
+</div></main>
+<script src="./vendor/open-bot-avatar-0.5.2.js"></script>
+<script src="./pingo-states.js"></script>
+<script src="./pingo-motion.js"></script>
+<script>
+const {definition,mountAvatar,writing:quiet,nap,nod,wink}=PingoMotion
+const motionQuery=matchMedia('(prefers-reduced-motion: reduce)')
+const mouse=matchMedia('(hover:hover) and (pointer:fine)')
+let muted=false
+const instant=()=> muted || motionQuery.matches
+
+
+const rootScenes=['idle','writing','nap']
+const reactions=['copied','saved','idle']
+const poses={idle:PingoStates.poses.idle,writing:quiet,nap,copied:wink,saved:nod}
+const clips=[...document.querySelectorAll('.friend')]
+const halt=document.getElementById('toggle')
+function config(key){return {definition,cue:key,state:poses[key],mood:key==='saved'?'happy':'neutral',view:{yaw:.23,pitch:-.14},depth:5,reducedMotion:instant(),followPointer:mouse.matches&&key==='idle'&&!instant()}}
+let avatars=[],timers=[]
+function restart(){
+  timers.forEach(clearTimeout)
+  avatars.forEach(a=>a.destroy())
+  avatars=clips.map((el,i)=>mountAvatar(el,config(rootScenes[i])))
+  halt.textContent=instant()?'Movimento reduzido':'Reduzir movimento'
+  if(muted&&!motionQuery.matches)halt.textContent='Ativar movimento'
+  halt.disabled=motionQuery.matches;document.getElementById("again").disabled=instant()
+}
+function play(i){
+  clearTimeout(timers[i])
+  avatars[i].update(config(reactions[i]))
+  timers[i]=setTimeout(()=>avatars[i].update(config(rootScenes[i])),i===2?1750:1300)
+}
+clips.forEach((el,i)=>el.closest('button').onclick=()=>play(i))
+halt.onclick=()=>{muted=!muted;restart()}
+motionQuery.addEventListener('change',restart)
+document.getElementById('again').onclick=restart
+document.addEventListener('visibilitychange',()=>{if(!document.hidden) restart()})
+restart()
+</script></html>

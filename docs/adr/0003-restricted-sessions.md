@@ -1,0 +1,14 @@
+# Authorize access to Collections per Session
+
+A person wants to use a work browser across multiple days without exposing their personal **Inbox**. [Better Auth](0004-better-auth-d1.md) authenticates the person, and the application limits each **Restricted Session** to **Collections** approved from a trusted device. **Focus Mode** alone would leave the rest of the data accessible to that browser.
+
+## Consequences
+
+- Each invited person owns separate data. The server derives the owner from verified identity and checks the **Session** before returning data or accepting a write.
+- A **Restricted Session** can search, read, copy, create and edit **Notes** within its approved **Collections**. It may move authorized **Notes** to **Trash**. Remove those notes from restricted results and live views. Only a trusted personal browser can restore or permanently delete notes, export data, manage **Collections** or change permissions. Enforce this on the server, including direct download requests. Apply the same boundary to counts, suggestions, live updates and reconnects. Never send a complete personal index to the work browser for filtering.
+- The owner explicitly chooses which **Collections** a restricted browser can see. Assigning a **Note** to an approved **Collection** makes its text and subsequent changes visible to that browser, even during dictation. Assigning a **Label**, accepting a related note or running a classifier cannot expand access. A **Label** spanning two **Collections** must never reveal the hidden collection's matches.
+- Activate the first personal browser explicitly after verifying the invitation. Require an existing trusted browser to approve additional personal browsers. Record first activation independently of active sessions. Losing the last trusted browser requires [recovery](../research/hosting.md#identity-and-browser-permissions).
+- A valid login alone cannot expand permissions. Expiration and revocation must stop further access, including on already open connections. A later sign-in cannot silently grant full access. At expiry, hide every note and keep only unsent editor text available to copy. On remote revocation, clear that text as well.
+- Archiving preserves membership and access. Archived matches remain searchable in approved **Collections**. To remove access, move the note to the private **Inbox** or outside the approved set, or revoke the grant.
+- Deleting a **Collection** removes its grants immediately. Detach its notes without deleting them. Active notes return to the private **Inbox**. Reject stale writes to the former collection and update connected browsers.
+- Moving a **Note** out of scope removes it from the restricted view. The app keeps no durable local copy of restricted content. Text already copied elsewhere cannot be recalled.

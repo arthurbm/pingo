@@ -1,0 +1,218 @@
+/* The editor palette is independent from the mascot. */
+[data-palette="mel"] {
+  --bg: #231c19;
+  --fg: #fff4e6;
+  --text: #f4e6d9;
+  --soft: #bfaaa0;
+  --line: #483932;
+  --panel: #302520;
+  --tint: #3d302a;
+  --accent: #ffae75;
+  --solid: #ff9857;
+  --on: #3c1909;
+  --notice: #ffd094;
+  --tools: #30251f;
+  --control: #44352d;
+  --toast: #49352a;
+  --toast-line: #7b5340;
+  --toast-text: #fff2e1;
+}
+
+[data-palette="grafite"] {
+  --bg: #161719;
+  --fg: #f5f5f6;
+  --text: #e2e3e6;
+  --soft: #abb0b9;
+  --line: #393c41;
+  --panel: #202124;
+  --tint: #2a2c30;
+  --accent: #e2e6ed;
+  --solid: #f1f2f4;
+  --on: #17181a;
+  --notice: #ffcd89;
+  --tools: #1f2023;
+  --control: #303237;
+  --toast: #303237;
+  --toast-line: #555961;
+  --toast-text: #f2f3f5;
+}
+
+[data-palette="brasa"] {
+  --bg: #341c19;
+  --fg: #fff3e9;
+  --text: #f7e1d5;
+  --soft: #d8afa0;
+  --line: #684037;
+  --panel: #43241f;
+  --tint: #532f28;
+  --accent: #ffa68c;
+  --solid: #ff896d;
+  --on: #43140c;
+  --notice: #ffcf86;
+  --tools: #46251e;
+  --control: #60342a;
+  --toast: #613328;
+  --toast-line: #ac6047;
+  --toast-text: #fff0da;
+}
+
+[data-palette="caju"] {
+  --bg: #292819;
+  --fg: #fff7dc;
+  --text: #eee9d0;
+  --soft: #c8c09e;
+  --line: #565337;
+  --panel: #353321;
+  --tint: #43412b;
+  --accent: #ffda7b;
+  --solid: #ffc34e;
+  --on: #362407;
+  --notice: #ffb17f;
+  --tools: #373423;
+  --control: #4d492e;
+  --toast: #504526;
+  --toast-line: #917537;
+  --toast-text: #fff4cd;
+}
+
+[data-palette="mata"] {
+  --bg: #142920;
+  --fg: #f6f7e8;
+  --text: #e0eade;
+  --soft: #abc5b2;
+  --line: #395644;
+  --panel: #1c3528;
+  --tint: #284333;
+  --accent: #a6e0ac;
+  --solid: #ffb47d;
+  --on: #41210d;
+  --notice: #ffca93;
+  --tools: #1a3629;
+  --control: #2e4938;
+  --toast: #2c4c38;
+  --toast-line: #5a8861;
+  --toast-text: #f4ffe8;
+}
+
+[data-palette="cacau"] {
+  --bg: #1d100c;
+  --fg: #fff1d8;
+  --text: #eddcc6;
+  --soft: #c4a58c;
+  --line: #513323;
+  --panel: #2c1912;
+  --tint: #3d251a;
+  --accent: #e9b889;
+  --solid: #f6d2a1;
+  --on: #381c0b;
+  --notice: #ffaa7d;
+  --tools: #29170f;
+  --control: #43291b;
+  --toast: #482b19;
+  --toast-line: #875332;
+  --toast-text: #ffebc9;
+}
+
+.palette-picker {
+  display:grid;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  gap:5px;
+  font:500 12px/1.25 var(--font-sans,system-ui);
+}
+.palette-picker button, .phone .palette-picker button {
+  appearance:none;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  min-height:65px;
+  padding:5px 0;
+  font:inherit;
+  border-radius:11px;
+  background:var(--bg);
+  border:1px solid var(--line);
+  color:var(--text);
+  cursor:pointer;
+  touch-action:manipulation;
+}
+.palette-picker button[aria-pressed=true], .phone .palette-picker button[aria-pressed=true] {
+  box-shadow:inset 0 0 0 2px var(--selection,var(--fg));
+  border-color:var(--selection,var(--fg));
+  color:var(--selection,var(--fg));
+  font-weight:700;
+}
+.palette-picker button:focus-visible {outline:2px solid currentColor;outline-offset:2px}
+.palette-picker span {
+  width:26px;
+  height:26px;
+  border-radius:50%;
+  background:linear-gradient(135deg,var(--control) 60%,var(--text) 60%);
+  box-shadow:0 0 0 1px #ffffff18;
+}
+@media(hover:hover) and (pointer:fine) {
+  .palette-picker button:hover {border-color:var(--selection,var(--fg))}
+}
+
+.tone-picker {
+  display:grid;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  gap:4px;
+}
+.tone-picker button, .phone .tone-picker button {
+  appearance:none;
+  border:1px solid transparent;
+  border-radius:12px;
+  background:transparent;
+  padding:5px 0 8px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:4px;
+  font:500 13px/1.3 var(--font-sans,system-ui);
+  cursor:pointer;
+  color:inherit;
+  touch-action:manipulation;
+}
+.tone-picker button[aria-pressed=true], .phone .tone-picker button[aria-pressed=true] {
+  color:var(--selection,var(--tone));
+  background:color-mix(in srgb,var(--tone) 10%,transparent);
+  border-color:var(--selection,var(--tone));
+}
+.tone-picker span {display:block;position:relative;width:min(86%,72px);aspect-ratio:1}
+.tone-picker button:focus-visible {outline:2px solid currentColor;outline-offset:1px}
+@media(hover:hover) and (pointer:fine) {
+  .tone-picker button:hover {background:color-mix(in srgb,var(--tone) 16%,transparent)}
+}
+.phone .tone-picker {margin:0 0 16px}
+.phone .tone-picker button, .phone .palette-picker button {font-size:11px}
+@media(max-width:400px){
+  .tone-picker button {font-size:11px}
+}
+@media(max-width:355px){
+  .phone .palette-picker,.phone .tone-picker {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .phone .tone-picker span {width:42px}
+}
+
+/* Action colors are tuned separately from the illustration and visibility warnings. */
+#study[data-tone="laranja"] {--mel-action:#ff9857; --grafite-action:#ffa468}
+#study[data-tone="creme"]   {--mel-action:#f8dca9; --grafite-action:#ffe8bc}
+#study[data-tone="sol"]     {--mel-action:#f5d882; --grafite-action:#f6dd8f}
+#study[data-tone="goiaba"]  {--mel-action:#ffb39f; --grafite-action:#ffb6b0}
+#study[data-tone="menta"]   {--mel-action:#9cdec0; --grafite-action:#95e4c9}
+#study[data-tone="ceu"]     {--mel-action:#90ccee; --grafite-action:#89cefa}
+#study[data-palette="mel"] {--solid:var(--mel-action)}
+#study[data-palette="grafite"] {--solid:var(--grafite-action)}
+#study:is([data-palette="mel"],[data-palette="grafite"]) {
+  --on:#1b1715;
+  --accent:color-mix(in oklab,var(--solid) 84%,var(--text));
+}
+#study {
+  --sky:color-mix(in srgb,var(--pigment) 80%,var(--bg));
+  --cloud:color-mix(in srgb,var(--pigment) 40%,var(--bg));
+  /* Inherit the editor selection color even inside another theme's swatch. */
+  --selection:var(--accent);
+}
+.phone .palette-picker {grid-template-columns:1fr 1fr}
+.phone .palette-picker button {flex-direction:row;min-height:44px;font-size:14px;gap:9px}
+.phone .palette-picker span {width:20px;height:20px}

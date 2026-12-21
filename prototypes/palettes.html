@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pingo · Mel e Grafite</title>
+<style id="standalone">:root {color-scheme:dark;--foreground:#fff2e3;--background:#0f0f10;--secondary:#2c2b2a;background:var(--background)} body main {padding:12px 4px}</style>
+<link rel="stylesheet" href="./palettes.css">
+<style>
+body {margin:0;font:500 14px/1.3 var(--font-sans,system-ui);color:var(--foreground,#382820)}
+main {max-width:810px;margin:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#appearance {grid-column:1/-1;background:#202022;padding:12px 16px;border-radius:var(--radius,16px);color:#f4f3ef}
+#controls {grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:8px}
+label {display:flex;align-items:center;gap:8px;position:relative;padding:0 12px;height:42px;font-weight:600;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:12px}
+label::before {content:'';width:12px;height:12px;background:var(--control);box-shadow:0 0 0 1px var(--soft);border-radius:50%}
+label:focus-within {outline:2px solid currentColor;outline-offset:2px}
+select {appearance:none;background:transparent;color:inherit;border:none;outline:0;font:inherit;width:76px;height:100%;cursor:pointer;padding:0}
+option {background:var(--bg)}
+label::after {content:'';position:absolute;right:14px;width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);pointer-events:none}
+#pair {display:none}
+nav {display:flex;justify-self:center;border-radius:13px;padding:3px;gap:3px;background:var(--secondary,#ede6dd)}
+nav button {
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  appearance:none;background:transparent;border:0;border-radius:10px;min-height:38px;
+  cursor:pointer;font:inherit;color:inherit;touch-action:manipulation;padding:0 14px
+}
+nav button[aria-pressed=true] {background:var(--foreground,#251b15);color:var(--background,#fff);box-shadow:0 1px 4px #0002}
+nav button:focus-visible {outline:2px solid currentColor}
+nav svg {width:16px;height:16px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7}
+section {min-width:0;display:grid;gap:10px}
+iframe {display:block;border:none;width:100%;height:600px;border-radius:18px;background:var(--bg)}
+@media (max-width:659px) {
+  main {max-width:415px;grid-template-columns:1fr;gap:10px}
+  section:first-of-type,label {display:none}
+  #controls {justify-content:center;flex-direction:column}
+  #appearance {padding:6px}
+  #tones {gap:1px}
+  #pair {display:grid;grid-template-columns:1fr 1fr;width:100%}
+  #pair button {min-height:40px;flex-direction:row;gap:8px;font-size:13px}
+  #pair span {width:16px;height:16px}
+  nav {width:100%;box-sizing:border-box}
+  nav button {flex:1 1 auto}
+  nav {font-size:13px}
+  nav button {padding:0 10px;gap:5px}
+}
+@media (max-width:380px) {
+  nav button {padding:0 9px}
+  nav svg {display:none}
+}
+</style>
+<main>
+  <div id="appearance">
+    <div id="tones" aria-label="Cor do Pingo"></div>
+  </div>
+  <div id="controls">
+    <label data-palette="mel"><select aria-label="Tema do editor à esquerda"></select></label>
+    <nav aria-label="Tela de exemplo">
+    <button data-scene="capture" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M13 5H6a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-7M10 14l1-4 7.5-7.5q1.5-1.5 3 0t0 3L14 13z"/></svg>Captura</button>
+    <button data-scene="reading" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16M4 10h12M4 15h16M4 20h8"/></svg>Nota longa</button>
+    <button data-scene="notes" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.2M3 12h.2M3 19h.2"/></svg>Notas</button>
+    </nav>
+    <label data-palette="grafite"><select aria-label="Tema do editor à direita"></select></label>
+    <div id="pair" aria-label="Tema do editor"></div>
+  </div>
+  <section data-palette="mel"><iframe title="Editor à esquerda"></iframe></section>
+  <section data-palette="grafite"><iframe title="Editor de comparação"></iframe></section>
+</main>
+<script src="./vendor/open-bot-avatar-0.5.2.js"></script>
+<script src="./pingo-motion.js"></script>
+<script src="./palette-picker.js"></script>
+<script>
+const columns=[...document.querySelectorAll('section')]
+const screens=document.querySelectorAll('[data-scene]')
+let current='capture', tone='ceu'
+const narrow=matchMedia('(max-width:659px)')
+const pair=document.querySelector('#pair')
+const labels=document.querySelectorAll('label')
+const samples=document.querySelector('#tones')
+PingoPalettes.mountTones(samples,tone,id=>{
+  tone=id
+  columns.forEach(column=>send(column))
+})
+for(const host of samples.querySelectorAll('[data-sample]')){
+  PingoMotion.mountAvatar(host,{
+    definition:PingoMotion.definition,variant:'B',tone:host.dataset.sample,
+    cue:'idle',state:'idle',mood:'neutral',reducedMotion:true,
+    view:{yaw:.23,pitch:-.14},depth:5
+  })
+}
+function setPalette(i,id){
+  const column=columns[i]
+  column.dataset.palette=labels[i].dataset.palette=id
+  labels[i].querySelector('select').value=id
+  if(i===1) for(const b of pair.children) b.setAttribute('aria-pressed',String(b.dataset.palette===id))
+  send(column)
+}
+PingoPalettes.mount(pair,'grafite',id=>setPalette(1,id),{mel:'Mel',grafite:'Grafite'})
+narrow.addEventListener('change',()=>{
+  if(narrow.matches && !['grafite','mel'].includes(columns[1].dataset.palette)) setPalette(1,'grafite')
+})
+function send(column,scene) {
+  const {palette}=column.dataset
+  column.querySelector('iframe').contentWindow.postMessage({type:'pingo-study',palette,scene,tone},'*')
+}
+for(const [i,column] of columns.entries()){
+  const frame=column.querySelector('iframe')
+  const select=labels[i].querySelector('select')
+  for(const [id,label] of Object.entries(PingoPalettes.names)){
+    select.add(new Option(label,id,false,id===column.dataset.palette))
+  }
+  select.onchange=()=>setPalette(i,select.value)
+  frame.onload=()=>send(column,current)
+  frame.src='./capture.html?compare'
+}
+screens.forEach(button=>button.onclick=()=>{
+  current=button.dataset.scene
+  screens.forEach(b=>b.setAttribute('aria-pressed',String(b===button)))
+  columns.forEach(column=>send(column,current))
+})
+</script>
+</html>
