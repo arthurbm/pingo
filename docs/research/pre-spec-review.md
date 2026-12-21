@@ -2,7 +2,7 @@
 
 2026-12-21 · Five independent reviews of the documents and the [phone prototype](../../prototypes/capture.html), covering spec readiness, visual design, motion, usage and engineering. No real phone, work computer or deployed Worker was tested.
 
-**Verdict.** Ready for a spec, now published as [issue 1](https://github.com/arthurbm/my-share/issues/1). The privacy model and data ownership hold up. Lifecycle edges and most screens outside phone capture were undesigned.
+**Verdict.** Ready for a spec, now published as [issue 1](https://github.com/arthurbm/pingo/issues/1). The privacy model and data ownership hold up. Lifecycle edges and most screens outside phone capture were undesigned.
 
 ## Decisions accepted by the owner
 
@@ -32,6 +32,6 @@ On 2026-12-21 the owner accepted the desktop list beside one open **Note**, the 
 
 ## Delivery order
 
-The [v0 spec](https://github.com/arthurbm/my-share/issues/1) holds the current order. The owner reduced the first round to what is needed for real use, skipped a separate phone trial of the editor and moved Docker after v0.
+The [v0 spec](https://github.com/arthurbm/pingo/issues/1) holds the current order. The owner reduced the first round to what is needed for real use, skipped a separate phone trial of the editor and moved Docker after v0.
 
 **Screens still to design.** First run and recovery, work access and phone approval, session management, **Collection** and **Label** management, archive, **Trash**, export, and offline or conflict states.
