@@ -1,10 +1,10 @@
-# Effect contracts and a web prototype with `effect/ui`
+# Effect contracts and a web app with `effect/ui`
 
-We chose Effect for the Worker (`@effect/platform-cloudflare`) and shared contracts (`effect/Schema`) in a pnpm + Turborepo monorepo (`apps/` and `packages/`). We will evaluate the [experimental Effect UI API](https://effect.website/blog/this-week-in-effect/147) in a prototype before committing to the production frontend. The deciding interactions are mobile text capture and keyboard search, selection and copy.
+We chose Effect for the Worker (`@effect/platform-cloudflare`) and shared contracts (`effect/Schema`) in a pnpm + Turborepo monorepo (`apps/` and `packages/`). The web app starts on the [experimental Effect UI API](https://effect.website/blog/this-week-in-effect/147) without a separate trial. Its text area stays a native element outside the framework’s control because of an [open input bug](https://github.com/Effect-TS/effect/issues/11840). Mobile text capture and keyboard search, selection and copy decide whether it stays.
 
 ## Considered Options
 
-- React, TanStack and shadcn/ui would give us familiar components and tools. We want to evaluate Effect UI's model, routing, queries and headless components together. Use the [keyboard and phone tests](../research/interface.md#what-to-test) to decide whether to compare the same interaction in React.
+- React, TanStack and shadcn/ui would give us familiar components and tools. We want to evaluate Effect UI's model, routing, queries and headless components together. Use the [keyboard and phone tests](../research/interface.md#what-to-test) to decide whether to move to React.
 - A minimal scaffold lets us choose how the Worker and UI share contracts without adapting a Better-T-Stack template.
 
 ## Consequences

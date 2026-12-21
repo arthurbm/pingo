@@ -43,7 +43,7 @@ Use the [Better Auth and D1 decision](../adr/0004-better-auth-d1.md). Require an
 
 ## Custom domain
 
-**Dedicated domain agreed.** The name stays out of this public repository until it is registered. Keep the existing personal DNS unchanged. The product is called Pingo everywhere. The domain only needs to be easy to say. Use a stable `app` subdomain for the PWA, API and Google callback before storing real drafts. Use the root for the public homepage and a verified sender for login codes. [Cloudflare Registrar](https://developers.cloudflare.com/registrar/get-started/register-domain/) uses Cloudflare nameservers. Compare the renewal quote before buying.
+**Dedicated domain.** `pingonotes.com` was registered at Cloudflare on 2026-12-21. Keep the existing personal DNS unchanged. The product is called Pingo everywhere. The domain only needs to be easy to say. Use a stable `app` subdomain for the PWA, API and Google callback before storing real drafts. Use the root for the public homepage and a verified sender for login codes. [Cloudflare Registrar](https://developers.cloudflare.com/registrar/get-started/register-domain/) uses Cloudflare nameservers. Compare the renewal quote before buying.
 
 **Reaching a managed work browser.** Checked 2026-12-21. The employer's filter is unknown, so test the real computer before relying on it.
 
