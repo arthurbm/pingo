@@ -62,7 +62,11 @@ test("text written at work waits for the server, and its end leaves only what wa
   await work.keyboard.press("Control+Enter");
   await expect(bodyOf(work)).toHaveValue("");
   await expect(bodyOf(work)).toBeFocused();
+  // One that is still empty is the new one.
+  const { href } = new URL(work.url());
+  await work.keyboard.press("Control+Enter");
   await work.keyboard.type("segunda");
+  expect(work.url()).toBe(href);
   await saved(work);
   await expect(cards(app)).toHaveCount(2);
 

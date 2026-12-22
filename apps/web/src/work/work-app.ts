@@ -19,6 +19,7 @@ import { NoteReader } from "#notes/note-reader";
 import type { NoteBook } from "#notes/note-sync";
 import { NoteSync } from "#notes/note-sync";
 import { PaperPlane } from "#notes/paper-plane";
+import { isEmpty } from "#notes/start-note";
 import { Visit } from "#notes/visit";
 import { Whereabouts } from "#notes/whereabouts";
 import { AppRoute } from "#routes";
@@ -243,8 +244,10 @@ export const WorkApp = Html.component({
     ],
     update: {
       AskedNewNote: ($, { by, leaving }) => {
-        if (!bookOf($.queries.book)?.complete) {
-          // Nobody knows yet where a note can go.
+        const book = bookOf($.queries.book);
+        const untouched = leaving !== null && isEmpty(book?.notes.get(leaving));
+        // Before the first answer, nobody knows where a note can go.
+        if (!book?.complete || untouched) {
           return $.model;
         }
         return $.evolve({ heldBack: leaving }).run(
