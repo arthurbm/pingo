@@ -4,7 +4,6 @@ import { Command } from "effect/ui";
 import { NoteStore } from "#notes/note-store";
 import type { NoteBook } from "#notes/note-sync";
 import { NoteSync } from "#notes/note-sync";
-import { Server } from "#server";
 
 /** How long leaving waits for the last text to be sent. */
 const SEND_MILLIS = 4000;
@@ -13,8 +12,6 @@ const SEND_MILLIS = 4000;
 export const SignOutCheck = Schema.Struct({
   /** Whether the device holds the unsent text, so it outlives this window. */
   kept: Schema.Boolean,
-  /** Whether no other browser has access. `null` when nobody could tell. */
-  last: Schema.NullOr(Schema.Boolean),
   unsent: Schema.Number,
 });
 
@@ -38,11 +35,10 @@ export class CheckSignOut extends Command.Service<CheckSignOut>()(
 ) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
-      const { api } = yield* Server;
       const store = yield* NoteStore;
       const sync = yield* NoteSync;
 
-      const unsent = Effect.gen(function* () {
+      return Effect.fnUntraced(function* () {
         sync.flush();
         yield* sync.changes.pipe(
           Stream.filter(isSettled),
@@ -58,16 +54,6 @@ export class CheckSignOut extends Command.Service<CheckSignOut>()(
             }
           : { kept: false, unsent: 0 };
       });
-      const last = api.browsers.list().pipe(
-        Effect.map((browsers) => !browsers.some(({ current }) => !current)),
-        Effect.timeout(SEND_MILLIS),
-        Effect.orElseSucceed(() => null)
-      );
-
-      return () =>
-        Effect.all([unsent, last], { concurrency: 2 }).pipe(
-          Effect.map(([left, isLast]) => ({ ...left, last: isLast }))
-        );
     })
   );
 }

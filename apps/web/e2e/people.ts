@@ -1,15 +1,15 @@
 import { execFile } from "node:child_process";
-import { readdir, readFile, stat } from "node:fs/promises";
-import { join } from "node:path";
 import { promisify } from "node:util";
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { inTheApp } from "./computer.ts";
-import { atRest } from "./sheet.ts";
+import { scan } from "./scan.ts";
 
 const PORT = process.env.PINGO_E2E_PORT ?? "5199";
 /** Google is next to the app, on the development server. */
 const GOOGLE = `http://localhost:${PORT}`;
+
+const BACK = /^\/(?:$|sign-in$|allow\/)/u;
 
 /** Someone with a Google account, whom nobody invited yet. */
 export const newPerson = async (page: Page) => {
@@ -33,56 +33,37 @@ export const invite = (email: string) =>
  */
 export const pickAccount = async (page: Page, email: string) => {
   await page.getByRole("button", { name: email }).click();
-  // Whom nobody invited goes back to where one signs in.
-  await page.waitForURL(({ pathname }) => ["/", "/sign-in"].includes(pathname));
+  // Whom nobody invited goes back to where one signs in, and whoever scanned a
+  // QR code to its request.
+  await page.waitForURL(({ pathname }) => BACK.test(pathname));
 };
 
-/** Signs in and activates the first browser. Returns the recovery code. */
-export const activate = async (page: Page, email: string) => {
+/** Signs in on a device of the person's own, which is all it takes. */
+export const enter = async (page: Page, email: string) => {
   await page.getByRole("button", { name: "Entrar com o Google" }).click();
   await pickAccount(page, email);
-  await page.getByRole("button", { name: "Ativar este navegador" }).click();
-  const code = await page.getByLabel("Código de recuperação").innerText();
-  await page.getByRole("button", { name: "Já guardei o código" }).click();
-  await inTheApp(page);
-  return code;
-};
-
-/** Signs in on another browser and lets it in from a trusted one. */
-export const letIn = async (trusted: Page, page: Page, email: string) => {
-  await page.getByRole("button", { name: "Entrar com o Google" }).click();
-  await pickAccount(page, email);
-  await trusted
-    .getByRole("button", { name: "Um navegador quer entrar" })
-    .click();
-  await atRest(trusted.getByRole("dialog"));
-  await trusted.getByRole("button", { name: "Permitir acesso" }).click();
   await inTheApp(page);
 };
 
-const EMAILS = ".cloudflare/tmp/email";
-const PIN = /^\d{6}$/mu;
+/** Shows the QR code of a work computer, and reads it as a camera would. */
+export const askAtWork = async (work: Page) => {
+  await work.getByRole("link", { name: "Mostrar o QR code" }).click();
+  return await scan(work);
+};
 
-/**
- * The PIN in the only email sent since `since`. The development server writes
- * each one to a file instead of sending it.
- */
-export const readPin = async (since: number) => {
-  let pin: string | undefined;
-  await expect
-    .poll(async () => {
-      const files = await readdir(EMAILS, { recursive: true }).catch(() => []);
-      for (const file of files.filter((name) => name.endsWith(".txt"))) {
-        const path = join(EMAILS, file);
-        // biome-ignore lint/performance/noAwaitInLoops: there are only a few.
-        if ((await stat(path)).mtimeMs >= since) {
-          pin = PIN.exec(await readFile(path, "utf8"))?.[0];
-        }
-      }
-      return pin;
-    })
-    .toBeDefined();
-  return pin ?? "";
+/** Answers with one Collection, on a phone that is in. */
+export const allow = async (
+  phone: Page,
+  scanned: string,
+  { collection, hours }: { collection: string; hours: string }
+) => {
+  await phone.goto(scanned);
+  await phone.getByRole("button", { name: collection }).click();
+  await phone.getByRole("button", { name: hours }).click();
+  await phone.getByRole("button", { name: "Permitir acesso" }).click();
+  await expect(
+    phone.getByRole("heading", { name: "Computador liberado" })
+  ).toBeVisible();
 };
 
 /** Saves one note per text straight through the contract, in order. */

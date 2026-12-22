@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { AccessRequest } from "./browser.ts";
+import { Arrival } from "./browser.ts";
 import { Collection } from "./collections.ts";
 import { Note, NoteId } from "./notes.ts";
 
@@ -7,19 +7,15 @@ import { Note, NoteId } from "./notes.ts";
 export const LIVE_PATH = "/api/live";
 
 /**
- * Where a browser waits for a decision about its request. The connection only
- * ever carries `SessionChanged`, when there is something to ask `/api/browser`.
- */
-export const WAITING_PATH = "/api/browser/waiting";
-
-/**
  * What the server pushes. Every live connection starts with a `Snapshot` of
  * persisted state, so a reconnect recovers whatever was missed. Each event only
  * carries what the receiving **Session** may see.
  */
 export const LiveEvent = Schema.TaggedUnion({
+  /** As in `Snapshot`. Only for personal browsers. */
+  ArrivalsChanged: { arrivals: Schema.Array(Arrival) },
   /**
-   * Every **Collection**. Only for trusted browsers: what a **Restricted
+   * Every **Collection**. Only for personal browsers: what a **Restricted
    * Session** knows of them comes with its `Snapshot` and stays the same.
    */
   CollectionsChanged: { collections: Schema.Array(Collection) },
@@ -29,8 +25,6 @@ export const LiveEvent = Schema.TaggedUnion({
    */
   NoteRemoved: { id: NoteId },
   NoteWritten: { note: Note },
-  /** Every request that awaits a decision. Only for trusted browsers. */
-  RequestsChanged: { requests: Schema.Array(AccessRequest) },
   /**
    * Where this **Session** stands has changed, for better or worse. The last
    * event of a connection. The browser then asks `/api/browser`, without
@@ -38,11 +32,13 @@ export const LiveEvent = Schema.TaggedUnion({
    */
   SessionChanged: {},
   Snapshot: {
+    /** Personal browsers this one was not told of yet, the oldest first. */
+    arrivals: Schema.Array(Arrival),
     /** Every **Collection** this **Session** may know about. */
     collections: Schema.Array(Collection),
     notes: Schema.Array(Note),
-    /** As in `RequestsChanged`. Empty for a browser that cannot decide. */
-    requests: Schema.Array(AccessRequest),
+    /** Always empty. Apps from before ADR 0009 do not connect without it. */
+    requests: Schema.optionalKey(Schema.Array(Schema.Unknown)),
   },
 });
 export type LiveEvent = typeof LiveEvent.Type;

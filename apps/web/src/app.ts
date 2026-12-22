@@ -1,8 +1,9 @@
 import { Effect, Layer, Queue, Schema, Stream } from "effect";
 import { Command, Component, Head, Mount, Router, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
+import { AllowWork } from "./browsers/allow-work.ts";
+import { ArrivalNotice } from "./browsers/arrival-notice.ts";
 import { BrowserList } from "./browsers/browser-list.ts";
-import { RequestNotice } from "./browsers/request-notice.ts";
 import { SignInNotice } from "./entry/sign-in-notice.ts";
 import type { Over } from "./grid/desk.ts";
 import { Desk } from "./grid/desk.ts";
@@ -123,6 +124,14 @@ const overOn = (route: typeof AppRoute.Type): Over | null => {
         takesCursor: true,
         tall: false,
       };
+    case "Allow":
+    case "AllowRequest":
+      return {
+        id: route._tag,
+        label: text.allowWork,
+        takesCursor: route._tag === "Allow",
+        tall: false,
+      };
     default:
       return {
         id: route._tag,
@@ -136,7 +145,9 @@ const overOn = (route: typeof AppRoute.Type): Over | null => {
 /** On a computer the cursor follows what opens over the grid. */
 const follow = (route: typeof AppRoute.Type, onPhone: boolean) => {
   const over = overOn(route);
-  return onPhone || over === null || route._tag === "EditNote"
+  // These two have a field that takes it by itself.
+  const typing = route._tag === "EditNote" || route._tag === "Allow";
+  return onPhone || over === null || typing
     ? []
     : [FocusReader.make({ id: over.id }).pipe(Command.asNoop)];
 };
@@ -335,6 +346,15 @@ export const App = Html.component({
       const reader = (id: string) =>
         NoteReader(h, { props: { id, readOnly: false } });
 
+      const allowing = (close: string) =>
+        (route._tag === "Allow" || route._tag === "AllowRequest") &&
+        AllowWork(h, {
+          props: {
+            close,
+            id: route._tag === "AllowRequest" ? route.params.id : null,
+          },
+        });
+
       const phone = () => {
         const editors = [
           ...(previous ? [{ ...previous, current: false }] : []),
@@ -364,6 +384,11 @@ export const App = Html.component({
               .key(AppRoute.printPath(route))
               .class(pane)
               .children(editor(route.params.id, "edit", true, 1)),
+          (route._tag === "Allow" || route._tag === "AllowRequest") &&
+            h.div
+              .key(AppRoute.printPath(route))
+              .class(pane)
+              .children(allowing(text.close)),
           route._tag === "Browsers" &&
             h.div
               .key("browsers")
@@ -392,7 +417,7 @@ export const App = Html.component({
         .onMount(WatchReturns())
         .children(
           SignInNotice(h, {}),
-          RequestNotice(h, {}),
+          ArrivalNotice(h, {}),
           !onPhone &&
             h.header
               .class(
@@ -416,20 +441,27 @@ export const App = Html.component({
             : Desk(
                 h,
                 {
-                  clickedBeside:
-                    route._tag === "EditNote" ? undefined : AppMessage.Closed(),
+                  // Not over what someone types or is about to decide.
+                  clickedBeside: ["Allow", "AllowRequest", "EditNote"].includes(
+                    route._tag
+                  )
+                    ? undefined
+                    : AppMessage.Closed(),
                   over: overOn(route),
                   readOnly: false,
                   searching: h.reads.search.open,
                 },
-                [
-                  route._tag === "ReadNote" && reader(route.params.id),
-                  route._tag === "EditNote" && written(route.params.id),
-                  route._tag === "Browsers" &&
-                    BrowserList(h, { props: { close: text.backToNotes } }),
-                  route._tag === "NotFound" &&
-                    h.p.class("p-6").children(text.notFound),
-                ]
+                h.div
+                  .class("contents")
+                  .children(
+                    route._tag === "ReadNote" && reader(route.params.id),
+                    route._tag === "EditNote" && written(route.params.id),
+                    allowing(text.backToNotes),
+                    route._tag === "Browsers" &&
+                      BrowserList(h, { props: { close: text.backToNotes } }),
+                    route._tag === "NotFound" &&
+                      h.p.class("p-6").children(text.notFound)
+                  )
               ),
           SearchView(h, { props: { readOnly: false } }),
           ToastView(h, {}),

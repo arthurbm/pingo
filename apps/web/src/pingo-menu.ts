@@ -16,6 +16,7 @@ const PingoMenuMessage = UiSchema.TaggedEnum({
 });
 
 const items = [
+  { label: text.allowWork, value: "allow" },
   { label: text.browsers, value: "browsers" },
   { label: text.signOut, value: "signOut" },
 ];
@@ -82,10 +83,18 @@ export const PingoMenu = Html.component({
                 menu
                   .popup(
                     h.div.class(
-                      "w-64 origin-(--transform-origin) rounded-2xl border border-line bg-panel p-1.25 text-base text-text shadow-[0_14px_36px_#0007] outline-none transition duration-150 ease-out data-ending-style:scale-97 data-starting-style:scale-97 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none"
+                      "w-76 origin-(--transform-origin) rounded-2xl border border-line bg-panel p-1.25 text-base text-text shadow-[0_14px_36px_#0007] outline-none transition duration-150 ease-out data-ending-style:scale-97 data-starting-style:scale-97 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none"
                     )
                   )
                   .children(
+                    menu
+                      .linkItem({
+                        closeOnClick: true,
+                        element: h.a.attr("href", AppRoute.Allow.href()),
+                        value: "allow",
+                      })
+                      .class(itemLook)
+                      .children(Icon(h, "computer"), text.allowWork),
                     menu
                       .linkItem({
                         closeOnClick: true,
@@ -93,7 +102,7 @@ export const PingoMenu = Html.component({
                         value: "browsers",
                       })
                       .class(itemLook)
-                      .children(Icon(h, "computer"), text.browsers),
+                      .children(Icon(h, "phone"), text.browsers),
                     menu
                       .item({ element: h.div, value: "signOut" })
                       .class(itemLook)

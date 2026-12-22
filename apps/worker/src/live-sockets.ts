@@ -48,20 +48,17 @@ const closeEach = (
 export class LiveSockets extends Context.Service<
   LiveSockets,
   {
-    /**
-     * Opens a connection that receives `first` before any broadcast. Without
-     * it, the connection only waits to be closed.
-     */
+    /** Opens a connection that receives `first` before any broadcast. */
     readonly accept: (
       connection: Connection,
-      first?: LiveEvent
+      first: LiveEvent
     ) => Effect.Effect<HttpServerResponse.HttpServerResponse>;
     /**
      * Tells every open connection what its **Session** may see of something, if
      * anything, once pending writes commit.
      */
     readonly broadcast: (
-      eventFor: (access: NoteAccess) => LiveEvent | undefined
+      eventFor: (access: NoteAccess, session: Session) => LiveEvent | undefined
     ) => Effect.Effect<void>;
     /**
      * Ends every connection of these **Sessions**, hibernating ones included.
@@ -86,14 +83,12 @@ export class LiveSockets extends Context.Service<
             .filter(({ readyState }) => readyState === WebSocket.OPEN)
         );
         return {
-          accept: (connection, first) =>
+          accept: ({ loginExpiresAt, session }, first) =>
             Effect.sync(() => {
               const { 0: browser, 1: server } = new WebSocketPair();
               state.acceptWebSocket(server);
-              server.serializeAttachment(connection);
-              if (first) {
-                server.send(encodeFrame(first));
-              }
+              server.serializeAttachment({ loginExpiresAt, session });
+              server.send(encodeFrame(first));
               return HttpServerResponse.raw(
                 new Response(null, { status: 101, webSocket: browser })
               );
@@ -103,7 +98,7 @@ export class LiveSockets extends Context.Service<
             for (const socket of yield* open) {
               const { loginExpiresAt, session } = connectionOf(socket);
               const event = yield* access.of(session).pipe(
-                Effect.map(eventFor),
+                Effect.map((allowed) => eventFor(allowed, session)),
                 Effect.catchTag("Unapproved", () => Effect.undefined)
               );
               // The alarm that closes an expired one may be late.

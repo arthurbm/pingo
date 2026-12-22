@@ -1,41 +1,39 @@
-import { INVITATION_REQUIRED } from "@pingo/domain";
-import { Effect, Schema } from "effect";
+import { ALLOW_PATH, INVITATION_REQUIRED } from "@pingo/domain";
+import { Schema } from "effect";
+import type { View } from "effect/ui";
 import { Command, Component, Head, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
+import type { IconName } from "#icons";
+import { Icon } from "#icons";
 import { PingoFace } from "#pingo";
-import { TakeCursor } from "#take-cursor";
-import type { Closed } from "#this-browser";
-import { AskServer, reopen, Step } from "./ask-server.ts";
-import { AwaitDecision } from "./await-decision.ts";
+import { WORK_PATH } from "#routes";
+import type { Barrier } from "#this-browser";
+import { AskForWork, AwaitAnswer } from "./ask-for-work.ts";
+import { reopen, SignIn } from "./ask-server.ts";
 import { EntryMessage } from "./entry-message.ts";
 import { entryText as text } from "./entry-text.ts";
+import { QrCode } from "./qr-code.ts";
 
 /** What the person sees between opening Pingo and reaching their notes. */
 const Screen = UiSchema.TaggedEnum({
-  /** A **Restricted Session** reached its end. */
-  AccessExpired: {},
-  /** The first browser may be activated here. */
-  Activation: {},
-  /** A trusted browser has to decide. It shows the same number. */
-  Approval: { number: Schema.String },
-  /** The only time the code is visible. */
-  Code: { code: Schema.String },
-  /** The browser is trusted, but its code was never confirmed as stored. */
-  CodeLost: {},
+  /** On the phone that scanned a QR code, before it can answer. */
+  Allowing: {},
+  /** The owner ended the access of this personal browser. */
   Ended: {},
-  Expired: {},
+  /** Whose device this is, which decides everything else. */
+  Start: {},
   /** The account that came back from Google has no invitation. */
   NotInvited: {},
-  /** For the PIN that was emailed. */
-  Pin: { email: Schema.String },
-  /** For someone without any trusted browser left. */
-  Recovery: {},
-  Refused: {},
-  SignIn: {},
   SignInFailed: {},
   Unreachable: {},
-  /** For the address that gets the PIN of a work browser. */
-  WorkSignIn: {},
+  /** A work computer asks, and shows the QR code meanwhile. */
+  Work: {},
+  WorkEnded: {},
+  WorkRefused: {},
+  /** The time to answer the request passed. */
+  WorkUnanswered: {},
+  /** The time of the access itself passed. */
+  WorkOver: {},
 });
 type Screen = typeof Screen.Type;
 
@@ -50,51 +48,38 @@ export const signInProblem = (search: string): Screen | undefined => {
     : Screen.SignInFailed();
 };
 
-const screens: Record<Exclude<Closed["_tag"], "AwaitingApproval">, Screen> = {
-  AccessExpired: Screen.AccessExpired(),
-  AwaitingActivation: Screen.Activation(),
-  Ended: Screen.Ended(),
-  Expired: Screen.Expired(),
-  // It asks before this page opens, so asking did not work.
-  NotAsked: Screen.Unreachable(),
-  Refused: Screen.Refused(),
-  // Ready, so it never gets here.
-  Restricted: Screen.Unreachable(),
-  SignedOut: Screen.SignIn(),
-  Trusted: Screen.CodeLost(),
-  Unreachable: Screen.Unreachable(),
-};
+const REQUEST = new RegExp(`^${ALLOW_PATH}/(?<id>[\\w-]{22})$`, "u");
+
+/** The request a phone scanned, from the address it opened or came back to. */
+export const scannedRequest = ({
+  pathname,
+  search,
+}: Pick<Location, "pathname" | "search">): string | null =>
+  REQUEST.exec(pathname)?.groups?.id ??
+  new URLSearchParams(search).get("request");
 
 /** The first screen for a browser that is not ready to show notes. */
-export const screenFor = (closed: Closed): Screen =>
-  closed._tag === "AwaitingApproval"
-    ? Screen.Approval({ number: closed.number })
-    : screens[closed._tag];
-
-const ACCOUNT_SCREENS: ReadonlySet<Screen["_tag"]> = new Set([
-  "AccessExpired",
-  "Activation",
-  "Approval",
-  "Ended",
-  "Expired",
-  "Recovery",
-  "Refused",
-]);
-
-/** Whether the screen depends on which account is signed in, and so names it. */
-export const namesAccount = ({ _tag }: Screen) => ACCOUNT_SCREENS.has(_tag);
-
-const CopyCode = Command.make(
-  "CopyCode",
-  { args: { code: Schema.String } },
-  ({ code }) =>
-    Effect.tryPromise(() => navigator.clipboard.writeText(code)).pipe(
-      Effect.match({
-        onFailure: () => EntryMessage.Copied({ worked: false }),
-        onSuccess: () => EntryMessage.Copied({ worked: true }),
-      })
-    )
-);
+export const screenFor = (
+  { closed, restricted }: Barrier,
+  request: string | null
+): Screen => {
+  if (closed._tag === "Unreachable") {
+    return Screen.Unreachable();
+  }
+  if (closed._tag === "Ended" && !restricted) {
+    return Screen.Ended();
+  }
+  if (location.pathname === WORK_PATH) {
+    return Screen.Work();
+  }
+  if (closed._tag === "Ended") {
+    return Screen.WorkEnded();
+  }
+  if (closed._tag === "AccessExpired") {
+    return Screen.WorkOver();
+  }
+  return request === null ? Screen.Start() : Screen.Allowing();
+};
 
 const Reopen = Command.make("Reopen", {}, () => reopen);
 
@@ -103,42 +88,57 @@ const look = {
   plain:
     "mt-3 flex min-h-12 w-full items-center justify-center rounded-xl bg-control px-4 font-semibold text-fg disabled:opacity-60",
   quiet:
-    "mt-1.5 min-h-11 text-[0.9375rem] text-soft underline-offset-4 hover:underline",
+    "mt-1.5 inline-flex min-h-11 items-center text-[0.9375rem] text-soft underline-offset-4 hover:underline",
 };
 
-const heading: Record<
-  Exclude<Screen["_tag"], "Pin">,
-  { hint: string; title: string }
-> = {
-  AccessExpired: {
-    hint: text.accessExpiredHint,
-    title: text.accessExpiredTitle,
-  },
-  Activation: { hint: text.activationHint, title: text.activationTitle },
-  Approval: { hint: text.approvalHint, title: text.approvalTitle },
-  Code: { hint: text.codeHint, title: text.codeTitle },
-  CodeLost: { hint: text.codeLostHint, title: text.codeLostTitle },
+const heading: Record<Screen["_tag"], { hint: string; title: string }> = {
+  Allowing: { hint: text.allowingHint, title: text.allowingTitle },
   Ended: { hint: text.endedHint, title: text.endedTitle },
-  Expired: { hint: text.expiredHint, title: text.expiredTitle },
   NotInvited: { hint: text.invitationHint, title: text.invitationTitle },
-  Recovery: { hint: text.recoveryHint, title: text.recoveryTitle },
-  Refused: { hint: text.refusedHint, title: text.refusedTitle },
-  SignIn: { hint: text.signInHint, title: text.signInTitle },
   SignInFailed: { hint: text.signInFailedHint, title: text.signInFailedTitle },
+  Start: { hint: text.startHint, title: text.startTitle },
   Unreachable: { hint: text.unreachableHint, title: text.unreachableTitle },
-  WorkSignIn: { hint: text.workHint, title: text.workTitle },
+  Work: { hint: text.workHint, title: text.workTitle },
+  WorkEnded: { hint: text.workEndedHint, title: text.workEndedTitle },
+  WorkOver: { hint: text.workOverHint, title: text.workOverTitle },
+  WorkRefused: { hint: text.workRefusedHint, title: text.workRefusedTitle },
+  WorkUnanswered: {
+    hint: text.workUnansweredHint,
+    title: text.workUnansweredTitle,
+  },
 };
-const headingOf = (screen: Screen) =>
-  screen._tag === "Pin"
-    ? { hint: text.pinHint(screen.email), title: text.pinTitle }
-    : heading[screen._tag];
 
-const digits = (typed = "") => typed.replaceAll(/\D/gu, "");
+const WIDE: ReadonlySet<Screen["_tag"]> = new Set(["Start", "Work"]);
+
+/** One of the two kinds of device. Neither looks like the usual answer. */
+const kind = <M>(
+  h: Html.H<M>,
+  icon: IconName,
+  title: string,
+  hint: string,
+  action: View.Input<M>
+) =>
+  h.section
+    .class("flex flex-col rounded-2xl border border-line bg-panel p-4.5")
+    .children(
+      h.div
+        .class("flex items-center gap-3 text-fg [&_svg]:size-6")
+        .children(
+          Icon(h, icon),
+          h.h2.class("font-bold text-lg leading-6").children(title)
+        ),
+      h.p
+        .class("mt-1.5 mb-1 flex-1 text-pretty text-[0.9375rem] leading-5.5")
+        .children(hint),
+      action
+    );
+
+const spaced = (code: string) => `${code.slice(0, 4)} ${code.slice(4)}`;
 
 /**
- * Everything between opening Pingo and the notes: signing in, activating the
- * first browser, storing the recovery code, waiting for approval and recovering
- * access. It holds no notes. Finishing opens the page again, which then starts the app.
+ * Everything between opening Pingo and the notes: saying whose device this is,
+ * signing in, and showing a QR code at work. It holds no notes. Finishing opens
+ * the page again, which then starts the app.
  */
 export const Entry = Html.component({
   message: EntryMessage,
@@ -146,72 +146,56 @@ export const Entry = Html.component({
     /** What the last action did, announced under the buttons. */
     notice: Schema.String,
     screen: Screen,
+    waiting: Schema.NullOr(
+      Schema.Struct({
+        code: Schema.String,
+        id: Schema.String,
+        number: Schema.String,
+      })
+    ),
   }),
   name: "Entry",
   props: Schema.Struct({
-    /** Who is signed in. Known beforehand, because a late line moves buttons. */
-    email: Schema.NullOr(Schema.String),
-    /** Whether the login came from an email PIN. It can never be personal. */
-    restricted: Schema.Boolean,
+    /** What a phone scanned, to come back to after signing in. */
+    request: Schema.NullOr(Schema.String),
     screen: Screen,
   }),
 })
   .make({
     head: () => [Head.title("Pingo")],
-    init: ($) => ({ notice: "", screen: $.props.screen }),
+    init: ($) => {
+      const { screen } = $.props;
+      const first = $.set({ notice: "", screen, waiting: null });
+      return screen._tag === "Work" ? first.run(AskForWork.make()) : first;
+    },
     update: {
-      ClickedActivate: ($) =>
-        $.evolve({ notice: "" }).run(AskServer.make({ step: Step.Activate() })),
       ClickedAskAgain: ($) =>
-        $.evolve({ notice: "" }).run(AskServer.make({ step: Step.AskAgain() })),
-      ClickedCopy: ($, { code }) => $.run(CopyCode.make({ code })),
-      ClickedLostBrowsers: ($) =>
-        $.evolve({ notice: "", screen: Screen.Recovery() }),
+        $.evolve({ notice: "", screen: Screen.Work(), waiting: null }).run(
+          AskForWork.make()
+        ),
       ClickedReopen: ($) => $.run(Reopen.make()),
       ClickedSignIn: ($) =>
-        $.evolve({ notice: "" }).run(AskServer.make({ step: Step.SignIn() })),
-      ClickedSignOut: ($) =>
-        $.evolve({ notice: "" }).run(AskServer.make({ step: Step.SignOut() })),
-      ClickedStored: ($, { code }) =>
-        $.evolve({ notice: "" }).run(
-          AskServer.make({ step: Step.ConfirmStored({ code }) })
-        ),
-      ClickedWork: ($) => $.evolve({ notice: "", screen: Screen.WorkSignIn() }),
-      Copied: ($, { worked }) =>
-        $.evolve({ notice: worked ? text.codeCopied : text.codeCopyFailed }),
-      Decided: ($) => $.run(Reopen.make()),
-      Failed: ($) => $.evolve({ notice: text.failed }),
+        $.evolve({ notice: "" }).run(SignIn.make({ request: $.props.request })),
+      ClickedStart: ($) =>
+        $.evolve({ notice: "", screen: Screen.Start(), waiting: null }),
+      Failed: ($, { tooMany }) =>
+        $.evolve({ notice: tooMany ? text.tooMany : text.failed }),
+      Heard: ($, { status }) => {
+        switch (status._tag) {
+          case "Waiting":
+            return $.evolve({ screen: Screen.Work(), waiting: status });
+          case "Refused":
+            return $.evolve({ screen: Screen.WorkRefused(), waiting: null });
+          case "Approved":
+            return $.run(Reopen.make());
+          default:
+            return $.evolve({ screen: Screen.WorkUnanswered(), waiting: null });
+        }
+      },
       Leaving: ($) => $.model,
-      ReceivedCode: ($, { code }) =>
-        $.evolve({ notice: "", screen: Screen.Code({ code }) }),
-      Recovered: ($, { code }) =>
-        $.evolve({ notice: text.codeUsed, screen: Screen.Code({ code }) }),
-      RefusedCode: ($, { tooMany }) =>
-        $.evolve({
-          notice: tooMany ? text.recoveryTooMany : text.recoveryRefused,
-        }),
-      RefusedPin: ($, { tooMany }) =>
-        $.evolve({ notice: tooMany ? text.pinTooMany : text.pinRefused }),
-      ReplacedCode: ($) =>
-        $.evolve({ notice: text.codeReplaced, screen: Screen.CodeLost() }),
-      SentPin: ($, { email }) =>
-        $.evolve({ notice: "", screen: Screen.Pin({ email }) }),
-      SubmittedEmail: ($, { email }) =>
-        $.evolve({ notice: "" }).run(
-          AskServer.make({ step: Step.SendPin({ email }) })
-        ),
-      SubmittedPin: ($, { email, pin }) =>
-        $.evolve({ notice: "" }).run(
-          AskServer.make({ step: Step.SignInWithPin({ email, pin }) })
-        ),
-      SubmittedCode: ($, { code }) =>
-        $.evolve({ notice: "" }).run(
-          AskServer.make({ step: Step.Recover({ code }) })
-        ),
     },
-    view: (h, { notice, screen }) => {
-      const { email, restricted } = h.props;
-      const busy = h.isRunning(AskServer);
+    view: (h, { notice, screen, waiting }) => {
+      const busy = h.isRunning(SignIn) || h.isRunning(AskForWork);
       const action = (
         style: keyof typeof look,
         label: string,
@@ -223,150 +207,110 @@ export const Entry = Html.component({
           .class(look[style])
           .on("click", message)
           .children(label);
+      const link = (style: keyof typeof look, label: string, href: string) =>
+        h.a.attr("href", href).class(look[style]).children(label);
+      const signIn = (style: keyof typeof look, label = text.signIn) =>
+        action(style, label, EntryMessage.ClickedSignIn());
 
-      const anotherAccount = action(
-        "quiet",
-        restricted ? text.anotherEmail : text.anotherAccount,
-        EntryMessage.ClickedSignOut()
-      );
-      const otherWaysIn = h.div
-        .class("mt-1.5 flex flex-wrap gap-x-6")
-        .children(
-          !restricted &&
-            action(
-              "quiet",
-              text.lostBrowsers,
-              EntryMessage.ClickedLostBrowsers()
-            ),
-          anotherAccount
-        );
-
-      // Uncontrolled, as every field here. See `NoteField`.
-      const field = (
-        label: string,
-        attributes: Record<string, string>,
-        style = ""
-      ) =>
-        h.label.class("mt-4 block text-sm text-soft").children(
-          label,
-          h.input
-            .attrs({ ...attributes, required: "" })
-            .onMount(TakeCursor())
-            .class(
-              "mt-1.75 h-12 w-full rounded-xl border border-line bg-panel px-3.5 text-[1.0625rem] text-fg",
-              style
-            )
-        );
-      const submit = (label: string) =>
-        h.button
-          .attr("type", "submit")
-          .disabled(busy)
-          .class(look.main)
-          .children(label);
+      const code = () =>
+        waiting === null
+          ? notice !== "" &&
+            action("main", text.tryAgain, EntryMessage.ClickedAskAgain())
+          : h.div
+              .key(waiting.id)
+              .onMount(AwaitAnswer())
+              .class("grid gap-x-9 gap-y-5 md:grid-cols-[17rem_minmax(0,1fr)]")
+              .children(
+                h.div
+                  .class("max-w-68 max-md:mx-auto max-md:w-full")
+                  .children(
+                    QrCode(
+                      h,
+                      `${location.origin}${ALLOW_PATH}/${waiting.id}`,
+                      text.qrCode
+                    )
+                  ),
+                h.ol
+                  .class(
+                    "grid content-start gap-4 text-pretty text-[0.9375rem] leading-5.5"
+                  )
+                  .children(
+                    h.li.children(
+                      h.b
+                        .class("block font-semibold text-base text-fg")
+                        .children(text.workScan),
+                      text.workScanHint
+                    ),
+                    h.li.children(
+                      h.b
+                        .class("block font-semibold text-base text-fg")
+                        .children(text.workCheck),
+                      h.span
+                        .attr("aria-label", `${text.number} ${waiting.number}`)
+                        .class(
+                          "mt-1 block font-bold text-[2.5rem] text-fg tabular-nums leading-none tracking-wider"
+                        )
+                        .children(waiting.number)
+                    ),
+                    h.li.children(
+                      h.b
+                        .class("block font-semibold text-base text-fg")
+                        .children(text.workNoCamera),
+                      `${text.workNoCameraHint} `,
+                      h.span
+                        .attr("aria-label", `${text.code} ${waiting.code}`)
+                        .class(
+                          "whitespace-nowrap font-bold text-fg text-lg tabular-nums tracking-wide"
+                        )
+                        .children(spaced(waiting.code))
+                    )
+                  )
+              );
 
       const actions = () => {
         switch (screen._tag) {
-          case "Activation":
+          case "Start":
             return [
-              action("main", text.activate, EntryMessage.ClickedActivate()),
-              anotherAccount,
+              h.div
+                .class("grid gap-3 md:grid-cols-2 md:gap-4")
+                .children(
+                  kind(h, "phone", text.mine, text.mineHint, signIn("plain")),
+                  kind(
+                    h,
+                    "computer",
+                    text.atWork,
+                    text.atWorkHint,
+                    link("plain", text.showCode, WORK_PATH)
+                  )
+                ),
             ];
-          case "Approval":
-            return [otherWaysIn];
-          case "AccessExpired":
-          case "Ended":
-          case "Expired":
-          case "Refused":
+          case "Work":
+            return [code(), link("quiet", text.back, "/")];
+          case "WorkEnded":
+          case "WorkOver":
+            return [
+              link("main", text.askAgain, WORK_PATH),
+              action("quiet", text.back, EntryMessage.ClickedStart()),
+            ];
+          case "WorkRefused":
+          case "WorkUnanswered":
             return [
               action("main", text.askAgain, EntryMessage.ClickedAskAgain()),
-              otherWaysIn,
+              link("quiet", text.back, "/"),
             ];
-          case "Recovery":
+          case "Allowing":
+            return [signIn("main")];
+          case "Ended":
             return [
-              h.form
-                .on("submit", ({ fields }) =>
-                  EntryMessage.SubmittedCode({ code: fields.code ?? "" })
-                )
-                .children(
-                  field(
-                    text.code,
-                    {
-                      autocapitalize: "characters",
-                      autocomplete: "off",
-                      name: "code",
-                      spellcheck: "false",
-                      type: "text",
-                    },
-                    "uppercase tabular-nums tracking-wide"
-                  ),
-                  submit(text.recover)
-                ),
-              action("quiet", text.back, EntryMessage.ClickedReopen()),
+              signIn("main"),
+              action("quiet", text.back, EntryMessage.ClickedStart()),
             ];
-          case "Code":
-            return [
-              action(
-                "main",
-                text.codeStored,
-                EntryMessage.ClickedStored(screen)
-              ),
-              action("plain", text.copyCode, EntryMessage.ClickedCopy(screen)),
-            ];
-          case "CodeLost":
-            return [
-              action("main", text.newCode, EntryMessage.ClickedActivate()),
-            ];
+          case "SignInFailed":
+            return [signIn("main"), link("quiet", text.back, "/")];
           case "NotInvited":
             return [
-              action("main", text.anotherAccount, EntryMessage.ClickedSignIn()),
-            ];
-          case "SignIn":
-          case "SignInFailed":
-            return [
-              action("main", text.signIn, EntryMessage.ClickedSignIn()),
-              action("quiet", text.workSignIn, EntryMessage.ClickedWork()),
-            ];
-          case "WorkSignIn":
-            return [
-              h.form
-                .on("submit", ({ fields }) =>
-                  EntryMessage.SubmittedEmail({
-                    email: (fields.email ?? "").trim(),
-                  })
-                )
-                .children(
-                  field(text.email, {
-                    autocomplete: "email",
-                    name: "email",
-                    type: "email",
-                  }),
-                  submit(text.sendPin)
-                ),
-              action("quiet", text.back, EntryMessage.ClickedReopen()),
-            ];
-          case "Pin":
-            return [
-              h.form
-                .on("submit", ({ fields }) =>
-                  EntryMessage.SubmittedPin({
-                    email: screen.email,
-                    pin: digits(fields.pin),
-                  })
-                )
-                .children(
-                  field(
-                    text.pin,
-                    {
-                      autocomplete: "one-time-code",
-                      inputmode: "numeric",
-                      name: "pin",
-                      type: "text",
-                    },
-                    "tabular-nums tracking-[0.3em]"
-                  ),
-                  submit(text.next)
-                ),
-              action("quiet", text.anotherEmail, EntryMessage.ClickedWork()),
+              signIn("main", text.anotherAccount),
+              link("quiet", text.back, "/"),
             ];
           default:
             return [
@@ -375,7 +319,7 @@ export const Entry = Html.component({
         }
       };
 
-      const { hint, title } = headingOf(screen);
+      const { hint, title } = heading[screen._tag];
       return h.main
         .class(
           "flex min-h-dvh flex-col items-center px-6 pt-6 pb-[max(1rem,env(safe-area-inset-bottom))]"
@@ -383,7 +327,10 @@ export const Entry = Html.component({
         .children(
           h.section
             .key(screen._tag)
-            .class("my-auto w-full max-w-95 py-6")
+            .class(
+              "my-auto w-full py-6",
+              WIDE.has(screen._tag) ? "max-w-95 md:max-w-170" : "max-w-95"
+            )
             .children(
               h.div
                 .class("-ml-2 mb-3 size-18")
@@ -398,61 +345,6 @@ export const Entry = Html.component({
                   "mb-5 text-pretty text-[0.9375rem] text-soft leading-5.5"
                 )
                 .children(hint),
-              screen._tag === "Approval" && [
-                h.p
-                  .attr("aria-label", `${text.number} ${screen.number}`)
-                  .class(
-                    "mb-5 font-bold text-[2.75rem] text-fg tabular-nums leading-none tracking-wider"
-                  )
-                  .onMount(AwaitDecision({ number: screen.number }))
-                  .children(screen.number),
-                h.p
-                  .class(
-                    "mb-4 text-pretty text-[0.9375rem] text-soft leading-5.5"
-                  )
-                  .children(text.approvalNote),
-              ],
-              namesAccount(screen) &&
-                email !== null &&
-                h.p
-                  .class("mb-2 text-[0.9375rem] text-soft leading-5.5")
-                  .children(
-                    `${text.signedInAs} `,
-                    h.b
-                      .class("font-semibold text-fg [overflow-wrap:anywhere]")
-                      .children(email)
-                  ),
-              screen._tag === "Code" &&
-                h.output
-                  .attr("aria-label", text.code)
-                  .class(
-                    "mb-2 block select-all rounded-xl bg-panel px-4 py-3.5 font-bold text-[1.375rem] text-fg tabular-nums leading-8 tracking-wider"
-                  )
-                  .children(
-                    // Each group brings the hyphen before it. At the start of a
-                    // line that hyphen hangs outside, where it is cut off, so
-                    // no line shows a loose one and a copy still has them all.
-                    h.span
-                      .class("block overflow-x-clip")
-                      .children(
-                        h.span
-                          .class("-ml-[1ch] block")
-                          .children(
-                            screen.code
-                              .split("-")
-                              .map((group, index) =>
-                                h.span
-                                  .class("inline-block whitespace-nowrap")
-                                  .children(
-                                    h.span
-                                      .class("inline-block w-[1ch] text-center")
-                                      .children(index > 0 && "-"),
-                                    group
-                                  )
-                              )
-                          )
-                      )
-                  ),
               ...actions(),
               h.p
                 .attr("role", "status")
@@ -479,4 +371,4 @@ export const Entry = Html.component({
         );
     },
   })
-  .pipe(Component.provide(AskServer.layer));
+  .pipe(Component.provide(SignIn.layer));

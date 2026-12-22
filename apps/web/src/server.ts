@@ -1,4 +1,4 @@
-import type { AccessRequest, LiveEvent } from "@pingo/domain";
+import type { Arrival, LiveEvent } from "@pingo/domain";
 import {
   LIVE_PATH,
   LiveFrame,
@@ -26,16 +26,21 @@ const decodeFrame = Schema.decodeUnknownEffect(LiveFrame);
 /** What concerns the **Notes**, or whether this browser may see any. */
 export type NoteEvent = Exclude<
   LiveEvent,
-  { readonly _tag: "RequestsChanged" }
+  { readonly _tag: "ArrivalsChanged" }
 >;
 const isNoteEvent = (event: LiveEvent): event is NoteEvent =>
-  event._tag !== "RequestsChanged";
+  event._tag !== "ArrivalsChanged";
 
 /** The browser's one way to reach the Worker, over HTTP and live updates. */
 export class Server extends Context.Service<
   Server,
   {
     readonly api: HttpApiClient.ForApi<typeof PingoApi>;
+    /**
+     * Personal browsers this one was not told of yet, from the same connection
+     * as `live`. While it is lost, the last ones heard of remain.
+     */
+    readonly arrivals: Stream.Stream<readonly Arrival[]>;
     /**
      * Live events about notes. Starts with a `Snapshot`, and again after each reconnect,
      * so whoever folds it recovers what was missed. It never ends or fails.
@@ -46,11 +51,6 @@ export class Server extends Context.Service<
       readonly connecting: Effect.Effect<void>;
       readonly lost: Effect.Effect<void>;
     }) => Stream.Stream<NoteEvent>;
-    /**
-     * Browsers waiting for this one to decide, from the same connection as
-     * `live`. While it is lost, the last ones heard of remain.
-     */
-    readonly requests: Stream.Stream<readonly AccessRequest[]>;
   }
 >()("pingo/Server") {
   static readonly layer = Layer.effect(
@@ -61,9 +61,7 @@ export class Server extends Context.Service<
       const { owner } = yield* ThisBrowser;
       const url = new URL(LIVE_PATH, location.origin.replace("http", "ws"));
       url.searchParams.set(OWNER_PARAMETER, owner);
-      const requests = yield* SubscriptionRef.make<readonly AccessRequest[]>(
-        []
-      );
+      const arrivals = yield* SubscriptionRef.make<readonly Arrival[]>([]);
       const socket = yield* Socket.makeWebSocket(url.href);
       return {
         api: yield* HttpApiClient.make(PingoApi, {
@@ -72,6 +70,7 @@ export class Server extends Context.Service<
             HttpClientRequest.setHeader(OWNER_HEADER, owner)
           ),
         }),
+        arrivals: SubscriptionRef.changes(arrivals),
         live: ({ connecting, lost }) =>
           Stream.fromEffectDrain(connecting).pipe(
             Stream.concat(
@@ -85,8 +84,8 @@ export class Server extends Context.Service<
             Stream.decodeText,
             Stream.mapEffect((frame) => decodeFrame(frame)),
             Stream.tap((event) =>
-              "requests" in event
-                ? SubscriptionRef.set(requests, event.requests)
+              "arrivals" in event
+                ? SubscriptionRef.set(arrivals, event.arrivals)
                 : Effect.void
             ),
             // The connection is over, even if it takes a while to close.
@@ -103,7 +102,6 @@ export class Server extends Context.Service<
             ),
             Stream.orDie
           ),
-        requests: SubscriptionRef.changes(requests),
       };
     })
   ).pipe(

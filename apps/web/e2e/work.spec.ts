@@ -7,14 +7,15 @@ import type {
   Request,
   Response,
 } from "@playwright/test";
-import { expect, PHONE, test } from "./browsers.ts";
+import { CHROME, expect, PHONE, test } from "./browsers.ts";
 import { away } from "./device.ts";
-import { activate, invite, newPerson, readPin, seed } from "./people.ts";
+import { allow, askAtWork, enter, invite, newPerson, seed } from "./people.ts";
 import { atRest } from "./sheet.ts";
 
 const computer = {
   locale: "pt-BR",
   permissions: ["clipboard-read", "clipboard-write"],
+  userAgent: CHROME,
   viewport: { height: 800, width: 1280 },
 };
 const FIRST = "Prompt:  resuma\n\n\t#123 @você ";
@@ -32,13 +33,12 @@ const MINUTE = 60_000;
 const HOLD = "Aparece no trabalho em";
 const QUESTION = "Continuar nesta nota de Trabalho?";
 const KEPT = [/segredo/u, /para a reunião, e mais/u];
+/** All that a QR code may hold, after the address of the app. */
+const REQUEST = /^\/allow\/[\w-]{22}$/u;
 const NUMBER = /^Número \d\d$/u;
 const PRIVATE_PLACE = "Destino: Inbox. Só aparelhos pessoais";
 /** Google sends a personal browser back here. The work browser never goes. */
 const SERVER = `http://localhost:${process.env.PINGO_E2E_PORT ?? "5199"}`;
-
-// One at a time: the emails do not say whose PIN they carry.
-test.describe.configure({ mode: "default" });
 
 const bodyOf = (page: Page) =>
   page.getByRole("textbox", { name: "Texto da nota" });
@@ -160,7 +160,7 @@ test("the first real test: dictated on the phone, found and copied at work", asy
   const email = await newPerson(app);
   await invite(email);
   await app.goto(SERVER);
-  await activate(app, email);
+  await enter(app, email);
   // From here on, the app as a phone has it: with its service worker.
   await app.goto("/");
   await app.evaluate(() => navigator.serviceWorker.ready);
@@ -206,38 +206,34 @@ test("the first real test: dictated on the phone, found and copied at work", asy
   const [sharedId = "", privateId = ""] = written.keys();
 
   await work.goto("/");
-  await work
-    .getByRole("button", { name: "Este é um computador do trabalho" })
-    .click();
-  await work.getByRole("textbox", { name: "E-mail da sua conta" }).fill(email);
-  const since = Date.now() - 1000;
-  await work.getByRole("button", { name: "Enviar código" }).click();
-  const code = work.getByRole("textbox", { name: "Código de 6 números" });
-  await expect(code).toBeFocused();
-  const pin = await readPin(since);
-  await code.fill(pin === "000000" ? "111111" : "000000");
-  await work.getByRole("button", { name: "Continuar" }).click();
-  await expect(work.getByText("Este código não funcionou.")).toBeVisible();
-  await code.fill(pin);
-  await work.getByRole("button", { name: "Continuar" }).click();
-
+  // The code holds the request and nothing about whose it may become.
+  const scanned = await askAtWork(work);
+  expect(new URL(scanned).pathname).toMatch(REQUEST);
+  expect(scanned).toBe(new URL(new URL(scanned).pathname, work.url()).href);
   const number = await work.getByLabel(NUMBER).innerText();
-  await app.getByRole("button", { name: "Um navegador quer entrar" }).click();
-  const sheet = app.getByRole("dialog", {
-    name: "Acesso só às coleções que você escolher",
-  });
-  await expect(sheet).toContainText(number);
-  await expect(sheet.getByRole("button", { name: "30 dias" })).toHaveAttribute(
+  await app.goto(scanned);
+  await expect(
+    app.getByRole("heading", { name: "Liberar Chrome no Windows?" })
+  ).toBeVisible();
+  await expect(app.getByText(number, { exact: true })).toBeVisible();
+  await expect(
+    app.getByText("Libere só um computador que está na sua frente.")
+  ).toBeVisible();
+  await expect(app.getByRole("button", { name: "30 dias" })).toHaveAttribute(
     "aria-pressed",
     "true"
   );
-  await atRest(sheet);
-  const allow = sheet.getByRole("button", { name: "Permitir acesso" });
-  await expect(allow).toBeDisabled();
-  await sheet.getByRole("button", { name: "Trabalho" }).click();
-  await expect(sheet).toContainText("1 nota de Trabalho e as próximas");
-  expect(traffic.api()).not.toContain("Trabalho");
-  await allow.click();
+  const permit = app.getByRole("button", { name: "Permitir acesso" });
+  await expect(permit).toBeDisabled();
+  await app.getByRole("button", { name: "Trabalho" }).click();
+  await expect(app.getByText("1 nota de Trabalho e as próximas")).toBeVisible();
+  for (const secret of ["Trabalho", email]) {
+    expect(traffic.api()).not.toContain(secret);
+  }
+  await permit.click();
+  await expect(
+    app.getByRole("heading", { name: "Computador liberado" })
+  ).toBeVisible();
 
   await expect(work.getByText("Vê só Trabalho, até ")).toBeVisible();
   const notes = work.getByRole("navigation", { name: "Notas" });
@@ -296,7 +292,8 @@ test("the first real test: dictated on the phone, found and copied at work", asy
   await expect(work.getByRole("option", { selected: true })).toContainText(
     "Reunião de sexta"
   );
-  await app.getByRole("link", { name: "Notas" }).click();
+  await app.getByRole("link", { name: "Voltar às notas" }).click();
+  await app.getByRole("link", { exact: true, name: "Notas" }).click();
   await app.getByRole("link", { name: "Reunião de sexta" }).click();
   await app.getByRole("link", { name: "Editar" }).click();
   await expect(destination(app)).toHaveAccessibleName(
@@ -420,7 +417,7 @@ const openBoth = async (
   await app.goto(SERVER);
   const email = await newPerson(app);
   await invite(email);
-  await activate(app, email);
+  await enter(app, email);
 
   // The screens of this part have a test of their own.
   const headers = { origin: SERVER };
@@ -429,26 +426,14 @@ const openBoth = async (
     { data: { color: "blue", icon: "briefcase", name: "Trabalho" }, headers }
   );
   expect(made.ok()).toBe(true);
-  const since = Date.now() - 1000;
-  await work.request.post("/api/auth/email-otp/send-verification-otp", {
-    data: { email },
-    headers,
-  });
-  const signedIn = await work.request.post("/api/auth/sign-in/email-otp", {
-    data: { email, pin: await readPin(since) },
-    headers,
-  });
-  expect(signedIn.ok()).toBe(true);
   await work.goto("/");
-  await app.getByRole("button", { name: "Um navegador quer entrar" }).click();
-  const sheet = app.getByRole("dialog", {
-    name: "Acesso só às coleções que você escolher",
+  await allow(app, new URL(await askAtWork(work)).pathname, {
+    collection: "Trabalho",
+    hours: "8 horas",
   });
-  await atRest(sheet);
-  await sheet.getByRole("button", { name: "Trabalho" }).click();
-  await sheet.getByRole("button", { name: "8 horas" }).click();
-  await sheet.getByRole("button", { name: "Permitir acesso" }).click();
   await expect(work.getByText("Vê só Trabalho, até ")).toBeVisible();
+  await app.getByRole("link", { name: "Voltar às notas" }).click();
+  await expect(bodyOf(app)).toBeFocused();
   return { app, work };
 };
 
@@ -612,7 +597,7 @@ test("work access warns, ends on time and ends from the phone", async ({
   await expect(reading).toBeVisible();
 
   await app.getByRole("button", { name: "Pingo, menu" }).click();
-  await app.getByRole("menuitem", { name: "Navegadores" }).click();
+  await app.getByRole("menuitem", { name: "Aparelhos com acesso" }).click();
   await app.getByRole("button", { name: "Encerrar acesso" }).click();
   const sure = app.getByRole("alertdialog", {
     name: "Encerrar o acesso de trabalho",
@@ -621,7 +606,13 @@ test("work access warns, ends on time and ends from the phone", async ({
   await atRest(sure);
   await sure.getByRole("button", { name: "Encerrar acesso" }).click();
   await expect(
-    work.getByRole("heading", { name: "O acesso deste navegador" })
+    work.getByRole("heading", { name: "O acesso deste computador" })
   ).toBeVisible();
   await expect(work.getByText("ata da reunião")).toHaveCount(0);
+
+  // Whoever said by mistake that it is of work can still answer again.
+  await work.getByRole("button", { name: "Voltar" }).click();
+  await expect(
+    work.getByRole("heading", { name: "De quem é este aparelho?" })
+  ).toBeVisible();
 });

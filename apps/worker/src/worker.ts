@@ -2,15 +2,23 @@ import { env, exports } from "cloudflare:workers";
 import { CloudflareTracer } from "@effect/platform-cloudflare";
 import { OWNER_HEADER, OWNER_PARAMETER, Unauthenticated } from "@pingo/domain";
 import { Effect, Schema } from "effect";
+import { forgetBrowser } from "./browser-owners.ts";
+import { credentialFor, DROP_CREDENTIAL } from "./credential.ts";
 import type { Identify } from "./identity.ts";
-import { LOGIN_EXPIRY_HEADER, SESSION_HEADER } from "./identity.ts";
+import {
+  LOGIN_EXPIRY_HEADER,
+  LOGIN_START_HEADER,
+  SESSION_HEADER,
+} from "./identity.ts";
 import {
   isFromApp,
   LOGIN_PATH,
   SIGN_OUT_PATH,
+  START_PATH,
   serveLogin,
 } from "./login-routes.ts";
 import { sitePage } from "./site.ts";
+import { serveWork, WORK_PATH } from "./work-routes.ts";
 
 const encodeUnauthenticated = Schema.encodeSync(Unauthenticated);
 const SAFE_METHODS = new Set(["GET", "HEAD"]);
@@ -46,24 +54,25 @@ export const makeWorker = (identify: Identify) => {
    */
   const forward = Effect.fn("Worker.forward")(
     function* (request: Request) {
-      const { cookies, loginExpiresAt, owner, session } =
+      const { cookies, loginExpiresAt, loginStartedAt, owner, session } =
         yield* identify(request);
       if ((expectedOwner(request) ?? owner) !== owner) {
         return yield* new Unauthenticated();
       }
       const forwarded = new Request(request);
-      // Credentials stop here. The object only needs to know the session and how
-      // long its login lasts.
+      // Credentials stop here. The object only needs to know the session and
+      // from when until when its login lasts.
       forwarded.headers.delete("cookie");
       forwarded.headers.set(SESSION_HEADER, session);
+      forwarded.headers.set(LOGIN_START_HEADER, String(loginStartedAt));
       forwarded.headers.set(LOGIN_EXPIRY_HEADER, String(loginExpiresAt));
-      const answer = yield* Effect.promise(() =>
+      const answered = yield* Effect.promise(() =>
         exports.OwnerObject.getByName(owner).fetch(forwarded)
       );
-      if (answer.webSocket) {
-        return answer;
+      if (answered.webSocket) {
+        return answered;
       }
-      const response = new Response(answer.body, answer);
+      const response = new Response(answered.body, answered);
       for (const cookie of cookies) {
         response.headers.append("set-cookie", cookie);
       }
@@ -76,28 +85,62 @@ export const makeWorker = (identify: Identify) => {
     )
   );
 
-  /** Data stops flowing before the login goes, in case only one of them works. */
-  const disconnect = Effect.fn("Worker.disconnect")(
+  /**
+   * The browser gives its access up. Data stops flowing before the login goes,
+   * in case only one of them works.
+   */
+  const leave = Effect.fn("Worker.leave")(
     function* (request: Request) {
       const { owner, session } = yield* identify(request);
       yield* Effect.promise(() =>
-        exports.OwnerObject.getByName(owner).disconnect(session)
+        exports.OwnerObject.getByName(owner).leave(session)
       );
+      yield* forgetBrowser(session);
     },
     Effect.catchTag("Unauthenticated", () => Effect.void)
   );
+
+  const signOut = Effect.fn("Worker.signOut")(function* (request: Request) {
+    yield* leave(request);
+    const response = yield* Effect.promise(() => serveLogin(request));
+    response.headers.append("set-cookie", DROP_CREDENTIAL);
+    return response;
+  });
+
+  /**
+   * Gives the browser its credential before it goes to Google, whose way back
+   * is a link from another site and cannot carry it.
+   */
+  const startLogin = Effect.fn("Worker.startLogin")(function* (
+    request: Request
+  ) {
+    const { cookie } = yield* credentialFor(request);
+    const response = yield* Effect.promise(() => serveLogin(request));
+    response.headers.append("set-cookie", cookie);
+    return response;
+  });
+
+  const answer = (request: Request, pathname: string) => {
+    if (request.method === "POST" && pathname === SIGN_OUT_PATH) {
+      return signOut(request);
+    }
+    if (request.method === "POST" && pathname === START_PATH) {
+      return startLogin(request);
+    }
+    if (pathname === WORK_PATH) {
+      return serveWork(request);
+    }
+    return pathname.startsWith(LOGIN_PATH)
+      ? Effect.promise(() => serveLogin(request))
+      : forward(request);
+  };
 
   const serveApi = Effect.fn("Worker.serveApi")(function* (request: Request) {
     const { pathname } = new URL(request.url);
     if (needsOrigin(request) && !isFromApp(request)) {
       return new Response("Forbidden", { status: 403 });
     }
-    if (request.method === "POST" && pathname === SIGN_OUT_PATH) {
-      yield* disconnect(request);
-    }
-    const response = pathname.startsWith(LOGIN_PATH)
-      ? yield* Effect.promise(() => serveLogin(request))
-      : yield* forward(request);
+    const response = yield* answer(request, pathname);
     if (!response.webSocket) {
       response.headers.set("cache-control", "no-store");
     }

@@ -51,7 +51,7 @@ const en: Catalog = {
   openApp: "Open Pingo",
   otherLanguage: "Português",
   privacy: {
-    lead: "Last changed on December 21, 2026.",
+    lead: "Last changed on December 22, 2026.",
     sections: [
       {
         heading: "Who can read your notes",
@@ -65,8 +65,8 @@ const en: Catalog = {
         paragraphs: [
           "The notes you write, and when you wrote and changed them.",
           "Your email address and your Google account identifier, which Google sends when you sign in. Pingo uses them only to check your invitation and recognize you.",
-          "Which browsers you trust, as a random identifier for each one, which Collections a work browser may see and until when, and your recovery code in a form that cannot be read back.",
-          "The IP address of sign-in requests, only to limit repeated attempts. PINs sent by email are kept only in a form that cannot be read back.",
+          "Which browsers you trust, as a random identifier for each one, and which Collections a work browser may see and until when. A work computer that asks for access is kept for a few minutes, until you answer or its code expires.",
+          "The IP address of sign-in and access requests, only to limit repeated attempts.",
         ],
       },
       {
@@ -78,7 +78,7 @@ const en: Catalog = {
       {
         heading: "Who else is involved",
         paragraphs: [
-          "Pingo runs on Cloudflare, which stores the data and keeps short-lived technical logs of requests. It also delivers the email with your PIN when you sign in at work. Google confirms who you are when you sign in and does not receive your notes.",
+          "Pingo runs on Cloudflare, which stores the data and keeps short-lived technical logs of requests. Google confirms who you are when you sign in and does not receive your notes.",
         ],
       },
       {
@@ -94,7 +94,7 @@ const en: Catalog = {
   privacyLink: "Privacy",
   sourceCode: "Source code",
   terms: {
-    lead: "Last changed on December 21, 2026.",
+    lead: "Last changed on December 22, 2026.",
     sections: [
       {
         heading: "Using Pingo",
@@ -110,9 +110,9 @@ const en: Catalog = {
         ],
       },
       {
-        heading: "Keep your recovery code",
+        heading: "Keep your Google account safe",
         paragraphs: [
-          "The code you receive on first use is meant to give you access if you lose your devices. Pingo keeps no readable copy, so nobody can send it to you again.",
+          "Whoever can sign in to your Google account can open every note. If you lose a device, end its access in Pingo and remove it from your Google account too.",
         ],
       },
       {
@@ -157,7 +157,7 @@ const ptBR: Catalog = {
   openApp: "Abrir o Pingo",
   otherLanguage: "English",
   privacy: {
-    lead: "Última mudança em 21 de dezembro de 2026.",
+    lead: "Última mudança em 22 de dezembro de 2026.",
     sections: [
       {
         heading: "Quem pode ler suas notas",
@@ -171,8 +171,8 @@ const ptBR: Catalog = {
         paragraphs: [
           "As notas que você escreve, e quando você escreveu e mudou cada uma.",
           "Seu e-mail e o identificador da sua conta Google, que o Google envia quando você entra. O Pingo usa os dois só para conferir seu convite e reconhecer você.",
-          "Em quais navegadores você confia, com um identificador aleatório para cada um, quais Coleções um navegador do trabalho pode ver e até quando, e seu código de recuperação em uma forma que não pode ser lida de volta.",
-          "O endereço IP dos pedidos de entrada, só para limitar tentativas repetidas. Os PINs enviados por e-mail são guardados só em uma forma que não pode ser lida de volta.",
+          "Em quais navegadores você confia, com um identificador aleatório para cada um, e quais Coleções um navegador do trabalho pode ver e até quando. O pedido de um computador do trabalho fica guardado por alguns minutos, até você responder ou o código dele vencer.",
+          "O endereço IP dos pedidos de entrada e de acesso, só para limitar tentativas repetidas.",
         ],
       },
       {
@@ -184,7 +184,7 @@ const ptBR: Catalog = {
       {
         heading: "Quem mais participa",
         paragraphs: [
-          "O Pingo roda na Cloudflare, que armazena os dados e mantém registros técnicos dos pedidos por pouco tempo. Ela também entrega o e-mail com seu PIN quando você entra no trabalho. O Google confirma quem você é quando você entra e não recebe suas notas.",
+          "O Pingo roda na Cloudflare, que armazena os dados e mantém registros técnicos dos pedidos por pouco tempo. O Google confirma quem você é quando você entra e não recebe suas notas.",
         ],
       },
       {
@@ -200,7 +200,7 @@ const ptBR: Catalog = {
   privacyLink: "Privacidade",
   sourceCode: "Código-fonte",
   terms: {
-    lead: "Última mudança em 21 de dezembro de 2026.",
+    lead: "Última mudança em 22 de dezembro de 2026.",
     sections: [
       {
         heading: "Usar o Pingo",
@@ -216,9 +216,9 @@ const ptBR: Catalog = {
         ],
       },
       {
-        heading: "Guarde seu código de recuperação",
+        heading: "Cuide da sua conta Google",
         paragraphs: [
-          "O código que você recebe no primeiro uso serve para recuperar o acesso se você perder seus aparelhos. O Pingo não mantém uma cópia legível, então ninguém consegue enviá-lo de novo.",
+          "Quem consegue entrar na sua conta Google abre todas as suas notas. Se você perder um aparelho, encerre o acesso dele no Pingo e remova o aparelho da sua conta Google também.",
         ],
       },
       {
