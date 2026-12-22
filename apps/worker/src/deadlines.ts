@@ -63,9 +63,8 @@ export class Deadlines extends Context.Service<
               yield* announceCollections;
             }
             for (const kept of yield* Effect.orDie(notes.takeRevealed)) {
-              // A personal browser saw it all along.
               yield* live.broadcast((access) =>
-                !access.personal && access.mayRead(kept)
+                access.waitedFor(kept)
                   ? { _tag: "NoteWritten", note: kept.note }
                   : undefined
               );
@@ -91,13 +90,19 @@ export const announceRequests = Effect.gen(function* () {
   );
 });
 
-/** Tells each browser which **Collections** it may know about now. */
+/**
+ * Tells every trusted browser which **Collections** there are now and who sees
+ * them. A **Restricted Session** is told nothing, because what it may know of
+ * them only changes together with its access, which closes its connection. Even
+ * an event that repeats what it knows would show that the owner did something.
+ */
 export const announceCollections = Effect.gen(function* () {
   const live = yield* LiveSockets;
   const collections = yield* Collections;
   const seenBy = yield* Effect.orDie(collections.seenBy);
-  yield* live.broadcast((access) => ({
-    _tag: "CollectionsChanged",
-    collections: seenBy(access),
-  }));
+  yield* live.broadcast((access) =>
+    access.personal
+      ? { _tag: "CollectionsChanged", collections: seenBy(access) }
+      : undefined
+  );
 });

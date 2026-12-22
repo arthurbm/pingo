@@ -250,13 +250,71 @@ it("shows changes live and takes a note away once it leaves the collection", asy
   );
   await run(write(phone, { body: "último", collection: work }));
 
-  // A new private Collection only repeats what this one may know.
-  const events = [await live.next(), await live.next()];
-  expect(events).toMatchObject([
-    { _tag: "CollectionsChanged", collections: [{ id: work }] },
-    { _tag: "NoteWritten", note: { body: "último" } },
-  ]);
+  // Not even a repeated event tells that something happened out of its sight.
+  expect(await live.next()).toMatchObject({
+    _tag: "NoteWritten",
+    note: { body: "último" },
+  });
   expect(live.raw.join("")).not.toContain(PRIVATE);
+});
+
+it("does not tell a work browser that anything happened out of its sight", async () => {
+  const email = "nara@example.com";
+  const { family, phone, work } = await phoneOf(email);
+  const owner = await ownerOf(phone);
+  const both = await letIn(phone, email, [work, family]);
+  const id = await run(write(phone, { body: "comum", collection: family }));
+  const laptop = await letIn(phone, email, [work]);
+  const live = await laptop.connect();
+  const wide = await both.connect();
+  await Promise.all([live.next(), wide.next()]);
+  const personal = await phone.connect();
+  await personal.next();
+
+  await run(
+    phone.api.collections.create({
+      params: { id: crypto.randomUUID() },
+      payload: { color: "olive", icon: "book", name: `${PRIVATE} novo` },
+    })
+  );
+  // Another browser asks, gets in, loses its access by the clock or the phone.
+  const other = await letIn(phone, email, [work], 8);
+  const ended = await letIn(phone, email, [work]);
+  const list = await run(phone.api.browsers.list());
+  await run(phone.api.browsers.end({ params: { id: list[0]?.id ?? "" } }));
+  expect(await statusOf(ended)).toEqual({ _tag: "Ended" });
+  const asking = await signInAtWork(email);
+  await run(asking.api.browser.ask());
+  // It keeps seeing this one, so the end of the hold is news only elsewhere.
+  await run(
+    write(
+      phone,
+      { baseRevision: 1, body: "v2", collection: work, hold: 5000 },
+      id
+    )
+  );
+  expect(await wide.next()).toMatchObject({ note: { body: "v2" } });
+  pass(8 * HOUR + 60_000);
+  await ring(owner);
+  expect(await statusOf(other)).toEqual({ _tag: "AccessExpired" });
+
+  await run(write(phone, { body: "marca", collection: work }));
+  expect(await live.next()).toMatchObject({ note: { body: "v2" } });
+  expect(await live.next()).toMatchObject({ note: { body: "marca" } });
+  expect(await wide.next()).toMatchObject({ note: { body: "marca" } });
+  // The phone hears of all of it.
+  const heard: string[] = [];
+  while (heard.at(-1) !== "NoteWritten marca") {
+    // biome-ignore lint/performance/noAwaitInLoops: events come in order.
+    const event = await personal.next();
+    heard.push(
+      event._tag === "NoteWritten"
+        ? `NoteWritten ${event.note.body}`
+        : event._tag
+    );
+  }
+  expect(heard).toContain("CollectionsChanged");
+  expect(heard).toContain("RequestsChanged");
 });
 
 it("answers the same for a hidden note and one that does not exist", async () => {
@@ -389,6 +447,9 @@ it("keeps a work browser's access through a new login of the same browser", asyn
       },
     ],
   });
+  // A link on another site sends the login without what tells this browser.
+  await laptop.follow("/api/browser");
+  expect(await statusOf(laptop)).toEqual(status);
   // The PIN alone, in any other browser, shows nothing.
   expect(await statusOf(await signInAtWork(email))).toEqual({
     _tag: "NotAsked",

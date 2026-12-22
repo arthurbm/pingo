@@ -20,6 +20,11 @@ export interface NoteAccess {
    * manage **Collections** and decide about other browsers.
    */
   readonly personal: boolean;
+  /**
+   * Whether it sees a **Note** only since the hold ended. Whoever saw it all
+   * along must not learn that there was one.
+   */
+  readonly waitedFor: (kept: KeptNote) => boolean;
 }
 
 const everything: NoteAccess = {
@@ -27,6 +32,7 @@ const everything: NoteAccess = {
   mayRead: () => true,
   mayWrite: () => true,
   personal: true,
+  waitedFor: () => false,
 };
 
 /**
@@ -60,6 +66,10 @@ const only = (grant: Grant, now: number): NoteAccess => ({
   mayRead: (kept) => isShared(grant, kept, now),
   mayWrite: () => false,
   personal: false,
+  waitedFor: (kept) =>
+    kept.hold !== undefined &&
+    isShared(grant, kept, now) &&
+    !isShared(grant, kept, kept.hold.until - 1),
 });
 
 /**

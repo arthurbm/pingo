@@ -18,7 +18,10 @@ export const WAITING_PATH = "/api/browser/waiting";
  * carries what the receiving **Session** may see.
  */
 export const LiveEvent = Schema.TaggedUnion({
-  /** Every **Collection** this **Session** may know about. */
+  /**
+   * Every **Collection**. Only for trusted browsers: what a **Restricted
+   * Session** knows of them comes with its `Snapshot` and stays the same.
+   */
   CollectionsChanged: { collections: Schema.Array(Collection) },
   /**
    * This **Session** can no longer see a **Note** that it could see before.
@@ -35,7 +38,7 @@ export const LiveEvent = Schema.TaggedUnion({
    */
   SessionChanged: {},
   Snapshot: {
-    /** As in `CollectionsChanged`. */
+    /** Every **Collection** this **Session** may know about. */
     collections: Schema.Array(Collection),
     notes: Schema.Array(Note),
     /** As in `RequestsChanged`. Empty for a browser that cannot decide. */
