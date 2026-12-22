@@ -1,94 +1,270 @@
-import { Effect } from "effect";
-import { Command } from "effect/ui";
+import { Effect, Schema, Stream } from "effect";
+import { Command, Mount } from "effect/ui";
 
-/** Every browser gives the cursor back much sooner than this. */
-const LIMIT_MILLIS = 1000;
+/**
+ * Who has the cursor once a dialog closes: whatever had it when the first one
+ * opened, unless the person went somewhere else. This is the only owner of that
+ * rule. The kit remembers what had the cursor each time a dialog opens, and
+ * after a quick close and open that is nothing.
+ */
 
-/** The text that had the cursor when a dialog opened. */
-let left: HTMLTextAreaElement | undefined;
-/** Ends the wait for the cursor, if there is one. */
-let arrive: (() => void) | undefined;
+type Field = HTMLInputElement | HTMLTextAreaElement;
 
-const isField = (node: EventTarget | null) =>
+interface Opened {
+  /** What had the cursor. Nothing, if the person had left every field. */
+  from: HTMLElement | undefined;
+  readonly layer: HTMLElement;
+}
+
+/** The open dialogs, the one on top last. */
+const opened: Opened[] = [];
+/** The ones that closed and may still be there, on their way out. */
+const closed = new Set<HTMLElement>();
+/** The cursor is on its way back to this. */
+let returning: { readonly to: HTMLElement } | undefined;
+/** Keys typed on the way, for the field at the end of it. */
+let kept: { readonly field: Field; readonly keys: string[] } | undefined;
+/** Something is being pressed, which moves the cursor when it ends. */
+let pressing = false;
+/** The dialog that the last press began in. */
+let pressedIn: HTMLElement | undefined;
+
+const isField = (node: Element | undefined): node is Field =>
   node instanceof HTMLTextAreaElement || node instanceof HTMLInputElement;
 
-const remember = () => {
-  const { activeElement } = document;
-  if (activeElement instanceof HTMLTextAreaElement) {
-    left = activeElement;
-  } else if (!arrive) {
-    left = undefined;
+/** What has the cursor. A dialog that closed cannot have it for long. */
+const holder = () => {
+  const { activeElement, body } = document;
+  return activeElement instanceof HTMLElement &&
+    activeElement !== body &&
+    !Array.from(closed).some((layer) => layer.contains(activeElement))
+    ? activeElement
+    : undefined;
+};
+
+const keep = (field: Element | undefined) => {
+  if (isField(field) && kept?.field !== field) {
+    kept = { field, keys: [] };
   }
 };
 
 /** Writes as the keyboard does, so whoever listens to the field hears it. */
-const write = (field: HTMLTextAreaElement, keys: readonly string[]) => {
+const writeKept = () => {
+  if (!kept) {
+    return;
+  }
+  const { field, keys } = kept;
+  kept = undefined;
   for (const data of field.isConnected && !field.readOnly ? keys : []) {
-    field.setRangeText(data, field.selectionStart, field.selectionEnd, "end");
+    field.setRangeText(
+      data,
+      field.selectionStart ?? field.value.length,
+      field.selectionEnd ?? field.value.length,
+      "end"
+    );
     field.dispatchEvent(
       new InputEvent("input", { bubbles: true, data, inputType: "insertText" })
     );
   }
 };
 
-const keepKeys = () => {
-  arrive?.();
-  const field = left;
-  if (!field) {
-    return;
-  }
-  const keys: string[] = [];
-  const waiting = new AbortController();
-  const listening = { capture: true, signal: waiting.signal };
-  const end = () => {
-    clearTimeout(limit);
-    waiting.abort();
-    arrive = undefined;
-    write(field, keys);
-  };
-  const limit = setTimeout(end, LIMIT_MILLIS);
-  arrive = end;
-  window.addEventListener(
-    "keydown",
-    (event) => {
-      const { key } = event;
-      const shortcut =
-        (event.ctrlKey || event.metaKey) && !event.getModifierState("AltGraph");
-      // A letter, a sign or a space. The name of any other key is longer.
-      if (!(shortcut || event.isComposing) && Array.from(key).length === 1) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        keys.push(key);
-      }
-    },
-    listening
-  );
-  document.addEventListener(
-    "focusin",
-    ({ target }) => {
-      if (isField(target)) {
-        end();
-      }
-    },
-    listening
-  );
+const end = () => {
+  returning = undefined;
+  writeKept();
 };
 
-/** Notes which text a dialog takes the cursor from. */
-export const LeaveText = Command.make("LeaveText", {}, () =>
-  Effect.sync(remember)
-);
+/** Ends the return once the cursor is there, or anywhere the person took it. */
+const look = () => {
+  if (returning && holder()) {
+    end();
+  }
+};
+
+const step = () => {
+  look();
+  if (!returning) {
+    return;
+  }
+  const { to } = returning;
+  if (!to.checkVisibility({ visibilityProperty: true })) {
+    // Its note left the screen.
+    end();
+  } else if (!(pressing || to.closest("[inert]"))) {
+    to.focus({ preventScroll: true });
+    end();
+  }
+};
+
+const follow = (way: typeof returning) => {
+  if (way && returning === way) {
+    step();
+    requestAnimationFrame(() => follow(way));
+  }
+};
+
+const enter = (layer: HTMLElement) => {
+  const from = returning?.to ?? holder();
+  end();
+  closed.delete(layer);
+  opened.push({ from, layer });
+};
+
+/** Where the cursor was in a dialog, or starts if it had no time to get there. */
+const placeIn = (layer: HTMLElement, from: HTMLElement | undefined) =>
+  from && layer.contains(from)
+    ? from
+    : (layer.querySelector<HTMLElement>("[autofocus]") ??
+      layer.querySelector<HTMLElement>("[role=dialog]") ??
+      undefined);
+
+const goBack = (from: HTMLElement | undefined) => {
+  const below = opened.at(-1)?.layer;
+  const to = below ? placeIn(below, from) : from;
+  if (to) {
+    keep(to);
+    returning = { to };
+    follow(returning);
+  } else {
+    end();
+  }
+};
+
+const leave = (layer: HTMLElement) => {
+  const at = opened.findIndex((dialog) => dialog.layer === layer);
+  const [left] = at < 0 ? [] : opened.splice(at, 1);
+  if (!left) {
+    return;
+  }
+  closed.add(layer);
+  const above = opened[at];
+  if (above) {
+    // It took the cursor from the one that closed under it.
+    above.from = left.from;
+  } else {
+    goBack(left.from);
+  }
+  // On its way out it hears no key, such as an Escape for the one below.
+  const { activeElement } = document;
+  if (activeElement instanceof HTMLElement && layer.contains(activeElement)) {
+    activeElement.blur();
+  }
+};
+
+const afterFrames = (count: number, act: () => void) => {
+  requestAnimationFrame(count > 1 ? () => afterFrames(count - 1, act) : act);
+};
+
+const onKeyDown = (event: KeyboardEvent) => {
+  const { isComposing, key } = event;
+  const dialog = opened.at(-1);
+  if (key === "Escape" && !isComposing && dialog) {
+    // It closes a moment later. If not, it has its keyboard back.
+    keep(dialog.from);
+    afterFrames(2, () => {
+      if (opened.includes(dialog)) {
+        writeKept();
+      }
+    });
+    return;
+  }
+  const shortcut =
+    (event.ctrlKey || event.metaKey) && !event.getModifierState("AltGraph");
+  // A letter, a sign or a space. The name of any other key is longer.
+  if (kept && !(shortcut || isComposing) && Array.from(key).length === 1) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    kept.keys.push(key);
+  }
+};
+
+/** Follows the cursor and the presses while there is a dialog to come from. */
+const listen = () => {
+  const options = { capture: true };
+  window.addEventListener("keydown", onKeyDown, options);
+  document.addEventListener("focusin", look, options);
+  window.addEventListener(
+    "pointerdown",
+    ({ target }) => {
+      pressing = true;
+      pressedIn = opened.find(
+        ({ layer }) => target instanceof Node && layer.contains(target)
+      )?.layer;
+    },
+    options
+  );
+  const release = () => {
+    pressing = false;
+  };
+  window.addEventListener("pointerup", release, options);
+  window.addEventListener("pointercancel", release, options);
+  window.addEventListener(
+    "mousedown",
+    (event) => {
+      // A tap closes a dialog as it begins, and moves the cursor as it ends.
+      if (pressedIn && closed.has(pressedIn)) {
+        event.preventDefault();
+      }
+    },
+    options
+  );
+  // Last, to know whether anyone kept this press from moving the cursor.
+  window.addEventListener("mousedown", ({ defaultPrevented }) => {
+    if (returning && !defaultPrevented) {
+      end();
+    }
+  });
+};
+
+let listening = false;
 
 /**
- * A closed dialog gives the cursor back one frame later, and until then a key
- * has nowhere to go. This keeps what is typed in between and writes it in the
- * text that the person came from.
+ * Goes on the element around a dialog, which passes `finalFocus: false` to the
+ * kit. It runs before the kit moves the cursor.
  */
-export const ReturnToText = Command.make("ReturnToText", {}, () =>
-  Effect.sync(keepKeys)
+export const WayBack = Mount.makeStream(
+  "WayBack",
+  { args: { open: Schema.Boolean }, beforeCommit: true },
+  (layer: HTMLElement, _, changes) =>
+    Stream.unwrap(
+      Effect.gen(function* () {
+        if (!listening) {
+          listening = true;
+          listen();
+        }
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            leave(layer);
+            closed.delete(layer);
+          })
+        );
+        return changes.pipe(
+          Stream.map(({ open }) => open),
+          Stream.changes,
+          Stream.tap((open) =>
+            Effect.sync(() => (open ? enter(layer) : leave(layer)))
+          ),
+          Stream.drain
+        );
+      })
+    )
+);
+
+/** The dialog is about to close: what is typed from now on is for the text. */
+export const KeepKeys = Command.make("KeepKeys", {}, () =>
+  Effect.sync(() => keep(opened.at(-1)?.from))
 );
 
 /** The dialog stays open after all, and so does its own field. */
 export const StayInDialog = Command.make("StayInDialog", {}, () =>
-  Effect.sync(() => arrive?.())
+  Effect.sync(writeKept)
+);
+
+/** The person goes on to somewhere else, which takes the cursor by itself. */
+export const GoOn = Command.make("GoOn", {}, () =>
+  Effect.sync(() => {
+    for (const dialog of opened) {
+      dialog.from = undefined;
+    }
+    end();
+  })
 );

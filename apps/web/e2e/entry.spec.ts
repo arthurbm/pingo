@@ -114,6 +114,9 @@ test("a trusted browser lets another one in, and none of the notes reach it befo
   await request.getByRole("button", { name: "Recusar" }).click();
   await expect(request).toBeHidden();
   await expect(
+    first.getByRole("textbox", { name: "Texto da nota" })
+  ).toBeFocused();
+  await expect(
     second.getByRole("heading", { name: "This browser was not let in" })
   ).toBeVisible();
   await second.getByRole("button", { name: "Ask again" }).click();

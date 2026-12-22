@@ -8,7 +8,7 @@ import { Icon } from "#icons";
 import { sheet } from "#sheet";
 import { TakeCursor } from "#take-cursor";
 import { text } from "#text";
-import { LeaveText, ReturnToText } from "#way-back";
+import { WayBack } from "#way-back";
 import type { Destination } from "./destination.ts";
 import {
   destinationOf,
@@ -31,8 +31,6 @@ const PickerMessage = UiSchema.TaggedEnum({
   RequestedClose: {},
   SubmittedNew: { name: Schema.String },
 });
-
-const backToText = ReturnToText.make().pipe(Command.asNoop);
 
 /** Sends a **Note** to its destination, creating a **Collection** first. */
 class Choose extends Command.Service<Choose>()("notes/Choose", {
@@ -111,18 +109,15 @@ export const DestinationPicker = Html.component({
   .make({
     init: () => ({ failed: false, naming: false, open: false }),
     update: {
-      Chosen: ($) => $.evolve({ open: false }).run(backToText),
+      Chosen: ($) => $.evolve({ open: false }),
       ClickedChoose: ($, { collection }) =>
         $.run(
           Choose.make({ id: $.props.id, to: { _tag: "Known", collection } })
         ),
       ClickedNew: ($) => $.evolve({ naming: true }),
-      ClickedOpen: ($) =>
-        $.set({ failed: false, naming: false, open: true }).run(
-          LeaveText.make().pipe(Command.asNoop)
-        ),
+      ClickedOpen: ($) => $.set({ failed: false, naming: false, open: true }),
       FailedCreate: ($) => $.evolve({ failed: true }),
-      RequestedClose: ($) => $.evolve({ open: false }).run(backToText),
+      RequestedClose: ($) => $.evolve({ open: false }),
       SubmittedNew: ($, { name }) =>
         $.evolve({ failed: false }).run(
           Choose.make({ id: $.props.id, to: { _tag: "New", name } })
@@ -213,9 +208,9 @@ export const DestinationPicker = Html.component({
             RequestedOpen: () => undefined,
             Settled: () => undefined,
           },
-          props: { open },
+          props: { finalFocus: false, open },
           view: (dialog) =>
-            h.div(
+            h.div.onMount(WayBack({ open })).children(
               sheet(h, dialog, text.keepIn, [
                 h.div.class("-mx-2.5 mt-2").children(
                   destinationsFrom(collections).map((place) =>

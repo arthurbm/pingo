@@ -6,7 +6,7 @@ import { CopyNotice, copyNotice } from "#notes/copy-notice";
 import { AppRoute } from "#routes";
 import { text } from "#text";
 import { Toast, toast } from "#toast";
-import { ReturnToText } from "#way-back";
+import { GoOn, WayBack } from "#way-back";
 import { Search, search } from "./search.ts";
 import { SearchPanel } from "./search-panel.ts";
 
@@ -39,7 +39,7 @@ const FocusReader = Command.make(
     }).pipe(Effect.timeoutOption("1 second"))
 );
 
-const backToText = ReturnToText.make().pipe(Command.asNoop);
+const goOn = GoOn.make().pipe(Command.asNoop);
 const Navigation = Router.navigable(AppRoute);
 
 /**
@@ -67,25 +67,28 @@ export const SearchView = Html.component({
     ]),
   ],
   update: {
-    Closed: ($) => $.send(Search, search.Closed()).run(backToText),
+    Closed: ($) => $.send(Search, search.Closed()),
     Copied: ($) =>
       $.send(Search, search.Closed())
         .send(CopyNotice, copyNotice.Copied())
-        .send(Toast, toast.Said({ words: text.copied }))
-        .run(backToText),
+        .send(Toast, toast.Said({ words: text.copied })),
     FailedCopy: ($, { id }) =>
       $.send(Search, search.Closed())
         .send(CopyNotice, copyNotice.FailedCopy({ id }))
         .send(Toast, toast.Withdrawn())
-        .run(Navigation.ReadNote.push({ params: { id } }).pipe(Command.asNoop)),
+        .run(
+          goOn,
+          Navigation.ReadNote.push({ params: { id } }).pipe(Command.asNoop)
+        ),
     Opened: ($, { id }) =>
       $.send(Search, search.Closed()).run(
+        goOn,
         Navigation.ReadNote.push({ params: { id } }).pipe(Command.asNoop),
         FocusReader.make({ id }).pipe(Command.asNoop)
       ),
     PressedShortcut: ($) =>
       $.reads.search.open
-        ? $.send(Search, search.Closed()).run(backToText)
+        ? $.send(Search, search.Closed())
         : $.send(Search, search.Asked()),
   },
   view: (h) => {
@@ -96,9 +99,9 @@ export const SearchView = Html.component({
         RequestedOpen: () => undefined,
         Settled: () => undefined,
       },
-      props: { open },
+      props: { finalFocus: false, open },
       view: (dialog) =>
-        h.div(
+        h.div.onMount(WayBack({ open })).children(
           dialog.portal(h.div)?.children(
             dialog.backdrop(h.div.class("fixed inset-0 bg-[#000a]")),
             dialog

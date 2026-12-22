@@ -1,6 +1,5 @@
 import { Schema } from "effect";
-import { Command, Component, UiSchema } from "effect/ui";
-import { LeaveText } from "#way-back";
+import { Component, UiSchema } from "effect/ui";
 
 const SearchMessage = UiSchema.TaggedEnum({
   Asked: {},
@@ -23,9 +22,7 @@ export const Search = Component.define({
     Asked: ($) =>
       $.model.open
         ? $.model
-        : $.evolve({ open: true, turn: (turn) => turn + 1 }).run(
-            LeaveText.make().pipe(Command.asNoop)
-          ),
+        : $.evolve({ open: true, turn: (turn) => turn + 1 }),
     Closed: ($) => $.evolve({ open: false }),
   },
 });

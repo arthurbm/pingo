@@ -13,6 +13,7 @@ import { Server } from "#server";
 import { sheet, sheetAnswer } from "#sheet";
 import { listOf, text, timeOf, untilOf } from "#text";
 import { Toast, toast } from "#toast";
+import { WayBack } from "#way-back";
 import { BrowsersTag, nameOf } from "./list-browsers.ts";
 import { LiveRequests } from "./live-requests.ts";
 
@@ -289,9 +290,9 @@ export const RequestNotice = Html.component({
             RequestedOpen: () => undefined,
             Settled: () => undefined,
           },
-          props: { open },
+          props: { finalFocus: false, open },
           view: (dialog) =>
-            h.div(
+            h.div.onMount(WayBack({ open })).children(
               request &&
                 sheet(h, dialog, title, [
                   h.p

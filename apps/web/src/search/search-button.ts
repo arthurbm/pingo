@@ -33,6 +33,8 @@ export const SearchButton = Html.component({
       .class(
         "flex flex-none items-center gap-2.25 text-soft max-md:size-11.5 max-md:justify-center max-md:rounded-xl max-md:text-text md:h-10 md:w-62.5 md:rounded-[0.6875rem] md:border md:border-line md:bg-panel md:pr-2.25 md:pl-3"
       )
+      // Leaves the cursor in the text, which gets it back afterwards.
+      .on("pointerdown", () => undefined, { preventDefault: "always" })
       .on("click", SearchButtonMessage.Clicked())
       .children(
         Icon(h, "search"),

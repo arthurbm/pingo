@@ -11,7 +11,7 @@ import type { NoteBook } from "#notes/note-sync";
 import { PingoFace } from "#pingo";
 import { TakeCursor } from "#take-cursor";
 import { listOf, text, whenOf } from "#text";
-import { ReturnToText, StayInDialog } from "#way-back";
+import { KeepKeys, StayInDialog } from "#way-back";
 import type { Passage } from "./find.ts";
 import { find, passage, readable } from "./find.ts";
 import { chosenFrom, hitsIn, shownFrom, stepFrom } from "./results.ts";
@@ -167,7 +167,7 @@ export const SearchPanel = Html.component({
       PickedCopy: ($, { id }) =>
         // Whoever goes on typing is already writing the note again.
         $.run(
-          ReturnToText.make().pipe(Command.asNoop),
+          KeepKeys.make().pipe(Command.asNoop),
           CopyBody.make({ id }).pipe(
             Command.map((outcome) => SearchPanelMessage.Copied({ id, outcome }))
           )
