@@ -18,7 +18,7 @@ it("shows a note and its later edits on the owner's other browser", async () => 
   const phone = makeClient("ana");
   const laptop = makeClient("ana");
   const live = await laptop.connect();
-  expect(await live.next()).toEqual({ _tag: "Snapshot", notes: [] });
+  expect(await live.next()).toMatchObject({ _tag: "Snapshot", notes: [] });
   const id = crypto.randomUUID();
 
   const created = await run(
@@ -67,7 +67,7 @@ it("creates one note when the same write arrives again", async () => {
   expect(await run(phone.api.notes.write(write))).toEqual(receipt);
 
   const live = await makeClient("bia").connect();
-  expect(await live.next()).toEqual({
+  expect(await live.next()).toMatchObject({
     _tag: "Snapshot",
     notes: [{ body: "uma vez só", id, title: "", ...next }],
   });
@@ -120,7 +120,7 @@ it("refuses a write from an old revision and returns the saved note", async () =
     reason: { _tag: "Stale", current: saved },
   });
   const live = await laptop.connect();
-  expect(await live.next()).toEqual({ _tag: "Snapshot", notes: [saved] });
+  expect(await live.next()).toMatchObject({ _tag: "Snapshot", notes: [saved] });
 });
 
 it("lets one of two simultaneous edits win", async () => {

@@ -1,0 +1,34 @@
+import { Effect } from "effect";
+import { HttpServerRequest } from "effect/http";
+import { Access } from "./access.ts";
+import { describeBrowser } from "./browser-description.ts";
+import { LOGIN_EXPIRY_HEADER, SESSION_HEADER } from "./identity.ts";
+
+const headerOf = (name: string) =>
+  Effect.flatMap(HttpServerRequest.HttpServerRequest, ({ headers }) => {
+    const value = headers[name];
+    return value === undefined
+      ? Effect.die(`The Worker forwards every request with ${name}`)
+      : Effect.succeed(value);
+  });
+
+/** The **Session** behind this request. */
+export const currentSession = headerOf(SESSION_HEADER);
+
+/** The same, with what a live connection must remember. */
+export const currentConnection = Effect.all({
+  loginExpiresAt: Effect.map(headerOf(LOGIN_EXPIRY_HEADER), Number),
+  session: currentSession,
+});
+
+/** What to call the browser behind this request. */
+export const currentDescription = Effect.map(
+  HttpServerRequest.HttpServerRequest,
+  ({ headers }) => describeBrowser(headers["user-agent"])
+);
+
+/** What the **Session** behind this request may access, as of now. */
+export const currentAccess = Effect.gen(function* () {
+  const access = yield* Access;
+  return yield* access.of(yield* currentSession);
+});

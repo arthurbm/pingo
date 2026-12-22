@@ -116,7 +116,7 @@ it("keeps a later browser waiting without any data", async () => {
   expect(await run(laptop.api.browser.current())).toEqual({
     owner: expect.any(String),
     personal: false,
-    status: { _tag: "AwaitingApproval" },
+    status: { _tag: "NotAsked" },
   });
   expect(await run(Effect.flip(laptop.api.browser.activate()))).toMatchObject({
     _tag: "AlreadyActivated",

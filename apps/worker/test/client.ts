@@ -1,4 +1,8 @@
-import { evictDurableObject } from "cloudflare:test";
+import {
+  evictDurableObject,
+  runDurableObjectAlarm,
+  runInDurableObject,
+} from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import type { LiveEvent } from "@pingo/domain";
 import { LIVE_PATH, LiveFrame, LoginApi, PingoApi } from "@pingo/domain";
@@ -29,10 +33,14 @@ export interface LiveConnection {
  * A browser as the Worker sees it: its own cookies over HTTP and WebSocket.
  * With an owner it uses the development identity, already trusted. Give two
  * clients the same owner to test live updates, or different owners to test
- * isolation. Without one it is a new browser, which signs in through Google.
+ * isolation. Without one it is a new browser, which signs in through Google and
+ * may say what it is.
  */
-export const makeClient = (owner?: string) => {
+export const makeClient = (who?: string | { readonly userAgent: string }) => {
+  const owner = typeof who === "string" ? who : undefined;
   const cookies = new Map<string, string>();
+  // Its own address, because starting a sign-in is limited for each one.
+  const address = `10.${crypto.getRandomValues(new Uint8Array(3)).join(".")}`;
   if (owner !== undefined) {
     cookies.set("pingo-dev-owner", owner);
   }
@@ -46,8 +54,11 @@ export const makeClient = (owner?: string) => {
     if (!request.headers.has("origin")) {
       request.headers.set("origin", ORIGIN);
     }
+    if (typeof who === "object") {
+      request.headers.set("user-agent", who.userAgent);
+    }
     if (!request.headers.has("cf-connecting-ip")) {
-      request.headers.set("cf-connecting-ip", "203.0.113.7");
+      request.headers.set("cf-connecting-ip", address);
     }
     const response = await exports.default.fetch(request);
     for (const header of response.headers.getSetCookie()) {
@@ -73,9 +84,10 @@ export const makeClient = (owner?: string) => {
   );
 
   const connect = async (
-    headers: Record<string, string> = {}
+    headers: Record<string, string> = {},
+    path = LIVE_PATH
   ): Promise<LiveConnection> => {
-    const response = await fetch(`${ORIGIN}${LIVE_PATH}`, {
+    const response = await fetch(`${ORIGIN}${path}`, {
       headers: { upgrade: "websocket", ...headers },
     });
     const socket = response.webSocket;
@@ -165,3 +177,26 @@ export const invite = (email: string) =>
 /** Drops the owner's object from memory. Its open live connections hibernate. */
 export const hibernate = (owner: string) =>
   evictDurableObject(exports.OwnerObject.getByName(owner));
+
+/** Rings the owner's alarm. False if none was set. */
+export const ring = (owner: string) =>
+  runDurableObjectAlarm(exports.OwnerObject.getByName(owner));
+
+/** Takes an owner's database back to migration 3, as deployed before #7. */
+export const rewind = async (owner: string) => {
+  await runInDurableObject(exports.OwnerObject.getByName(owner), (_, state) => {
+    for (const statement of [
+      "DROP TABLE access_requests",
+      "DROP TABLE ended_browsers",
+      "ALTER TABLE activation DROP COLUMN recovery_tries",
+      "ALTER TABLE activation DROP COLUMN recovery_tries_since",
+      "ALTER TABLE trusted_browsers DROP COLUMN name",
+      "ALTER TABLE trusted_browsers DROP COLUMN system",
+      "ALTER TABLE trusted_browsers DROP COLUMN last_used_at",
+      "DELETE FROM effect_sql_migrations WHERE migration_id = 4",
+    ]) {
+      state.storage.sql.exec(statement);
+    }
+  });
+  await hibernate(owner);
+};

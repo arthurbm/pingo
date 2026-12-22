@@ -2,9 +2,15 @@ import { Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import {
   AlreadyActivated,
+  ApprovedBrowser,
+  BrowserAccess,
+  BrowserStatus,
   CurrentBrowser,
   RecoveryCode,
+  RecoveryCodeRefused,
   RecoveryCodeReplaced,
+  RequestGone,
+  TooManyAttempts,
   Unapproved,
   Unauthenticated,
 } from "./browser.ts";
@@ -49,5 +55,67 @@ export const PingoApi = HttpApi.make("pingo")
           success: Schema.Void,
         })
       )
+      .add(
+        /**
+         * Asks the trusted browsers for access and answers where this one then
+         * stands. Repeating it keeps the request that is waiting.
+         */
+        HttpApiEndpoint.post("ask", "/request", {
+          error: Unauthenticated,
+          success: BrowserStatus,
+        })
+      )
+      .add(
+        /**
+         * Trusts this browser, ends the access of all others and answers with
+         * the next code. The one that was used stops working.
+         */
+        HttpApiEndpoint.post("recover", "/recovery", {
+          error: [Unauthenticated, RecoveryCodeRefused, TooManyAttempts],
+          payload: RecoveryCode,
+          success: RecoveryCode,
+        })
+      )
       .prefix("/api/browser")
+  )
+  .add(
+    /** The owner's browsers. Only a trusted one may use these. */
+    HttpApiGroup.make("browsers")
+      .add(
+        HttpApiEndpoint.get("list", "/", {
+          error: [Unauthenticated, Unapproved],
+          success: Schema.Array(ApprovedBrowser),
+        })
+      )
+      .add(
+        /** Ends the access of another browser. Ending this one is signing out. */
+        HttpApiEndpoint.delete("end", "/:id", {
+          error: [Unauthenticated, Unapproved],
+          params: { id: Schema.String },
+          success: Schema.Void,
+        })
+      )
+      .add(
+        /** Ends the access of every other browser and refuses who is waiting. */
+        HttpApiEndpoint.post("endOthers", "/end-others", {
+          error: [Unauthenticated, Unapproved],
+          success: Schema.Void,
+        })
+      )
+      .add(
+        HttpApiEndpoint.post("approve", "/requests/:id/approval", {
+          error: [Unauthenticated, Unapproved, RequestGone],
+          params: { id: Schema.String },
+          payload: Schema.Struct({ access: BrowserAccess }),
+          success: Schema.Void,
+        })
+      )
+      .add(
+        HttpApiEndpoint.post("refuse", "/requests/:id/refusal", {
+          error: [Unauthenticated, Unapproved, RequestGone],
+          params: { id: Schema.String },
+          success: Schema.Void,
+        })
+      )
+      .prefix("/api/browsers")
   );

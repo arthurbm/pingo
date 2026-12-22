@@ -3,7 +3,7 @@ import { CloudflareTracer } from "@effect/platform-cloudflare";
 import { OWNER_HEADER, OWNER_PARAMETER, Unauthenticated } from "@pingo/domain";
 import { Effect, Schema } from "effect";
 import type { Identify } from "./identity.ts";
-import { SESSION_HEADER } from "./identity.ts";
+import { LOGIN_EXPIRY_HEADER, SESSION_HEADER } from "./identity.ts";
 import {
   isFromApp,
   LOGIN_PATH,
@@ -46,14 +46,17 @@ export const makeWorker = (identify: Identify) => {
    */
   const forward = Effect.fn("Worker.forward")(
     function* (request: Request) {
-      const { cookies, owner, session } = yield* identify(request);
+      const { cookies, loginExpiresAt, owner, session } =
+        yield* identify(request);
       if ((expectedOwner(request) ?? owner) !== owner) {
         return yield* new Unauthenticated();
       }
       const forwarded = new Request(request);
-      // Credentials stop here. The object only needs to know the session.
+      // Credentials stop here. The object only needs to know the session and how
+      // long its login lasts.
       forwarded.headers.delete("cookie");
       forwarded.headers.set(SESSION_HEADER, session);
+      forwarded.headers.set(LOGIN_EXPIRY_HEADER, String(loginExpiresAt));
       const answer = yield* Effect.promise(() =>
         exports.OwnerObject.getByName(owner).fetch(forwarded)
       );

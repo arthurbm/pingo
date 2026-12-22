@@ -9,10 +9,15 @@ import { login } from "./login.ts";
  */
 export const SESSION_HEADER = "x-pingo-session";
 
+/** Tells it when the login behind the request expires, in milliseconds. */
+export const LOGIN_EXPIRY_HEADER = "x-pingo-login-expiry";
+
 /** Whose data a request may reach, and through which **Session**. */
 export interface Identity {
   /** `Set-Cookie` values for the answer. */
   readonly cookies: readonly string[];
+  /** When the login expires, in milliseconds since 1970. */
+  readonly loginExpiresAt: number;
   /** Names the owner's object. */
   readonly owner: string;
   /**
@@ -70,6 +75,7 @@ export const signedInBrowser: Identify = Effect.fn("signedInBrowser")(
         ...headers.getSetCookie(),
         `${BROWSER_COOKIE}=${credential}; Max-Age=${BROWSER_COOKIE_SECONDS}; Path=/; HttpOnly; Secure; SameSite=Strict`,
       ],
+      loginExpiresAt: response.session.expiresAt.getTime(),
       owner: response.user.id,
       session: yield* Effect.promise(() => hashOf(credential)),
     };

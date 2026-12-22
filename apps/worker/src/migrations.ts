@@ -41,5 +41,34 @@ export const migrations = SqliteMigrator.layer({
         trusted_at INTEGER NOT NULL
       ) WITHOUT ROWID`;
     }),
+    "0004_browser_access": Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`ALTER TABLE trusted_browsers ADD COLUMN name TEXT`;
+      yield* sql`ALTER TABLE trusted_browsers ADD COLUMN system TEXT`;
+      yield* sql`ALTER TABLE trusted_browsers
+        ADD COLUMN last_used_at INTEGER NOT NULL DEFAULT 0`;
+      yield* sql`UPDATE trusted_browsers SET last_used_at = trusted_at`;
+      // Tries of the recovery code since a moment, to limit them.
+      yield* sql`ALTER TABLE activation
+        ADD COLUMN recovery_tries INTEGER NOT NULL DEFAULT 0`;
+      yield* sql`ALTER TABLE activation
+        ADD COLUMN recovery_tries_since INTEGER NOT NULL DEFAULT 0`;
+      // The last request of each browser that is not trusted.
+      yield* sql`CREATE TABLE access_requests (
+        browser TEXT PRIMARY KEY,
+        id TEXT NOT NULL UNIQUE,
+        number TEXT NOT NULL,
+        name TEXT,
+        system TEXT,
+        requested_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL,
+        refused_at INTEGER
+      ) WITHOUT ROWID`;
+      // Browsers that lost their access and still have to hear about it.
+      yield* sql`CREATE TABLE ended_browsers (
+        id TEXT PRIMARY KEY,
+        ended_at INTEGER NOT NULL
+      ) WITHOUT ROWID`;
+    }),
   }),
 });

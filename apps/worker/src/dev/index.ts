@@ -15,6 +15,7 @@ import { makeWorker } from "../worker.ts";
  */
 const OWNER_COOKIE = "pingo-dev-owner";
 const SESSION = "development";
+const LOGIN_MILLIS = 24 * 60 * 60 * 1000;
 
 export class OwnerObject extends DeployedOwnerObject {
   /** Leaves the owner as if they had activated this browser. */
@@ -40,7 +41,12 @@ const identify: Identify = Effect.fn("dev.identify")(function* (request) {
     owner
   ) as unknown as DurableObjectStub<OwnerObject>;
   yield* Effect.promise(() => object.trustDevelopment());
-  return { cookies: [], owner, session: SESSION };
+  return {
+    cookies: [],
+    loginExpiresAt: Date.now() + LOGIN_MILLIS,
+    owner,
+    session: SESSION,
+  };
 });
 
 export default makeWorker(identify);
