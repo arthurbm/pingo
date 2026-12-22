@@ -27,9 +27,12 @@ export class SignIn extends Command.Service<SignIn>()("entry/SignIn", {
               location.assign(url);
               return EntryMessage.Leaving();
             }),
-            Effect.catch(({ _tag }) =>
+            Effect.catch((error) =>
               Effect.succeed(
-                EntryMessage.Failed({ tooMany: _tag === "TooManyAttempts" })
+                EntryMessage.Failed({
+                  seconds:
+                    error._tag === "TooManyAttempts" ? error.seconds : null,
+                })
               )
             )
           )

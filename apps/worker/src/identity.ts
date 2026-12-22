@@ -5,7 +5,7 @@ import type { Credential } from "./credential.ts";
 import { credentialFor, credentialOf } from "./credential.ts";
 import { login } from "./login.ts";
 import type { Session } from "./session.ts";
-import { personalSession, workSession } from "./session.ts";
+import { isRestricted, personalSession, workSession } from "./session.ts";
 
 /**
  * Tells the owner's object which **Session** a request belongs to. The Worker
@@ -48,34 +48,23 @@ export const CURRENT = "GET /api/browser";
 export const routeOf = (request: Request) =>
   `${request.method} ${new URL(request.url).pathname}`;
 
-/** A work browser has no login. Its own credential finds who let it in. */
-const workBrowser = Effect.fnUntraced(function* (credential: Credential) {
-  const session = workSession(credential.hash);
-  const found = yield* ownerOf(session);
+/**
+ * A browser without a login, found by its own credential: a work browser that
+ * somebody let in, or a personal one whose access ended, together with its login.
+ */
+const withoutLogin = Effect.fnUntraced(function* (
+  { cookie }: Credential,
+  sessions: readonly Session[]
+) {
+  const found = yield* ownerOf(sessions);
   return found
     ? {
         accountEnded: found.accountEnded === 1,
-        cookies: [credential.cookie],
-        loginExpiresAt: found.forgetAt,
+        cookies: [cookie],
+        loginExpiresAt: isRestricted(found.session) ? found.forgetAt : 0,
         loginStartedAt: 0,
         owner: found.owner,
-        session,
-      }
-    : undefined;
-});
-
-/** A personal browser whose login ended together with its access. */
-const endedBrowser = Effect.fnUntraced(function* (credential: Credential) {
-  const session = personalSession(credential.hash);
-  const found = yield* ownerOf(session);
-  return found
-    ? {
-        accountEnded: found.accountEnded === 1,
-        cookies: [credential.cookie],
-        loginExpiresAt: 0,
-        loginStartedAt: 0,
-        owner: found.owner,
-        session,
+        session: found.session,
       }
     : undefined;
 });
@@ -132,7 +121,12 @@ export const knownBrowser: Identify = Effect.fn("knownBrowser")(
         cookies: [...headers.getSetCookie(), credential.cookie],
       };
     }
-    const known = yield* workBrowser(credential);
+    const work = workSession(credential.hash);
+    // An ended personal browser is only told so, and may do nothing else.
+    const known = yield* withoutLogin(
+      credential,
+      route === CURRENT ? [work, personalSession(credential.hash)] : [work]
+    );
     if (known) {
       return known;
     }
@@ -140,16 +134,13 @@ export const knownBrowser: Identify = Effect.fn("knownBrowser")(
       // A work browser from before ADR 0009, which signed in with an email PIN.
       // Its access lasts as long as it was given for, so from here on it finds
       // its owner without that login.
-      const session = workSession(credential.hash);
-      const statement = yield* leadToOwner(session, response.user.id);
+      const statement = yield* leadToOwner(work, response.user.id);
       yield* Effect.promise(() => statement.run());
-      const moved = yield* workBrowser(credential);
+      const moved = yield* withoutLogin(credential, [work]);
       if (moved) {
         return moved;
       }
     }
-    const ended =
-      route === CURRENT ? yield* endedBrowser(credential) : undefined;
-    return ended ?? (yield* new Unauthenticated());
+    return yield* new Unauthenticated();
   }
 );

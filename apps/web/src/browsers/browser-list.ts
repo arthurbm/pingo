@@ -4,12 +4,13 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { askFirst } from "#ask-first";
+import { LIMIT_SECONDS } from "#failure";
 import { Icon } from "#icons";
 import { menuScreen } from "#menu-screen";
 import { namesOf } from "#notes/destination";
 import { LiveNotes } from "#notes/live-notes";
 import { AppRoute } from "#routes";
-import { dayOf, listOf, text, timeOf, untilOf } from "#text";
+import { dayOf, listOf, text, timeOf, untilOf, waitOf } from "#text";
 import { Toast, toast } from "#toast";
 import { EndAccess, googleHint } from "./end-access.ts";
 import { ListBrowsers, nameOf } from "./list-browsers.ts";
@@ -30,7 +31,7 @@ const BrowserListMessage = UiSchema.TaggedEnum({
   AskedEnd: { ending: Ending },
   ClickedEnd: {},
   Ended: {},
-  FailedEnd: {},
+  FailedEnd: { problem: Schema.String },
   RequestedClose: {},
 });
 
@@ -110,8 +111,9 @@ export const BrowserList = Html.component({
   model: Schema.Struct({
     /** It stays while the sheet closes. */
     ending: Schema.NullOr(Ending),
-    failed: Schema.Boolean,
     open: Schema.Boolean,
+    /** Why the last try did not work. */
+    problem: Schema.NullOr(Schema.String),
   }),
   name: "BrowserList",
   /** Where its close button says it leads. */
@@ -122,19 +124,19 @@ export const BrowserList = Html.component({
   },
 })
   .make({
-    init: () => ({ ending: null, failed: false, open: false }),
+    init: () => ({ ending: null, open: false, problem: null }),
     update: {
-      AskedEnd: (_, { ending }) => ({ ending, failed: false, open: true }),
+      AskedEnd: (_, { ending }) => ({ ending, open: true, problem: null }),
       ClickedEnd: ($) =>
         $.model.ending
-          ? $.evolve({ failed: false }).run(
+          ? $.evolve({ problem: null }).run(
               EndAccess.make({
                 id: $.model.ending._tag === "One" ? $.model.ending.id : null,
               }).pipe(
-                Command.map((outcome) =>
-                  outcome === "ended"
+                Command.map((problem) =>
+                  problem === null
                     ? BrowserListMessage.Ended()
-                    : BrowserListMessage.FailedEnd()
+                    : BrowserListMessage.FailedEnd({ problem })
                 )
               )
             )
@@ -144,15 +146,24 @@ export const BrowserList = Html.component({
           Toast,
           toast.Said({ mood: "serious", words: text.accessEnded })
         ),
-      FailedEnd: ($) => $.evolve({ failed: true }),
+      FailedEnd: ($, { problem }) => $.evolve({ problem }),
       RequestedClose: ($) => $.evolve({ open: false }),
     },
-    view: (h, { ending, failed, open }) => {
+    view: (h, { ending, open, problem }) => {
       const collections = AsyncResult.match(h.queries.book, {
         onFailure: () => [],
         onInitial: () => [],
         onSuccess: ({ value }) => value.collections,
       });
+      const failed = (error: "Failed" | "Limited") =>
+        h.p
+          .attr("role", "alert")
+          .class("text-pretty py-3 text-notice")
+          .children(
+            error === "Limited"
+              ? text.limited(waitOf(LIMIT_SECONDS))
+              : text.browsersFailed
+          );
       const end = (what: typeof Ending.Type) =>
         BrowserListMessage.AskedEnd({ ending: what });
       const question = ending && {
@@ -175,12 +186,9 @@ export const BrowserList = Html.component({
         menuScreen(
           h,
           { close: h.props.close, title: text.browsers },
-          AsyncResult.match(h.queries.browsers, {
-            onFailure: () =>
-              h.p
-                .attr("role", "alert")
-                .class("text-pretty py-3 text-notice")
-                .children(text.browsersFailed),
+          AsyncResult.matchWithError(h.queries.browsers, {
+            onDefect: () => failed("Failed"),
+            onError: failed,
             onInitial: () =>
               h.p
                 .attr("role", "status")
@@ -222,8 +230,8 @@ export const BrowserList = Html.component({
           busy: h.isRunning(EndAccess),
           cancelled: BrowserListMessage.RequestedClose(),
           confirmed: BrowserListMessage.ClickedEnd(),
-          failed,
           open,
+          problem,
           question,
         })
       );

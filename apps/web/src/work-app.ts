@@ -36,10 +36,11 @@ const follow = (route: typeof AppRoute.Type) =>
     ? [FocusReader.make({ id: route.params.id }).pipe(Command.asNoop)]
     : [];
 
-const services = Layer.merge(LiveNotes.layer, Undo.layer).pipe(
-  Layer.provideMerge(NoteSync.layer),
-  Layer.provideMerge(Server.layer)
-);
+const services = Layer.mergeAll(
+  LiveNotes.layer,
+  SignOutNow.layer,
+  Undo.layer
+).pipe(Layer.provideMerge(NoteSync.layer), Layer.provideMerge(Server.layer));
 
 /**
  * The root for a **Restricted Session**: what it may see, and reading it. The
@@ -165,13 +166,4 @@ export const WorkApp = Html.component({
       );
     },
   })
-  .pipe(
-    Component.provide([
-      CopyNotice,
-      Focus,
-      Search,
-      Toast,
-      services,
-      SignOutNow.layer,
-    ])
-  );
+  .pipe(Component.provide([CopyNotice, Focus, Search, Toast, services]));

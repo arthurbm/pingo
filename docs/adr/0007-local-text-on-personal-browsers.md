@@ -2,7 +2,19 @@
 
 A phone closes apps without warning and loses its connection. A personal browser therefore keeps unsent text, the open **Note** and the caret in IndexedDB, and opens offline through a service worker. A [restricted browser](0003-restricted-sessions.md) gets neither. The server's answer to "whose browser is this, and is it personal?" is the single condition for both.
 
-Local text belongs to the owner who wrote it. The browser stores it under that owner's ID and sends the ID with every request and live connection. The Worker refuses a request whose sender expects another owner than the one signed in. A browser alone cannot guarantee this, because another person can sign in from a second window while the first still holds text.
+Local text belongs to the owner who wrote it. The browser stores it under that owner's ID.
+
+**A page speaks for its own owner only.** Another person can sign in from a second window while the first still shows somebody else's notes. So a page names its owner with every request and live connection. In the app, `Server` in `apps/web/src/server.ts` is the only client of a page that has an owner, and it always does so. The Worker decides in one place, `isOfOwner` in `apps/worker/src/worker.ts`. It refuses a request for another owner than the one signed in, and also one that names nobody, so a new route is protected before anyone thinks about it.
+
+An installed app from before this rule already named the owner on every route but the ones below. They are the whole list of what may come without a name:
+
+| Request | Without a name | Why |
+| --- | --- | --- |
+| Delete the account, end a browser or all the others, answer a work request, see who arrived, create a **Collection**, write a **Note**, open the live connection | Refused | It erases, changes or shows what belongs to somebody else. |
+| `GET /api/browser` | Allowed | It is how a page learns whose browser it is. It changes nothing but when the browser was last used. |
+| `POST /api/browser/entry` | Allowed | It comes right after Google, before any page has an owner, and only lets in who just signed in. |
+| `POST /api/auth/sign-out` | Allowed, for the older app | At worst another person has to sign in again. Nothing is erased on the server, and unsent text stays. The app names the owner now, and a wrong name is refused. |
+| Start a sign-in, ask for work access | No owner is involved | They act on the browser, and give nothing by themselves. |
 
 ## Consequences
 
@@ -15,4 +27,6 @@ Local text belongs to the owner who wrote it. The browser stores it under that o
 - Ending a browser's access from another one deletes everything of that owner there, unsent text included. The person who ended it may no longer hold the device. [Revoking a restricted browser](0003-restricted-sessions.md) clears its text too. The confirmation says so before the access ends. Text of other owners stays.
 - A browser cannot be erased while it has no connection. The server refuses it at once, and it erases itself when it next hears from the server. Until then it holds what it already had: unsent text and the open **Note**.
 - Ending a personal browser's access [ends its login too](0009-google-alone-and-qr-requests.md). The browser's own credential still leads it to the owner's object, for one answer only: that its access ended. That is how it tells an ended access, which erases, from an expired login, which must keep unsent text.
-- The service worker replaces the old version at once. This is safe while the app is a single script. Revisit it before loading code on demand.
+- An end is told once more than it has to be, never less. A browser may have been used at work before, or by another person. The latest news about it answers: an ended access wins over an older work access, and a later approval wins over an older end. A work access that was still good has to be asked for again. An account that ended is told to each browser its owner used last, even if somebody else's login there is not over yet.
+- News about somebody who used the browser before its present owner erases only what that person left there.
+- The service worker replaces the old version at once. The app itself is one script, which an open window already has. Only what makes Pingo's face move [loads on demand](../../packages/mascot/README.md), and a window that no longer finds that file keeps the still face. This was decided for a single script and looked at again for that file. Do it again before anything a person needs is loaded on demand.

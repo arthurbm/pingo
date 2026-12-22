@@ -50,7 +50,7 @@ export const PingoApi = HttpApi.make("pingo")
       .add(
         /** Answers with the **Note** as it is now, wherever it is. */
         HttpApiEndpoint.put("changeState", "/notes/:id/state", {
-          error: [Unauthenticated, Unapproved, WriteRefused],
+          error: [...Refused, Unapproved, WriteRefused],
           params: { id: NoteId },
           payload: NoteStateChange,
           success: Note,
@@ -59,7 +59,7 @@ export const PingoApi = HttpApi.make("pingo")
       .add(
         /** Only from **Trash**, and only for a personal browser. */
         HttpApiEndpoint.post("erase", "/trash/erase", {
-          error: [Unauthenticated, Unapproved],
+          error: [...Refused, Unapproved],
           payload: NotesToErase,
           success: Schema.Void,
         })

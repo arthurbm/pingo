@@ -1,6 +1,9 @@
-import { text } from "#text";
+import { LIMIT_SECONDS } from "#failure";
+import { text, waitOf } from "#text";
 import type { NoteBook } from "./note-sync.ts";
 import { isPending } from "./note-sync.ts";
+
+const limited = text.limited(waitOf(LIMIT_SECONDS));
 
 /** Why some **Notes** may not be here yet, or `undefined` if all of them are. */
 export const absence = (
@@ -12,7 +15,7 @@ export const absence = (
   }
   switch (book?.connection) {
     case "lost":
-      return `${text.offline} ${text.offlineList}`;
+      return book.limited ? limited : `${text.offline} ${text.offlineList}`;
     case "signedOut":
       return signedOut;
     default:
@@ -33,10 +36,13 @@ export const missingFrom = (book: NoteBook): string | undefined => {
   );
   const signedOut = book.connection === "signedOut";
   if (
-    !(signedOut || book.connection === "lost") ||
+    !(signedOut || book.limited || book.connection === "lost") ||
     (book.complete && !waiting)
   ) {
     return;
+  }
+  if (book.limited && !signedOut) {
+    return waiting ? `${limited} ${where[book.device]}` : limited;
   }
   return [
     // `SignInNotice` already asks for the login.

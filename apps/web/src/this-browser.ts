@@ -5,7 +5,11 @@ import { FetchHttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { appearance } from "#appearance/appearance";
 import { knownCollections } from "#notes/known-collections";
-import { forgetAllNotes, forgetSentNotes } from "#notes/note-database";
+import {
+  forgetAllNotes,
+  forgetNotesOf,
+  forgetSentNotes,
+} from "#notes/note-database";
 import { installOfflineShell, removeOfflineShell } from "#offline-shell";
 
 /** Remembers the owner who trusts this browser, so it can open offline. */
@@ -33,6 +37,10 @@ const marker = {
   },
 };
 
+/**
+ * Only to ask whose browser this is, before anyone knows. A page that has an
+ * owner reaches the server through `Server`.
+ */
 const client = HttpApiClient.make(PingoApi, { baseUrl: location.origin });
 const http = FetchHttpClient.layer.pipe(
   Layer.provide(
@@ -66,9 +74,10 @@ const enter: Effect.Effect<CurrentBrowser, Silence> = client.pipe(
 
 /**
  * Whether the owner of this page is still the one signed in. `left` is a
- * sign-out in another window of this browser.
+ * sign-out in another window of this browser. `limited` is a server that is
+ * there and does not say it for a minute.
  */
-export type SignIn = "current" | "expired" | "left" | "unknown";
+export type SignIn = "current" | "expired" | "left" | "limited" | "unknown";
 
 /**
  * Whose browser this is. `personal` is the one condition for keeping anything
@@ -120,11 +129,20 @@ const stopKeeping = async () => {
   await Promise.allSettled([removeOfflineShell(), forgetSentNotes()]);
 };
 
+/** Whether another person uses this browser now, whose things must stay. */
+const isOfSomebodyElse = (owner: string, user = marker.get()) =>
+  user !== undefined && user !== owner;
+
 /**
  * Leaves nothing of an owner who ended this browser's access, not even text
- * the server never got. Whoever holds the browser now must not find it.
+ * the server never got. Whoever holds the browser now must not find it. `user`
+ * is whose browser it is by now.
  */
-const forgetEverything = async (owner: string) => {
+const forgetEverything = async (owner: string, user?: string) => {
+  if (isOfSomebodyElse(owner, user)) {
+    await Promise.allSettled([forgetNotesOf(owner)]);
+    return;
+  }
   marker.set(undefined);
   knownCollections.forget();
   appearance.forget();
@@ -135,10 +153,16 @@ const forgetEverything = async (owner: string) => {
 export const eraseOwner = (owner: string) =>
   Effect.promise(() => forgetEverything(owner));
 
-/** Starts or stops keeping things here, as the server says. */
-const settle = (current: CurrentBrowser): Effect.Effect<void> => {
+/**
+ * Starts or stops keeping things here, as the server says to a page of `user`,
+ * if it has an owner yet.
+ */
+const settle = (
+  current: CurrentBrowser,
+  user?: string
+): Effect.Effect<void> => {
   if (current.status._tag === "Ended") {
-    return Effect.promise(() => forgetEverything(current.owner));
+    return Effect.promise(() => forgetEverything(current.owner, user));
   }
   if (current.restricted) {
     // Signing out of a personal browser keeps its colors for the way back in.
@@ -153,11 +177,21 @@ const settle = (current: CurrentBrowser): Effect.Effect<void> => {
   });
 };
 
+/**
+ * News of somebody who used this browser before the owner of a page. Their
+ * notes go, and the page stays as it is: its own login is only over.
+ */
+const isOldEnd = (current: CurrentBrowser, owner: string) =>
+  current.status._tag === "Ended" && current.owner !== owner;
+
 const open = (owner: string, personal: boolean) => {
   const isUnchanged = (current: CurrentBrowser) =>
     isReady(current) && current.personal === personal;
   return ThisBrowser.of({
     checkSignIn: askServer.pipe(
+      Effect.tap((current) =>
+        isOldEnd(current, owner) ? settle(current, owner) : Effect.void
+      ),
       Effect.tap((current) =>
         // Someone else's login leaves a personal page as it is, with its text.
         (current.owner === owner || !personal) &&
@@ -168,9 +202,9 @@ const open = (owner: string, personal: boolean) => {
           : Effect.void
       ),
       Effect.match({
-        onFailure: (reason) => {
+        onFailure: (reason): SignIn => {
           if (reason !== "SignedOut") {
-            return "unknown";
+            return reason === "Busy" ? "limited" : "unknown";
           }
           if (!personal) {
             // A work browser shows nothing without a login, and has no text of
@@ -190,9 +224,15 @@ const open = (owner: string, personal: boolean) => {
 };
 
 /**
- * Forgets whose browser this is. For signing out, not for an expired login.
+ * Forgets that this browser is of this owner. For signing out, not for an
+ * expired login. Whoever signed in since keeps what is theirs.
  */
-export const forgetOwner = Effect.promise(stopKeeping);
+export const forgetOwner = (owner: string) =>
+  Effect.promise(async () => {
+    await (isOfSomebodyElse(owner)
+      ? Promise.allSettled([forgetSentNotes(owner)])
+      : stopKeeping());
+  });
 
 /**
  * Finds out whose browser this is, or fails with what keeps it closed. A
@@ -220,14 +260,21 @@ export const identifyBrowser = Effect.fnUntraced(function* (options: {
       Effect.mapError((_tag) => barrier({ _tag }))
     );
     yield* settle(current);
+    const user = marker.get();
+    if (user !== undefined && isOldEnd(current, user)) {
+      return yield* Effect.fail(barrier({ _tag: "SignedOut" }));
+    }
     return isReady(current)
       ? open(current.owner, current.personal)
       : yield* Effect.fail(barrier(current.status, current.restricted));
   }
   yield* askServer.pipe(
-    Effect.tap(settle),
+    Effect.tap((current) => settle(current, remembered)),
     Effect.tap((current) =>
       Effect.sync(() => {
+        if (isOldEnd(current, remembered)) {
+          return;
+        }
         if (
           current.owner !== remembered ||
           !(current.personal && isReady(current))

@@ -2,7 +2,7 @@ import { CollectionColor, CollectionSymbol } from "@pingo/domain";
 import { Effect, Schema } from "effect";
 import { Command } from "effect/ui";
 import { iconFor } from "#notes/destination";
-import { NoteSync } from "#notes/note-sync";
+import { CollectionFailure, NoteSync } from "#notes/note-sync";
 import { Server } from "#server";
 
 /** What a person gives a **Collection**. */
@@ -22,7 +22,7 @@ export class SaveCollection extends Command.Service<SaveCollection>()(
       id: Schema.NullOr(Schema.String),
       look: Look,
     },
-    success: Schema.Literals(["Failed", "Full", "Gone", "Saved"]),
+    success: Schema.Literals(["Gone", "Saved", ...CollectionFailure.literals]),
   }
 ) {
   static readonly layer = this.toLayer(
@@ -41,10 +41,14 @@ export class SaveCollection extends Command.Service<SaveCollection>()(
           : api.collections.change({ params: { id }, payload }).pipe(
               Effect.timeout("15 seconds"),
               Effect.match({
-                onFailure: ({ _tag }) =>
-                  _tag === "CollectionGone"
+                onFailure: ({ _tag }) => {
+                  if (_tag === "TooManyAttempts") {
+                    return "Limited" as const;
+                  }
+                  return _tag === "CollectionGone"
                     ? ("Gone" as const)
-                    : ("Failed" as const),
+                    : ("Failed" as const);
+                },
                 onSuccess: () => "Saved" as const,
               })
             );

@@ -93,12 +93,21 @@ export const NoteBook = Schema.Struct({
   device: Schema.Literals(["kept", "failed", "unused"]),
   /** Whether there is an **Inbox** here. A work browser is told of none. */
   inbox: Schema.Boolean,
+  /**
+   * Whether the server answered that too many requests came. It is there, and
+   * takes text again within `LIMIT_SECONDS`.
+   */
+  limited: Schema.Boolean,
   /** What a person finds in lists and by searching. */
   notes: Schema.ReadonlyMap(Schema.String, LocalNote),
   /** What is in **Trash**. Always empty in a work browser. */
   trash: Schema.ReadonlyMap(Schema.String, LocalNote),
 });
 export type NoteBook = typeof NoteBook.Type;
+
+/** Why there is no new **Collection**. */
+export const CollectionFailure = Schema.Literals(["Failed", "Full", "Limited"]);
+export type CollectionFailure = typeof CollectionFailure.Type;
 
 /** Whether any work browser sees what is in this **Collection**. */
 export const isVisibleAtWork = (
@@ -150,7 +159,7 @@ export class NoteSync extends Context.Service<
     /** Creates a **Collection** and returns its ID. It needs a connection. */
     readonly createCollection: (
       collection: NewCollection
-    ) => Effect.Effect<string, "Failed" | "Full">;
+    ) => Effect.Effect<string, CollectionFailure>;
     /** What `changes` last said. */
     readonly current: () => NoteBook;
     /** Gives up the text the server refused and shows the saved one. */
@@ -227,6 +236,7 @@ export class NoteSync extends Context.Service<
         connection: "connecting",
         device: deviceState(),
         inbox: browser.personal,
+        limited: false,
         notes: new Map(),
         trash: new Map(),
       };
@@ -237,6 +247,12 @@ export class NoteSync extends Context.Service<
         book = next;
         for (const watcher of watchers) {
           watcher(book);
+        }
+      };
+
+      const setLimited = (limited: boolean) => {
+        if (book.limited !== limited) {
+          publish({ ...book, limited });
         }
       };
 
@@ -333,8 +349,12 @@ export class NoteSync extends Context.Service<
         }
       };
 
-      /** What the server's answer to a write or a move changes here. */
-      type Settle = (() => void) | undefined;
+      /**
+       * What the server's answer to a write or a move changes here. A number is
+       * how many seconds to wait because of a limit, and `undefined` means that
+       * nobody knows whether it was applied.
+       */
+      type Settle = (() => void) | number | undefined;
 
       const settleWrite = (id: string, reason: RefusalReason) => {
         const record = records.get(id);
@@ -366,7 +386,7 @@ export class NoteSync extends Context.Service<
         }
       };
 
-      /** One attempt. `undefined` means nobody knows whether it was applied. */
+      /** One attempt to write. */
       const attempt = (id: string, write: Sending): Effect.Effect<Settle> =>
         server.api.notes
           .write({
@@ -380,6 +400,9 @@ export class NoteSync extends Context.Service<
             }),
             Effect.catchTag("WriteRefused", ({ reason }) =>
               Effect.succeed(() => settleWrite(id, reason))
+            ),
+            Effect.catchTag("TooManyAttempts", ({ seconds }) =>
+              Effect.succeed(seconds)
             ),
             Effect.catchCause(() => Effect.succeed(undefined))
           );
@@ -398,6 +421,9 @@ export class NoteSync extends Context.Service<
               drop(id);
               show(id);
             })
+          ),
+          Effect.catchTag("TooManyAttempts", ({ seconds }) =>
+            Effect.succeed(seconds)
           ),
           Effect.catchCause(() => Effect.succeed(undefined))
         );
@@ -418,12 +444,17 @@ export class NoteSync extends Context.Service<
         let retryIn = FIRST_RETRY_MILLIS;
         while (true) {
           const settle = yield* request();
-          if (settle) {
+          setLimited(typeof settle === "number");
+          if (typeof settle === "function") {
             newerThanSnapshot.add(id);
             settle();
             return;
           }
           change(id, stalled);
+          if (settle !== undefined) {
+            yield* wait(settle * 1000);
+            continue;
+          }
           yield* wait(retryIn);
           retryIn = Math.min(retryIn * 2, LONGEST_RETRY_MILLIS);
         }
@@ -558,6 +589,7 @@ export class NoteSync extends Context.Service<
           ...book,
           complete: true,
           connection: "live",
+          limited: false,
           ...everything(),
         });
         fork(nudge.release);
@@ -605,7 +637,8 @@ export class NoteSync extends Context.Service<
               location.replace("/");
               return;
             }
-            if (signIn !== "unknown") {
+            setLimited(signIn === "limited");
+            if (signIn !== "unknown" && signIn !== "limited") {
               publish({
                 ...book,
                 connection: signIn === "current" ? "lost" : "signedOut",
@@ -694,6 +727,7 @@ export class NoteSync extends Context.Service<
             () => {
               // An open socket can take minutes to notice.
               lost();
+              setLimited(false);
               Queue.offerUnsafe(restarts, undefined);
             },
             { signal }
@@ -742,9 +776,12 @@ export class NoteSync extends Context.Service<
             return id;
           },
           Effect.timeout("15 seconds"),
-          Effect.mapError(({ _tag }) =>
-            _tag === "CollectionsFull" ? ("Full" as const) : ("Failed" as const)
-          )
+          Effect.mapError(({ _tag }): CollectionFailure => {
+            if (_tag === "TooManyAttempts") {
+              return "Limited";
+            }
+            return _tag === "CollectionsFull" ? "Full" : "Failed";
+          })
         ),
         current: () => book,
         discard: (id) => {

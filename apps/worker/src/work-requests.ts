@@ -87,6 +87,12 @@ export const workRequestOf = Effect.fn("workRequestOf")(function* (
   return statusOf(row, yield* Clock.currentTimeMillis);
 });
 
+/** Removes the ones too old to tell anyone. Returns the statement, to batch it. */
+export const forgetOldRequests = (now: number) =>
+  env.IDENTITY.prepare("DELETE FROM work_request WHERE expires_at < ?1").bind(
+    now - MEMORY_MILLIS
+  );
+
 /** Asks for this browser, unless its request still waits. */
 export const askForWork = Effect.fn("askForWork")(function* (
   session: Session,
@@ -102,9 +108,10 @@ export const askForWork = Effect.fn("askForWork")(function* (
   const now = yield* Clock.currentTimeMillis;
   yield* Effect.promise(() =>
     env.IDENTITY.batch([
-      env.IDENTITY.prepare(
-        "DELETE FROM work_request WHERE session = ?1 OR expires_at < ?2"
-      ).bind(session, now - MEMORY_MILLIS),
+      forgetOldRequests(now),
+      env.IDENTITY.prepare("DELETE FROM work_request WHERE session = ?1").bind(
+        session
+      ),
       env.IDENTITY.prepare(
         `INSERT INTO work_request
           (session, id, code, number, name, system, expires_at)

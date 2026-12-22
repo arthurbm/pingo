@@ -11,7 +11,7 @@ import { Toast, toast } from "#toast";
 import { RemoveCollectionNow } from "./remove-collection-now.ts";
 
 const RemoveMessage = UiSchema.TaggedEnum({
-  Answered: { done: Schema.Boolean },
+  Answered: { problem: Schema.NullOr(Schema.String) },
   /** The sheet is gone. */
   Closed: {},
   Confirmed: {},
@@ -49,8 +49,9 @@ export const RemoveCollection = Html.component({
     /** How many **Notes** went back to the **Inbox** with it. */
     count: Schema.Number,
     done: Schema.Boolean,
-    failed: Schema.Boolean,
     open: Schema.Boolean,
+    /** Why the last try failed, if it did. */
+    problem: Schema.NullOr(Schema.String),
   }),
   name: "RemoveCollection",
   props: Schema.Struct({ id: Schema.String, name: Schema.String }),
@@ -60,31 +61,31 @@ export const RemoveCollection = Html.component({
   },
 })
   .make({
-    init: () => ({ count: 0, done: false, failed: false, open: true }),
+    init: () => ({ count: 0, done: false, open: true, problem: null }),
     update: {
-      Answered: ($, { done }) =>
-        done
-          ? $.evolve({ done, open: false }).send(
+      Answered: ($, { problem }) =>
+        problem === null
+          ? $.evolve({ done: true, open: false }).send(
               Toast,
               toast.Said({
                 mood: "serious",
                 words: text.collectionDeleted($.model.count),
               })
             )
-          : $.evolve({ failed: true }),
+          : $.evolve({ problem }),
       Closed: ($) => $.emit(RemoveEvents.Closed({ removed: $.model.done })),
       Confirmed: ($) =>
         $.evolve({
           count: countIn(bookOf($.queries.book), $.props.id),
-          failed: false,
+          problem: null,
         }).run(
           RemoveCollectionNow.make({ id: $.props.id }).pipe(
-            Command.map((done) => RemoveMessage.Answered({ done }))
+            Command.map((problem) => RemoveMessage.Answered({ problem }))
           )
         ),
       RequestedClose: ($) => $.evolve({ open: false }),
     },
-    view: (h, { failed, open }) => {
+    view: (h, { open, problem }) => {
       const { id, name } = h.props;
       const book = bookOf(h.queries.book);
       const known =
@@ -100,8 +101,8 @@ export const RemoveCollection = Html.component({
         cancelled: RemoveMessage.RequestedClose(),
         closed: RemoveMessage.Closed(),
         confirmed: RemoveMessage.Confirmed(),
-        failed,
         open,
+        problem,
         question: {
           details: [
             book?.complete && text.collectionNotes(countIn(book, id)),

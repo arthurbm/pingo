@@ -1,3 +1,4 @@
+import { env } from "cloudflare:workers";
 import { Effect } from "effect";
 import { afterEach, expect, it, vi } from "vitest";
 import { hibernate, makeClient, ring } from "./client.ts";
@@ -6,8 +7,10 @@ import {
   DAY,
   enterAs,
   failure,
+  letIn,
   ownerOf,
   pass,
+  phoneOf,
   run,
   signedIn,
   statusOf,
@@ -268,4 +271,47 @@ it("closes a connection when its login expires", async () => {
 
   expect(await live.closed).toBe(4401);
   expect(live.raw.join("")).not.toContain("com a entrada vencida");
+});
+
+it("tells a browser that its access ended, whatever it had for work before", async () => {
+  const email = "lia@example.com";
+  const { phone, work } = await phoneOf(email);
+  const tablet = await letIn(phone, [work], 8);
+  pass(DAY);
+  await phone.signIn(email);
+  expect(await statusOf(tablet)).toEqual({ _tag: "AccessExpired" });
+  await enterAs(email, tablet);
+
+  await end(phone, await idOf(tablet));
+
+  expect(await run(tablet.api.browser.current())).toMatchObject({
+    restricted: false,
+    status: { _tag: "Ended" },
+  });
+  // It heard that, and is a work browser from the next approval on. Ending the
+  // others again does not bring the old end back.
+  const { phone: other, work: theirs } = await phoneOf("mia@example.com");
+  pass(1000);
+  await letIn(other, [theirs], 8, tablet);
+  await run(phone.api.browsers.endOthers());
+  expect(await statusOf(tablet)).toMatchObject({ _tag: "Restricted" });
+});
+
+it("finishes ending the others when it is repeated", async () => {
+  const email = "nina@example.com";
+  const phone = await signedIn(email);
+  const lost = await enterAs(email);
+  await env.IDENTITY.exec(
+    "CREATE TRIGGER fail BEFORE DELETE ON session BEGIN SELECT RAISE(ABORT, 'down'); END"
+  );
+  await expect(run(phone.api.browsers.endOthers())).rejects.toThrow();
+  await env.IDENTITY.exec("DROP TRIGGER fail");
+  // The access ended at once, and the login did not.
+  expect(await run(lost.login.current())).not.toBeNull();
+
+  await run(phone.api.browsers.endOthers());
+
+  expect(await run(lost.login.current())).toBeNull();
+  expect(await statusOf(lost)).toEqual({ _tag: "Ended" });
+  expect(await statusOf(phone)).toMatchObject({ _tag: "Trusted" });
 });

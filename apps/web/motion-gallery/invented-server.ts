@@ -72,34 +72,33 @@ const answer = <A>(value: () => A) =>
     Effect.delay(network === "slow" ? "5 seconds" : "120 millis")
   );
 
-const write = ({
+const write = Effect.fnUntraced(function* ({
   params: { id },
   payload,
 }: {
   readonly params: { readonly id: string };
   readonly payload: NoteWrite;
-}) =>
-  Effect.gen(function* () {
-    const current = notes.get(id);
-    if (network === "refusing" && current) {
-      return yield* new WriteRefused({ reason: { _tag: "Stale", current } });
-    }
-    return yield* answer(() => {
-      const note: Note = {
-        body: payload.body,
-        collection:
-          payload.collection === undefined
-            ? (current?.collection ?? null)
-            : payload.collection,
-        editedAt: Date.now(),
-        id,
-        revision: payload.baseRevision + 1,
-        title: payload.title,
-      };
-      notes.set(id, note);
-      return note;
-    });
+}) {
+  const current = notes.get(id);
+  if (network === "refusing" && current) {
+    return yield* new WriteRefused({ reason: { _tag: "Stale", current } });
+  }
+  return yield* answer(() => {
+    const note: Note = {
+      body: payload.body,
+      collection:
+        payload.collection === undefined
+          ? (current?.collection ?? null)
+          : payload.collection,
+      editedAt: Date.now(),
+      id,
+      revision: payload.baseRevision + 1,
+      title: payload.title,
+    };
+    notes.set(id, note);
+    return note;
   });
+});
 
 const answerArrival = () => answer(() => setArrivals([]));
 

@@ -9,7 +9,7 @@ import type {
 } from "@playwright/test";
 import { CHROME, expect, PHONE, test } from "./browsers.ts";
 import { away } from "./device.ts";
-import { allow, askAtWork, enter, newPerson, seed } from "./people.ts";
+import { allow, askAtWork, asPage, enter, newPerson, seed } from "./people.ts";
 import { atRest } from "./sheet.ts";
 
 const computer = {
@@ -418,7 +418,7 @@ const openBoth = async (
   await enter(app, email);
 
   // The screens of this part have a test of their own.
-  const headers = { origin: SERVER };
+  const headers = await asPage(app.request, SERVER);
   const made = await app.request.put(
     `${SERVER}/api/collections/${crypto.randomUUID()}`,
     { data: { color: "blue", icon: "briefcase", name: "Trabalho" }, headers }

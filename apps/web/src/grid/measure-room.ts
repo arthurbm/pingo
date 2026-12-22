@@ -52,8 +52,8 @@ export const MeasureRoom = Mount.makeStream(
   "MeasureRoom",
   {},
   (scroller: HTMLElement) =>
-    Stream.callback<Measured>((queue) =>
-      Effect.gen(function* () {
+    Stream.callback<Measured>(
+      Effect.fnUntraced(function* (queue) {
         const ruler = scroller.firstElementChild;
         if (!ruler) {
           return;

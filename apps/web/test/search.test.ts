@@ -10,6 +10,7 @@ const bookOf = (bodies: readonly string[]): NoteBook => ({
   collections: [],
   complete: true,
   connection: "live",
+  limited: false,
   device: "kept",
   inbox: true,
   notes: new Map(

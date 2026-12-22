@@ -4,9 +4,11 @@ import { Schema } from "effect";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Dialog, makeRadioGroup } from "effect/ui/kit";
+import { collectionFailure } from "#failure";
 import { Icon } from "#icons";
 import { colorOf, symbolOf } from "#notes/destination";
 import { bookOf, LiveNotes } from "#notes/live-notes";
+import { CollectionFailure } from "#notes/note-sync";
 import { sheet, sheetAnswer } from "#sheet";
 import { text } from "#text";
 import { Toast, toast } from "#toast";
@@ -16,7 +18,12 @@ const SymbolChoice = makeRadioGroup({ value: CollectionSymbol });
 const ColorChoice = makeRadioGroup({ value: CollectionColor });
 
 /** Why it was not saved. `Same` is a name that another one has. */
-const Problem = Schema.Literals(["Failed", "Full", "Gone", "NoName", "Same"]);
+const Problem = Schema.Literals([
+  ...CollectionFailure.literals,
+  "Gone",
+  "NoName",
+  "Same",
+]);
 
 const FormMessage = UiSchema.TaggedEnum({
   Answered: { outcome: SaveCollection.success },
@@ -34,7 +41,7 @@ const FormEvents = UiSchema.TaggedEnum({
 });
 
 const words: Record<typeof Problem.Type, string> = {
-  Failed: text.failed,
+  ...collectionFailure,
   Full: text.collectionsAtLimit,
   Gone: text.collectionGone,
   NoName: text.nameNeeded,

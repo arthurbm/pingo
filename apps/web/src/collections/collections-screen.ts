@@ -19,7 +19,7 @@ const Over = UiSchema.TaggedEnum({
 });
 
 const ScreenMessage = UiSchema.TaggedEnum({
-  Answered: { done: Schema.Boolean },
+  Answered: { problem: Schema.NullOr(Schema.String) },
   AskedRemove: { id: Schema.String },
   ClickedEdit: { id: Schema.String },
   ClickedFavorite: { favorite: Schema.Boolean, id: Schema.String },
@@ -34,8 +34,9 @@ const NewButton = Html.ref("NewCollection", "button");
 export const CollectionsScreen = Html.component({
   message: ScreenMessage,
   model: Schema.Struct({
-    failed: Schema.Boolean,
     over: Schema.NullOr(Over),
+    /** Why the last change of a favorite did not work. */
+    problem: Schema.NullOr(Schema.String),
   }),
   name: "CollectionsScreen",
   /** Where its close button says it leads. */
@@ -43,9 +44,9 @@ export const CollectionsScreen = Html.component({
   queries: { book: { args: () => ({}), query: LiveNotes } },
 })
   .make({
-    init: () => ({ failed: false, over: null }),
+    init: () => ({ over: null, problem: null }),
     update: {
-      Answered: ($, { done }) => $.evolve({ failed: !done }),
+      Answered: ($, { problem }) => $.evolve({ problem }),
       AskedRemove: ($, { id }) => {
         const collection = bookOf($.queries.book)?.collections.find(
           (known) => known.id === id
@@ -55,15 +56,15 @@ export const CollectionsScreen = Html.component({
         });
       },
       ClickedEdit: ($, { id }) =>
-        $.evolve({ failed: false, over: Over.Form({ id }) }),
+        $.evolve({ over: Over.Form({ id }), problem: null }),
       ClickedFavorite: ($, { favorite, id }) =>
-        $.evolve({ failed: false }).run(
+        $.evolve({ problem: null }).run(
           SetFavorite.make({ favorite, id }).pipe(
-            Command.map((done) => ScreenMessage.Answered({ done }))
+            Command.map((problem) => ScreenMessage.Answered({ problem }))
           )
         ),
       ClickedNew: ($) =>
-        $.evolve({ failed: false, over: Over.Form({ id: null }) }),
+        $.evolve({ over: Over.Form({ id: null }), problem: null }),
       Closed: ($, { removed }) => {
         const next = $.evolve({ over: null });
         // What had the cursor before is not there any more.
@@ -74,7 +75,7 @@ export const CollectionsScreen = Html.component({
           : next;
       },
     },
-    view: (h, { failed, over }) => {
+    view: (h, { over, problem }) => {
       const book = bookOf(h.queries.book);
       const collections: readonly Collection[] = book?.collections ?? [];
       const missing = absence(book, text.signedOut);
@@ -156,11 +157,11 @@ export const CollectionsScreen = Html.component({
             .class("text-pretty pb-3 text-soft leading-5.5")
             .children(text.collectionsHint),
           collections.length > 0 && h.ul(collections.map(row)),
-          failed &&
+          problem !== null &&
             h.p
               .attr("role", "alert")
               .class("mt-3 text-[0.9375rem] text-notice leading-5.5")
-              .children(text.failed),
+              .children(problem),
           h.button
             .ref(NewButton)
             .attr("type", "button")

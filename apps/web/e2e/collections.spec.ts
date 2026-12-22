@@ -1,7 +1,7 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { CHROME, expect, PHONE, test } from "./browsers.ts";
 import { gridOf } from "./computer.ts";
-import { askAtWork, enter, newPerson, seed } from "./people.ts";
+import { askAtWork, asPage, enter, newPerson, seed } from "./people.ts";
 import { atRest } from "./sheet.ts";
 
 const NOTE_ADDRESS = /\/notes\/[\w-]+$/u;
@@ -20,7 +20,7 @@ const create = async (browser: BrowserContext, name: string) => {
   const id = crypto.randomUUID();
   const response = await browser.request.put(`/api/collections/${id}`, {
     data: { color: "blue", icon: "briefcase", name },
-    headers: { origin: test.info().project.use.baseURL ?? "" },
+    headers: await asPage(browser.request),
   });
   expect(response.ok()).toBe(true);
   return id;
@@ -165,7 +165,7 @@ test("a phone manages its collections, and says what work loses", async ({
     await expect(sure.getByRole("button", { name: "Cancelar" })).toBeFocused();
     await sure.getByRole("button", { name: "Excluir" }).tap();
     await expect(sure).toHaveCount(0);
-    await expect(app.getByText("1 nota foi para a Inbox")).toBeVisible();
+    await expect(app.getByText("Excluída. 1 nota na Inbox")).toBeVisible();
   };
   await remove("Trabalho", LOSES);
   // The filter that was on went with it, and so did its note.

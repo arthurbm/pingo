@@ -9,6 +9,7 @@ import {
   LIVE_PATH,
   LiveFrame,
   LoginApi,
+  OWNER_HEADER,
   PingoApi,
   WorkApi,
 } from "@pingo/domain";
@@ -22,6 +23,8 @@ const GOOGLE = "https://accounts.google.com";
 const FIELD = /name="(?<name>[^"]+)" value="(?<value>[^"]*)"/gu;
 const EXPIRED = /; max-age=0/iu;
 const STRICT = /; samesite=strict/iu;
+/** Where a page asks whose it is, which it cannot say yet. */
+const WHOSE = new Set(["/api/browser", "/api/browser/entry"]);
 const decodeFrame = Schema.decodeUnknownSync(LiveFrame);
 
 /** One open live connection, read one event at a time. */
@@ -41,6 +44,8 @@ export interface LiveConnection {
  * clients the same owner to test live updates, or different owners to test
  * isolation. Without one it is a new browser, which signs in through Google and
  * may say what it is.
+ *
+ * It says whose page it is as the app does: the owner it last heard of.
  */
 export const makeClient = (
   who?: string | { readonly userAgent: string },
@@ -48,12 +53,28 @@ export const makeClient = (
   address = `10.${crypto.getRandomValues(new Uint8Array(3)).join(".")}`
 ) => {
   const owner = typeof who === "string" ? who : undefined;
+  let page = owner;
   const cookies = new Map<string, string>();
   /** Cookies the browser keeps from a request that another site started. */
   const strict = new Set<string>();
   if (owner !== undefined) {
     cookies.set("pingo-dev-owner", owner);
   }
+
+  /** Sends it as the page would, and learns whose page it is. */
+  const ask = async (request: Request) => {
+    if (!WHOSE.has(new URL(request.url).pathname)) {
+      if (page !== undefined && !request.headers.has(OWNER_HEADER)) {
+        request.headers.set(OWNER_HEADER, page);
+      }
+      return exports.default.fetch(request);
+    }
+    const response = await exports.default.fetch(request);
+    if (response.ok) {
+      page = (await response.clone().json<{ owner: string }>()).owner;
+    }
+    return response;
+  };
 
   const fetch = async (
     input: RequestInfo | URL,
@@ -77,7 +98,7 @@ export const makeClient = (
     if (!request.headers.has("cf-connecting-ip")) {
       request.headers.set("cf-connecting-ip", address);
     }
-    const response = await exports.default.fetch(request);
+    const response = await ask(request);
     for (const header of response.headers.getSetCookie()) {
       const pair = header.split(";", 1)[0] ?? "";
       const name = pair.slice(0, pair.indexOf("="));
@@ -207,6 +228,10 @@ export const makeClient = (
     /** Loses what tells this browser apart, and keeps the rest. */
     dropCredential: () => {
       cookies.delete("__Host-pingo-browser");
+    },
+    /** From now on it does not say whose page it is. */
+    dropOwner: () => {
+      page = undefined;
     },
     fetch: (path: string, init?: RequestInit) =>
       fetch(`${ORIGIN}${path}`, init),

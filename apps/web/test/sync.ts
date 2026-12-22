@@ -11,6 +11,7 @@ import {
   copyIdOf,
   isBlank,
   lifecycleOf,
+  TooManyAttempts,
   TRASH_MILLIS,
   WriteRefused,
 } from "@pingo/domain";
@@ -44,9 +45,10 @@ export const collections = [
 
 /**
  * With `deaf`, writes arrive and nobody hears the answers. With `slow`, each
- * answer takes five seconds. With `full`, the owner is at a limit.
+ * answer takes five seconds. With `full`, the owner is at a limit. With
+ * `limited`, too many requests came in the last minute.
  */
-type Network = "deaf" | "full" | "off" | "on" | "slow";
+type Network = "deaf" | "full" | "limited" | "off" | "on" | "slow";
 
 /**
  * A server with one owner, that keeps every write it hears. `apps/worker/test`
@@ -148,6 +150,13 @@ export const makeServer = () => {
     network === "off" ? Effect.fail("offline" as const) : Effect.void
   );
 
+  /** The Worker refuses it before it reaches the owner. */
+  const counted = Effect.suspend(() =>
+    network === "limited"
+      ? Effect.fail(new TooManyAttempts({ seconds: 60 }))
+      : Effect.void
+  );
+
   const isHere = (id: string, { baseRevision }: NoteWrite) => {
     const current = notes.get(id);
     return current
@@ -180,6 +189,7 @@ export const makeServer = () => {
     Effect.gen(function* () {
       yield* reached;
       heard.push(payload);
+      yield* counted;
       const receipt = receipts.get(payload.operationId);
       if (receipt) {
         return isHere(id, payload) || !payload.keepBoth
@@ -200,6 +210,7 @@ export const makeServer = () => {
     Effect.gen(function* () {
       yield* reached;
       moves.push(change);
+      yield* counted;
       const { operationId, state } = change;
       const saved = notes.get(id);
       if (!saved) {
@@ -305,6 +316,7 @@ export const makeServer = () => {
               }),
           },
         } as never,
+        login: {} as never,
         live: () =>
           Stream.suspend(() =>
             Stream.concat(Stream.make(snapshot()), Stream.fromQueue(events))

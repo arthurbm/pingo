@@ -32,6 +32,12 @@ const decodeEnds = Schema.decodeUnknownSync(
 
 const MINUTE = 60 * 1000;
 
+/** A browser that lost its access. */
+export interface EndedBrowser {
+  readonly endedAt: number;
+  readonly id: Session;
+}
+
 /** A browser with access, as the owner's list shows it. */
 interface ListedBrowser {
   readonly access: BrowserAccess;
@@ -62,7 +68,7 @@ export class Browsers extends Context.Service<
       by: Session
     ) => Effect.Effect<readonly Session[], Unapproved | SqlError.SqlError>;
     /** Every browser that lost its access and may not know. */
-    readonly ended: Effect.Effect<readonly Session[]>;
+    readonly ended: Effect.Effect<readonly EndedBrowser[]>;
     /** The same for all others. */
     readonly endOthers: (
       by: Session
@@ -220,7 +226,7 @@ export class Browsers extends Context.Service<
 
         endAll,
 
-        ended: Effect.orDie(Effect.map(ends, (all) => all.map(({ id }) => id))),
+        ended: Effect.orDie(ends),
 
         endOthers: Effect.fn("Browsers.endOthers")(
           (by) => endAll(by, by),

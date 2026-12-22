@@ -96,9 +96,9 @@ export const CurrentBrowser = Schema.Struct({
 export type CurrentBrowser = typeof CurrentBrowser.Type;
 
 /**
- * Whose text a request carries. A browser can hold text of one owner after
- * another signed in, so the server refuses a request whose sender expects a
- * different owner than the one signed in.
+ * Whose page sends a request. A page of one owner can still be open after
+ * another signed in, so the server refuses a request that names a different
+ * owner than the one signed in, or none. ADR 0007 has the exceptions.
  */
 export const OWNER_HEADER = "x-pingo-owner";
 /** `OWNER_HEADER` for the live connection, which cannot carry headers. */
@@ -107,6 +107,9 @@ export const OWNER_PARAMETER = "owner";
 /** Too many tries in a short time. Later ones are not even checked. */
 export class TooManyAttempts extends Schema.TaggedError<TooManyAttempts>()(
   "TooManyAttempts",
-  {},
+  {
+    /** How long until there is room again, at most. */
+    seconds: Schema.Number,
+  },
   { httpApiStatus: 429 }
 ) {}
