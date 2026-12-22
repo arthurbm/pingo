@@ -61,7 +61,8 @@
   width: 4px;
   content: "";
   background:
-    radial-gradient(circle, #e98a4e 1.8px, transparent 2.3px) 0 0 / 4px 13px;
+    radial-gradient(circle, var(--dots-tone, #e98a4e) 1.8px, transparent 2.3px)
+    0 0 / 4px 13px;
 }
 .day li {
   position: relative;

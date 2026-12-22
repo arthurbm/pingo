@@ -6,6 +6,7 @@ import { makeFace } from "./face.ts";
 import { clamp } from "./path.ts";
 import type { Spot } from "./places.ts";
 import { LAST_FLIGHT, readSpots, roles, spotAt } from "./places.ts";
+import { makePlay } from "./play.ts";
 import { dropped } from "./scenes/dropped.ts";
 import { flight } from "./scenes/flight.ts";
 import { go } from "./scenes/go.ts";
@@ -312,6 +313,22 @@ export const play = (stage: HTMLElement) => {
     update: () => update(),
   };
 
+  /** Out of his place, in a hand or for fun, and he will come back. */
+  const games = makePlay(crew, {
+    onTaken: () => {
+      hasLanded = false;
+      mark();
+      face.keepSecret(false);
+      face.hold(null);
+      actor.element.dataset.flying = "";
+    },
+    ping: () => {
+      if (here) {
+        ping(here);
+      }
+    },
+  });
+
   let asked: number | undefined;
   let last = { at: performance.now(), scroll: scroll() };
   let stopped: number | undefined;
@@ -344,6 +361,7 @@ export const play = (stage: HTMLElement) => {
       if (hasLanded) {
         face.look();
       }
+      games.onScroll();
       const now = performance.now();
       if (now - awakeAt > AWAKE_EVERY_MILLIS) {
         awakeAt = now;
@@ -359,6 +377,10 @@ export const play = (stage: HTMLElement) => {
     ScrollTrigger.refresh();
   });
   resized.observe(page);
+  // A long text moves the letters around it, in a page of the same height.
+  for (const box of page.querySelectorAll(".phone, .computer")) {
+    resized.observe(box);
+  }
   on("resize", measure);
 
   const media = gsap.matchMedia();
@@ -375,6 +397,7 @@ export const play = (stage: HTMLElement) => {
   });
 
   return () => {
+    games.stop();
     media.revert();
     resized.disconnect();
     for (const end of undo) {

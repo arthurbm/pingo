@@ -132,10 +132,10 @@ export const boxOf = (element: HTMLElement, page: HTMLElement): Box => {
   };
 };
 
-/** The feet of whoever stands in a square place. */
+/** The feet of whoever stands in a place, a little over its lower edge. */
 const feetOf = (box: Box): Point => ({
   x: box.left + box.width / 2,
-  y: box.top + box.height * 0.92,
+  y: box.top + box.height - box.width * 0.08,
 });
 
 /** What is written at an angle also holds him at an angle. */

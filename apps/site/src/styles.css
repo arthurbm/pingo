@@ -1,6 +1,30 @@
 @import "@pingo/theme/mel.css";
 @import "@pingo/theme/motion.css";
 
+/* What the text looks like until its font is here: the same size and lines. */
+@font-face {
+  font-family: "Pingo fallback";
+  font-weight: 200 500;
+  ascent-override: 98.8%;
+  descent-override: 31.7%;
+  line-gap-override: 0%;
+  size-adjust: 98.4%;
+  src:
+    local("Arial"), local("Liberation Sans"), local("Helvetica Neue"),
+    local("Roboto");
+}
+@font-face {
+  font-family: "Pingo fallback";
+  font-weight: 600 900;
+  ascent-override: 98.8%;
+  descent-override: 31.7%;
+  line-gap-override: 0%;
+  size-adjust: 98.6%;
+  src:
+    local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"),
+    local("Helvetica Neue Bold"), local("Roboto Bold");
+}
+
 *,
 *::before,
 *::after {
@@ -174,7 +198,7 @@ label {
   width: var(--fold);
   height: var(--fold);
   content: "";
-  background: #d99a5b;
+  background: var(--fold-tone, #d99a5b);
   clip-path: polygon(0 0, 100% 100%, 0 100%);
 }
 

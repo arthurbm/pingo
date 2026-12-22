@@ -204,7 +204,7 @@ export const makeCourier = ({ actor, height, page, part, scroll }: Crew) => {
     sheet.animate(
       [
         {
-          backgroundColor: "#ffe7ba",
+          backgroundColor: "var(--drop-gleam)",
           clipPath: SHEET,
           easing: "ease-out",
           transform: sheetAt(start),
@@ -216,7 +216,7 @@ export const makeCourier = ({ actor, height, page, part, scroll }: Crew) => {
           transform: sheetAt({ x: start.x, y: start.y - 14 }, 1.03, 1.03, -2.5),
         },
         {
-          backgroundColor: "#ffae57",
+          backgroundColor: "var(--drop-top)",
           clipPath: PLANE,
           transform: sheetAt(
             { x: start.x, y: start.y - 26 },

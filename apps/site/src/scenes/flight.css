@@ -53,7 +53,7 @@ html[lang="en"] .here-word {
   outline: none;
 }
 .phone .paper:focus-within {
-  background: #fff1d2;
+  background: color-mix(in oklab, var(--drop-gleam), #fff 34%);
 }
 .phone-foot:not([hidden]) {
   position: absolute;
@@ -202,14 +202,14 @@ html[lang="en"] .here-word {
 .sheets .paper:nth-child(1) {
   z-index: 0;
   padding-bottom: 3.5rem;
-  background: #e9c795;
+  background: var(--sheet-tone, #e9c795);
   rotate: -2deg;
 }
 .sheets .paper:nth-child(2) {
   justify-self: end;
   width: 76%;
   margin-top: -2rem;
-  background: #f5d8a9;
+  background: var(--sheet-light, #f5d8a9);
   rotate: 2.5deg;
 }
 .sheets .paper:nth-child(3) {

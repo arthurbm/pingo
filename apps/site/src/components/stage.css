@@ -195,3 +195,26 @@
 html[data-live] :is(.word, .nap) :is([data-pingo], .halo, .trail, .plane) {
   visibility: hidden;
 }
+
+/* Another drop, and the paper of the page follows it. */
+html[data-drop] {
+  --dots-tone: var(--drop);
+  --fold-tone: color-mix(in oklab, var(--drop-gleam), var(--drop-edge) 38%);
+  --sheet-tone: color-mix(in oklab, var(--drop-gleam), var(--drop-edge) 15%);
+  --sheet-light: color-mix(in oklab, var(--drop-gleam), var(--drop-edge) 6%);
+}
+html[data-live] :is(.paper, .button, .phone button) {
+  transition:
+    background-color 320ms ease,
+    scale 140ms var(--ease-out);
+}
+
+/* A dot that somebody woke up. */
+[data-awake] {
+  background:
+    radial-gradient(circle, #45200e 60%, transparent 66%) 26% 42% / 17% 24%
+    no-repeat,
+    radial-gradient(circle, #45200e 60%, transparent 66%) 74% 42% / 17% 24%
+    no-repeat,
+    var(--fg);
+}

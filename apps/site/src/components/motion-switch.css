@@ -1,4 +1,8 @@
-.motion-switch:not([hidden]) {
+/* Only where something can move, and from the first paint on. */
+html:not(.may-move) .motion-switch {
+  display: none;
+}
+.motion-switch {
   display: inline-flex;
   gap: 0.35rem;
   align-items: center;
@@ -35,7 +39,7 @@ html:not(.moves) .to-pause {
 
 /* On a phone the top of the page has room for the sign, and for no words. */
 @media (max-width: 60em) {
-  .motion-switch.compact:not([hidden]) {
+  .motion-switch.compact {
     justify-content: center;
   }
   .motion-switch.compact span {

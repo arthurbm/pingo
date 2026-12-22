@@ -75,9 +75,7 @@ const update = async () => {
   turn += 1;
   const mine = turn;
   const moves = !(less.matches || isPaused());
-  for (const button of switches) {
-    button.hidden = less.matches;
-  }
+  root.classList.toggle("may-move", !less.matches);
   if (!moves) {
     keepingPlace(() => {
       stop?.();
@@ -117,9 +115,6 @@ const begin = () => {
     setTimeout(update, 60);
   }
 };
-for (const button of switches) {
-  button.hidden = less.matches;
-}
 if (document.readyState === "complete") {
   begin();
 } else {

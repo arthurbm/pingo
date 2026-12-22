@@ -18,8 +18,10 @@ export default defineConfig({
   fonts: [
     {
       cssVariable: "--font-atkinson",
-      fallbacks: ["system-ui", "sans-serif"],
+      // In styles.css, with a bold as wide as this one, so no line breaks twice.
+      fallbacks: ["Pingo fallback", "system-ui", "sans-serif"],
       name: "Atkinson Hyperlegible Next",
+      optimizedFallbacks: false,
       options: {
         variants: [
           {

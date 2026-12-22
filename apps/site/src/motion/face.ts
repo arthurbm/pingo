@@ -15,6 +15,9 @@ export const makeFace = (host: HTMLElement, secret: HTMLElement | null) => {
   let mouseAt = Number.NEGATIVE_INFINITY;
   let subject: (() => DOMRect | undefined) | undefined;
   let rests: number | undefined;
+  /** What catches his eye for a moment. */
+  let glimpse: (() => DOMRect | undefined) | undefined;
+  let glimpsed: number | undefined;
 
   const onPointer = (event: PointerEvent) => {
     if (event.isTrusted && event.pointerType === "mouse") {
@@ -29,7 +32,7 @@ export const makeFace = (host: HTMLElement, secret: HTMLElement | null) => {
     if (performance.now() - mouseAt < MOUSE_MILLIS) {
       return;
     }
-    const box = subject?.();
+    const box = (glimpse ?? subject)?.();
     if (box) {
       dispatchEvent(
         new PointerEvent("pointermove", {
@@ -50,8 +53,18 @@ export const makeFace = (host: HTMLElement, secret: HTMLElement | null) => {
     },
     dispose: () => {
       clearTimeout(rests);
+      clearTimeout(glimpsed);
       removeEventListener("pointermove", onPointer);
       face.dispose();
+    },
+    glance: (what: () => DOMRect | undefined, millis: number) => {
+      glimpse = what;
+      look();
+      clearTimeout(glimpsed);
+      glimpsed = window.setTimeout(() => {
+        glimpse = undefined;
+        look();
+      }, millis);
     },
     hold: (gesture: Gesture | null) => face.change({ holds: gesture }),
     keepSecret: (isOn: boolean) => {

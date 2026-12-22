@@ -12,7 +12,7 @@ export const START_MOVING = `{
   try {
     paused = localStorage.getItem("${MOTION_KEY}") === "${PAUSED}";
   } catch {}
-  if (!paused && matchMedia("(prefers-reduced-motion: no-preference)").matches) {
-    document.documentElement.classList.add("moves");
+  if (matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+    document.documentElement.classList.add("may-move", ...(paused ? [] : ["moves"]));
   }
 }`;
