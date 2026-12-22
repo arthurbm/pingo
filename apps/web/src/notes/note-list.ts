@@ -38,6 +38,9 @@ const noteRow = <M>(
   return h.li
     .key(note.id)
     .class(
+      // The browser skips rows out of sight. With thousands of them, whatever
+      // restyles the page, such as opening a dialog, would take most of a second.
+      "[contain-intrinsic-block-size:auto_5.5rem] [content-visibility:auto] md:[contain-intrinsic-block-size:auto_3.625rem]",
       "group relative flex items-center rounded-lg max-md:rounded-none max-md:pr-2 max-md:not-first:before:absolute max-md:not-first:before:inset-x-5.5 max-md:not-first:before:top-0 max-md:not-first:before:h-px max-md:not-first:before:bg-line/65",
       open ? "md:bg-tint" : "md:hover:bg-panel"
     )
@@ -48,7 +51,7 @@ const noteRow = <M>(
           href: AppRoute.ReadNote.href({ params: { id: note.id } }),
         })
         .class(
-          "grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-x-3 rounded-lg px-2.5 py-2.25 max-md:py-3 max-md:pr-1 max-md:pl-5.5"
+          "-outline-offset-2 grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-x-3 rounded-lg px-2.5 py-2.25 max-md:py-3 max-md:pr-1 max-md:pl-5.5"
         )
         .children(
           h.span
