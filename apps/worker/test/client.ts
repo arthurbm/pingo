@@ -3,7 +3,7 @@ import {
   runDurableObjectAlarm,
   runInDurableObject,
 } from "cloudflare:test";
-import { env, exports } from "cloudflare:workers";
+import { exports } from "cloudflare:workers";
 import type { LiveEvent } from "@pingo/domain";
 import {
   LIVE_PATH,
@@ -16,7 +16,6 @@ import type { EmulatedPerson } from "@pingo/emulated-google";
 import { Effect, Layer, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
-import { INVITE } from "../src/invite.ts";
 
 export const ORIGIN = "https://pingo.test";
 const GOOGLE = "https://accounts.google.com";
@@ -216,10 +215,6 @@ export const makeClient = (who?: string | { readonly userAgent: string }) => {
     work,
   };
 };
-
-/** Invites an address, as the operator's command does. */
-export const invite = (email: string) =>
-  env.IDENTITY.prepare(INVITE).bind(email).run();
 
 /** Drops the owner's object from memory. Its open live connections hibernate. */
 export const hibernate = (owner: string) =>

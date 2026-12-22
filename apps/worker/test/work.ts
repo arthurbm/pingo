@@ -1,7 +1,7 @@
 import type { NoteWrite, WorkAccess } from "@pingo/domain";
 import { Effect } from "effect";
 import { vi } from "vitest";
-import { invite, makeClient } from "./client.ts";
+import { makeClient } from "./client.ts";
 
 /** One owner's phone and work browsers, as the tests of that boundary use them. */
 
@@ -46,18 +46,15 @@ export const write = (client: Client, change: Partial<NoteWrite>, id = "") => {
   );
 };
 
-/** One more personal browser of someone who was invited. */
+/** One more personal browser of a person. */
 export const enterAs = async (email: string, client = makeClient()) => {
   await client.signIn(email);
   await run(client.api.browser.enter());
   return client;
 };
 
-/** Invites a person and signs their first browser in. */
-export const signedIn = async (email: string) => {
-  await invite(email);
-  return await enterAs(email);
-};
+/** The first browser of a person nobody saw before. */
+export const signedIn = (email: string) => enterAs(email);
 
 /** A phone with a shared-to-be and a private **Collection**. */
 export const phoneOf = async (email: string) => {

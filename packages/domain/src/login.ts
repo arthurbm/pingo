@@ -5,8 +5,10 @@ import { WorkRequestId } from "./work.ts";
 /** Where Google sends a browser that could not sign in, with `?error=`. */
 export const SIGN_IN_PATH = "/sign-in";
 
-/** The `error` of a Google account that nobody invited. */
-export const INVITATION_REQUIRED = "invitation_required";
+/** The `error` of somebody whose address Google did not verify. */
+export const EMAIL_NOT_VERIFIED = "email_not_verified";
+/** The `error` of somebody new when the operator allows no more accounts. */
+export const ACCOUNTS_FULL = "accounts_full";
 
 /**
  * Signing in and out. The Worker answers these from Better Auth and serves no

@@ -7,7 +7,7 @@ import { deployments } from "./deployments.ts";
  * `development`, and vite.config.ts then replaces what only works deployed.
  */
 export default defineConfig(({ mode }) => {
-  const { app, database, domains, name } =
+  const { app, database, domains, maxAccounts, name } =
     deployments[mode === "production" ? "production" : "development"];
   return {
     worker: {
@@ -26,6 +26,8 @@ export default defineConfig(({ mode }) => {
         GOOGLE_CLIENT_ID: bindings.secret(),
         GOOGLE_CLIENT_SECRET: bindings.secret(),
         IDENTITY: bindings.d1({ name: database }),
+        // Empty for no limit.
+        MAX_ACCOUNTS: bindings.text(maxAccounts?.toString() ?? ""),
       },
       exports: {
         OwnerObject: exports.durableObject({ storage: "sqlite" }),

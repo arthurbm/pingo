@@ -1,7 +1,7 @@
 import { env, waitUntil } from "cloudflare:workers";
-import { INVITATION_REQUIRED, SIGN_IN_PATH } from "@pingo/domain";
+import { SIGN_IN_PATH } from "@pingo/domain";
 import { betterAuth } from "better-auth";
-import { acceptInvitation } from "./invitation.ts";
+import { addressToKeep, refusalOf } from "./sign-up.ts";
 
 const DAY = 60 * 60 * 24;
 
@@ -14,7 +14,7 @@ const isFromGoogle = (
 ) => context?.path === "/callback/:id" && context.params?.id === "google";
 
 /**
- * Better Auth, reduced to Google sign-in for invited people. It knows who
+ * Better Auth, reduced to Google sign-in. It knows who
  * somebody is. What a browser may see is decided in the owner's object.
  *
  * It has routes that must never be served, so only login-routes.ts hands it a
@@ -102,8 +102,12 @@ const makeLogin = () =>
         disableDefaultScope: true,
         disableIdTokenSignIn: true,
         includeGrantedScopes: false,
-        // Pingo shows neither, so it does not keep them.
-        mapProfileToUser: () => ({ image: "", name: "" }),
+        mapProfileToUser: async (profile) => ({
+          email: await addressToKeep(profile),
+          // Pingo shows neither, so it does not keep them.
+          image: "",
+          name: "",
+        }),
         prompt: "select_account",
         scope: ["openid", "email"],
       },
@@ -112,15 +116,14 @@ const makeLogin = () =>
     trustedOrigins: [env.APP_ORIGIN],
     user: {
       validateUserInfo: ({ source }) => {
-        if (source.oauth?.providerId !== "google") {
-          return { error: INVITATION_REQUIRED };
-        }
-        if (source.action === "sign-in") {
+        const isGoogle = source.oauth?.providerId === "google";
+        if (isGoogle && source.action === "sign-in") {
           return;
         }
-        return source.action === "create-user"
-          ? acceptInvitation(env.IDENTITY, source.oauth.profile ?? {})
-          : { error: INVITATION_REQUIRED };
+        // Nobody can add a second way in to an account.
+        return isGoogle && source.action === "create-user"
+          ? refusalOf(source.oauth?.profile ?? {})
+          : { error: "not_allowed" };
       },
     },
     verification: { storeIdentifier: "hashed" },
