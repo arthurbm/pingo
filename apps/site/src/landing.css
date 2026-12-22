@@ -1,0 +1,146 @@
+.skip {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 3;
+  padding: 0.75rem 1.25rem;
+  font-weight: 650;
+  color: var(--on);
+  background: var(--solid);
+  border-radius: 0.8rem;
+}
+.skip:not(:focus) {
+  translate: 0 -200%;
+}
+
+.top {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  display: flex;
+  gap: 0.5rem clamp(min(0.9rem, 3vw), 1.8vw, 2rem);
+  align-items: center;
+  padding: calc(0.9rem + env(safe-area-inset-top, 0px))
+    max(var(--gutter), env(safe-area-inset-right, 0px)) 0.5rem
+    max(var(--gutter), env(safe-area-inset-left, 0px));
+  font-size: 1.0625rem;
+  font-weight: 550;
+}
+/* It comes back over the page. See `top-bar.ts`. */
+.top:is([data-bar="here"], [data-bar="away"]) {
+  position: fixed;
+  padding-top: calc(0.4rem + env(safe-area-inset-top, 0px));
+  padding-bottom: 0.4rem;
+  background: color-mix(in srgb, #17100d 94%, transparent);
+}
+.top[data-bar="away"]:not(:has(:focus-visible)) {
+  translate: 0 -101%;
+}
+/* The same as touching him, for whoever has no pointer to catch him with. */
+.recolor {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  right: var(--gutter);
+  min-height: 2.75rem;
+  padding: 0.5rem 1.1rem;
+  font: inherit;
+  font-weight: 650;
+  color: var(--on);
+  background: var(--solid);
+  border: 0;
+  border-radius: 0.8rem;
+}
+.recolor:not(:focus-visible) {
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+html:not(.moves) .recolor {
+  display: none;
+}
+.top a:not(.button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--text);
+  text-decoration: none;
+}
+.top .brand {
+  margin-right: auto;
+  font-size: 1.625rem;
+  font-weight: 750;
+  color: var(--fg);
+  letter-spacing: -0.045em;
+}
+.top .small {
+  min-height: 2.75rem;
+  padding: 0.4rem min(1rem, 3.6vw);
+  font-size: 1.0625rem;
+  font-weight: 650;
+  border-radius: 0.8rem;
+}
+.soon {
+  display: none;
+  color: var(--soft);
+}
+
+main {
+  position: relative;
+  /* The halos leave their scenes on purpose, and never the page. */
+  overflow: clip;
+  isolation: isolate;
+}
+
+.bottom {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.75rem;
+  padding: 1.5rem max(var(--gutter), env(safe-area-inset-right, 0px))
+    calc(1.5rem + env(safe-area-inset-bottom, 0px))
+    max(var(--gutter), env(safe-area-inset-left, 0px));
+  font-size: 1.0625rem;
+  background: #17100d;
+}
+.bottom a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--fg);
+}
+
+@media (min-width: 48em) {
+  .top[data-bar=""] {
+    padding-top: calc(clamp(1rem, 2.1vw, 3rem) + env(safe-area-inset-top, 0px));
+  }
+  .soon {
+    display: inline;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .top {
+    transition:
+      translate 220ms var(--ease-out),
+      padding 220ms var(--ease-out),
+      background-color 220ms ease;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .top a:not(.button):hover {
+    color: var(--drop-shine);
+  }
+}
+
+@media (max-width: 18em) {
+  .top:nth-child(n) {
+    position: sticky;
+    top: 0;
+    flex-wrap: wrap;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+    background: var(--bg);
+  }
+}

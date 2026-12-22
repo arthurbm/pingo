@@ -1,0 +1,62 @@
+---
+import { Font } from "astro:assets";
+import previewEn from "./preview/preview-en.png";
+import previewPt from "./preview/preview-pt.png";
+import "./styles.css";
+import type { Story } from "./text/story.ts";
+
+/** What both languages and the lost page share: the head and the theme. */
+interface Props {
+  /** A lost page has no address of its own and no other language to offer. */
+  isLost?: boolean;
+  story: Story;
+}
+const { isLost = false, story } = Astro.props;
+const at = (path: string) => new URL(path, Astro.site).href;
+const address = at(`/${story.folder}/`);
+const image = { en: previewEn, pt: previewPt }[story.folder];
+const title = isLost ? `${story.lost.title} · Pingo` : story.meta.title;
+---
+
+<!doctype html>
+<html data-theme="mel" lang={story.tag}>
+  <head>
+    <meta charset="utf-8">
+    <meta
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+      name="viewport"
+    >
+    <title>{title}</title>
+    <meta content={story.meta.description} name="description">
+    <meta content="dark" name="color-scheme">
+    <meta content="#231c19" name="theme-color">
+    <Font cssVariable="--font-atkinson" preload />
+    <link href="/pingo-192.png" rel="icon" type="image/png">
+    <link href="/pingo-touch-180.png" rel="apple-touch-icon">
+    {isLost ? (
+      <meta content="noindex" name="robots" />
+    ) : (
+      <>
+        <link href={address} rel="canonical" />
+        <link href={at("/pt/")} hreflang="pt-BR" rel="alternate" />
+        <link href={at("/en/")} hreflang="en" rel="alternate" />
+        <link href={at("/")} hreflang="x-default" rel="alternate" />
+        <meta content="website" property="og:type" />
+        <meta content="Pingo" property="og:site_name" />
+        <meta content={address} property="og:url" />
+        <meta content={title} property="og:title" />
+        <meta content={story.meta.description} property="og:description" />
+        <meta content={story.tag.replace("-", "_")} property="og:locale" />
+        <meta content={at(image.src)} property="og:image" />
+        <meta content={String(image.width)} property="og:image:width" />
+        <meta content={String(image.height)} property="og:image:height" />
+        <meta content={story.idea.say.join(" ")} property="og:image:alt" />
+        <meta content="summary_large_image" name="twitter:card" />
+      </>
+    )}
+    <slot name="head" />
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

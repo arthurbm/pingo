@@ -9,6 +9,7 @@ import { firstPaint } from "./first-paint-plugin.ts";
 import { emulatedGooglePlugin } from "./scripts/emulated-google-plugin.ts";
 import { LOCAL_DATABASE, LOCAL_PORT, LOCAL_STATE } from "./scripts/local.ts";
 import { serviceWorker } from "./service-worker-plugin.ts";
+import { themeFont } from "./theme-font-plugin.ts";
 
 const origin = `http://localhost:${LOCAL_PORT}`;
 
@@ -67,6 +68,7 @@ export default defineConfig(({ command }) => ({
     refuseLocalModules,
     emulatedGooglePlugin(origin),
     tailwindcss(),
+    themeFont(),
     firstPaint(),
     serviceWorker(),
     cloudflare({

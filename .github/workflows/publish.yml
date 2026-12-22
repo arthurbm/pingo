@@ -1,0 +1,116 @@
+name: Publish
+
+# Each branch publishes to one environment. GitHub gives the credentials of an
+# environment only to its own branch: `main` for production and `dev` for
+# development. A pull request gets none, even if it changes this file. Both
+# hold the same Cloudflare token for now, so whoever can push to `dev` could
+# change this file there and publish anything with it. #12 adds `dev`, the
+# development environment, and a job for the app next to the one for the page.
+on:
+  push:
+    branches: [ main ]
+  # Publishes even when nothing changed, such as after a change to this file.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# The whole run waits its turn, so pushes publish in order and none is lost.
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+  queue: max
+
+env:
+  CF_SEND_TELEMETRY: "false"
+  TURBO_TELEMETRY_DISABLED: "1"
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      base: ${{ steps.changes.outputs.base }}
+      site: ${{ steps.changes.outputs.site }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # What changed since the last run that worked, not since the last push. A
+      # change whose checks or publication failed is still there to publish.
+      - id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh run list --workflow publish.yml --branch "$GITHUB_REF_NAME" \
+            --status success --limit 1 --json headSha --jq '.[0].headSha // ""')
+          base=$last
+          # No commit has this name, so everything counts as changed.
+          if [ -z "$last" ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            base=0000000000000000000000000000000000000000
+          fi
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+
+          changed() {
+            # A run that was late or repeated must not bring back an old version.
+            if [ -n "$last" ] && [ "$last" != "$GITHUB_SHA" ] &&
+              git merge-base --is-ancestor "$GITHUB_SHA" "$last" 2> /dev/null; then
+              echo false
+              return
+            fi
+            # Zero is the only answer that means "not affected".
+            if pnpm exec turbo query affected --packages "$1" \
+              --base "$base" --head "$GITHUB_SHA" --exit-code > /dev/null; then
+              echo false
+            else
+              echo true
+            fi
+          }
+          echo "site=$(changed @pingo/site)" >> "$GITHUB_OUTPUT"
+
+  checks:
+    needs: changes
+    uses: ./.github/workflows/ci.yml
+    with:
+      # The same commit, so nothing is published that was not checked.
+      base: ${{ needs.changes.outputs.base }}
+
+  site:
+    needs: [ changes, checks ]
+    if: github.ref == 'refs/heads/main' && needs.changes.outputs.site == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+      url: https://pingonotes.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      # "Re-run failed jobs" keeps the answer of `changes` from the first time.
+      - name: Refuse to repeat an old run after main moved on
+        if: github.run_attempt > 1
+        run: test "$(git ls-remote origin "$GITHUB_REF" | cut -f 1)" = "$GITHUB_SHA"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @pingo/site run build production
+      # The only step that sees the credentials.
+      - run: node apps/site/scripts/upload.ts production
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - run: pnpm --filter @pingo/site run check-live production

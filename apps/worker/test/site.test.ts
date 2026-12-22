@@ -3,6 +3,8 @@ import { expect, test } from "vitest";
 import { ORIGIN } from "./client.ts";
 
 const SITE = "https://site.test";
+/** The color behind the page, from `@pingo/theme`. */
+const BACKGROUND = /--bg: (?<background>#[\da-f]+);/u;
 /** What Pingo no longer has. */
 const GONE = /invit|convi[dt]|\bPIN\b|recovery code|código de recuperação/iu;
 
@@ -21,6 +23,9 @@ test("the public site describes Pingo and links its privacy and terms", async ()
   expect(home.status).toBe(200);
   expect(home.headers.get("content-type")).toBe("text/html; charset=utf-8");
   expect(page).toContain('<html data-theme="mel" lang="en">');
+  // The bar of the browser cannot read a variable.
+  const { background = "none" } = BACKGROUND.exec(page)?.groups ?? {};
+  expect(page).toContain(`<meta name="theme-color" content="${background}">`);
   expect(page).toContain("inbox for thoughts, prompts and snippets");
   expect(page).toContain('href="/privacy"');
   expect(page).toContain('href="/terms"');

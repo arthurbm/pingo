@@ -1,0 +1,42 @@
+.lost {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 100svh;
+  padding: clamp(2.5rem, 7vw, 7rem) var(--gutter) 0;
+  overflow: clip;
+  background: linear-gradient(#231c19 30%, #4e2c1e);
+  isolation: isolate;
+}
+.lost h1 {
+  max-width: 12em;
+}
+.lost .button {
+  margin-top: 1.75rem;
+}
+.lost .word {
+  --size: 30vw;
+  --pingo: 0.6em;
+  --halo: 3.4em;
+  padding-top: 0.6em;
+}
+html[lang="en"] .lost .word {
+  --size: 44vw;
+  --pingo: 0.42em;
+  --halo: 2.4em;
+  padding-top: 0.3em;
+  /* Room for the leg of the "g". */
+  margin-bottom: 0.08em;
+}
+html[lang="en"] .lost .line + .line {
+  margin-top: -0.14em;
+}
+
+@media (min-width: 48em) and (min-aspect-ratio: 1 / 1) {
+  html[lang="en"] .lost .word {
+    --size: 24vw;
+  }
+  html[lang="en"] .lost .line + .line {
+    margin-top: 0;
+  }
+}

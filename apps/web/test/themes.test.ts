@@ -1,8 +1,8 @@
 import { drops, variables } from "@pingo/mascot";
 import { describe, expect, it, test } from "vitest";
-import themes from "../src/appearance/themes.css?raw";
 import type { Color } from "./colors.ts";
 import { apart, colorOf, contrast, over, variablesOf } from "./colors.ts";
+import { themes } from "./themes.ts";
 
 const THEMES = ["mel", "grafite"] as const;
 const DROPS = ["orange", "cream", "sun", "guava", "mint", "sky"] as const;

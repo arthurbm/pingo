@@ -3,6 +3,7 @@ import { defineConfig } from "vite";
 import { PAGE_HEADERS } from "../../worker/src/page-headers.ts";
 import { firstPaint } from "../first-paint-plugin.ts";
 import { serviceWorker } from "../service-worker-plugin.ts";
+import { themeFont } from "../theme-font-plugin.ts";
 
 const port = Number(process.env.PINGO_E2E_PORT ?? "5199");
 const server = `http://localhost:${port}`;
@@ -15,7 +16,7 @@ const outDir = ".cloudflare/e2e-app";
  */
 export default defineConfig({
   build: { emptyOutDir: true, outDir },
-  plugins: [tailwindcss(), firstPaint(), serviceWorker()],
+  plugins: [tailwindcss(), themeFont(), firstPaint(), serviceWorker()],
   preview: {
     // As the Worker sends them, so that a page it would break fails here too.
     headers: PAGE_HEADERS,
