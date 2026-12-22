@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Queue, Stream } from "effect";
+import { Clock, Context, Effect, Layer, Queue, Stream } from "effect";
 import type { Caret, LastPlace, Return, Situation } from "./last-place.ts";
 import { returnTo, situation } from "./last-place.ts";
 import { NoteStore } from "./note-store.ts";
@@ -40,6 +40,8 @@ export class Whereabouts extends Context.Service<
     Effect.gen(function* () {
       const store = yield* NoteStore;
       const sync = yield* NoteSync;
+      const clock = yield* Clock.Clock;
+      const now = () => clock.currentTimeMillisUnsafe();
       let { place } = store.opened;
       const listeners = new Set<(what: Return) => void>();
       const goingOn = new Set<() => void>();
@@ -83,11 +85,11 @@ export class Whereabouts extends Context.Service<
               return;
             }
             if (document.visibilityState === "hidden") {
-              keep({ ...place, seenAt: Date.now() });
+              keep({ ...place, seenAt: now() });
               store.flush();
               return;
             }
-            const returned = { place, when: situation() };
+            const returned = { place, when: situation(now()) };
             cameBack(returned);
             const what = whatNow(returned);
             for (const hear of listeners) {
@@ -114,7 +116,7 @@ export class Whereabouts extends Context.Service<
         isPaused,
         moveCaret: (id, caret) => {
           if (place?.id === id) {
-            keep({ ...place, caret, seenAt: Date.now() });
+            keep({ ...place, caret, seenAt: now() });
           }
         },
         onGoOn: (hear) => {
@@ -144,10 +146,10 @@ export class Whereabouts extends Context.Service<
           ),
         visit: ({ id, kind }) => {
           const caret = place?.id === id ? place.caret : undefined;
-          const next = { caret, id, kind, seenAt: Date.now() };
+          const next = { caret, id, kind, seenAt: now() };
           if (opening) {
             opening = false;
-            cameBack({ place: next, when: situation() });
+            cameBack({ place: next, when: situation(now()) });
           } else if (back?.place.id !== id || back.place.kind !== kind) {
             cameBack(undefined);
           }

@@ -10,6 +10,7 @@
     "deploy:dry-run": "node scripts/dry-run.ts",
     "dev": "node scripts/migrate-local.ts && cf dev",
     "invite": "node scripts/invite.ts",
+    "test": "vitest run",
     "test:e2e": "playwright test",
     "typecheck": "tsc && tsc -p tsconfig.node.json && tsc -p tsconfig.service-worker.json",
     "typegen": "cf workers types --quiet"
@@ -29,6 +30,7 @@
     "cf": "1.2.0",
     "tailwindcss": "4.3.5",
     "typescript": "catalog:",
-    "vite": "catalog:"
+    "vite": "catalog:",
+    "vitest": "catalog:"
   }
 }

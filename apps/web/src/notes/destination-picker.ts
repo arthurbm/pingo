@@ -17,6 +17,8 @@ import {
 import { NoteHold } from "./hold-left.ts";
 import { LiveNotes } from "./live-notes.ts";
 import { NoteSync } from "./note-sync.ts";
+import type { Visibility } from "./visibility.ts";
+import { visibilityOf } from "./visibility.ts";
 import { Whereabouts } from "./whereabouts.ts";
 
 const PickerMessage = UiSchema.TaggedEnum({
@@ -65,6 +67,13 @@ class Choose extends Command.Service<Choose>()("notes/Choose", {
     })
   );
 }
+
+/** What to say instead of who sees the destination, until it is so. */
+const unsettled: Partial<Record<Visibility, string>> = {
+  arriving: text.willShow,
+  held: text.stillPersonal,
+  leaving: text.leavingWork,
+};
 
 const optionLook =
   "flex min-h-14 w-full items-center gap-3.5 rounded-xl px-2.5 text-left text-fg hover:bg-tint";
@@ -120,14 +129,15 @@ export const DestinationPicker = Html.component({
         onSuccess: ({ value }) => value,
       });
       const collections: readonly Collection[] = book?.collections ?? [];
-      const chosen = destinationOf(
-        collections,
-        book?.notes.get(h.props.id)?.collection ?? null
-      );
+      const note = book?.notes.get(h.props.id);
+      const chosen = destinationOf(collections, note?.collection ?? null);
       const hold = AsyncResult.getOrElse(h.queries.hold, () => null);
-      const here = hold?.first
-        ? { ...chosen, visibility: text.stillPersonal }
-        : chosen;
+      const visibility = book && note && visibilityOf(book, note, hold);
+      const here = {
+        ...chosen,
+        shared: chosen.shared || visibility === "leaving",
+        visibility: (visibility && unsettled[visibility]) ?? chosen.visibility,
+      };
       const option = (
         place: Destination,
         button: ReturnType<typeof h.button.key>

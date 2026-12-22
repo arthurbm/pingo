@@ -105,6 +105,38 @@ it("decides by the time, not by an alarm that is late", async () => {
   expect(await visibleTo(laptop)).toEqual(["ata"]);
 });
 
+it("starts counting only when there is something to show", async () => {
+  const email = "bela@example.com";
+  const { phone, work } = await phoneOf(email);
+  const owner = await ownerOf(phone);
+  const laptop = await letIn(phone, email, [work]);
+  const live = await watching(laptop);
+  const id = await send(phone, { body: "" });
+  await send(phone, { baseRevision: 1, body: "", collection: work }, id);
+  pass(60_000);
+  await ring(owner);
+
+  // The words come a minute after the choice, and then go away again.
+  await send(phone, { baseRevision: 2, body: `${PRIVATE} engano` }, id);
+  expect(await visibleTo(laptop)).toEqual([]);
+  await send(phone, { baseRevision: 3, body: " " }, id);
+  pass(60_000);
+  await ring(owner);
+  expect(await visibleTo(laptop)).toEqual([]);
+  await send(phone, { baseRevision: 4, body: "agora sim" }, id);
+  expect(await visibleTo(laptop)).toEqual([]);
+
+  pass(5000);
+  expect(await ring(owner)).toBe(true);
+  expect(await live.next()).toMatchObject({ note: { body: "agora sim", id } });
+  expect(live.raw.join("")).not.toContain(PRIVATE);
+  // From here on it is a note of that Collection, empty or not.
+  await send(phone, { baseRevision: 5, body: "" }, id);
+  expect(await live.next()).toMatchObject({ note: { body: "", id } });
+  await send(phone, { baseRevision: 6, body: "mais", hold: 0 }, id);
+  expect(await live.next()).toMatchObject({ note: { body: "mais", id } });
+});
+
 it("lets nothing out when it is undone in time", async () => {
   const email = "cora@example.com";
   const { family, phone, work } = await phoneOf(email);

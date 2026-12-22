@@ -44,9 +44,11 @@ export class NoteHold extends Query.StreamService<NoteHold>()(
           const note = book.notes.get(id);
           return note?.held &&
             isVisibleAtWork(book, note.collection) &&
-            !(note.draft && isBlank(note))
+            !isBlank(note)
             ? {
-                first: !isVisibleAtWork(book, note.held.back),
+                first: !(
+                  note.held.seen || isVisibleAtWork(book, note.held.back)
+                ),
                 until: note.held.until,
               }
             : { first: false, until: 0 };

@@ -1,4 +1,4 @@
-import { Context, Effect, Layer } from "effect";
+import { Clock, Context, Effect, Layer } from "effect";
 import type { Opening } from "./last-place.ts";
 import { openingOf, situation } from "./last-place.ts";
 import { NoteStore } from "./note-store.ts";
@@ -9,8 +9,10 @@ export class FirstScreen extends Context.Service<FirstScreen, Opening>()(
 ) {
   static readonly layer = Layer.effect(
     FirstScreen,
-    Effect.map(NoteStore, ({ opened }) =>
-      openingOf(opened.place, location.pathname, situation())
-    )
+    Effect.gen(function* () {
+      const { opened } = yield* NoteStore;
+      const when = situation(yield* Clock.currentTimeMillis);
+      return openingOf(opened.place, location.pathname, when);
+    })
   );
 }

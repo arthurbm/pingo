@@ -49,6 +49,12 @@ export type Note = typeof Note.Type;
 export const HOLD_MILLIS = 5000;
 
 /**
+ * The end of a hold that did not start counting, because the **Note** is still
+ * empty. The first word starts it, so nobody loses the time to undo by thinking.
+ */
+export const NOT_COUNTING = Number.MAX_SAFE_INTEGER;
+
+/**
  * One automatic save. A retry repeats it unchanged, `operationId` included, and
  * the server applies it once. Later typing is a new operation.
  */
@@ -65,8 +71,8 @@ export const NoteWrite = Schema.Struct({
   /**
    * What is left of `HOLD_MILLIS` for the person who chose this **Collection**,
    * in milliseconds. A change that waited longer than that without a connection
-   * says zero. Without it, the whole time applies. It means nothing in a write
-   * that does not move the **Note**.
+   * says zero. Without it, the whole time applies. It only means something in a
+   * write that moves the **Note**, or brings the first words after that.
    */
   hold: Schema.optionalKey(Schema.Number),
   operationId: Schema.String.check(Schema.isUUID()),

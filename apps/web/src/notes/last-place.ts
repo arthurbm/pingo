@@ -12,8 +12,8 @@ export interface Situation {
   readonly onPhone: boolean;
 }
 
-export const situation = (): Situation => ({
-  now: Date.now(),
+export const situation = (now: number): Situation => ({
+  now,
   onPhone: phone.matches,
 });
 

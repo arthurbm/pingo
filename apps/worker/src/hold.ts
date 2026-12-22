@@ -1,5 +1,10 @@
-import type { Note } from "@pingo/domain";
-import { CollectionId, HOLD_MILLIS } from "@pingo/domain";
+import type { Note, NoteText } from "@pingo/domain";
+import {
+  CollectionId,
+  HOLD_MILLIS,
+  isBlank,
+  NOT_COUNTING,
+} from "@pingo/domain";
 import { Schema } from "effect";
 
 /**
@@ -14,6 +19,7 @@ export const Hold = Schema.Struct({
    */
   from: Schema.Array(Schema.NullOr(CollectionId)),
   since: Schema.Number,
+  /** `NOT_COUNTING` while the note is empty. */
   until: Schema.Number,
 });
 export type Hold = typeof Hold.Type;
@@ -28,26 +34,35 @@ export interface KeptNote {
 export const isRunning = (hold: Hold | undefined, now: number): hold is Hold =>
   hold !== undefined && hold.until > now;
 
-/** The hold of a **Note** after a write that leaves it in `collection`. */
+/**
+ * The hold of a **Note** after a write that leaves it as `written`. It starts
+ * counting with the first words, because until then there is nothing to undo.
+ */
 export const holdAfter = (
   saved: KeptNote | undefined,
-  collection: string | null,
+  written: NoteText & Pick<Note, "collection">,
   /** What the browser says is left of it. */
   asked: number | undefined,
   now: number
 ): Hold | undefined => {
+  const { collection } = written;
   const before = saved?.note.collection ?? null;
-  if (collection === before) {
+  const running = isRunning(saved?.hold, now) ? saved.hold : undefined;
+  const empty = isBlank(written);
+  const goesOn = running && empty === (running.until === NOT_COUNTING);
+  if (collection === before && (goesOn || !running)) {
     return saved?.hold;
   }
   const left = Math.min(asked ?? HOLD_MILLIS, HOLD_MILLIS);
-  if (collection === null || left <= 0) {
+  if (collection === null || (left <= 0 && !empty)) {
     return;
   }
-  const interrupted = isRunning(saved?.hold, now) ? saved?.hold : undefined;
   return {
-    from: [...(interrupted?.from ?? []), before],
-    since: interrupted?.since ?? now,
-    until: now + left,
+    from: [
+      ...(running?.from ?? []),
+      ...(collection === before ? [] : [before]),
+    ],
+    since: running?.since ?? now,
+    until: empty ? NOT_COUNTING : now + left,
   };
 };

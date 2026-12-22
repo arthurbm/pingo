@@ -455,8 +455,14 @@ test("a destination chosen by mistake can be undone before anyone sees it", asyn
       sent.push(request.postDataJSON());
     }
   });
-  await bodyOf(app).fill("talvez privada");
+  // The time to undo starts with the first words, however late they come.
   await moveTo(app, "Trabalho");
+  await expect(destination(app)).toHaveAccessibleName(
+    "Destino: Trabalho. Vai aparecer no trabalho"
+  );
+  await app.clock.fastForward(6000);
+  await expect(undo(app)).toHaveCount(0);
+  await bodyOf(app).fill("talvez privada");
 
   await expect(app.getByText(HOLD).last()).toBeVisible();
   await expect(destination(app)).toHaveAccessibleName(
@@ -477,14 +483,18 @@ test("a destination chosen by mistake can be undone before anyone sees it", asyn
   await app.clock.fastForward(6000);
   await expect(undo(app)).toHaveCount(0);
   await expect(destination(app)).toHaveAccessibleName(
-    "Destino: Trabalho. Visível no trabalho"
+    "Destino: Trabalho. Vai aparecer no trabalho"
   );
   // The write under way cannot change any more, but nobody may see its text.
   await moveTo(app, "Inbox");
+  await expect(destination(app)).toHaveAccessibleName(
+    "Destino: Inbox. Pendente. O trabalho ainda pode ver"
+  );
   sent.length = 0;
   await app.context().setOffline(false);
   await expect.poll(() => sent.at(-1)?.collection).toBeNull();
   expect(sent.find(({ collection }) => collection)?.hold).toBe(5000);
+  await expect(destination(app)).toHaveAccessibleName(PRIVATE_PLACE);
 
   await app.getByRole("button", { name: "Nova nota" }).click();
   await app.context().setOffline(true);

@@ -1,0 +1,271 @@
+import { Effect } from "effect";
+import { TestClock } from "effect/testing";
+import { expect, it } from "vitest";
+import { FAMILY, makeServer, onPhone, WORK } from "./sync.ts";
+
+const ID = "3f6c1f0e-0d3c-4a2e-9d55-0a51e4f0a001";
+/** Longer than any pause before a write leaves. */
+const SETTLED = "6 seconds";
+
+/** A note of Trabalho that changed on the laptop, which the phone missed. */
+const oneBehind = Effect.fnUntraced(function* (
+  server: ReturnType<typeof makeServer>
+) {
+  server.elsewhere(ID, { body: "do laptop" });
+  yield* TestClock.adjust(0);
+});
+const shared = () => {
+  const server = makeServer();
+  server.elsewhere(ID, { body: "ata", collection: WORK });
+  return server;
+};
+
+it("moves a note out of work although its text changed elsewhere", () => {
+  const server = shared();
+  return onPhone(server, (sync) =>
+    Effect.gen(function* () {
+      yield* oneBehind(server);
+
+      sync.edit(ID, { collection: null });
+      yield* TestClock.adjust(SETTLED);
+
+      expect(server.saved(ID)).toMatchObject({
+        body: "do laptop",
+        collection: null,
+      });
+      expect(sync.get(ID)).toMatchObject({
+        body: "do laptop",
+        collection: null,
+        state: { _tag: "Confirmed" },
+      });
+    })
+  );
+});
+
+it("moves it out at once even if both changed the text, and loses neither", () => {
+  const server = shared();
+  return onPhone(server, (sync) =>
+    Effect.gen(function* () {
+      yield* oneBehind(server);
+
+      sync.edit(ID, { body: "ata do celular" });
+      sync.edit(ID, { collection: null });
+      sync.flush(ID);
+      yield* TestClock.adjust(0);
+
+      expect(server.saved(ID)).toMatchObject({
+        body: "do laptop",
+        collection: null,
+      });
+      expect(sync.get(ID)).toMatchObject({
+        body: "ata do celular",
+        collection: null,
+        state: { _tag: "Refused", reason: "Stale" },
+      });
+
+      // The refused text stays here, whatever comes later.
+      yield* TestClock.adjust("1 minute");
+      expect(server.saved(ID)?.body).toBe("do laptop");
+      expect(sync.get(ID)?.body).toBe("ata do celular");
+      sync.discard(ID);
+      expect(sync.get(ID)).toMatchObject({
+        body: "do laptop",
+        collection: null,
+        state: { _tag: "Confirmed" },
+      });
+    })
+  );
+});
+
+it("still moves a note out after its text was refused", () => {
+  const server = shared();
+  return onPhone(server, (sync) =>
+    Effect.gen(function* () {
+      yield* oneBehind(server);
+      sync.edit(ID, { body: "ata do celular" });
+      yield* TestClock.adjust(SETTLED);
+      expect(sync.get(ID)?.state).toEqual({ _tag: "Refused", reason: "Stale" });
+      server.elsewhere(ID, { body: "do laptop de novo" });
+
+      sync.edit(ID, { collection: FAMILY });
+      yield* TestClock.adjust(SETTLED);
+
+      expect(server.saved(ID)).toMatchObject({
+        body: "do laptop de novo",
+        collection: FAMILY,
+      });
+      expect(sync.get(ID)).toMatchObject({
+        body: "ata do celular",
+        collection: FAMILY,
+      });
+    })
+  );
+});
+
+it("does not show at work a text that the person did not see", () => {
+  const server = makeServer();
+  server.elsewhere(ID, { body: "privada" });
+  return onPhone(server, (sync) =>
+    Effect.gen(function* () {
+      yield* oneBehind(server);
+
+      sync.edit(ID, { body: "do celular", collection: WORK });
+      yield* TestClock.adjust("1 minute");
+      sync.discard(ID);
+      yield* TestClock.adjust("1 minute");
+
+      expect(server.saved(ID)).toMatchObject({
+        body: "do laptop",
+        collection: null,
+      });
+      expect(sync.get(ID)?.collection).toBeNull();
+    })
+  );
+});
+
+it("moves a note out although its new text is too long to save", () => {
+  const server = shared();
+  return onPhone(server, (sync) =>
+    Effect.gen(function* () {
+      const long = "x".repeat(600_000);
+      sync.edit(ID, { body: long });
+      yield* TestClock.adjust(SETTLED);
+      sync.edit(ID, { collection: null });
+      yield* TestClock.adjust(SETTLED);
+
+      expect(server.saved(ID)).toMatchObject({ body: "ata", collection: null });
+      expect(sync.get(ID)).toMatchObject({
+        body: long,
+        state: { _tag: "Refused", reason: "TooLong" },
+      });
+
+      // Shortening it is all that is left to do.
+      sync.edit(ID, { body: "curto" });
+      yield* TestClock.adjust(SETTLED);
+      expect(server.saved(ID)).toMatchObject({
+        body: "curto",
+        collection: null,
+      });
+    })
+  );
+});
+
+it("keeps a move that waits for the connection through news of the text", () => {
+  const server = shared();
+  return onPhone(server, (sync) =>
+    Effect.gen(function* () {
+      server.turn("off");
+      sync.edit(ID, { collection: null });
+      server.elsewhere(ID, { body: "do laptop" }, { tell: true });
+      yield* TestClock.adjust(0);
+      expect(sync.get(ID)).toMatchObject({
+        body: "do laptop",
+        collection: null,
+      });
+      server.turn("on");
+      yield* TestClock.adjust(SETTLED);
+
+      expect(server.heard).toHaveLength(1);
+      expect(server.saved(ID)).toMatchObject({
+        body: "do laptop",
+        collection: null,
+      });
+    })
+  );
+});
+
+it("sends a move that an older app gave up", () => {
+  const server = shared();
+  server.elsewhere(ID, { body: "do laptop" });
+  return onPhone(
+    server,
+    (sync) =>
+      Effect.gen(function* () {
+        yield* TestClock.adjust(SETTLED);
+
+        expect(server.saved(ID)).toMatchObject({
+          body: "do laptop",
+          collection: null,
+        });
+        expect(sync.get(ID)?.body).toBe("ata do celular");
+      }),
+    [
+      {
+        id: ID,
+        refused: "Stale",
+        retrying: false,
+        saved: server.saved(ID),
+        sending: undefined,
+        unconfirmed: {
+          baseRevision: 1,
+          body: "ata do celular",
+          collection: null,
+          title: "",
+          typedAt: 0,
+          waitingSince: undefined,
+        },
+      },
+    ]
+  );
+});
+
+it("counts the hold from the first word, not from the choice", () => {
+  const server = makeServer();
+  return onPhone(server, (sync) =>
+    Effect.gen(function* () {
+      sync.edit(ID, { collection: WORK });
+      yield* TestClock.adjust("1 minute");
+      sync.edit(ID, { body: " " });
+      yield* TestClock.adjust("1 minute");
+      expect(server.heard).toEqual([]);
+
+      sync.edit(ID, { body: "começo a ditar" });
+      yield* TestClock.adjust("1 second");
+
+      expect(server.heard).toHaveLength(1);
+      expect(server.heard[0]).toMatchObject({ collection: WORK });
+      expect(server.heard[0]?.hold).toBeGreaterThan(4000);
+      // More words do not start it again.
+      sync.edit(ID, { body: "começo a ditar uma ata" });
+      expect(sync.get(ID)?.held?.until).toBe(125_000);
+    })
+  );
+});
+
+it("starts the hold again if everything written was erased", () => {
+  const server = makeServer();
+  server.elsewhere(ID, { body: "" });
+  return onPhone(server, (sync) =>
+    Effect.gen(function* () {
+      // A note that exists and is empty goes to work right away.
+      sync.edit(ID, { collection: WORK });
+      yield* TestClock.adjust("10 seconds");
+      sync.edit(ID, { body: "engano" });
+      yield* TestClock.adjust("1 second");
+      sync.edit(ID, { body: "" });
+      yield* TestClock.adjust("20 seconds");
+
+      sync.edit(ID, { body: "agora sim" });
+      yield* TestClock.adjust("1 second");
+
+      const { body, hold } = server.heard.at(-1) ?? {};
+      expect(body).toBe("agora sim");
+      expect(hold).toBeGreaterThan(4000);
+    })
+  );
+});
+
+it("reveals on arrival what waited longer than the hold without a connection", () => {
+  const server = makeServer();
+  return onPhone(server, (sync) =>
+    Effect.gen(function* () {
+      server.turn("off");
+      sync.edit(ID, { body: "do túnel", collection: WORK });
+      yield* TestClock.adjust("10 seconds");
+      server.turn("on");
+      yield* TestClock.adjust("30 seconds");
+
+      expect(server.heard).toMatchObject([{ body: "do túnel", hold: 0 }]);
+    })
+  );
+});

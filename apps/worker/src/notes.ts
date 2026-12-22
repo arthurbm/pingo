@@ -1,5 +1,11 @@
 import type { NoteWrite, RefusalReason } from "@pingo/domain";
-import { isTooLong, Note, NoteReceipt, WriteRefused } from "@pingo/domain";
+import {
+  isTooLong,
+  NOT_COUNTING,
+  Note,
+  NoteReceipt,
+  WriteRefused,
+} from "@pingo/domain";
 import { Clock, Context, Effect, Layer, Schema } from "effect";
 import type { SqlError } from "effect/sql";
 import { SqlClient } from "effect/sql";
@@ -102,7 +108,7 @@ export class Notes extends Context.Service<
               .map(({ note }) => note)
           ),
         nextReveal: Effect.map(
-          sql`SELECT MIN(until) AS until FROM holds`,
+          sql`SELECT MIN(until) AS until FROM holds WHERE until < ${NOT_COUNTING}`,
           (rows) => decodeEnds(rows)[0]?.until ?? undefined
         ),
         takeRevealed: Effect.gen(function* () {
@@ -153,7 +159,12 @@ export class Notes extends Context.Service<
               ? (saved?.collection ?? null)
               : yield* existing(wanted);
           const now = yield* Clock.currentTimeMillis;
-          const hold = holdAfter(before, collection, asked, now);
+          const hold = holdAfter(
+            before,
+            { body, collection, title },
+            asked,
+            now
+          );
           const sameText = saved?.body === body && saved.title === title;
           const receipt = {
             editedAt: sameText ? saved.editedAt : now,

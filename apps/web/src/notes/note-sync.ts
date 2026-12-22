@@ -85,6 +85,12 @@ export const isVisibleAtWork = (
     (collection) => collection.id === id && isShared(collection)
   );
 
+/** Whether none does, for sure. A **Collection** not heard of may be shared. */
+const isPrivate = (book: NoteBook, id: string | null): boolean =>
+  id === null ||
+  (book.collections.some((collection) => collection.id === id) &&
+    !isVisibleAtWork(book, id));
+
 /**
  * A **Pending Capture** or edit: text that is not on its way right now. Text in
  * an ordinary save is not pending, so nothing flashes while writing.
@@ -142,6 +148,8 @@ export class NoteSync extends Context.Service<
       const browser = yield* ThisBrowser;
       const server = yield* Server;
       const store = yield* NoteStore;
+      const clock = yield* Clock.Clock;
+      const now = () => clock.currentTimeMillisUnsafe();
       const fork = yield* FiberSet.makeRuntime<never>();
 
       const records = new Map<string, NoteRecord>();
@@ -214,6 +222,10 @@ export class NoteSync extends Context.Service<
         return after;
       };
 
+      const isPrivateNow = (id: string | null) => isPrivate(book, id);
+      const dueOf = (record: NoteRecord | undefined) =>
+        record && dueAt(record, isPrivateNow);
+
       /** Confirmed since this connection attempt began, so its snapshot may lack them. */
       const newerThanSnapshot = new Set<string>();
       /** Notes to send without waiting for a pause. */
@@ -230,7 +242,7 @@ export class NoteSync extends Context.Service<
         server.api.notes
           .write({
             params: { id },
-            payload: toWrite(write, records.get(id), Date.now()),
+            payload: toWrite(write, records.get(id), now()),
           })
           .pipe(
             Effect.timeout("30 seconds"),
@@ -276,7 +288,7 @@ export class NoteSync extends Context.Service<
             yield* deliver(id, record.sending);
             continue;
           }
-          const due = record && dueAt(record);
+          const due = dueOf(record);
           if (due === undefined) {
             urgent.delete(id);
             senders.delete(id);
@@ -303,7 +315,7 @@ export class NoteSync extends Context.Service<
         for (const waiting of id === undefined ? records.keys() : [id]) {
           const record = records.get(waiting);
           // What was typed during a write leaves right after it.
-          if (record?.sending || (record && dueAt(record) !== undefined)) {
+          if (record?.sending || dueOf(record) !== undefined) {
             urgent.add(waiting);
           }
         }
@@ -380,7 +392,7 @@ export class NoteSync extends Context.Service<
             // Both windows changed the same note. This one's text goes on and
             // the other becomes a note of its own, so neither is lost.
             const id = crypto.randomUUID();
-            change(id, (empty) => typed(empty, textOf(record), Date.now()));
+            change(id, (empty) => typed(empty, textOf(record), now()));
             send(id);
             continue;
           }
@@ -538,9 +550,12 @@ export class NoteSync extends Context.Service<
           Effect.mapError(() => "Failed" as const)
         ),
         current: () => book,
-        discard: (id) => change(id, discarded),
+        discard: (id) => {
+          change(id, (record) => discarded(record, isPrivateNow));
+          send(id);
+        },
         edit: (id, what) => {
-          change(id, (record) => typed(record, what, Date.now()));
+          change(id, (record) => typed(record, what, now()));
           send(id);
         },
         flush,

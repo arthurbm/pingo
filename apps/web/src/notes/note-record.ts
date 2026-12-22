@@ -5,7 +5,7 @@ import type {
   NoteWrite,
   RefusalReason,
 } from "@pingo/domain";
-import { HOLD_MILLIS, isBlank, isTooLong } from "@pingo/domain";
+import { HOLD_MILLIS, isBlank, isTooLong, NOT_COUNTING } from "@pingo/domain";
 import { Schema } from "effect";
 
 /** Text is sent after this long without typing. */
@@ -33,6 +33,9 @@ export type NoteState = typeof NoteState.Type;
 const Held = Schema.Struct({
   /** Where undoing takes it: the last place it was in for good. */
   back: Schema.NullOr(Schema.String),
+  /** It never quite left, so work may see it all along. */
+  seen: Schema.optionalKey(Schema.Boolean),
+  /** `NOT_COUNTING` while there is nothing to show. */
   until: Schema.Number,
 });
 type Held = typeof Held.Type;
@@ -48,6 +51,11 @@ export const LocalNote = Schema.Struct({
   /** `null` with no destination chosen lately. It may be over already. */
   held: Schema.NullOr(Held),
   id: Schema.String,
+  /**
+   * Every place where the server has it, or may have it since a write that got
+   * no answer yet. The **Inbox** if it is not on the server.
+   */
+  reach: Schema.Array(Schema.NullOr(Schema.String)),
   state: NoteState,
   title: Schema.String,
 });
@@ -71,6 +79,11 @@ interface Chosen {
 /** Text or a destination that the server has not confirmed. */
 interface Unconfirmed extends NoteText, Chosen {
   readonly baseRevision: number;
+  /**
+   * The text is still the one of `baseRevision`, so a newer one may replace it.
+   * Absent in a record from an older app, where nobody knows.
+   */
+  readonly moveOnly?: boolean;
   readonly typedAt: number;
   /** When typing that no write carries yet started. */
   readonly waitingSince: number | undefined;
@@ -78,6 +91,9 @@ interface Unconfirmed extends NoteText, Chosen {
 
 /** A write under way. What is left of the hold is only known when it leaves. */
 export type Sending = Omit<NoteWrite, "collection" | "hold"> & Chosen;
+
+/** Whether no work browser sees what is in a **Collection**, for sure. */
+export type IsPrivate = (collection: string | null) => boolean;
 
 /**
  * Everything this browser knows about one **Note**. The functions below are its
@@ -118,7 +134,13 @@ const destinationOf = ({ saved, unconfirmed }: NoteRecord) =>
     : unconfirmed.collection;
 
 /** Only a chosen destination is sent, so typing never moves a note. */
-const chosen = ({ collection, revealAt }: Chosen): Chosen => ({
+const chosen = ({
+  collection,
+  revealAt,
+}: {
+  readonly collection?: string | null | undefined;
+  readonly revealAt?: number | undefined;
+}): Chosen => ({
   ...(collection === undefined ? {} : { collection }),
   ...(revealAt === undefined ? {} : { revealAt }),
 });
@@ -146,17 +168,28 @@ const heldIn = (
   now: number
 ): Held | undefined => {
   const { held, saved, sending } = record;
+  const kept = saved !== undefined && collection === (saved.collection ?? null);
   // A choice made during another replaces it. Undoing skips the one between,
   // because nobody at work saw the note there.
   const back = isRunning(held, now) ? held.back : destinationOf(record);
   const returns =
     collection === back ||
     // Never left, as far as the server knows, so its hold is not a new one.
-    (saved && !sending && collection === (saved.collection ?? null));
+    (kept && !sending);
   return collection === null || returns
     ? undefined
-    : { back, until: now + HOLD_MILLIS };
+    : { back, until: now + HOLD_MILLIS, ...(kept ? { seen: true } : {}) };
 };
+
+/** A hold counts down only while there is something to show. */
+const counting = (
+  held: Held | undefined,
+  blank: boolean,
+  now: number
+): Held | undefined =>
+  !isRunning(held, now) || blank === (held.until === NOT_COUNTING)
+    ? held
+    : { ...held, until: blank ? NOT_COUNTING : now + HOLD_MILLIS };
 
 /** The person changed the text or chose a destination. */
 export const typed = (
@@ -165,16 +198,19 @@ export const typed = (
   now: number
 ): NoteRecord => {
   const { body, title } = { ...textOf(record), ...change };
+  const untouched = sameText({ body, title }, textOf(record));
   const here = destinationOf(record);
   const collection = change.collection === undefined ? here : change.collection;
-  if (sameText({ body, title }, textOf(record)) && collection === here) {
+  if (untouched && collection === here) {
     return record;
   }
   const { saved, sending, unconfirmed } = record;
   const moved = collection !== here;
-  const held = moved ? heldIn(record, collection, now) : record.held;
+  const before = moved ? heldIn(record, collection, now) : record.held;
+  const held = counting(before, isBlank({ body, title }), now);
   // A shorter text deserves another try. The other refusals are about the note.
-  const refused = record.refused === "TooLong" ? undefined : record.refused;
+  const refused =
+    record.refused === "TooLong" && !untouched ? undefined : record.refused;
   if (
     saved &&
     !sending &&
@@ -190,12 +226,15 @@ export const typed = (
     refused,
     unconfirmed: {
       ...chosen(
-        moved
+        moved || held !== before
           ? { collection, revealAt: held?.until ?? now }
           : (unconfirmed ?? {})
       ),
       baseRevision: unconfirmed?.baseRevision ?? saved?.revision ?? 0,
       body,
+      moveOnly:
+        untouched &&
+        (unconfirmed ? unconfirmed.moveOnly === true : saved !== undefined),
       title,
       typedAt: now,
       waitingSince: unconfirmed?.waitingSince ?? now,
@@ -203,10 +242,34 @@ export const typed = (
   };
 };
 
+/**
+ * The destination that still has to reach the server although the text was
+ * refused. Taking a note away from work cannot wait for a conflict to be
+ * settled. Showing one there can, because its saved text may be news here.
+ */
+const movesOut = (
+  { refused: refusal, saved, unconfirmed }: NoteRecord,
+  isPrivate: IsPrivate
+): boolean =>
+  refusal !== "NotFound" &&
+  saved !== undefined &&
+  unconfirmed?.collection !== undefined &&
+  unconfirmed.collection !== (saved.collection ?? null) &&
+  isPrivate(unconfirmed.collection);
+
 /** When the next write should leave, or `undefined` with nothing to send. */
-export const dueAt = (record: NoteRecord): number | undefined => {
+export const dueAt = (
+  record: NoteRecord,
+  isPrivate: IsPrivate
+): number | undefined => {
   const { refused, sending, unconfirmed } = record;
-  if (refused || sending || unconfirmed?.waitingSince === undefined) {
+  if (sending || !unconfirmed) {
+    return;
+  }
+  if (refused) {
+    return movesOut(record, isPrivate) ? unconfirmed.typedAt : undefined;
+  }
+  if (unconfirmed.waitingSince === undefined) {
     return;
   }
   // Blank text never creates a note, but it may clear one.
@@ -219,14 +282,32 @@ export const dueAt = (record: NoteRecord): number | undefined => {
   );
 };
 
-/** Puts the current text in a new write. Later typing waits for the next one. */
+/**
+ * Puts the current text in a new write, or only the destination under the saved
+ * text if this one was refused. Later typing waits for the next one.
+ */
 export const startWrite = (
   record: NoteRecord,
   operationId: string
 ): NoteRecord => {
-  const { unconfirmed } = record;
+  const { saved, unconfirmed } = record;
   if (!unconfirmed) {
     return record;
+  }
+  if (record.refused) {
+    return saved
+      ? {
+          ...record,
+          retrying: false,
+          sending: {
+            baseRevision: saved.revision,
+            body: saved.body,
+            operationId,
+            title: saved.title,
+            ...chosen(unconfirmed),
+          },
+        }
+      : record;
   }
   if (isTooLong(unconfirmed)) {
     return { ...record, refused: "TooLong" };
@@ -260,7 +341,9 @@ export const toWrite = (
   const passing = record && destinationOf(record) !== write.collection;
   return {
     ...write,
-    hold: passing ? HOLD_MILLIS : Math.max(0, revealAt - now),
+    hold: passing
+      ? HOLD_MILLIS
+      : Math.min(HOLD_MILLIS, Math.max(0, revealAt - now)),
   };
 };
 
@@ -269,6 +352,48 @@ export const stalled = (record: NoteRecord): NoteRecord => ({
   ...record,
   retrying: true,
 });
+
+/**
+ * A move with no text of its own goes on from a newer revision. Nothing is left
+ * of it if the note is there already.
+ */
+const movedOn = (
+  { collection, revealAt, typedAt, waitingSince }: Unconfirmed,
+  { body, collection: here = null, revision, title }: Note
+): Unconfirmed | undefined =>
+  collection === undefined || collection === here
+    ? undefined
+    : {
+        ...chosen({ collection, revealAt }),
+        baseRevision: revision,
+        body,
+        moveOnly: true,
+        title,
+        typedAt,
+        waitingSince: waitingSince ?? typedAt,
+      };
+
+/** What is left to send after `sending` got there as `revision`. */
+const leftAfter = (
+  { collection, revealAt, ...text }: Unconfirmed,
+  sending: Sending,
+  revision: number
+): Unconfirmed => {
+  const moveOnly = sameText(text, sending);
+  const arrived =
+    collection === sending.collection && revealAt === sending.revealAt;
+  return {
+    ...text,
+    ...(arrived ? {} : chosen({ collection, revealAt })),
+    // Refused text stays on the revision it was written on.
+    baseRevision:
+      moveOnly || text.baseRevision === sending.baseRevision
+        ? revision
+        : text.baseRevision,
+    moveOnly,
+    waitingSince: text.waitingSince ?? text.typedAt,
+  };
+};
 
 /** The server has the text of the write under way. */
 export const confirmed = (
@@ -284,9 +409,11 @@ export const confirmed = (
     sending.collection === undefined
       ? (saved?.collection ?? null)
       : sending.collection;
+  const settled = !unconfirmed || sameText(unconfirmed, sending);
   const done = !unconfirmed || sameWrite(unconfirmed, sending);
   return {
     ...record,
+    refused: settled ? undefined : record.refused,
     retrying: false,
     saved: newest(saved, {
       body,
@@ -297,13 +424,7 @@ export const confirmed = (
       title,
     }),
     sending: undefined,
-    unconfirmed: done
-      ? undefined
-      : {
-          ...unconfirmed,
-          baseRevision: revision,
-          waitingSince: unconfirmed.waitingSince ?? unconfirmed.typedAt,
-        },
+    unconfirmed: done ? undefined : leftAfter(unconfirmed, sending, revision),
   };
 };
 
@@ -325,13 +446,16 @@ export const refused = (
     ) {
       return confirmed(record, current);
     }
-    return {
-      ...record,
-      refused: "Stale",
-      retrying: false,
-      saved: newest(record.saved, current),
-      sending: undefined,
-    };
+    const saved = newest(record.saved, current);
+    const next = { ...record, retrying: false, saved, sending: undefined };
+    if (record.refused) {
+      // Only the move was sent. It is due again on the newer revision.
+      return next;
+    }
+    const { unconfirmed } = record;
+    return unconfirmed && (unconfirmed.moveOnly || sameText(unconfirmed, saved))
+      ? { ...next, unconfirmed: movedOn(unconfirmed, saved) }
+      : { ...next, refused: "Stale" };
   }
   return {
     ...record,
@@ -341,20 +465,43 @@ export const refused = (
   };
 };
 
-/** The server pushed a revision. It only shows once nothing here is unsent. */
-export const heard = (record: NoteRecord, note: Note): NoteRecord => ({
-  ...record,
+/**
+ * The server pushed a revision. It only shows once no text here is unsent. A
+ * move that waits goes on from it.
+ */
+export const heard = (record: NoteRecord, note: Note): NoteRecord => {
+  const { refused: refusal, sending, unconfirmed } = record;
   // At the same revision the server's word wins: an older app kept less of it.
-  saved:
-    record.saved && record.saved.revision > note.revision ? record.saved : note,
-});
+  const saved =
+    record.saved && record.saved.revision > note.revision ? record.saved : note;
+  return {
+    ...record,
+    saved,
+    unconfirmed:
+      unconfirmed?.moveOnly && !sending && !refusal
+        ? movedOn(unconfirmed, saved)
+        : unconfirmed,
+  };
+};
 
-/** The person gave up the text the server refused. */
-export const discarded = (record: NoteRecord): NoteRecord => ({
-  ...record,
-  refused: undefined,
-  unconfirmed: undefined,
-});
+/**
+ * The person gave up the text the server refused. Taking the note away from
+ * work is not part of that.
+ */
+export const discarded = (
+  record: NoteRecord,
+  isPrivate: IsPrivate
+): NoteRecord => {
+  const { saved, unconfirmed } = record;
+  return {
+    ...record,
+    refused: undefined,
+    unconfirmed:
+      saved && unconfirmed && movesOut(record, isPrivate)
+        ? movedOn(unconfirmed, saved)
+        : undefined,
+  };
+};
 
 const stateOf = (record: NoteRecord): NoteState => {
   if (record.refused) {
@@ -376,6 +523,10 @@ export const toLocalNote = (record: NoteRecord): LocalNote => {
     editedAt: unconfirmed?.typedAt ?? saved?.editedAt ?? 0,
     held: record.held ?? null,
     id,
+    reach: [
+      saved?.collection ?? null,
+      ...(sending?.collection === undefined ? [] : [sending.collection]),
+    ],
     state: stateOf(record),
     title,
   };
