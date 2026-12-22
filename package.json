@@ -9,6 +9,7 @@
     "deploy:production": "pnpm --filter @pingo/web run deploy production",
     "dev": "pnpm --filter @pingo/web dev",
     "fix": "biome check --write",
+    "flow-map": "pnpm --filter @pingo/web flow-map",
     "invite": "pnpm --silent --filter @pingo/web invite",
     "lint": "biome check",
     "test": "turbo run test",

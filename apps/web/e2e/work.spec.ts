@@ -8,6 +8,7 @@ import type {
   Response,
 } from "@playwright/test";
 import { expect, PHONE, test } from "./browsers.ts";
+import { away } from "./device.ts";
 import { activate, invite, newPerson, readPin, seed } from "./people.ts";
 
 const computer = {
@@ -507,21 +508,6 @@ test("a destination chosen by mistake can be undone before anyone sees it", asyn
   await expect(listed(work)).toHaveCount(1);
   await expect(listed(work)).toContainText("do túnel");
 });
-
-/** The app leaves the screen and comes back later. */
-const away = async (page: Page, millis: number) => {
-  const turn = (state: "hidden" | "visible") =>
-    page.evaluate((visibility) => {
-      Object.defineProperty(document, "visibilityState", {
-        configurable: true,
-        value: visibility,
-      });
-      document.dispatchEvent(new Event("visibilitychange"));
-    }, state);
-  await turn("hidden");
-  await page.clock.fastForward(millis);
-  await turn("visible");
-};
 
 test("a note visible at work asks before it goes on after an absence", async ({
   openBrowser,

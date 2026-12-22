@@ -1,0 +1,1396 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+      name="viewport"
+    >
+    <title>Mapa do Pingo</title>
+    <link href="%PINGO%" rel="icon">
+    <style>
+    /* biome-ignore-all lint/suspicious/useBaseline: one person opens this page, in a current browser. */
+    /* biome-ignore-all lint/style/noDescendingSpecificity: each part keeps its rules together. */
+    @font-face {
+      font-family: "Atkinson Hyperlegible Next";
+      font-weight: 200 800;
+      src: url("%FONT%") format("woff2-variations");
+    }
+    /* Mel, from prototypes/palettes.css. Blue is for what crosses devices. */
+    :root {
+      --bg: #231c19;
+      --fg: #fff4e6;
+      --text: #f4e6d9;
+      --soft: #bfaaa0;
+      --line: #483932;
+      --panel: #302520;
+      --tint: #3d302a;
+      --control: #44352d;
+      --accent: #ffae75;
+      --solid: #ff9857;
+      --on: #1b1715;
+      --across: #90ccee;
+      --edge: #77604f;
+      --mark: 24px;
+      color-scheme: dark;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    html,
+    body {
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+    }
+    body {
+      display: grid;
+      grid-template-columns: 19rem minmax(0, 1fr);
+      font:
+        400 1rem / 1.45 "Atkinson Hyperlegible Next",
+        system-ui,
+        sans-serif;
+      color: var(--text);
+      background: var(--bg);
+    }
+    h1,
+    h2,
+    p,
+    ol {
+      padding: 0;
+      margin: 0;
+    }
+    button {
+      font: inherit;
+      color: inherit;
+      touch-action: manipulation;
+      cursor: pointer;
+    }
+    :focus-visible {
+      outline: 3px solid var(--fg);
+      outline-offset: 2px;
+    }
+
+    /* The list of flows */
+    .guide {
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      border-right: 1px solid var(--line);
+    }
+    .guide header {
+      display: flex;
+      gap: 0.65rem;
+      align-items: center;
+      padding: 1rem 1.1rem 0.4rem;
+    }
+    .guide header img {
+      width: 2.25rem;
+      height: 2.25rem;
+      border-radius: 0.6rem;
+    }
+    .guide h1 {
+      font-size: 1.2rem;
+      line-height: 1.2;
+      color: var(--fg);
+    }
+    .guide > p {
+      padding: 0 1.1rem 0.7rem;
+      font-size: 0.92rem;
+      color: var(--soft);
+    }
+    .flows {
+      display: grid;
+      flex: 1;
+      gap: 0.15rem;
+      align-content: start;
+      min-height: 0;
+      padding: 0.2rem 0.6rem 1rem;
+      overflow: auto;
+      list-style: none;
+    }
+    .flow,
+    .whole {
+      display: flex;
+      gap: 0.65rem;
+      align-items: center;
+      width: 100%;
+      min-height: 2.75rem;
+      padding: 0.35rem 0.55rem;
+      line-height: 1.25;
+      text-align: left;
+      background: none;
+      border: 0;
+      border-radius: 0.75rem;
+    }
+    .flow[aria-pressed="true"],
+    .whole[aria-pressed="true"] {
+      font-weight: 650;
+      color: var(--fg);
+      background: var(--tint);
+    }
+    .number {
+      display: inline-flex;
+      flex: none;
+      align-items: center;
+      justify-content: center;
+      width: 1.6rem;
+      height: 1.6rem;
+      font-size: 0.9rem;
+      font-weight: 750;
+      color: var(--on);
+      background: var(--solid);
+      border-radius: 50%;
+    }
+    .whole .number {
+      color: var(--fg);
+      background: var(--control);
+    }
+    .whole svg {
+      width: 1rem;
+      height: 1rem;
+    }
+    .legend {
+      display: grid;
+      gap: 0.3rem;
+      padding: 0.8rem 1.1rem 1rem;
+      font-size: 0.85rem;
+      color: var(--soft);
+      border-top: 1px solid var(--line);
+    }
+    .legend span {
+      display: flex;
+      gap: 0.6rem;
+      align-items: center;
+    }
+    .legend i {
+      flex: none;
+      width: 1.8rem;
+      border-top: 3px solid var(--solid);
+    }
+    .legend .crossing i {
+      border-color: var(--across);
+    }
+    .legend .aside i {
+      border-color: var(--soft);
+      border-top-style: dashed;
+      border-top-width: 2px;
+    }
+
+    /* The canvas */
+    .canvas {
+      position: relative;
+      min-width: 0;
+      overflow: clip;
+      touch-action: none;
+      cursor: grab;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .canvas.dragging {
+      cursor: grabbing;
+    }
+    .world {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: 0 0;
+    }
+    .world svg.arrows {
+      position: absolute;
+      top: 0;
+      left: 0;
+      overflow: visible;
+      pointer-events: none;
+    }
+    .lane {
+      position: absolute;
+      border-radius: 36px;
+    }
+    .lane-name {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      align-items: flex-start;
+      width: 150px;
+      font-size: calc(var(--type) * 1.2);
+      font-weight: 650;
+      line-height: 1.15;
+      color: var(--soft);
+    }
+    .lane-name svg {
+      width: 56px;
+      height: 56px;
+    }
+    .icon {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.6;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .screen {
+      position: absolute;
+      display: block;
+      padding: 0;
+      text-align: left;
+      background: none;
+      border: 0;
+    }
+    .screen .title {
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 0;
+      font-size: calc(var(--type) * 1.05);
+      font-weight: 650;
+      line-height: 1.2;
+      color: var(--fg);
+      white-space: nowrap;
+    }
+    .screen img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      border-radius: 12px;
+      box-shadow:
+        0 0 0 2px var(--edge),
+        0 10px 30px #0005;
+    }
+    .screen.phone img {
+      border-radius: 20px;
+    }
+    .screen:hover img {
+      box-shadow:
+        0 0 0 4px var(--accent),
+        0 10px 30px #0005;
+    }
+    .screen:focus-visible {
+      outline-width: 6px;
+      outline-offset: 6px;
+      border-radius: 16px;
+    }
+    .door {
+      position: absolute;
+      bottom: calc(100% + 14px + var(--type) * 1.3);
+      left: 0;
+      padding: 0.35em 0.75em 0.4em;
+      font-size: calc(var(--type) * 0.82);
+      font-weight: 700;
+      line-height: 1;
+      color: var(--on);
+      white-space: nowrap;
+      background: var(--fg);
+      border-radius: 99px;
+    }
+    .mark {
+      position: absolute;
+      width: calc(var(--mark) / var(--k));
+      height: calc(var(--mark) / var(--k));
+      padding: 0;
+      font-size: calc(var(--mark) * 0.62 / var(--k));
+      font-weight: 750;
+      line-height: calc(var(--mark) / var(--k));
+      color: var(--on);
+      text-align: center;
+      background: var(--solid);
+      border: 0;
+      border-radius: 50%;
+      box-shadow: 0 0 0 calc(3px / var(--k)) var(--bg);
+      transform: translate(-50%, 0);
+    }
+
+    .arrow {
+      color: var(--solid);
+    }
+    .arrow.across {
+      color: var(--across);
+    }
+    .arrow.side {
+      color: var(--soft);
+    }
+    .arrow path {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: calc(var(--stroke) * 1px);
+      stroke-linejoin: round;
+    }
+    .arrow.side path {
+      stroke-width: calc(var(--stroke) * 0.75px);
+      stroke-dasharray: 9 8;
+    }
+    .arrow polygon {
+      fill: currentColor;
+    }
+    .label {
+      position: absolute;
+      width: max-content;
+      font-size: var(--type);
+      font-weight: 600;
+      line-height: 1.12;
+      color: var(--solid);
+      text-align: center;
+      text-wrap: balance;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+    }
+    .label.above {
+      transform: translate(-50%, -100%);
+    }
+    .label.below {
+      transform: translate(-50%, 0);
+    }
+    .label.over {
+      padding: 2px 7px;
+      background: var(--under);
+      border-radius: 8px;
+    }
+    .label.across {
+      color: var(--across);
+    }
+    .label.side {
+      color: var(--soft);
+    }
+
+    .screen,
+    .mark,
+    .arrow,
+    .label {
+      transition: opacity 0.2s;
+    }
+    .world.focused :is(.screen, .mark, .arrow, .label):not(.on) {
+      opacity: 0.13;
+    }
+    .world.focused .label:not(.on) {
+      opacity: 0;
+    }
+    .world.focused .lane-name {
+      opacity: 0;
+    }
+    .world.small-type .label:not(.on) {
+      opacity: 0;
+    }
+    .world.tiny-type .label {
+      opacity: 0;
+    }
+    .world.tiny-type :is(.screen:not(.on) .title, .screen:not(.on) .door) {
+      opacity: 0;
+    }
+
+    .zoom {
+      position: absolute;
+      right: 1rem;
+      bottom: 1rem;
+      display: flex;
+      flex-direction: column;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 0.9rem;
+    }
+    .zoom button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.75rem;
+      height: 2.75rem;
+      background: none;
+      border: 0;
+      border-radius: 0.8rem;
+    }
+    .zoom svg {
+      width: 1.3rem;
+      height: 1.3rem;
+    }
+    .zoom output {
+      align-self: center;
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--soft);
+      text-align: center;
+    }
+
+    .now {
+      padding: 0.85rem 1rem 1rem;
+      margin: 0.6rem 0.8rem 0.8rem;
+      background: var(--panel);
+      border-radius: 1rem;
+    }
+    .now[hidden] {
+      display: none;
+    }
+    .now h2 {
+      font-size: 1.05rem;
+      line-height: 1.25;
+      color: var(--fg);
+    }
+    .now p {
+      margin: 0.15rem 0 0.7rem;
+    }
+    .now .primary {
+      width: 100%;
+    }
+    .primary {
+      min-height: 2.75rem;
+      padding: 0.3rem 1rem;
+      font-weight: 700;
+      color: var(--on);
+      background: var(--solid);
+      border: 0;
+      border-radius: 0.75rem;
+    }
+
+    /* One screen, large */
+    dialog {
+      width: 100vw;
+      max-width: none;
+      height: 100dvh;
+      max-height: none;
+      padding: 0;
+      margin: 0;
+      color: var(--text);
+      background: var(--bg);
+      border: 0;
+    }
+    .large {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 23rem;
+      height: 100%;
+    }
+    .large figure {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 0;
+      min-height: 0;
+      padding: 1.5rem;
+      margin: 0;
+      background: #1a1412;
+    }
+    .large figure img {
+      max-width: 100%;
+      min-height: 0;
+      max-height: 100%;
+      border-radius: 0.8rem;
+      box-shadow: 0 0 0 1px var(--edge);
+    }
+    .large .words {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      min-height: 0;
+      padding: 4.2rem 1.4rem 1.4rem;
+      overflow: auto;
+    }
+    .large .where {
+      font-size: 0.95rem;
+      color: var(--soft);
+    }
+    .large h2 {
+      font-size: 1.6rem;
+      line-height: 1.2;
+      color: var(--fg);
+    }
+    .large .about {
+      font-size: 1.1rem;
+    }
+    .large h3 {
+      margin: 0.8rem 0 0;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--soft);
+    }
+    .exits {
+      display: grid;
+      gap: 0.4rem;
+    }
+    .exits button {
+      min-height: 2.75rem;
+      padding: 0.5rem 0.85rem;
+      line-height: 1.3;
+      text-align: left;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 0.75rem;
+    }
+    .exits small {
+      display: block;
+      font-size: 0.92rem;
+      color: var(--soft);
+    }
+    .steps {
+      display: flex;
+      gap: 0.5rem;
+      padding-top: 1rem;
+      margin-top: auto;
+    }
+    .steps button {
+      flex: 1;
+      min-height: 2.9rem;
+      font-weight: 650;
+      background: var(--control);
+      border: 0;
+      border-radius: 0.75rem;
+    }
+    .steps button:last-child {
+      color: var(--on);
+      background: var(--solid);
+    }
+    .steps button:disabled {
+      cursor: default;
+      opacity: 0.35;
+    }
+    .close {
+      position: absolute;
+      top: 1rem;
+      right: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.75rem;
+      height: 2.75rem;
+      background: var(--control);
+      border: 0;
+      border-radius: 0.8rem;
+    }
+    .close svg {
+      width: 1.3rem;
+      height: 1.3rem;
+    }
+
+    @media (hover: hover) {
+      .flow:hover,
+      .whole:hover,
+      .zoom button:hover,
+      .exits button:hover {
+        background: var(--tint);
+      }
+    }
+    @media (max-width: 760px) {
+      :root {
+        --mark: 18px;
+      }
+      body {
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .guide {
+        display: contents;
+      }
+      .guide header {
+        grid-row: 1;
+        padding: 0.7rem 1rem 0.5rem;
+      }
+      .guide > p,
+      .legend {
+        display: none;
+      }
+      .canvas {
+        grid-row: 2;
+        grid-column: 1;
+      }
+      .flows {
+        display: flex;
+        grid-row: 3;
+        gap: 0.4rem;
+        padding: 0.6rem 0.8rem calc(0.6rem + env(safe-area-inset-bottom));
+        overflow: auto hidden;
+        scrollbar-width: none;
+        border-top: 1px solid var(--line);
+      }
+      .flows li {
+        flex: none;
+      }
+      .flow,
+      .whole {
+        padding-right: 0.9rem;
+        white-space: nowrap;
+        background: var(--panel);
+      }
+      .now {
+        z-index: 3;
+        grid-row: 2;
+        grid-column: 1;
+        align-self: end;
+        margin: 0.7rem;
+        border: 1px solid var(--line);
+        box-shadow: 0 8px 30px #0006;
+      }
+      .zoom {
+        top: 0.7rem;
+        right: 0.7rem;
+        bottom: auto;
+        flex-direction: row;
+      }
+      .zoom output {
+        display: none;
+      }
+      .large {
+        grid-template-rows: minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .large figure {
+        padding: 0.8rem;
+      }
+      .large .words {
+        max-height: 48dvh;
+        padding: 1rem 1.1rem calc(1rem + env(safe-area-inset-bottom));
+      }
+      .large h2 {
+        font-size: 1.35rem;
+      }
+      .large .about {
+        font-size: 1.02rem;
+      }
+      .large h3 {
+        margin-top: 0.3rem;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .screen,
+      .mark,
+      .arrow,
+      .label {
+        transition: none;
+      }
+    }
+    </style>
+  </head>
+  <body>
+    <nav aria-label="Caminhos" class="guide">
+      <header>
+        <img alt="" src="%PINGO%">
+        <h1>Mapa do Pingo</h1>
+      </header>
+      <p>
+        O app inteiro em três aparelhos. Escolha um caminho ou toque em uma
+        tela.
+      </p>
+      <ol class="flows"></ol>
+      <section aria-live="polite" class="now" hidden>
+        <h2>Caminho</h2>
+        <p></p>
+        <button class="primary" type="button">Ver passo a passo</button>
+      </section>
+      <div aria-hidden="true" class="legend">
+        <span><i></i>Próximo passo</span>
+        <span class="crossing"><i></i>Passa para outro aparelho</span>
+        <span class="aside"><i></i>De vez em quando</span>
+      </div>
+    </nav>
+    <main
+      aria-label="Mapa. Setas movem, mais e menos aproximam e afastam, zero mostra tudo."
+      class="canvas"
+    >
+      <div class="world"></div>
+      <div class="zoom">
+        <button
+          aria-label="Afastar"
+          data-zoom="out"
+          title="Afastar (−)"
+          type="button"
+        ></button>
+        <output aria-label="Aproximação"></output>
+        <button
+          aria-label="Aproximar"
+          data-zoom="in"
+          title="Aproximar (+)"
+          type="button"
+        ></button>
+        <button
+          aria-label="Mostrar tudo"
+          data-zoom="all"
+          title="Mostrar tudo (0)"
+          type="button"
+        ></button>
+      </div>
+    </main>
+    <dialog aria-labelledby="large-title">
+      <div class="large">
+        <figure><img alt=""></figure>
+        <div class="words">
+          <p class="where"></p>
+          <h2 id="large-title">Tela</h2>
+          <p class="about"></p>
+          <h3>Daqui você vai para</h3>
+          <div class="exits"></div>
+          <div class="steps">
+            <button type="button">Anterior</button
+            ><button type="button">Próxima</button>
+          </div>
+        </div>
+      </div>
+      <button aria-label="Fechar" class="close" type="button"></button>
+    </dialog>
+    <script id="map" type="application/json">
+    ["%MAP%"]
+    </script>
+    <script type="module">
+    const [{ flows, lanes, photos, rows, screens }] = JSON.parse(
+      document.querySelector("#map").textContent
+    );
+    const $ = (selector) => document.querySelector(selector);
+    const canvas = $(".canvas");
+    const world = $(".world");
+    const now = $(".now");
+    const dialog = $("dialog");
+    const small = matchMedia("(max-width: 760px)");
+    const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+    /** An element with a class, some text and other properties. */
+    const make = (tag, className, text = "", more = {}) =>
+      Object.assign(document.createElement(tag), {
+        className,
+        textContent: text,
+        ...more,
+      });
+    const shapes = {
+      all: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
+      briefcase:
+        "M4 8h16a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 20H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 8M8.5 8V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V8M2.5 13h19",
+      close: "M6 6l12 12M6 18 18 6",
+      computer:
+        "M4 4h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V6q0-2 2-2M12 18v3m-4 0h8",
+      in: "M12 5v14M5 12h14",
+      out: "M5 12h14",
+      phone:
+        "M8 2.5h8a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2M11 18.5h2",
+    };
+    const icon = (name) =>
+      `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${shapes[name]}"/></svg>`;
+
+    /* What is drawn */
+
+    /** Screen names at their largest take this much above the screen. */
+    const TITLE = 40;
+    const LARGEST_TYPE = 25;
+    const boxOf = (id) => ({ ...rows[screens[id].row], x: screens[id].x });
+    const laneOf = (id) =>
+      lanes.find((lane) => lane.rows.includes(screens[id].row));
+
+    const bounds = { x: -300, y: -155, right: 2115, bottom: 2155 };
+    lanes.forEach((lane, index) => {
+      const last = rows[lane.rows.at(-1)];
+      const previous = lanes[index - 1] && rows[lanes[index - 1].rows.at(-1)];
+      // What crosses between two bands is written in the lower one.
+      const top = previous ? previous.y + previous.height + 32 : bounds.y;
+      const bottom = lanes[index + 1]
+        ? last.y + last.height + 24
+        : bounds.bottom;
+      lane.color = index % 2 ? "#342821" : "#2a211d";
+      const band = make("div", "lane");
+      band.style.cssText = `left:${bounds.x}px;top:${top}px;width:${bounds.right - bounds.x}px;height:${bottom - top}px;background:${lane.color}`;
+      const name = make("div", "lane-name");
+      name.innerHTML = icon(lane.icon);
+      name.append(make("span", "", lane.name));
+      name.style.cssText = `left:${bounds.x + 30}px;top:${(top + bottom) / 2 - 80}px`;
+      world.append(band, name);
+    });
+
+    const nodes = new Map();
+    for (const [id, screen] of Object.entries(screens)) {
+      const box = boxOf(id);
+      const node = make(
+        "button",
+        `screen${box.width < box.height ? " phone" : ""}`,
+        "",
+        { type: "button" }
+      );
+      node.setAttribute(
+        "aria-label",
+        `${screen.title}. ${laneOf(id).name}. Ampliar`
+      );
+      node.style.cssText = `left:${box.x}px;top:${box.y}px;width:${box.width}px;height:${box.height}px`;
+      const image = make("img", "", "", {
+        alt: "",
+        decoding: "async",
+        draggable: false,
+        src: photos[id],
+      });
+      node.append(make("span", "title", screen.title), image);
+      if (screen.door) {
+        node.append(make("span", "door", screen.door));
+      }
+      node.addEventListener("click", () => enlarge(id));
+      node.addEventListener("focus", () => {
+        if (node.matches(":focus-visible")) {
+          reveal(id);
+        }
+      });
+      nodes.set(id, node);
+    }
+
+    /** A point on a side of a screen. Above it, arrows stop at the name. */
+    const anchor = (id, [side, along], isEnd) => {
+      const box = boxOf(id);
+      const gap = isEnd ? 7 : 2;
+      if (side === "left" || side === "right") {
+        return {
+          side,
+          x: side === "left" ? box.x - gap : box.x + box.width + gap,
+          y: box.y + box.height * along,
+        };
+      }
+      const x = box.x + box.width * along;
+      if (side === "bottom") {
+        return { side, x, y: box.y + box.height + gap };
+      }
+      const { offsetWidth } = nodes.get(id).querySelector(".title");
+      return {
+        side,
+        x,
+        y: box.y - (x < box.x + offsetWidth + 10 ? TITLE : gap),
+      };
+    };
+
+    /** The corners of an arrow. They all turn at right angles. */
+    const corners = (from, to, turn = 0.5) => {
+      if (from.side === to.side) {
+        if (from.side === "top") {
+          const y = Math.min(from.y, to.y) - (from.y < 0 ? 108 : 26);
+          return [from, { x: from.x, y }, { x: to.x, y }, to];
+        }
+        const x = Math.min(from.x, to.x) - 84;
+        return [from, { x, y: from.y }, { x, y: to.y }, to];
+      }
+      if (
+        from.side === "left" ||
+        from.side === "right" ||
+        Math.abs(from.x - to.x) < 4
+      ) {
+        return [
+          from,
+          {
+            x:
+              from.x === to.x || from.side === "top" || from.side === "bottom"
+                ? from.x
+                : to.x,
+            y: to.y,
+          },
+        ];
+      }
+      const y = from.y + (to.y - from.y) * turn;
+      return [from, { x: from.x, y }, { x: to.x, y }, to];
+    };
+
+    const pathOf = (points) =>
+      points
+        .map((point, index) => {
+          const before = points[index - 1];
+          const after = points[index + 1];
+          if (!before) {
+            return `M${point.x} ${point.y}`;
+          }
+          if (!after) {
+            return `L${point.x} ${point.y}`;
+          }
+          const near = (other) => {
+            const length = Math.hypot(other.x - point.x, other.y - point.y);
+            const radius = Math.min(18, length / 2) / length;
+            return `${point.x + (other.x - point.x) * radius} ${point.y + (other.y - point.y) * radius}`;
+          };
+          return `L${near(before)}Q${point.x} ${point.y} ${near(after)}`;
+        })
+        .join("");
+
+    const headOf = (tip, before) => {
+      const angle =
+        (Math.atan2(tip.y - before.y, tip.x - before.x) * 180) / Math.PI;
+      return `<polygon points="0,0 -17,-9 -17,9" transform="translate(${tip.x} ${tip.y}) rotate(${angle})"/>`;
+    };
+
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "arrows");
+    svg.setAttribute("aria-hidden", "true");
+    world.append(svg, ...nodes.values());
+    world.style.setProperty("--type", `${LARGEST_TYPE}px`);
+    await document.fonts.ready;
+    await document.fonts.load("600 25px 'Atkinson Hyperlegible Next'");
+
+    flows.forEach((flow, index) => {
+      flow.parts = flow.steps.map((id) => nodes.get(id));
+      flow.points = [];
+      for (const arrow of flow.arrows) {
+        const across = laneOf(arrow.from) !== laneOf(arrow.to);
+        const [kind = ""] = [arrow.side && " side", across && " across"].filter(
+          Boolean
+        );
+        const points = corners(
+          anchor(arrow.from, arrow.leave, arrow.both),
+          anchor(arrow.to, arrow.enter, true),
+          arrow.turn
+        );
+        const group = document.createElementNS(
+          "http://www.w3.org/2000/svg",
+          "g"
+        );
+        group.setAttribute("class", `arrow${kind}`);
+        // The line ends inside its head.
+        group.innerHTML = `<path d="${pathOf(points)}"/>${headOf(points.at(-1), points.at(-2))}${arrow.both ? headOf(points[0], points[1]) : ""}`;
+        svg.append(group);
+
+        const label = make(
+          "span",
+          `label${kind} ${arrow.labelSide ?? "over"}`,
+          arrow.label
+        );
+        // On its longest stretch.
+        let [start, end] = points;
+        points.slice(1).forEach((point, at) => {
+          if (
+            Math.hypot(point.x - points[at].x, point.y - points[at].y) >
+            Math.hypot(end.x - start.x, end.y - start.y)
+          ) {
+            [start, end] = [points[at], point];
+          }
+        });
+        const length = Math.hypot(end.x - start.x, end.y - start.y);
+        const level = Math.abs(start.y - end.y) < 1;
+        const y =
+          (start.y + end.y) / 2 +
+          ({ above: -9, below: 9 }[arrow.labelSide] ?? 0);
+        label.style.cssText = `left:${(start.x + end.x) / 2}px;top:${y}px;max-width:${arrow.labelWidth ?? (level ? Math.max(length - 4, 100) : 165)}px;--under:${laneAt(y).color}`;
+        world.append(label);
+        flow.parts.push(group, label);
+        flow.points.push(...points);
+      }
+      const box = boxOf(flow.start);
+      const mark = make("button", "mark", String(index + 1), {
+        type: "button",
+      });
+      mark.style.cssText = `left:${box.x}px;top:${box.y}px`;
+      mark.setAttribute("aria-label", `Caminho ${index + 1}: ${flow.name}`);
+      mark.tabIndex = -1;
+      mark.addEventListener("click", () => follow(index));
+      world.append(mark);
+      flow.parts.push(mark);
+    });
+
+    function laneAt(y) {
+      return (
+        lanes.findLast((lane) => y > rows[lane.rows[0]].y - 160) ?? lanes[0]
+      );
+    }
+
+    /* The camera */
+
+    const camera = { k: 1, x: 0, y: 0 };
+    let moving = 0;
+    const LEAST = 0.08;
+    const MOST = 4;
+    const draw = () => {
+      const { k, x, y } = camera;
+      world.style.transform = `translate(${x}px, ${y}px) scale(${k})`;
+      // Names and labels keep a readable size while there is room for it.
+      const type = Math.min(LARGEST_TYPE, Math.max(13, 15 / k));
+      world.style.setProperty("--type", `${type}px`);
+      world.style.setProperty(
+        "--stroke",
+        String(Math.min(5, Math.max(2.5, 2.2 / k)))
+      );
+      world.style.setProperty("--k", String(Math.max(k, 0.12)));
+      world.classList.toggle("small-type", type * k < 8);
+      world.classList.toggle("tiny-type", type * k < 6);
+      $(".zoom output").textContent = `${Math.round(k * 100)}%`;
+    };
+    const stop = () => cancelAnimationFrame(moving);
+    const go = (target, instantly = calm.matches) => {
+      stop();
+      if (instantly) {
+        Object.assign(camera, target);
+        draw();
+        return;
+      }
+      const from = { ...camera };
+      const start = performance.now();
+      const size = () => ({
+        height: canvas.clientHeight / 2,
+        width: canvas.clientWidth / 2,
+      });
+      const center = (view) => ({
+        x: (size().width - view.x) / view.k,
+        y: (size().height - view.y) / view.k,
+      });
+      const [a, b] = [center(from), center(target)];
+      const step = (time) => {
+        const t = Math.min(1, Math.max(0, (time - start) / 420));
+        const eased = 1 - (1 - t) ** 4;
+        const k = from.k * (target.k / from.k) ** eased;
+        const { height, width } = size();
+        Object.assign(camera, {
+          k,
+          x: width - (a.x + (b.x - a.x) * eased) * k,
+          y: height - (a.y + (b.y - a.y) * eased) * k,
+        });
+        draw();
+        if (t < 1) {
+          moving = requestAnimationFrame(step);
+        } else {
+          Object.assign(camera, target);
+          draw();
+        }
+      };
+      moving = requestAnimationFrame(step);
+    };
+    /** Shows this part of the canvas, clear of what floats over it. */
+    const show = (
+      box,
+      {
+        above = 0,
+        below = 0,
+        beside = 0,
+        instantly,
+        most = 1.25,
+        pad = 24,
+      } = {}
+    ) => {
+      const width = canvas.clientWidth - 2 * pad - beside;
+      const height = canvas.clientHeight - 2 * pad - above - below;
+      const k = Math.min(
+        most,
+        width / (box.right - box.x),
+        height / (box.bottom - box.y)
+      );
+      go(
+        {
+          k,
+          x: pad + width / 2 - ((box.x + box.right) / 2) * k,
+          y: pad + above + height / 2 - ((box.y + box.bottom) / 2) * k,
+        },
+        instantly
+      );
+    };
+    const zoomAt = (x, y, factor, smoothly = false) => {
+      const k = Math.min(MOST, Math.max(LEAST, camera.k * factor));
+      const target = {
+        k,
+        x: x - ((x - camera.x) / camera.k) * k,
+        y: y - ((y - camera.y) / camera.k) * k,
+      };
+      go(target, !smoothly || calm.matches);
+    };
+    const zoomBy = (factor) =>
+      zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, factor, true);
+    const pan = (x, y) => {
+      stop();
+      camera.x += x;
+      camera.y += y;
+      draw();
+    };
+    /** Brings a screen that the keyboard reached into view. */
+    const reveal = (id) => {
+      const { height, width, x, y } = boxOf(id);
+      const left = camera.x + x * camera.k;
+      const top = camera.y + y * camera.k;
+      if (
+        left < 0 ||
+        top < 0 ||
+        left + width * camera.k > canvas.clientWidth ||
+        top + height * camera.k > canvas.clientHeight
+      ) {
+        go({
+          ...camera,
+          x: canvas.clientWidth / 2 - (x + width / 2) * camera.k,
+          y: canvas.clientHeight / 2 - (y + height / 2) * camera.k,
+        });
+      }
+    };
+
+    /* Flows */
+
+    let followed;
+    const list = $(".flows");
+    const wholeButton = make("button", "whole", "", { type: "button" });
+    wholeButton.innerHTML = `<span class="number">${icon("all")}</span>Ver tudo`;
+    wholeButton.addEventListener("click", () => showAll());
+    list.append(make("li", ""));
+    list.firstChild.append(wholeButton);
+    const flowButtons = flows.map((flow, index) => {
+      const button = make("button", "flow", "", { type: "button" });
+      button.append(make("span", "number", String(index + 1)), flow.name);
+      button.addEventListener("click", () => follow(index));
+      const item = make("li", "");
+      item.append(button);
+      list.append(item);
+      return button;
+    });
+    const mark = (index) => {
+      followed = index;
+      const flow = flows[index];
+      world.classList.toggle("focused", Boolean(flow));
+      for (const part of world.querySelectorAll(".on")) {
+        part.classList.remove("on");
+      }
+      for (const part of flow?.parts ?? []) {
+        part.classList.add("on");
+      }
+      wholeButton.setAttribute("aria-pressed", String(!flow));
+      for (const [at, button] of flowButtons.entries()) {
+        button.setAttribute("aria-pressed", String(at === index));
+      }
+      if (small.matches) {
+        const chosen = flowButtons[index] ?? wholeButton;
+        list.scrollTo({
+          behavior: calm.matches ? "auto" : "smooth",
+          left: chosen.offsetLeft - list.offsetLeft - 16,
+        });
+      }
+      now.hidden = !flow;
+      if (!small.matches) {
+        flowButtons[index]?.scrollIntoView({ block: "nearest" });
+      }
+      if (flow) {
+        $(".now h2").textContent = `${index + 1}. ${flow.name}`;
+        $(".now p").textContent = flow.summary;
+      }
+    };
+    function showAll(instantly) {
+      mark();
+      show(bounds, { instantly, pad: small.matches ? 8 : 16 });
+    }
+    function follow(index) {
+      mark(index);
+      const { points, steps } = flows[index];
+      const boxes = steps.map(boxOf);
+      show(
+        {
+          bottom: Math.max(
+            ...boxes.map((box) => box.y + box.height),
+            ...points.map(({ y }) => y)
+          ),
+          right:
+            Math.max(
+              ...steps.map(
+                (id) =>
+                  screens[id].x +
+                  Math.max(
+                    boxOf(id).width,
+                    nodes.get(id).querySelector(".title").offsetWidth
+                  )
+              ),
+              ...points.map(({ x }) => x)
+            ) + 20,
+          x:
+            Math.min(
+              ...boxes.map((box) => box.x),
+              ...points.map(({ x }) => x)
+            ) - 44,
+          y: Math.min(
+            ...boxes.map((box) => box.y - 80),
+            ...points.map(({ y }) => y - 20)
+          ),
+        },
+        small.matches
+          ? { above: 52, below: now.offsetHeight + 12, pad: 14 }
+          : { beside: 56 }
+      );
+    }
+    $(".now .primary").addEventListener("click", () =>
+      enlarge(flows[followed].steps[0])
+    );
+
+    /* One screen, large */
+
+    let shown;
+    let path;
+    function enlarge(id) {
+      shown = id;
+      if (followed !== undefined && flows[followed].steps.includes(id)) {
+        path = followed;
+      } else if (!(dialog.open && flows[path]?.steps.includes(id))) {
+        path = flows.findIndex(({ steps }) => steps.includes(id));
+      }
+      const flow = flows[path];
+      const step = flow.steps.indexOf(id);
+      const screen = screens[id];
+      $(".large img").src = photos[id];
+      $(".large img").alt = `Tela: ${screen.title}`;
+      $(".where").textContent =
+        `${laneOf(id).name}. ${flow.name}, passo ${step + 1} de ${flow.steps.length}`;
+      $("#large-title").textContent = screen.title;
+      $(".about").textContent = screen.about;
+      const exits = flows
+        .flatMap(({ arrows }) => arrows)
+        .filter(({ from }) => from === id)
+        .map((arrow) => {
+          const button = make("button", "", arrow.label, { type: "button" });
+          button.append(
+            make(
+              "small",
+              "",
+              `${screens[arrow.to].title}, no ${laneOf(arrow.to).name.toLowerCase()}`
+            )
+          );
+          button.addEventListener("click", () => enlarge(arrow.to));
+          return button;
+        });
+      $(".exits").replaceChildren(...exits);
+      $(".large h3").hidden = exits.length === 0;
+      const [previous, next] = $(".steps").children;
+      previous.disabled = step === 0;
+      next.disabled = step === flow.steps.length - 1;
+      $(".words").scrollTop = 0;
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+    }
+    const walk = (by) => {
+      const next = flows[path].steps[flows[path].steps.indexOf(shown) + by];
+      if (next) {
+        enlarge(next);
+      }
+    };
+    $(".steps").firstChild.addEventListener("click", () => walk(-1));
+    $(".steps").lastChild.addEventListener("click", () => walk(1));
+    $(".close").innerHTML = icon("close");
+    $(".close").addEventListener("click", () => dialog.close());
+    dialog.addEventListener("keydown", (event) => {
+      const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+      if (by) {
+        walk(by);
+      }
+    });
+    dialog.addEventListener("close", () => {
+      nodes.get(shown).focus({ preventScroll: true });
+      reveal(shown);
+    });
+
+    /* Hands */
+
+    for (const button of document.querySelectorAll("[data-zoom]")) {
+      const { zoom } = button.dataset;
+      button.innerHTML = icon(zoom);
+      button.addEventListener("click", () =>
+        zoom === "all" ? showAll() : zoomBy(zoom === "in" ? 1.4 : 1 / 1.4)
+      );
+    }
+    canvas.addEventListener(
+      "wheel",
+      (event) => {
+        event.preventDefault();
+        const unit = event.deltaMode === 1 ? 32 : 1;
+        if (event.ctrlKey || event.metaKey) {
+          const { left, top } = canvas.getBoundingClientRect();
+          const by = Math.max(-60, Math.min(60, event.deltaY * unit));
+          zoomAt(
+            event.clientX - left,
+            event.clientY - top,
+            Math.exp(-by * 0.009)
+          );
+        } else if (event.shiftKey && !event.deltaX) {
+          pan(-event.deltaY * unit, 0);
+        } else {
+          pan(-event.deltaX * unit, -event.deltaY * unit);
+        }
+      },
+      { passive: false }
+    );
+
+    const fingers = new Map();
+    let travelled = 0;
+    const floats = (target) => target.closest(".zoom");
+    canvas.addEventListener("pointerdown", (event) => {
+      if (floats(event.target)) {
+        return;
+      }
+      if (event.button === 1) {
+        event.preventDefault();
+      }
+      if (fingers.size === 0) {
+        travelled = 0;
+      }
+      stop();
+      fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    });
+    addEventListener("pointermove", (event) => {
+      const before = fingers.get(event.pointerId);
+      if (!before) {
+        return;
+      }
+      const after = { x: event.clientX, y: event.clientY };
+      const other = [...fingers].find(([id]) => id !== event.pointerId)?.[1];
+      travelled += Math.hypot(after.x - before.x, after.y - before.y);
+      // A finger is never quite still.
+      if (travelled < (event.pointerType === "mouse" ? 4 : 9) && !other) {
+        return;
+      }
+      canvas.classList.add("dragging");
+      fingers.set(event.pointerId, after);
+      if (other) {
+        travelled = 99;
+        const { left, top } = canvas.getBoundingClientRect();
+        const spread = (point) =>
+          Math.hypot(point.x - other.x, point.y - other.y);
+        pan((after.x - before.x) / 2, (after.y - before.y) / 2);
+        zoomAt(
+          (after.x + other.x) / 2 - left,
+          (after.y + other.y) / 2 - top,
+          spread(after) / Math.max(1, spread(before))
+        );
+      } else {
+        pan(after.x - before.x, after.y - before.y);
+      }
+    });
+    for (const end of ["pointerup", "pointercancel"]) {
+      addEventListener(end, (event) => {
+        fingers.delete(event.pointerId);
+        if (fingers.size === 0) {
+          canvas.classList.remove("dragging");
+        }
+      });
+    }
+    // Moving the canvas from on top of a screen does not open it.
+    canvas.addEventListener(
+      "click",
+      (event) => {
+        if (travelled > 8 && event.detail && !floats(event.target)) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      },
+      { capture: true }
+    );
+
+    addEventListener("keydown", (event) => {
+      if (dialog.open || event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+      const step = 90;
+      const actions = {
+        "+": () => zoomBy(1.4),
+        "-": () => zoomBy(1 / 1.4),
+        0: () => showAll(),
+        "=": () => zoomBy(1.4),
+        ArrowDown: () => pan(0, -step),
+        ArrowLeft: () => pan(step, 0),
+        ArrowRight: () => pan(-step, 0),
+        ArrowUp: () => pan(0, step),
+        Escape: () => showAll(),
+      };
+      const act = flows[event.key - 1]
+        ? () => follow(event.key - 1)
+        : actions[event.key];
+      if (act) {
+        event.preventDefault();
+        act();
+      }
+    });
+    let fitted = "";
+    new ResizeObserver(() => {
+      const size = `${canvas.clientWidth}x${canvas.clientHeight}`;
+      if (size === fitted) {
+        return;
+      }
+      const first = !fitted;
+      fitted = size;
+      if (followed === undefined) {
+        showAll(true);
+      } else if (!first) {
+        follow(followed);
+      }
+    }).observe(canvas);
+    </script>
+  </body>
+</html>

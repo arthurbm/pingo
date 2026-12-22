@@ -25,3 +25,18 @@ export const keptOnDevice = (
   text: string,
   store?: "notes" | "places"
 ) => expect.poll(() => onDevice(page, store)).toContain(text);
+
+/** The app leaves the screen and comes back later. */
+export const away = async (page: Page, millis: number) => {
+  const turn = (state: "hidden" | "visible") =>
+    page.evaluate((visibility) => {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        value: visibility,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, state);
+  await turn("hidden");
+  await page.clock.fastForward(millis);
+  await turn("visible");
+};
