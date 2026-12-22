@@ -59,7 +59,7 @@ export const SearchView = Html.component({
     Closed: ($) => $.send(Search, search.Closed()),
     Copied: ($) =>
       $.send(Search, search.Closed())
-        .send(CopyNotice, copyNotice.Copied())
+        .send(CopyNotice, copyNotice.Copied({}))
         .send(Toast, toast.Said({ mood: "wink", words: text.copied })),
     FailedCopy: ($, { id }) =>
       $.send(Search, search.Closed())

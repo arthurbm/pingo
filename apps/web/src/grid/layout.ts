@@ -1,6 +1,8 @@
 import type { NoteText } from "@pingo/domain";
 import type { Place, Shape } from "./arrange.ts";
-import { arrange, FRAME_LINES } from "./arrange.ts";
+import { FRAME_LINES, group, isSameShape, placesIn } from "./arrange.ts";
+import type { Grouped } from "./regroup.ts";
+import { regroup } from "./regroup.ts";
 import type { WidthOf } from "./shape.ts";
 import { previewOf, shapeOf } from "./shape.ts";
 
@@ -44,14 +46,20 @@ export interface Arrangement {
 }
 
 /** Cards arranged together, and where they ended up. */
-interface Page {
+interface Page extends Grouped {
   readonly cards: readonly Card[];
   readonly loose: boolean;
   readonly places: readonly Place[];
-  readonly shapes: readonly Shape[];
   readonly start: number;
   readonly top: number;
 }
+
+/** How many pages are remembered as they were, for an undo. */
+const REMEMBERED = 8;
+
+const sameShapes = (a: readonly Shape[], b: readonly Shape[]) =>
+  a.length === b.length &&
+  a.every((shape, index) => isSameShape(shape, b[index]));
 
 const cuts = (id: string) => {
   let hash = 0;
@@ -89,6 +97,13 @@ export class Layout {
   #height = 0;
   #next = 0;
   #notes: readonly Written[] = [];
+  /** As it was before the last change. */
+  #old: {
+    readonly notes: readonly Written[];
+    readonly pages: ReadonlyMap<string, Page>;
+  } = { notes: [], pages: new Map() };
+  /** Pages that changed since, the last one first. */
+  #past: readonly Pick<Page, "groups" | "loose" | "shapes">[] = [];
   /** By the ID of their last note. */
   readonly #pages = new Map<string, Page>();
   #room: Room | undefined;
@@ -119,6 +134,7 @@ export class Layout {
     if (room !== this.#room) {
       this.#room = room;
       this.#pages.clear();
+      this.#past = [];
       this.#shapes.clear();
       this.#notes = [];
     }
@@ -163,16 +179,23 @@ export class Layout {
     const loose = this.#next === this.#starts.length;
     const { id: last = "" } = notes.at(-1) ?? {};
     const before = this.#pages.get(last);
-    const same =
-      before?.loose === loose &&
-      before.shapes.length === shapes.length &&
-      before.shapes.every((shape, index) => shape === shapes[index]);
+    const same = before?.loose === loose && sameShapes(before.shapes, shapes);
     const top = this.#height;
     // The same cards at the same place are the same objects.
     if (!(same && before.top === top && before.start === start)) {
-      const places = same
-        ? before.places
-        : arrange(shapes, room.columns, loose);
+      const known = before && this.#joined(before, shapes.length, loose);
+      const groups = same
+        ? before.groups
+        : (this.#past.find(
+            (page) => page.loose === loose && sameShapes(page.shapes, shapes)
+          )?.groups ??
+          (known
+            ? regroup(known, shapes, room.columns, loose)
+            : group(shapes, room.columns, loose)));
+      const places = same ? before.places : placesIn(groups);
+      if (before && !same) {
+        this.#remember(before);
+      }
       const cards = places.map((place, index) => ({
         ...place,
         id: notes[index]?.id ?? "",
@@ -180,7 +203,15 @@ export class Layout {
         title: shapes[index]?.at[place.span]?.title ?? 0,
         top: top + place.top,
       }));
-      this.#pages.set(last, { cards, loose, places, shapes, start, top });
+      this.#pages.set(last, {
+        cards,
+        groups,
+        loose,
+        places,
+        shapes,
+        start,
+        top,
+      });
     }
     for (const card of this.#pages.get(last)?.cards ?? []) {
       this.#cards.push(card);
@@ -190,6 +221,32 @@ export class Layout {
       );
     }
     return true;
+  }
+
+  #remember({ groups, loose, shapes }: Page) {
+    this.#past = [{ groups, loose, shapes }, ...this.#past].slice(
+      0,
+      REMEMBERED
+    );
+  }
+
+  /**
+   * How the cards of a page were before. One that got too short is part of the
+   * next one now.
+   */
+  #joined(page: Page, count: number, loose: boolean): Grouped | undefined {
+    if (page.loose !== loose) {
+      return;
+    }
+    const above = this.#old.pages.get(
+      this.#old.notes[page.start - 1]?.id ?? ""
+    );
+    return above && count > page.shapes.length + 1
+      ? {
+          groups: [...above.groups, ...page.groups],
+          shapes: [...above.shapes, ...page.shapes],
+        }
+      : page;
   }
 
   /** Whether a page that ended like the next one was arranged before. */
@@ -232,6 +289,7 @@ export class Layout {
         this.#shapes.delete(id);
       }
     }
+    this.#old = { notes: this.#notes, pages: new Map(this.#pages) };
     this.#notes = notes;
     this.#starts = startsOf(notes);
     const ends = new Set(
@@ -239,8 +297,9 @@ export class Layout {
         (_, at) => notes[(this.#starts[at + 1] ?? notes.length) - 1]?.id
       )
     );
-    for (const id of this.#pages.keys()) {
+    for (const [id, page] of this.#pages) {
       if (!ends.has(id)) {
+        this.#remember(page);
         this.#pages.delete(id);
       }
     }

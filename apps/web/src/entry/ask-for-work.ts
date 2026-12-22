@@ -3,8 +3,8 @@ import { Effect, Layer, Schedule } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { Command, Mount } from "effect/ui";
-import { reopen } from "./ask-server.ts";
 import { EntryMessage } from "./entry-message.ts";
+import { letIn } from "./let-in.ts";
 
 /** How soon a work computer notices what the phone decided. */
 const POLL = "2 seconds";
@@ -48,7 +48,7 @@ export const AwaitAnswer = Mount.make(
       Effect.orDie
     );
     return status._tag === "Approved"
-      ? yield* reopen
+      ? yield* letIn
       : EntryMessage.Heard({ status });
   }, Effect.provide(http))
 );

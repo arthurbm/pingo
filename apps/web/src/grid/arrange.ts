@@ -38,6 +38,18 @@ export interface Shape {
   readonly at: readonly Fill[];
 }
 
+/** Whether two texts fill every width alike. One that comes back is a new object. */
+export const isSameShape = (a: Shape | undefined, b: Shape | undefined) =>
+  a === b ||
+  (a !== undefined &&
+    b !== undefined &&
+    a.at.every(({ ink, lines, title }, span) => {
+      const other = b.at[span];
+      return (
+        ink === other?.ink && lines === other.lines && title === other.title
+      );
+    }));
+
 /** In columns and lines from the top left corner of the grid. */
 export interface Place {
   readonly column: number;
@@ -62,6 +74,9 @@ interface Block {
   /** Relative to the top of the block. */
   readonly places: readonly Place[];
 }
+
+/** A block on its own, with what it costs alone. */
+export type Group = Block;
 
 const FAR = Number.POSITIVE_INFINITY;
 
@@ -230,16 +245,16 @@ const placesOf = ({ lines, spans }: Row, column: number, top: number) => {
 };
 
 /** Every note one below another, each as tall as it needs. */
-const stack = (shapes: readonly Shape[], columns: number): Place[] => {
-  let top = 0;
-  return shapes.map(({ at }) => {
-    const fill = at[columns];
-    const lines = Math.min(fill?.lines ?? 1, TALLEST);
-    const place = { column: 0, lines, span: columns, top };
-    top += lines + FRAME_LINES;
-    return place;
+const stack = (shapes: readonly Shape[], columns: number): Group[] =>
+  shapes.map(({ at }) => {
+    const lines = Math.min(at[columns]?.lines ?? 1, TALLEST);
+    return {
+      cost: 0,
+      count: 1,
+      height: lines + FRAME_LINES,
+      places: [{ column: 0, lines, span: columns, top: 0 }],
+    };
   });
-};
 
 /** What makes a tall card beside two rows better than it looks in numbers. */
 const LIVELY = 4;
@@ -399,35 +414,61 @@ class Search {
 type Offer = (cost: number, count: number, block: () => Block) => void;
 
 /**
- * The place of each card, by the same index. Only with `loose` may the last row
- * leave room at its end, unless there are too few cards to fill one.
+ * Finds the best blocks for these cards, or for the ones from some card on. Only
+ * with `loose` may the last row leave room at its end. Without it there can be
+ * no answer.
  */
-export const arrange = (
+export const grouping = (
   shapes: readonly Shape[],
   columns: number,
-  loose = true
-): readonly Place[] => {
+  loose: boolean
+): ((start?: number) => readonly Group[] | undefined) => {
   if (columns < 2 * NARROWEST) {
-    return stack(shapes, columns);
+    return (start = 0) => stack(shapes.slice(start), columns);
   }
   const search = new Search(shapes, columns, loose);
   for (let start = shapes.length - 1; start >= 0; start -= 1) {
     search.solve(start);
   }
-  if (!(loose || search.best[0])) {
-    return arrange(shapes, columns);
-  }
+  return (start = 0) => {
+    const groups: Group[] = [];
+    let next = start;
+    while (next < shapes.length) {
+      const block = search.best[next];
+      if (!block) {
+        return;
+      }
+      next += block.count;
+      groups.push({ ...block, cost: block.cost - search.costAt(next) });
+    }
+    return groups;
+  };
+};
+
+/** The best blocks of all, with room at the end where nothing else is possible. */
+export const group = (
+  shapes: readonly Shape[],
+  columns: number,
+  loose: boolean
+): readonly Group[] =>
+  grouping(shapes, columns, loose)() ?? grouping(shapes, columns, true)() ?? [];
+
+/** Where these blocks put each card, one below another. */
+export const placesIn = (groups: readonly Group[]): readonly Place[] => {
   const places: Place[] = [];
   let top = 0;
-  while (places.length < shapes.length) {
-    const block = search.best[places.length];
-    if (!block) {
-      break;
-    }
-    for (const place of block.places) {
+  for (const { height, places: inside } of groups) {
+    for (const place of inside) {
       places.push({ ...place, top: place.top + top });
     }
-    top += block.height;
+    top += height;
   }
   return places;
 };
+
+/** The place of each card, by the same index. */
+export const arrange = (
+  shapes: readonly Shape[],
+  columns: number,
+  loose = true
+): readonly Place[] => placesIn(group(shapes, columns, loose));

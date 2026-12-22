@@ -1,17 +1,22 @@
 import { PinPlace } from "@pingo/domain";
 import { Effect, Schema, Stream } from "effect";
+import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Mount, Router, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { FilterBar } from "#focus/filter-bar";
 import type { FocusOn } from "#focus/focus";
 import { Focus, isInFocus } from "#focus/focus";
 import { nothingInFocus } from "#focus/nothing-in-focus";
+import { MovesItems } from "#moves/move-items";
+import { Moves } from "#moves/moves";
 import { missingFrom } from "#notes/absence";
+import { Arrivals } from "#notes/arrivals";
 import { besideIn } from "#notes/beside";
 import { CopyBody } from "#notes/copy-body";
 import { CopyNotice, copyNotice } from "#notes/copy-notice";
 import { destinationOf } from "#notes/destination";
 import { RetryButton } from "#notes/device-notice";
+import { FRESH_FOR } from "#notes/fresh-badge";
 import { bookOf, LiveNotes } from "#notes/live-notes";
 import { isMenuOpen, MenuFor, NoteMenu } from "#notes/note-menu";
 import type { LocalNote } from "#notes/note-record";
@@ -48,6 +53,8 @@ const Size = Schema.declare((size): size is Measured => size !== undefined);
 
 const NoteGridMessage = UiSchema.TaggedEnum({
   ArrangedRest: {},
+  /** Another browser wrote these. */
+  Arrived: { ids: Schema.Array(Schema.String) },
   BroughtUp: { id: Schema.String, there: Schema.Boolean },
   /** Something opened over the grid, or closed and showed it again. */
   ChangedCover: {
@@ -57,11 +64,13 @@ const NoteGridMessage = UiSchema.TaggedEnum({
   /** Something else is in focus, so nothing on screen has to stay. */
   ChangedFocus: {},
   ClickedShowNew: {},
-  Copied: {},
+  Copied: { id: Schema.String },
   FailedCopy: { id: Schema.String },
   Focused: { id: Schema.String },
   LeftFocus: {},
   Measured: { size: Size },
+  /** What came is not new any more. */
+  Met: {},
   PressedCopy: {},
   PressedMove: { key: Schema.Literals(MOVE_KEYS) },
   Scrolled: { scrolled: Schema.Boolean, top: Schema.Number },
@@ -96,6 +105,10 @@ const FocusCard = Command.make(
         card?.scrollIntoView({ block: "nearest" });
       }
     })
+);
+
+const Meet = Command.make("MeetCards", { mode: "switch" }, () =>
+  Effect.as(Effect.sleep(FRESH_FOR), NoteGridMessage.Met())
 );
 
 /** Goes to a **Note** that was just written, once it counts as one. */
@@ -326,11 +339,14 @@ export const NoteGrid = Html.component({
     current: Schema.NullOr(Schema.String),
     /** The **Note** that is being written over the grid for the first time. */
     fresh: Schema.NullOr(Schema.String),
+    /** The ones that just came from another browser. */
+    arrived: Schema.Array(Schema.String),
     focused: Schema.Boolean,
     /** The order on screen while it may not change. */
     held: Schema.NullOr(Schema.Array(Schema.String)),
     layout: Schema.instanceOf(Layout),
     menu: MenuFor,
+    moves: Schema.instanceOf(Moves),
     /** Whether the cursor is on its way to `current` from a card that goes. */
     moving: Schema.Boolean,
     /** Grows when the height of everything becomes known. */
@@ -349,7 +365,17 @@ export const NoteGrid = Html.component({
     atWork: Schema.Boolean,
     searching: Schema.Boolean,
   }),
-  queries: { book: { args: () => ({}), query: LiveNotes } },
+  queries: {
+    arrivals: {
+      args: () => ({}),
+      onChange: (result) =>
+        AsyncResult.isSuccess(result)
+          ? NoteGridMessage.Arrived({ ids: result.value })
+          : undefined,
+      query: Arrivals,
+    },
+    book: { args: () => ({}), query: LiveNotes },
+  },
   reads: {
     focus: {
       onChange: () => NoteGridMessage.ChangedFocus(),
@@ -359,12 +385,14 @@ export const NoteGrid = Html.component({
 })
   .make({
     init: () => ({
+      arrived: [],
       current: null,
       focused: false,
       fresh: null,
       held: null,
       layout: new Layout(),
       menu: null,
+      moves: new Moves(),
       moving: false,
       rest: 0,
       scrolled: false,
@@ -386,6 +414,9 @@ export const NoteGrid = Html.component({
           Pin.make({ id, place }),
           FocusGrip.make({ id }).pipe(Command.asNoop)
         ),
+      Arrived: ($, { ids }) =>
+        $.evolve({ arrived: (before) => [...before, ...ids] }).run(Meet.make()),
+      Met: ($) => $.evolve({ arrived: [] }),
       ArrangedRest: ($) => $.evolve({ rest: (rest) => rest + 1 }),
       BroughtUp: ($, { id, there: exists }) => {
         const note = exists ? bookOf($.queries.book)?.notes.get(id) : undefined;
@@ -500,8 +531,8 @@ export const NoteGrid = Html.component({
             )
           : next;
       },
-      Copied: ($) =>
-        $.send(CopyNotice, copyNotice.Copied()).send(
+      Copied: ($, { id }) =>
+        $.send(CopyNotice, copyNotice.Copied({ id, quick: true })).send(
           Toast,
           toast.Said({ mood: "wink", words: text.copied })
         ),
@@ -566,7 +597,7 @@ export const NoteGrid = Html.component({
               CopyBody.make({ id }).pipe(
                 Command.map((outcome) =>
                   outcome === "copied"
-                    ? NoteGridMessage.Copied()
+                    ? NoteGridMessage.Copied({ id })
                     : NoteGridMessage.FailedCopy({ id })
                 )
               )
@@ -624,7 +655,7 @@ export const NoteGrid = Html.component({
       },
     },
     view: (h, model) => {
-      const { current, held, layout, menu, size } = model;
+      const { arrived: news, current, held, layout, menu, moves, size } = model;
       const { atWork, over } = h.props;
       const { focus } = h.reads;
       const book = bookOf(h.queries.book);
@@ -692,7 +723,15 @@ export const NoteGrid = Html.component({
               )
             )
             .children(
-              h.div.ref(Top).class("-mb-4 h-4"),
+              h.div
+                .ref(Top)
+                .class("-mb-4 h-4")
+                .onMount(
+                  MovesItems({
+                    moves,
+                    turn: moves.show({ book, focus, room: size?.room, shown }),
+                  })
+                ),
               missing !== undefined &&
                 h.div
                   .class(
@@ -726,6 +765,7 @@ export const NoteGrid = Html.component({
                   pinnedCards(
                     h,
                     {
+                      above: HEADING,
                       atWork,
                       // The cursor may be on its way to one far above.
                       isDrawn: (row) =>
@@ -746,6 +786,7 @@ export const NoteGrid = Html.component({
                         card,
                         size.room.column,
                         pinned.length,
+                        false,
                         ...aboutPlace(book, note, atWork),
                         isMenuOpen(menu, note.id),
                         cardEvents,
@@ -765,12 +806,14 @@ export const NoteGrid = Html.component({
                 ],
               book &&
                 all &&
+                places &&
                 notes.length > 0 &&
                 h.ul
                   .attr(
                     "aria-label",
                     pinned.length > 0 ? text.otherNotes : undefined
                   )
+                  .attr("data-above", `${places.below * LINE}`)
                   .class("relative")
                   .style({ height: `${all.lines * LINE - GAP}rem` })
                   .on("keydown", pressed, { preventDefault: true })
@@ -787,6 +830,7 @@ export const NoteGrid = Html.component({
                         card,
                         size.room.column,
                         notes.length,
+                        news.includes(note.id),
                         ...aboutPlace(book, note, atWork),
                         isMenuOpen(menu, note.id),
                         cardEvents
@@ -823,6 +867,7 @@ export const NoteGrid = Html.component({
   })
   .pipe(
     Component.provide([
+      Arrivals.layer,
       BringUp.layer,
       CopyBody.layer,
       LiveNotes.layer,

@@ -75,6 +75,25 @@ it("moves only the cards near a note that arrives or leaves", () => {
   ).toBeLessThan(60);
 });
 
+it("closes the gaps of notes put away with the cards around them, and undo opens them", () => {
+  const notes = some(60);
+  const layout = new Layout();
+  let order: readonly Written[] = notes;
+  let before = layout.arrange(order, room, all);
+  for (let count = 0; count < 10; count += 1) {
+    const fewer = order.toSpliced(3, 1);
+    const after = layout.arrange(fewer, room, all);
+    // The one that left is among them.
+    expect(movedBetween(before, after)).toBeLessThan(18);
+
+    const back = layout.arrange([...order], room, all);
+    expect(back.cards).toEqual(before.cards);
+    order = fewer;
+    before = layout.arrange([...order], room, all);
+    expect(before.cards).toEqual(after.cards);
+  }
+});
+
 it("keeps the size of a card whose text changes while someone looks", () => {
   const notes = some(60);
   const layout = new Layout();

@@ -58,7 +58,9 @@ const newestFirst = (notes: Iterable<LocalNote>) =>
 const row = <M>(
   h: Html.H<M>,
   note: LocalNote,
-  asked: (erasing: typeof Erasing.Type) => M
+  asked: (erasing: typeof Erasing.Type) => M,
+  /** On its way out for good. It comes back if that fails. */
+  leaves: boolean
 ) => {
   const title = note.title.trim();
   const start = preview(note.body);
@@ -66,7 +68,8 @@ const row = <M>(
   return h.li
     .key(note.id)
     .class(
-      "flex flex-wrap items-center gap-x-2.5 gap-y-2 border-line border-t py-3 first:border-t-0"
+      "flex flex-wrap items-center gap-x-2.5 gap-y-2 border-line border-t py-3 transition-opacity duration-swap ease-out first:border-t-0",
+      leaves && "opacity-0"
     )
     .children(
       h.a
@@ -186,7 +189,16 @@ export const TrashScreen = Html.component({
                   .children(text.emptyTrash)
               ),
           notes.length > 0 &&
-            h.ul(notes.map((note) => h.lazy(row, note, asked)))
+            h.ul(
+              notes.map((note) =>
+                h.lazy(
+                  row,
+                  note,
+                  asked,
+                  h.isRunning(Erase) && erasing?.ids.includes(note.id) === true
+                )
+              )
+            )
         ),
         askFirst(h, {
           action: text.erase,

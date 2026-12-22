@@ -213,6 +213,23 @@ The last column goes from a quiet to a busier moment of the laptop. Without slow
 
 With the same 5,000 **Notes**, 1,000 of them labelled and ten pinned, the grid was measured beside the version before it. Frames while scrolling, the arrow keys, End and Home and opening a **Note** took about as long, also with the processor slowed four times.
 
+**Motion on the grid, 2026-12-22.** The page changes first and at once. Only pictures travel after that, by `transform` and `opacity`, so nothing waits for them and a second change goes on from the place on screen. `apps/web/src/moves/plan-moves.ts` has the rules of what moves.
+
+- A card that leaves used to rearrange its whole page of 24 to 72 cards, and half of the screen crossed the other half. Now only the blocks around it are chosen again. The rest goes up or down, and an undo puts every card back where it was.
+- If this browser may not show a **Note** any more, nothing moves at all, not even the cards that stay. A card that was put away fades as a picture only while the browser still has the **Note**, and a picture on its way goes at once when that ends.
+- Pingo looks once the cards are in place, one time for many in a row. Drawing him while they moved made the browser work out every card again in each frame.
+
+Archiving ten cards in a row, 300 ms apart, with 5,000 synthetic **Notes** and the processor slowed four times, in headless Chromium, against the version without motion. Two runs each on a laptop with other work. The notes and their order were right each time and nothing was left over.
+
+| | 1440 × 900 before | 1440 × 900 now | 1920 × 1080 before | 1920 × 1080 now |
+| --- | --- | --- | --- | --- |
+| From the click to the next cards on screen, median | 163–170 ms | 176–235 ms | 257–276 ms | 295–356 ms |
+| The same, slowest | 204–227 ms | 228–394 ms | 400–410 ms | 405–425 ms |
+| Between frames while cards move, median | no motion | 17 ms | no motion | 17 ms |
+| The same, p95 | no motion | 32 ms | no motion | 87–89 ms |
+
+Without slowing, the median from the click is 58 ms at 1440 (40 before) and 115 ms at 1920 (58 before).
+
 ### Keyboard acceptance checks
 
 Exercise the dialog with [inline Combobox navigation](https://github.com/Effect-TS/effect/blob/effect@4.2.1/packages/effect/src/ui/kit/internal/combobox.ts#L1645-L1652). Verify shortcuts in context before wiring selection to clipboard writes.

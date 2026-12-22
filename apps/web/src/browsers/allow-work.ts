@@ -4,6 +4,7 @@ import { Schema } from "effect";
 import { Component } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Icon } from "#icons";
+import { MovingPingo } from "#mascot/face";
 import { destinationOf, namesOf } from "#notes/destination";
 import { bookOf, LiveNotes } from "#notes/live-notes";
 import type { NoteBook } from "#notes/note-sync";
@@ -17,6 +18,7 @@ import {
   FindRequest,
   Step,
 } from "./decide-request.ts";
+import { LeavesByTop } from "./leaves-by-top.ts";
 import { nameOf } from "./list-browsers.ts";
 
 const HOUR_MILLIS = 60 * 60 * 1000;
@@ -331,6 +333,16 @@ export const AllowWork = Html.component({
             return deciding(step.request);
           case "Allowed":
             return [
+              // He nods as the plane takes the news to the computer.
+              h.div
+                .class("mb-3 -ml-2 size-18")
+                .onMount(LeavesByTop())
+                .children(
+                  MovingPingo(h, h.id("nods"), {
+                    part: "allowed",
+                    plays: { gesture: "saved", turn: 1 },
+                  })
+                ),
               book &&
                 words(
                   effectOf(book, step.access.collections, step.access.hours)

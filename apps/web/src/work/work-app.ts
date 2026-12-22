@@ -3,6 +3,7 @@ import { Command, Component, Head, Router, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { SignOut } from "#browsers/sign-out";
 import { SignOutNow } from "#browsers/sign-out-now";
+import { Celebration } from "#celebration";
 import { Focus } from "#focus/focus";
 import type { Over } from "#grid/desk";
 import { Desk } from "#grid/desk";
@@ -207,7 +208,11 @@ export const WorkApp = Html.component({
     signingOut: Schema.Boolean,
   }),
   name: "WorkApp",
-  props: Schema.Struct({ route: AppRoute }),
+  props: Schema.Struct({
+    /** Whether a phone let this computer in a moment ago. */
+    connected: Schema.Boolean,
+    route: AppRoute,
+  }),
   queries: { book: { args: () => ({}), query: LiveNotes } },
   reads: { search: Search },
 })
@@ -361,6 +366,14 @@ export const WorkApp = Html.component({
                   }))
           ),
         isOpen && SearchView(h, { props: { atWork: true } }),
+        isOpen &&
+          Celebration(h, {
+            props: {
+              connected: h.props.connected,
+              personal: false,
+              quiet: open === null && !h.reads.search.open,
+            },
+          }),
         ToastView(h, {}),
         PaperPlane(h, {}),
         signingOut &&

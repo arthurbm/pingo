@@ -3,6 +3,7 @@ import type { Html } from "effect/ui/html";
 import type { IconName } from "#icons";
 import { Icon } from "#icons";
 import { CopyButton } from "#notes/copy-button";
+import { freshBadge } from "#notes/fresh-badge";
 import type { MenuFor } from "#notes/note-menu";
 import { moreButton } from "#notes/note-menu";
 import type { LocalNote } from "#notes/note-record";
@@ -17,6 +18,11 @@ import { GAP, LINE, previewOf } from "./shape.ts";
 /** Few enough letters for a card with room to show them larger. */
 const LARGE = 32;
 const LARGE_LINES = 4;
+/**
+ * From this width on, in rem, a card has room for the archive. A container query
+ * would say the same, and work out every card again in each frame it moves.
+ */
+const ROOMY = 14.125;
 /** What a screen reader calls a **Note** without a title. */
 const NAME = 120;
 
@@ -60,6 +66,8 @@ const actions = <M>(
   note: LocalNote,
   grip: View.Input<M>,
   menuOpen: boolean,
+  /** Whether the archive has room beside the others. */
+  roomy: boolean,
   { archived, asked }: CardEvents<M>
 ) =>
   h.div
@@ -68,6 +76,8 @@ const actions = <M>(
       h.div
         .class(
           "flex h-4.25 items-center pointer-fine:absolute pointer-fine:right-full bg-panel pointer-fine:pl-2 pointer-fine:opacity-0 pointer-fine:group-focus-within:opacity-100 pointer-fine:group-hover:opacity-100",
+          // At once for the keyboard, which is already there.
+          "transition-opacity duration-hint ease-out group-focus-within:duration-0 motion-reduce:duration-0",
           menuOpen && "pointer-fine:opacity-100"
         )
         .children(
@@ -81,7 +91,8 @@ const actions = <M>(
                   type: "button",
                 })
                 .class(
-                  "hidden size-9 place-items-center rounded-lg text-soft hover:bg-tint hover:text-fg pointer-fine:@min-[12rem]:grid"
+                  "hidden size-9 place-items-center rounded-lg text-soft hover:bg-tint hover:text-fg",
+                  roomy && "pointer-fine:grid"
                 )
                 .on("click", archived(note.id))
                 .children(Icon(h, "archive"))),
@@ -109,6 +120,8 @@ export const noteCard = <M>(
   column: number,
   /** Of all the notes, drawn or not. */
   count: number,
+  /** Whether it just came from another device. */
+  fresh: boolean,
   atWork: boolean,
   pending: boolean,
   /** Its **Collection**. Nothing for the **Inbox**. */
@@ -126,6 +139,7 @@ export const noteCard = <M>(
 ) => {
   const preview = previewOf(note);
   const { lines, span, title } = card;
+  const width = span * column - GAP;
   const meta = `card-${note.id}`;
   const refused = note.state._tag === "Refused";
   const status = (refused && text.notSaved) || (pending && text.pending);
@@ -135,16 +149,17 @@ export const noteCard = <M>(
     .attrs({
       "aria-posinset": `${card.index + 1}`,
       "aria-setsize": `${count}`,
+      "data-item": note.id,
     })
     .class(
-      "group @container contain-strict absolute scroll-my-4 overflow-hidden rounded-xl border border-line/70 bg-panel px-4 pt-[0.8125rem] hover:border-control has-[>a:focus-visible]:outline-2 has-[>a:focus-visible]:outline-accent has-[>a:focus-visible]:-outline-offset-2",
+      "group contain-strict absolute scroll-my-4 overflow-hidden rounded-xl border border-line/70 bg-panel px-4 pt-[0.8125rem] hover:border-control has-[>a:focus-visible]:outline-2 has-[>a:focus-visible]:outline-accent has-[>a:focus-visible]:-outline-offset-2",
       look
     )
     .style({
       height: `${(lines + FRAME_LINES) * LINE - GAP}rem`,
       left: `${card.column * column}rem`,
       top: `${card.top * LINE}rem`,
-      width: `${span * column - GAP}rem`,
+      width: `${width}rem`,
     })
     .on("focusin", events.focused(note.id))
     .children(
@@ -193,6 +208,7 @@ export const noteCard = <M>(
               .id(meta)
               .class("min-w-0 truncate")
               .children(
+                fresh && freshBadge(h),
                 status
                   ? h.b.class("font-semibold text-notice").children(status)
                   : name,
@@ -200,7 +216,7 @@ export const noteCard = <M>(
                 whenOf(note.editedAt),
                 note.labels.length > 0 && ` · ${note.labels.join(", ")}`
               ),
-            actions(h, note, grip, menuOpen, events)
+            actions(h, note, grip, menuOpen, width >= ROOMY, events)
           ),
           // Who sees it has a line of its own, over the actions, so that none
           // of them ever cuts it.

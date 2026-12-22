@@ -10,6 +10,7 @@ import {
   screenFor,
   signInProblem,
 } from "./entry/entry.ts";
+import { wasLetIn } from "./entry/let-in.ts";
 import { followKeyboard } from "./keyboard-inset.ts";
 import { pingo } from "./mascot/pingo.ts";
 import { FirstScreen } from "./notes/first-screen.ts";
@@ -39,9 +40,13 @@ const props = Effect.gen(function* () {
 });
 
 /** What a **Restricted Session** opens. It has nothing to come back to. */
-const workApp = (browser: ThisBrowser["Service"]) => {
+const workApp = (browser: ThisBrowser["Service"], connected: boolean) => {
   pingo.startMotion();
-  return BrowserHost.mount(WorkApp, Router.props(AppRoute), root).pipe(
+  const first = Effect.map(Router.props(AppRoute), (known) => ({
+    ...known,
+    connected,
+  }));
+  return BrowserHost.mount(WorkApp, first, root).pipe(
     Layer.provide(
       BrowserRouter.layer({
         focus: false,
@@ -97,16 +102,31 @@ const leaveEntry = () => {
   }
 };
 
-const start = problem
-  ? Effect.succeed(closed(problem))
-  : identifyBrowser({ signingIn }).pipe(
-      Effect.map((browser) => {
-        leaveEntry();
-        return browser.personal ? app(browser) : workApp(browser);
-      }),
-      Effect.catch((barrier) =>
-        Effect.succeed(closed(screenFor(barrier, request)))
-      )
-    );
+const identify = (connected: boolean) =>
+  identifyBrowser({ signingIn }).pipe(
+    Effect.map((browser) => {
+      leaveEntry();
+      return browser.personal ? app(browser) : workApp(browser, connected);
+    }),
+    Effect.catch((barrier) =>
+      Effect.succeed(closed(screenFor(barrier, request)))
+    )
+  );
 
-Layer.unwrap(start).pipe(Layer.launch, Effect.runFork);
+/**
+ * A work computer stays on this page when a phone lets it in. The screen with
+ * the QR code is there until the server says who this browser is now.
+ */
+const start = Effect.gen(function* () {
+  let screen = yield* problem
+    ? Effect.succeed(closed(problem))
+    : identify(false);
+  while (true) {
+    screen = yield* Effect.raceFirst(
+      Layer.launch(screen),
+      Effect.andThen(wasLetIn, identify(true))
+    );
+  }
+});
+
+Effect.runFork(start);

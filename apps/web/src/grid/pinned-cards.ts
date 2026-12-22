@@ -29,6 +29,7 @@ type DrawCard<M> = (
 export const pinnedCards = <M>(
   h: Html.H<M>,
   {
+    above,
     atWork,
     isDrawn,
     moved,
@@ -36,6 +37,8 @@ export const pinnedCards = <M>(
     placed,
     pressed,
   }: {
+    /** Lines above all of them. */
+    readonly above: number;
     readonly atWork: boolean;
     readonly isDrawn: (row: PinnedRow) => boolean;
     readonly moved: (pin: {
@@ -72,6 +75,7 @@ export const pinnedCards = <M>(
       sortable
         .root(h.ul)
         .attr("aria-label", text.pinned)
+        .attr("data-above", `${above * LINE}`)
         .class("relative")
         .style({ height: `${placed.lines * LINE - GAP}rem` })
         .on("keydown", (event) => (moving ? undefined : pressed(event)), {

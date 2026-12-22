@@ -7,6 +7,7 @@ import { PingoFace } from "#pingo";
 import { sheet, sheetAnswer } from "#sheet";
 import { text } from "#text";
 import { appearance, drops, themes } from "./appearance.ts";
+import { changeLook } from "./change-look.ts";
 
 const Theme = Schema.Literals(themes);
 const Drop = Schema.Literals(drops);
@@ -28,7 +29,7 @@ const Apply = Command.make(
   { args: { drop: Drop, theme: Theme } },
   (chosen) =>
     Effect.sync(() => {
-      appearance.choose(chosen);
+      changeLook(chosen);
       return AppearanceMessage.Applied();
     })
 );
@@ -49,6 +50,8 @@ export const AppearanceSheet = Html.component({
     /** The drop each theme remembers. */
     drops: Schema.Struct({ grafite: Drop, mel: Drop }),
     open: Schema.Boolean,
+    /** Whether a drop was picked here, and so may hop. */
+    picked: Schema.Boolean,
     theme: Theme,
   }),
   name: "AppearanceSheet",
@@ -56,6 +59,7 @@ export const AppearanceSheet = Html.component({
   init: () => ({
     drops: appearance.drops(),
     open: true,
+    picked: false,
     theme: appearance.current().theme,
   }),
   update: {
@@ -63,17 +67,18 @@ export const AppearanceSheet = Html.component({
     Closed: ($) => $.emit(AppearanceEvents.Closed()),
     PickedDrop: ($, { drop }) => {
       const { theme } = $.model;
-      return $.evolve({ drops: (kept) => ({ ...kept, [theme]: drop }) }).run(
-        Apply.make({ drop, theme })
-      );
+      return $.evolve({
+        drops: (kept) => ({ ...kept, [theme]: drop }),
+        picked: true,
+      }).run(Apply.make({ drop, theme }));
     },
     PickedTheme: ($, { theme }) =>
-      $.evolve({ theme }).run(
+      $.evolve({ picked: false, theme }).run(
         Apply.make({ drop: $.model.drops[theme], theme })
       ),
     RequestedClose: ($) => $.evolve({ open: false }),
   },
-  view: (h, { drops: kept, open, theme: chosen }) =>
+  view: (h, { drops: kept, open, picked, theme: chosen }) =>
     Dialog(h, {
       onEmit: {
         RequestedClose: () => AppearanceMessage.RequestedClose(),
@@ -118,8 +123,20 @@ export const AppearanceSheet = Html.component({
                           )
                           .children(
                             h.span
-                              .class("size-7 flex-none min-[22rem]:size-9")
-                              .children(PingoFace(h, h.id(`theme-${theme}`))),
+                              .class(
+                                "relative size-7 flex-none min-[22rem]:size-9"
+                              )
+                              .children(
+                                h.span
+                                  .attr(
+                                    "data-rises",
+                                    theme === chosen ? "" : undefined
+                                  )
+                                  .class("block")
+                                  .children(
+                                    PingoFace(h, h.id(`theme-${theme}`))
+                                  )
+                              ),
                             h.span
                               .class("min-w-0 flex-1")
                               .children(text.themeNames[theme]),
@@ -161,7 +178,10 @@ export const AppearanceSheet = Html.component({
                           .children(
                             h.span
                               .attr("data-drop", drop)
-                              .class("size-10")
+                              .class(
+                                "size-10",
+                                picked && drop === kept[chosen] && "hops"
+                              )
                               .children(PingoFace(h, h.id(`drop-${drop}`))),
                             text.dropNames[drop]
                           )

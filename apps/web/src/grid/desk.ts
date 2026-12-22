@@ -1,5 +1,6 @@
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
+import { GrowsFromCard } from "./grow.ts";
 import { NoteGrid } from "./note-grid.ts";
 
 /** What is open over the grid. */
@@ -38,15 +39,26 @@ export const Desk = <M, R = never>(
   h.main.class("relative min-h-0 flex-1").children(
     h.div
       .attr("inert", over ? "" : undefined)
-      .class("absolute inset-0 flex flex-col")
+      // Nothing that moves in it may go over what is open.
+      .class("absolute inset-0 isolate flex flex-col")
       .children(
         NoteGrid(h, { props: { over: over?.id ?? null, atWork, searching } })
       ),
-    over &&
-      h.div
-        .key("beside")
-        .class("absolute inset-0 bg-shade max-md:hidden")
-        .on("click", () => clickedBeside),
+    h.div
+      .key("beside")
+      .attr("data-shade", "")
+      .class(
+        "absolute inset-0 bg-shade max-md:hidden",
+        !over && "pointer-events-none opacity-0"
+      )
+      .on("click", () => (over ? clickedBeside : undefined)),
+    h.div
+      .key("surface")
+      .attr("aria-hidden", "true")
+      .class(
+        "pointer-events-none absolute origin-top-left border border-line bg-bg opacity-0 md:rounded-2xl md:shadow-[0_24px_70px_var(--shadow)]"
+      )
+      .onMount(GrowsFromCard()),
     over &&
       h.div
         .key("over")
@@ -57,6 +69,7 @@ export const Desk = <M, R = never>(
           h.section
             .attrs({
               "aria-label": over.label,
+              "data-panel": over.id,
               "data-scroller": over.takesCursor ? undefined : over.id,
               tabindex: "-1",
             })
