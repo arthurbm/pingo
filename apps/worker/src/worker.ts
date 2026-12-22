@@ -28,6 +28,7 @@ import {
   serveLogin,
 } from "./login-routes.ts";
 import { networkOf } from "./network.ts";
+import { isSigned, otherVersion, toObject } from "./object-contract.ts";
 import { PAGE_HEADERS } from "./page-headers.ts";
 import { isRestricted } from "./session.ts";
 import { sitePage } from "./site.ts";
@@ -121,16 +122,17 @@ export const makeWorker = (identify: Identify) => {
           )
         : yield* new Unauthenticated();
     }
-    const forwarded = new Request(request);
+    const forwarded = toObject(request);
     // Credentials stop here. The object only needs to know the session and
     // from when until when its login lasts.
     forwarded.headers.delete("cookie");
     forwarded.headers.set(SESSION_HEADER, session);
     forwarded.headers.set(LOGIN_START_HEADER, String(loginStartedAt));
     forwarded.headers.set(LOGIN_EXPIRY_HEADER, String(loginExpiresAt));
-    const answered = yield* Effect.promise(() =>
+    const received = yield* Effect.promise(() =>
       exports.OwnerObject.getByName(owner).fetch(forwarded)
     );
+    const answered = isSigned(received) ? received : otherVersion();
     if (answered.webSocket) {
       return answered;
     }
@@ -230,12 +232,21 @@ export const makeWorker = (identify: Identify) => {
     return response;
   });
 
+  /** A file of the app, or its page for any other address. */
+  const serveApp = async (request: Request, url: URL) => {
+    const { headers, method } = request;
+    const file = await env.ASSETS.fetch(request);
+    return file.status === 404 && !url.pathname.startsWith("/assets/")
+      ? env.ASSETS.fetch(new URL("/", url), { headers, method })
+      : file;
+  };
+
   const servePage = async (request: Request, url: URL) => {
     const page =
       sitePage(request) ??
       // Any other host is the public site, which has nothing else.
       (url.hostname === APP.hostname
-        ? await env.ASSETS.fetch(request)
+        ? await serveApp(request, url)
         : new Response("Not found", { status: 404 }));
     const response = new Response(page.body, page);
     for (const [name, value] of Object.entries(PAGE_HEADERS)) {

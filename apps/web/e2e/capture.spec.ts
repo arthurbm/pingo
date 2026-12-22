@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from "@playwright/test";
+import type { BrowserContext, Page, Route } from "@playwright/test";
 import { expect, test } from "./browsers.ts";
 import { startNote } from "./computer.ts";
 import { keptOnDevice } from "./device.ts";
@@ -6,6 +6,8 @@ import { keptOnDevice } from "./device.ts";
 const WRITES = "**/api/notes/*";
 const PENDING = /Pendente/u;
 const MINUTE = 60_000;
+/** The script of the app, in its page. */
+const INDEX = /\/assets\/index-[\w-]+\.js/u;
 
 /** Opens the app and waits until it could open again without a connection. */
 const openPersonal = async (
@@ -206,6 +208,64 @@ const leftOnDevice = (page: Page) =>
       workers: (await navigator.serviceWorker.getRegistrations()).length,
     };
   });
+
+/**
+ * Installs the offline copy once more, as an update does, and returns how that
+ * ended. Playwright cannot answer for a changed `/sw.js`, so it is the same one
+ * for addresses that the app does not have.
+ */
+const installAgain = (page: Page) =>
+  page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.register("/sw.js", {
+      scope: "/installed-again/",
+    });
+    const worker = registration.installing;
+    const outcome = await new Promise((resolve) => {
+      worker?.addEventListener("statechange", () => {
+        if (worker.state === "activated" || worker.state === "redundant") {
+          resolve(worker.state);
+        }
+      });
+    });
+    await registration.unregister();
+    return outcome;
+  });
+
+test("the offline copy only takes one whole version", async ({ phone }) => {
+  const app = await openPersonal(phone);
+  const page = new URL("/", app.url()).href;
+  // Right after a deployment, the version from before may answer some requests:
+  // with its own page, also for a file that it does not know.
+  const mixes: [string, (route: Route) => Promise<void>][] = [
+    [
+      "**/assets/index-*.js",
+      async (route) =>
+        route.fulfill({ response: await route.fetch({ url: page }) }),
+    ],
+    [
+      page,
+      async (route) => {
+        const response = await route.fetch();
+        const body = (await response.text()).replace(
+          INDEX,
+          "/assets/index-before.js"
+        );
+        await route.fulfill({ body, response });
+      },
+    ],
+  ];
+
+  for (const [url, answer] of mixes) {
+    // biome-ignore-start lint/performance/noAwaitInLoops: One mix after another.
+    await phone.route(url, answer);
+    expect(await installAgain(app), url).toBe("redundant");
+    await phone.unroute(url);
+    await app.reload();
+    await expect(bodyOf(app)).toBeFocused();
+    // biome-ignore-end lint/performance/noAwaitInLoops: One mix after another.
+  }
+  expect(await installAgain(app)).toBe("activated");
+});
 
 test("a browser that stops being personal removes what it kept", async ({
   phone,

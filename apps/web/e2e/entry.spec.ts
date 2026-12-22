@@ -190,3 +190,15 @@ test("a link on another site does not end the access of a browser", async ({
   );
   expect(current.status).toMatchObject({ _tag: "Trusted" });
 });
+
+test("a file of another version is missing, and every screen has the page", async ({
+  request,
+}) => {
+  // Its page instead would be kept as the script, and the app would not start.
+  const missing = await request.get("/assets/index-before.js");
+  expect(missing.status()).toBe(404);
+
+  const screen = await request.get("/notes/some-note");
+  expect(screen.status()).toBe(200);
+  expect(await screen.text()).toContain('<div id="app">');
+});
