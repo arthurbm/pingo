@@ -8,7 +8,15 @@ import {
   Unauthenticated,
 } from "./browser.ts";
 import { CollectionId, NewCollection } from "./collections.ts";
-import { NoteId, NoteReceipt, NoteWrite, WriteRefused } from "./notes.ts";
+import {
+  Note,
+  NoteId,
+  NoteReceipt,
+  NoteStateChange,
+  NotesToErase,
+  NoteWrite,
+  WriteRefused,
+} from "./notes.ts";
 import {
   AccessNotAllowed,
   RequestGone,
@@ -28,6 +36,23 @@ export const PingoApi = HttpApi.make("pingo")
           params: { id: NoteId },
           payload: NoteWrite,
           success: NoteReceipt,
+        })
+      )
+      .add(
+        /** Answers with the **Note** as it is now, wherever it is. */
+        HttpApiEndpoint.put("changeState", "/notes/:id/state", {
+          error: [Unauthenticated, Unapproved, WriteRefused],
+          params: { id: NoteId },
+          payload: NoteStateChange,
+          success: Note,
+        })
+      )
+      .add(
+        /** Only from **Trash**, and only for a personal browser. */
+        HttpApiEndpoint.post("erase", "/trash/erase", {
+          error: [Unauthenticated, Unapproved],
+          payload: NotesToErase,
+          success: Schema.Void,
         })
       )
       .prefix("/api")

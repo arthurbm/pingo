@@ -1,5 +1,5 @@
 import type { Collection } from "@pingo/domain";
-import { Unapproved } from "@pingo/domain";
+import { lifecycleOf, Unapproved } from "@pingo/domain";
 import { Clock, Context, Effect, Layer } from "effect";
 import { Browsers } from "./browsers.ts";
 import type { Grant } from "./grants.ts";
@@ -13,12 +13,14 @@ import { isRestricted } from "./session.ts";
 export interface NoteAccess {
   /** A **Collection** as it may be told, or nothing if it may not be known. */
   readonly collection: (collection: Collection) => Collection | undefined;
+  /** Among its **Notes**. Nobody finds one that is in **Trash** there. */
   readonly mayRead: (kept: KeptNote) => boolean;
   /** `undefined` asks about creating one. */
   readonly mayWrite: (saved: KeptNote | undefined) => boolean;
   /**
    * Whether it is a trusted personal browser, which may keep notes offline,
-   * manage **Collections** and decide about other browsers.
+   * manage **Collections**, see and empty **Trash**, and decide about other
+   * browsers.
    */
   readonly personal: boolean;
   /**
@@ -28,9 +30,11 @@ export interface NoteAccess {
   readonly waitedFor: (kept: KeptNote) => boolean;
 }
 
+const isActive = ({ note }: KeptNote) => lifecycleOf(note) === "active";
+
 const everything: NoteAccess = {
   collection: (collection) => collection,
-  mayRead: () => true,
+  mayRead: isActive,
   mayWrite: () => true,
   personal: true,
   waitedFor: () => false,
@@ -48,12 +52,14 @@ const everything: NoteAccess = {
  */
 const isShared = (
   { collections, grantedAt }: Grant,
-  { hold, note }: KeptNote,
+  kept: KeptNote,
   now: number
 ): boolean => {
+  const { hold, note } = kept;
   const sees = (collection: string | null) =>
     collection !== null && collections.includes(collection);
   return (
+    isActive(kept) &&
     sees(note.collection) &&
     (!isRunning(hold, now) || (grantedAt < hold.since && hold.from.every(sees)))
   );

@@ -1,8 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
 import { CloudflareTracer } from "@effect/platform-cloudflare";
 import { SqliteClient } from "@effect/sql-sqlite-do";
-import { LIVE_PATH, PingoApi, Unapproved } from "@pingo/domain";
-import { Effect, Layer, ManagedRuntime } from "effect";
+import { LIVE_PATH, PingoApi, Unapproved, WriteRefused } from "@pingo/domain";
+import { Context, Effect, Layer, ManagedRuntime } from "effect";
 import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { Access } from "./access.ts";
@@ -13,48 +13,93 @@ import { currentAccess, currentConnection } from "./current-session.ts";
 import {
   announceArrivals,
   announceCollections,
+  announceErased,
   Deadlines,
 } from "./deadlines.ts";
 import { Grants } from "./grants.ts";
 import { connectionOf, LiveSockets } from "./live-sockets.ts";
 import { migrations } from "./migrations.ts";
+import type { Change } from "./notes.ts";
 import { Notes } from "./notes.ts";
 import type { Session } from "./session.ts";
 import { isRestricted } from "./session.ts";
+
+/** Tells each open browser what a change means for what it may see. */
+const announceChange = ({ after, before }: Change) =>
+  Effect.flatMap(LiveSockets, (live) =>
+    live.broadcast((reader) => {
+      const { id } = after.note;
+      if (reader.mayRead(after)) {
+        return { _tag: "NoteWritten", note: after.note };
+      }
+      if (reader.personal) {
+        return { _tag: "NoteRemoved", id, trashed: after.note };
+      }
+      return before && reader.mayRead(before)
+        ? { _tag: "NoteRemoved", id }
+        : undefined;
+    })
+  );
 
 const NoteHandlers = HttpApiBuilder.group(
   PingoApi,
   "notes",
   Effect.fn(function* (handlers) {
-    const access = yield* Access;
-    const deadlines = yield* Deadlines;
-    const notes = yield* Notes;
-    const live = yield* LiveSockets;
+    const services = yield* Effect.context<
+      Access | Deadlines | LiveSockets | Notes
+    >();
+    const deadlines = Context.get(services, Deadlines);
+    const notes = Context.get(services, Notes);
     return handlers.handleAll({
-      write: Effect.fn(
+      changeState: Effect.fn(
         function* ({ params, payload }) {
-          const { before, receipt, written } = yield* notes.write(
+          const changed = yield* notes.changeState(
             yield* currentAccess,
             params.id,
             payload
           );
-          if (written) {
-            yield* live.broadcast((reader) => {
-              if (reader.mayRead(written)) {
-                return { _tag: "NoteWritten", note: written.note };
-              }
-              return before && reader.mayRead(before)
-                ? { _tag: "NoteRemoved", id: written.note.id }
-                : undefined;
-            });
-            if (written.hold) {
+          if (!changed) {
+            return yield* new WriteRefused({ reason: { _tag: "NotFound" } });
+          }
+          if (changed.change) {
+            yield* announceChange(changed.change);
+            yield* deadlines.schedule;
+          }
+          return changed.note;
+        },
+        Effect.catchTag("SqlError", Effect.die),
+        Effect.provide(services)
+      ),
+      erase: Effect.fn(
+        function* ({ payload }) {
+          const { personal } = yield* currentAccess;
+          if (!personal) {
+            return yield* new Unapproved();
+          }
+          yield* announceErased(yield* notes.erase(payload.notes));
+        },
+        Effect.catchTag("SqlError", Effect.die),
+        Effect.provide(services)
+      ),
+      write: Effect.fn(
+        function* ({ params, payload }) {
+          const outcome = yield* notes.write(
+            yield* currentAccess,
+            params.id,
+            payload
+          );
+          if (outcome.change) {
+            yield* announceChange(outcome.change);
+            if (outcome.change.after.hold) {
               yield* deadlines.schedule;
             }
           }
-          return receipt;
+          return "refusal" in outcome
+            ? yield* new WriteRefused({ reason: outcome.refusal })
+            : outcome.receipt;
         },
         Effect.catchTag("SqlError", Effect.die),
-        Effect.provideService(Access, access)
+        Effect.provide(services)
       ),
     });
   })
@@ -105,7 +150,7 @@ const LiveRoute = HttpRouter.add(
       _tag: "Snapshot",
       arrivals: (yield* browsers.arrivals)(connection.session),
       collections: (yield* Effect.orDie(collections.seenBy))(access),
-      notes: yield* Effect.orDie(notes.list(access)),
+      ...(yield* Effect.orDie(notes.list(access))),
       requests: [],
     });
     yield* deadlines.schedule;

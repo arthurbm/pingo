@@ -116,5 +116,22 @@ export const migrations = SqliteMigrator.layer({
       // Nothing reads `activation` and `access_requests` any more. They stay,
       // so that the version before this one still works if it has to come back.
     }),
+    "0008_trash": Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      // `active` or `trashed`. See `LifecycleState`.
+      yield* sql`ALTER TABLE notes
+        ADD COLUMN state TEXT NOT NULL DEFAULT 'active'`;
+      yield* sql`ALTER TABLE notes ADD COLUMN erase_at INTEGER
+        CHECK ((erase_at IS NOT NULL) = (state = 'trashed'))`;
+      yield* sql`CREATE INDEX notes_erase_at ON notes (erase_at)
+        WHERE erase_at IS NOT NULL`;
+      // The mark that a note leaves when it is erased for good. It holds
+      // nothing of the note, and it stays: a browser may come back with an old
+      // write after months. For the same reason `note_writes` keeps its rows.
+      yield* sql`CREATE TABLE erased_notes (
+        id TEXT PRIMARY KEY,
+        erased_at INTEGER NOT NULL
+      ) WITHOUT ROWID`;
+    }),
   }),
 });

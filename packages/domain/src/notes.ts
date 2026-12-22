@@ -36,10 +36,53 @@ export const Note = Schema.Struct({
   collection: Schema.NullOr(CollectionId),
   /** When its text was last changed, in milliseconds since 1970. */
   editedAt: Schema.Number,
+  /**
+   * When it is erased for good. Only a **Note** in **Trash** has it, and that
+   * is what tells it apart. Only a personal browser ever receives one, in a
+   * field that apps from before **Trash** do not read.
+   */
+  eraseAt: Schema.optionalKey(Schema.Number),
   id: NoteId,
   revision: Revision,
 });
 export type Note = typeof Note.Type;
+
+/** How long **Trash** keeps a **Note**. */
+export const TRASH_MILLIS = 30 * 24 * 60 * 60 * 1000;
+
+/** Where a **Note** can be, whatever its **Collection**. */
+export const LifecycleState = Schema.Literals(["active", "trashed"]);
+export type LifecycleState = typeof LifecycleState.Type;
+export const lifecycleOf = ({
+  eraseAt,
+}: Pick<Note, "eraseAt">): LifecycleState =>
+  eraseAt === undefined ? "active" : "trashed";
+
+/**
+ * Moves a **Note** to **Trash**, or back out of it into the **Inbox**. A retry
+ * repeats it unchanged, so that a late one undoes nothing that came after.
+ */
+export const NoteStateChange = Schema.Struct({
+  operationId: Schema.String.check(Schema.isUUID()),
+  state: LifecycleState,
+});
+export type NoteStateChange = typeof NoteStateChange.Type;
+
+/**
+ * **Notes** in **Trash** as the person saw them. One that changed or left since
+ * is not erased.
+ */
+export const NotesToErase = Schema.Struct({
+  notes: Schema.Array(Schema.Struct({ id: NoteId, revision: Revision })),
+});
+
+/**
+ * The ID of the private copy that keeps the text of an operation. The same
+ * operation always gives the same one, which is what makes the copy single. An
+ * operation has a random (version 4) UUID, so no other note has this ID.
+ */
+export const copyIdOf = (operationId: string): string =>
+  `${operationId.slice(0, 14)}8${operationId.slice(15)}`;
 
 /**
  * How long a **Note** that enters a **Collection** stays hidden from every
@@ -75,6 +118,12 @@ export const NoteWrite = Schema.Struct({
    * write that moves the **Note**, or brings the first words after that.
    */
   hold: Schema.optionalKey(Schema.Number),
+  /**
+   * The person changed this text, so if the **Note** cannot take it, it becomes
+   * a private copy. Without it, nothing is written: the browser only wanted to
+   * move the note, or it is an app from before copies, which keeps the text.
+   */
+  keepBoth: Schema.optionalKey(Schema.Boolean),
   operationId: Schema.String.check(Schema.isUUID()),
 });
 export type NoteWrite = typeof NoteWrite.Type;
@@ -86,15 +135,23 @@ export const NoteReceipt = Schema.Struct({
 });
 export type NoteReceipt = typeof NoteReceipt.Type;
 
-/** Why a write was not applied. The browser keeps its text either way. */
+/**
+ * Where the text of a refused write is now. `null` says that nothing is lost and
+ * there is nothing to open: the text was there already, it was blank, its copy
+ * is in **Trash**, or the **Session** may not know of the copy. Without it, only
+ * the browser has the text.
+ */
+const copy = Schema.optionalKey(Schema.NullOr(Note));
+
+/** Why a write was not applied. */
 export const RefusalReason = Schema.TaggedUnion({
   /**
-   * There is no such **Note**, or this **Session** may not see it. The two are
-   * never told apart.
+   * There is no such **Note**, it is in **Trash**, or this **Session** may not
+   * see it. A **Restricted Session** is never told which.
    */
-  NotFound: {},
+  NotFound: { copy },
   /** The **Note** changed since `baseRevision`. */
-  Stale: { current: Note },
+  Stale: { copy, current: Note },
   /** The text is over a limit. See `isTooLong`. */
   TooLong: {},
 });

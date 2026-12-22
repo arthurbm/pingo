@@ -231,6 +231,15 @@ export const ring = (owner: string) =>
 
 /** What undoes each later migration, the newest first. */
 const UNDO: readonly (readonly [number, readonly string[]])[] = [
+  [
+    8,
+    [
+      "DROP TABLE erased_notes",
+      "DROP INDEX notes_erase_at",
+      "ALTER TABLE notes DROP COLUMN erase_at",
+      "ALTER TABLE notes DROP COLUMN state",
+    ],
+  ],
   [7, ["ALTER TABLE trusted_browsers DROP COLUMN arrivals_seen_at"]],
   [6, ["DROP TABLE holds"]],
   [

@@ -7,8 +7,9 @@ import { Notes } from "./notes.ts";
 
 /**
  * What must happen at a certain time although nobody asks: showing a **Note**
- * whose hold ended and ending the connections of an expired login or grant. An object has a single
- * alarm, so it is set for the earliest of them and set again after it rings.
+ * whose hold ended, erasing one that spent its time in **Trash**, and ending the
+ * connections of an expired login or grant. An object has a single alarm, so it
+ * is set for the earliest of them and set again after it rings.
  *
  * An alarm can be late. Nothing depends on it for permission: whoever reads or
  * decides compares the time as well.
@@ -35,6 +36,7 @@ export class Deadlines extends Context.Service<
           const deadlines = [
             yield* Effect.orDie(grants.nextExpiry),
             yield* live.nextExpiry,
+            yield* Effect.orDie(notes.nextErasure),
             yield* Effect.orDie(notes.nextReveal),
           ].filter((moment) => moment !== undefined);
           const alarm = yield* Effect.promise(() => state.storage.getAlarm());
@@ -61,6 +63,7 @@ export class Deadlines extends Context.Service<
                   : undefined
               );
             }
+            yield* announceErased(yield* Effect.orDie(notes.eraseExpired));
             yield* schedule;
           }).pipe(
             Effect.provideService(Collections, collections),
@@ -70,6 +73,21 @@ export class Deadlines extends Context.Service<
       })
     );
 }
+
+/**
+ * Tells every personal browser which **Notes** do not exist any more. No other
+ * one could see them in **Trash**.
+ */
+export const announceErased = Effect.fnUntraced(function* (
+  ids: readonly string[]
+) {
+  const live = yield* LiveSockets;
+  for (const id of ids) {
+    yield* live.broadcast(({ personal }) =>
+      personal ? { _tag: "NoteRemoved", id } : undefined
+    );
+  }
+});
 
 /** Tells every personal browser who arrived since it last looked. */
 export const announceArrivals = Effect.gen(function* () {
