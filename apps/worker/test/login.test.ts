@@ -191,3 +191,22 @@ it("has no development identity in the deployed Worker", async () => {
 
   expect(response.status).toBe(401);
 });
+
+it("limits how often one address can start a sign-in", async () => {
+  const start = async (address: string) =>
+    (
+      await makeClient().fetch("/api/auth/sign-in/social", {
+        headers: { "cf-connecting-ip": address },
+        method: "POST",
+      })
+    ).status;
+
+  const answers: number[] = [];
+  for (let attempt = 0; attempt < 21; attempt += 1) {
+    // biome-ignore lint/performance/noAwaitInLoops: the order decides which one is refused.
+    answers.push(await start("198.51.100.1"));
+  }
+
+  expect(answers).toEqual([...Array.from({ length: 20 }, () => 200), 429]);
+  expect(await start("198.51.100.2")).toBe(200);
+});

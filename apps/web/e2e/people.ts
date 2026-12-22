@@ -1,0 +1,39 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import type { Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { STATE } from "./state.ts";
+
+/** Google is next to the app, on the development server. */
+const GOOGLE = `http://localhost:${process.env.PINGO_E2E_PORT ?? "5199"}`;
+
+/** Someone with a Google account, whom nobody invited yet. */
+export const newPerson = async (page: Page) => {
+  const email = `${crypto.randomUUID()}@example.com`;
+  const added = await page.request.post(`${GOOGLE}/emulated-google/people`, {
+    data: { email, subject: crypto.randomUUID() },
+  });
+  expect(added.ok()).toBe(true);
+  return email;
+};
+
+/** Runs the operator's own command against the server under test. */
+export const invite = (email: string) =>
+  promisify(execFile)("node", ["scripts/invite.ts", "local", email], {
+    env: { ...process.env, PINGO_STATE: STATE },
+  });
+
+/** Picks the account on the page Google shows. */
+export const pickAccount = (page: Page, email: string) =>
+  page.getByRole("button", { name: email }).click();
+
+/** Signs in and activates the first browser, up to the empty editor. */
+export const activate = async (page: Page, email: string) => {
+  await page.getByRole("button", { name: "Entrar com o Google" }).click();
+  await pickAccount(page, email);
+  await page.getByRole("button", { name: "Ativar este navegador" }).click();
+  await page.getByRole("button", { name: "Já guardei o código" }).click();
+  await expect(
+    page.getByRole("textbox", { name: "Texto da nota" })
+  ).toBeFocused();
+};

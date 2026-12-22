@@ -79,6 +79,12 @@ const newest = (a: Note | undefined, b: Note) =>
 export const textOf = ({ saved, unconfirmed }: NoteRecord): NoteText =>
   unconfirmed ?? saved ?? { body: "", title: "" };
 
+/** Whether it holds text the server has not confirmed, worth keeping. */
+export const isUnsent = ({ sending, unconfirmed }: NoteRecord): boolean =>
+  sending !== undefined ||
+  (unconfirmed !== undefined &&
+    !(unconfirmed.baseRevision === 0 && isBlank(unconfirmed)));
+
 /** The person changed the text. */
 export const typed = (
   record: NoteRecord,

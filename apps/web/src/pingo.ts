@@ -63,6 +63,23 @@ export const PingoFace = <M>(h: Html.H<M>, gradientId: string) => {
   );
 };
 
+const sheets = <M>(h: Html.H<M>) => {
+  const sheet = (d: string, fill: string) => h.path.attrs({ d, fill });
+  return [
+    sheet("M174 99 310 57 256 146 225 116Z", "var(--drop-top)"),
+    sheet("M215 112 217 141 240 125 310 57Z", "var(--drop-edge)"),
+    sheet("M310 57 215 112 217 141 229 117Z", "var(--drop-gleam)"),
+    sheet("M310 57 256 146 229 117Z", "var(--drop-shade)"),
+  ];
+};
+
+/** The paper plane alone. */
+export const Plane = <M>(h: Html.H<M>) =>
+  h.svg
+    .class("size-full")
+    .attrs({ "aria-hidden": "true", viewBox: "174 57 136 89" })
+    .children(...sheets(h));
+
 /** Pingo on a paper plane, for an editor with nothing in it. */
 export const PingoFlight = <M>(h: Html.H<M>, gradientId: string) => {
   const star = (x: number, y: number, scale: number) =>
@@ -77,7 +94,6 @@ export const PingoFlight = <M>(h: Html.H<M>, gradientId: string) => {
       fill: "color-mix(in srgb, var(--drop) 17%, var(--bg))",
       transform: `translate(${x} ${y}) scale(${scale})`,
     });
-  const sheet = (d: string, fill: string) => h.path.attrs({ d, fill });
   return h.div
     .attr("aria-hidden", "true")
     .class("relative aspect-[336/182] w-full")
@@ -109,10 +125,7 @@ export const PingoFlight = <M>(h: Html.H<M>, gradientId: string) => {
         .class("absolute inset-0 size-full")
         .attr("viewBox", "0 0 336 182")
         .children(
-          sheet("M174 99 310 57 256 146 225 116Z", "var(--drop-top)"),
-          sheet("M215 112 217 141 240 125 310 57Z", "var(--drop-edge)"),
-          sheet("M310 57 215 112 217 141 229 117Z", "var(--drop-gleam)"),
-          sheet("M310 57 256 146 229 117Z", "var(--drop-shade)"),
+          ...sheets(h),
           h.path.attrs({
             d: "M174 99 310 57 229 117",
             fill: "none",

@@ -7,6 +7,7 @@ import type { Plugin } from "vite";
 import { defineConfig } from "vite";
 import { emulatedGooglePlugin } from "./scripts/emulated-google-plugin.ts";
 import { LOCAL_DATABASE, LOCAL_STATE } from "./scripts/local.ts";
+import { serviceWorker } from "./service-worker-plugin.ts";
 
 const port = Number(process.env.PINGO_PORT ?? 5173);
 const origin = `http://localhost:${port}`;
@@ -62,6 +63,7 @@ export default defineConfig(({ command }) => ({
     refuseLocalModules,
     emulatedGooglePlugin(origin),
     tailwindcss(),
+    serviceWorker(),
     cloudflare({
       // `PINGO_PROVE_REFUSAL` lets dry-run.ts check that such a build fails.
       ...((command === "serve" || process.env.PINGO_PROVE_REFUSAL) && {

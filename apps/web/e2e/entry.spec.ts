@@ -1,9 +1,7 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import type { BrowserContext, Page } from "@playwright/test";
+import type { BrowserContext } from "@playwright/test";
 import { devices } from "@playwright/test";
 import { expect, test } from "./browsers.ts";
-import { STATE } from "./state.ts";
+import { activate, invite, newPerson, pickAccount } from "./people.ts";
 
 const CODE = /^(?:[0-9A-HJKMNP-TV-Z]{5}-){4}[0-9A-HJKMNP-TV-Z]{5}$/u;
 const LOGIN_COOKIE = /session_token/u;
@@ -11,41 +9,10 @@ const { defaultBrowserType: _, ...phoneDevice } = devices["Pixel 7"];
 const phone = { ...phoneDevice, locale: "pt-BR" };
 const computer = { locale: "en-US", viewport: { height: 800, width: 1280 } };
 
-/** Someone with a Google account, whom nobody invited yet. */
-const newPerson = async (page: Page) => {
-  const email = `${crypto.randomUUID()}@example.com`;
-  const added = await page.request.post("/emulated-google/people", {
-    data: { email, subject: crypto.randomUUID() },
-  });
-  expect(added.ok()).toBe(true);
-  return email;
-};
-
-/** Runs the operator's own command against the server under test. */
-const invite = (email: string) =>
-  promisify(execFile)("node", ["scripts/invite.ts", "local", email], {
-    env: { ...process.env, PINGO_STATE: STATE },
-  });
-
-/** Picks the account on the page Google shows. */
-const pickAccount = (page: Page, email: string) =>
-  page.getByRole("button", { name: email }).click();
-
 const openPage = async (browser: BrowserContext, path = "/") => {
   const page = await browser.newPage();
   await page.goto(path);
   return page;
-};
-
-/** Signs in and activates the first browser, up to the empty editor. */
-const activate = async (page: Page, email: string) => {
-  await page.getByRole("button", { name: "Entrar com o Google" }).click();
-  await pickAccount(page, email);
-  await page.getByRole("button", { name: "Ativar este navegador" }).click();
-  await page.getByRole("button", { name: "Já guardei o código" }).click();
-  await expect(
-    page.getByRole("textbox", { name: "Texto da nota" })
-  ).toBeFocused();
 };
 
 test("an invited person activates the first browser and starts writing", async ({
@@ -167,7 +134,7 @@ test("a second browser waits, and none of the notes reach it", async ({
   ).toBeVisible();
 });
 
-test("text written after the sign-in expired is saved once it is back", async ({
+test("signing in again never costs text that only this window has", async ({
   openBrowser,
 }) => {
   const browser = await openBrowser(undefined, phone);
@@ -176,6 +143,12 @@ test("text written after the sign-in expired is saved once it is back", async ({
   await invite(email);
   await activate(page, email);
 
+  // The device refuses to keep anything, so leaving this window would lose it.
+  await browser.addInitScript(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new DOMException("full", "QuotaExceededError");
+    };
+  });
   await browser.clearCookies({ name: LOGIN_COOKIE });
   await page.reload();
   const body = page.getByRole("textbox", { name: "Texto da nota" });

@@ -1,6 +1,6 @@
 # Pingo
 
-A private, real-time inbox for thoughts, prompts and snippets across your devices. Pingo is under construction: today an invited person can sign in with Google, activate their first browser, write, read and copy **Notes**, and see them live in every open window. Read the [product brief](docs/product.md) for where it is going.
+A private, real-time inbox for thoughts, prompts and snippets across your devices. Pingo is under construction: today an invited person can sign in with Google, activate their first browser, write, read and copy **Notes**, see them live in every open window, and keep capturing without a connection. Read the [product brief](docs/product.md) for where it is going.
 
 ## Run it locally
 
@@ -37,11 +37,11 @@ Neither the emulated Google nor that cookie exists in a deployed Worker. Their c
 | `pnpm invite <environment> <email>` | Invites someone to `local`, `development` or `production` |
 | `pnpm deploy:development <secrets file>` | Checks, migrates and deploys. `deploy:production` does the same there |
 
-Install the test browser once with `pnpm --filter @pingo/web exec playwright install chromium`. The browser tests use port 5199. Set `PINGO_E2E_PORT` to change it.
+Install the test browser once with `pnpm --filter @pingo/web exec playwright install chromium`. The browser tests use ports 5199 and 5200. Set `PINGO_E2E_PORT` to change the first. The capture tests run on a build of the web app, because the development server has no service worker.
 
 ## Layout
 
-- `apps/web` is the browser app and the deployable project. It holds `cloudflare.config.ts` and `vite.config.ts` because the Cloudflare Vite plugin reads its configuration from the folder that contains `index.html`. `src/notes/note-sync.ts` owns saving and the live connection. `src/entry` has the screens before the notes: sign-in, first activation and recovery code.
+- `apps/web` is the browser app and the deployable project. It holds `cloudflare.config.ts` and `vite.config.ts` because the Cloudflare Vite plugin reads its configuration from the folder that contains `index.html`. `src/notes/note-sync.ts` owns saving and the live connection. `src/this-browser.ts` decides whether this browser may keep anything on the device, and `src/notes/note-store.ts` keeps it. `src/entry` has the screens before the notes: sign-in, first activation and recovery code.
 - `apps/worker` is the Worker and the Durable Object that holds each owner's data. `src/access.ts` alone decides what a session may read and write. `src/login-routes.ts` lists the only Better Auth routes that are served. `src/site.ts` renders the public pages.
 - `packages/domain` has the schemas, the HTTP contract and the live events both sides share.
 

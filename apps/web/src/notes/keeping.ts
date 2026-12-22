@@ -1,0 +1,97 @@
+import { Effect, Schema, Stream } from "effect";
+import { Command, Component, UiSchema } from "effect/ui";
+import type { NoteBook } from "./note-sync.ts";
+import { isPending, NoteSync } from "./note-sync.ts";
+
+/** The paper plane is close enough to landing for the mark to answer it. */
+const LANDING_MILLIS = 340;
+/** Without an answer by then, the honest word is pending. */
+const ANSWER_MILLIS = 2000;
+
+/** How a new **Note** was asked for. Only a tap sends the paper plane. */
+export const NewNoteBy = Schema.Literals(["keys", "tap"]);
+
+const KeepingMessage = UiSchema.TaggedEnum({
+  Answered: { outcome: Schema.Literals(["kept", "pending"]) },
+  Expired: {},
+  LeftNote: { by: NewNoteBy, id: Schema.String },
+});
+
+/** `undefined` while the answer is on its way. */
+const outcomeOf = (book: NoteBook, id: string) => {
+  const note = book.notes.get(id);
+  if (note?.state._tag === "Confirmed") {
+    return "kept" as const;
+  }
+  return note && (note.state._tag === "Refused" || isPending(book, note))
+    ? ("pending" as const)
+    : undefined;
+};
+
+/** Waits for the server to confirm a **Note**, or to be out of reach. */
+export class AwaitAnswer extends Command.Service<AwaitAnswer>()(
+  "notes/AwaitAnswer",
+  {
+    args: { by: NewNoteBy, id: Schema.String },
+    mode: "switch",
+    success: KeepingMessage,
+  }
+) {
+  static readonly layer = this.toLayer(
+    Effect.map(
+      NoteSync,
+      (sync) =>
+        ({ by, id }) =>
+          Effect.sleep(by === "tap" ? LANDING_MILLIS : 0).pipe(
+            Effect.andThen(
+              sync.changes.pipe(
+                Stream.map((book) => outcomeOf(book, id)),
+                Stream.filter((outcome) => outcome !== undefined),
+                Stream.runHead
+              )
+            ),
+            Effect.timeoutOption(ANSWER_MILLIS),
+            Effect.map((answer) =>
+              KeepingMessage.Answered({
+                outcome:
+                  answer._tag === "Some" && answer.value._tag === "Some"
+                    ? answer.value.value
+                    : "pending",
+              })
+            )
+          )
+    )
+  );
+}
+
+const Expire = Command.make("ExpireKeeping", { mode: "switch" }, () =>
+  Effect.as(Effect.sleep("1.8 seconds"), KeepingMessage.Expired())
+);
+
+/**
+ * What became of the **Note** a person just left with **+**. The app hosts it
+ * once. The editor never waits for it.
+ */
+export const Keeping = Component.define({
+  message: KeepingMessage,
+  model: Schema.Struct({
+    /** Grows with each paper plane. */
+    flight: Schema.Number,
+    outcome: Schema.NullOr(Schema.Literals(["kept", "pending"])),
+  }),
+  name: "Keeping",
+  shares: { receives: ["LeftNote"], value: ({ model }) => model },
+}).make({
+  init: () => ({ flight: 0, outcome: null }),
+  update: {
+    Answered: ($, { outcome }) => $.evolve({ outcome }).run(Expire.make()),
+    Expired: ($) => $.evolve({ outcome: null }),
+    LeftNote: ($, { by, id }) =>
+      $.evolve({
+        flight: (flight) => (by === "tap" ? flight + 1 : flight),
+        outcome: null,
+      }).run(AwaitAnswer.make({ by, id })),
+  },
+});
+
+export const keeping = KeepingMessage;

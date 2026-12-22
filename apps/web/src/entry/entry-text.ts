@@ -33,7 +33,7 @@ const en = {
   signedInAs: "Signed in as",
   signIn: "Sign in with Google",
   signInAgain: "Sign in again",
-  signInExpired: "Your sign-in expired. What you write stays in this window.",
+  signInExpired: "Your sign-in expired.",
   signInFailedHint: "Google did not finish the sign-in. Nothing was changed.",
   signInFailedTitle: "You are not signed in yet",
   signInHint:
@@ -78,7 +78,7 @@ const ptBR: typeof en = {
   signedInAs: "Você entrou como",
   signIn: "Entrar com o Google",
   signInAgain: "Entrar de novo",
-  signInExpired: "Sua entrada expirou. O que você escrever fica nesta janela.",
+  signInExpired: "Sua entrada expirou.",
   signInFailedHint: "O Google não concluiu a entrada. Nada mudou.",
   signInFailedTitle: "Você ainda não entrou",
   signInHint:

@@ -19,28 +19,56 @@ import {
   dueAt,
   emptyRecord,
   heard,
+  isUnsent,
   LocalNote,
   refused,
   stalled,
   startWrite,
+  textOf,
   toLocalNote,
   typed,
 } from "./note-record.ts";
+import { NoteStore } from "./note-store.ts";
 
 const FIRST_RETRY_MILLIS = 500;
 const LONGEST_RETRY_MILLIS = 30_000;
+/** Sending goes on if the device takes longer than this to keep the text. */
+const STORE_MILLIS = 1000;
 
 /** Every **Note** this browser knows, and whether it is hearing about changes. */
 export const NoteBook = Schema.Struct({
+  /** Whether the server's notes ever arrived, or this is only what was here. */
+  complete: Schema.Boolean,
   /**
-   * `connecting` until the first snapshot. `lost` while there is no connection
-   * and `signedOut` while the owner of these notes is not the one signed in.
-   * Both keep trying.
+   * `lost` while there is no connection and `signedOut` while the owner of
+   * these notes is not the one signed in. Both keep trying.
    */
   connection: Schema.Literals(["connecting", "live", "lost", "signedOut"]),
+  /**
+   * Where unsent text is. `kept` survives closing the app. With `failed` and
+   * `unused` it is only in this window, because the device refused or because
+   * this browser is not a personal one.
+   */
+  device: Schema.Literals(["kept", "failed", "unused"]),
   notes: Schema.ReadonlyMap(Schema.String, LocalNote),
 });
 export type NoteBook = typeof NoteBook.Type;
+
+/**
+ * A **Pending Capture** or edit: text that is not on its way right now. Text in
+ * an ordinary save is not pending, so nothing flashes while writing.
+ */
+export const isPending = ({ connection }: NoteBook, note: Local): boolean => {
+  const { state } = note;
+  if (state._tag === "Confirmed" || state._tag === "Refused") {
+    return false;
+  }
+  return (
+    (state._tag === "Sending" && state.retrying) ||
+    connection === "lost" ||
+    connection === "signedOut"
+  );
+};
 
 /**
  * The browser's copy of the owner's **Notes**, and the only code that speaks the
@@ -59,9 +87,16 @@ export class NoteSync extends Context.Service<
      * becomes a **Note** at its first automatic save.
      */
     readonly edit: (id: string, change: Partial<NoteText>) => void;
-    /** Sends what is waiting without the usual pause. All notes by default. */
+    /**
+     * Keeps on the device and sends what is waiting, without the usual pauses.
+     * All notes by default.
+     */
     readonly flush: (id?: string) => void;
     readonly get: (id: string) => Local | undefined;
+    /** Keeps this **Note** on the device while it is the open one. */
+    readonly keepOpen: (id: string) => void;
+    /** Tries the device, the connection and every waiting write again now. */
+    readonly retry: () => void;
   }
 >()("pingo/NoteSync") {
   static readonly layer = Layer.effect(
@@ -69,10 +104,23 @@ export class NoteSync extends Context.Service<
     Effect.gen(function* () {
       const browser = yield* ThisBrowser;
       const server = yield* Server;
+      const store = yield* NoteStore;
       const fork = yield* FiberSet.makeRuntime<never>();
 
       const records = new Map<string, NoteRecord>();
-      let book: NoteBook = { connection: "connecting", notes: new Map() };
+      const deviceState = () => {
+        if (!browser.personal) {
+          return "unused";
+        }
+        return store.failed() ? "failed" : "kept";
+      };
+      let book: NoteBook = {
+        complete: false,
+        connection: "connecting",
+        device: deviceState(),
+        notes: new Map(),
+      };
+      let openId: string | undefined;
       const watchers = new Set<(current: NoteBook) => void>();
 
       const publish = (next: NoteBook) => {
@@ -82,8 +130,15 @@ export class NoteSync extends Context.Service<
         }
       };
 
+      const persist = (record: NoteRecord) =>
+        store.keep(
+          record.id,
+          isUnsent(record) || record.id === openId ? record : undefined
+        );
+
       const put = (record: NoteRecord) => {
         records.set(record.id, record);
+        persist(record);
         const notes = new Map(book.notes);
         notes.set(record.id, toLocalNote(record));
         publish({ ...book, notes });
@@ -143,10 +198,21 @@ export class NoteSync extends Context.Service<
         }
       });
 
+      const keptOnDevice = Effect.promise(() => store.flush()).pipe(
+        Effect.timeoutOption(STORE_MILLIS)
+      );
+
       /** Sends one note until nothing about it is left to send. */
       const sendAll = Effect.fn("NoteSync.sendAll")(function* (id: string) {
         while (true) {
           const record = records.get(id);
+          if (record?.sending) {
+            // Kept before it leaves. If the page dies before the answer, the
+            // next one repeats this very write instead of a second one.
+            yield* keptOnDevice;
+            yield* deliver(id, record.sending);
+            continue;
+          }
           const due = record && dueAt(record);
           if (due === undefined) {
             urgent.delete(id);
@@ -159,12 +225,7 @@ export class NoteSync extends Context.Service<
             continue;
           }
           urgent.delete(id);
-          const { sending } = change(id, (current) =>
-            startWrite(current, crypto.randomUUID())
-          );
-          if (sending) {
-            yield* deliver(id, sending);
-          }
+          change(id, (current) => startWrite(current, crypto.randomUUID()));
         }
       });
 
@@ -183,6 +244,7 @@ export class NoteSync extends Context.Service<
             urgent.add(waiting);
           }
         }
+        store.flush();
         fork(nudge.release);
       };
 
@@ -201,13 +263,18 @@ export class NoteSync extends Context.Service<
             records.set(id, { ...record, saved: undefined });
           } else {
             records.delete(id);
+            store.keep(id, undefined);
           }
         }
         for (const note of event.notes) {
           const record = records.get(note.id) ?? emptyRecord(note.id);
-          records.set(note.id, heard(record, note));
+          const updated = heard(record, note);
+          records.set(note.id, updated);
+          persist(updated);
         }
         publish({
+          ...book,
+          complete: true,
           connection: "live",
           notes: new Map(
             Array.from(records, ([id, record]) => [id, toLocalNote(record)])
@@ -216,44 +283,94 @@ export class NoteSync extends Context.Service<
         fork(nudge.release);
       };
 
+      /** Takes in what an earlier window of this browser did not get to send. */
+      const resume = (kept: readonly NoteRecord[]) => {
+        for (const record of kept) {
+          const here = records.get(record.id);
+          if (here && isUnsent(here)) {
+            // Both windows changed the same note. This one's text goes on and
+            // the other becomes a note of its own, so neither is lost.
+            const id = crypto.randomUUID();
+            change(id, (empty) => typed(empty, textOf(record), Date.now()));
+            send(id);
+            continue;
+          }
+          change(record.id, () => (record.sending ? stalled(record) : record));
+          send(record.id);
+        }
+      };
+      store.watch({
+        found: ({ records: kept }) => resume(kept),
+        settled: () => publish({ ...book, device: deviceState() }),
+      });
+      resume(store.opened.records);
+
+      const lost = () => {
+        if (book.connection === "live" || book.connection === "connecting") {
+          publish({ ...book, connection: "lost" });
+        }
+      };
+      const restarts = yield* Queue.sliding<void>(1);
+
       yield* server
         .live({
           connecting: Effect.sync(() => newerThanSnapshot.clear()),
           lost: Effect.gen(function* () {
-            if (book.connection === "live") {
-              publish({ ...book, connection: "lost" });
-            }
+            lost();
             const signIn = yield* browser.checkSignIn;
-            if (signIn === "expired") {
-              publish({ ...book, connection: "signedOut" });
-            } else if (
-              signIn === "current" &&
-              book.connection === "signedOut"
-            ) {
-              publish({ ...book, connection: "lost" });
+            if (signIn !== "unknown") {
+              publish({
+                ...book,
+                connection: signIn === "expired" ? "signedOut" : "lost",
+              });
             }
           }),
         })
         .pipe(
           Stream.runForEach((event) => Effect.sync(() => receive(event))),
+          // A restart opens a new connection without the pause between retries.
+          Effect.raceFirst(Queue.take(restarts)),
+          Effect.forever,
           Effect.forkScoped
         );
 
-      // The page may never run again once it is hidden.
+      const retry = () => {
+        store.flush();
+        if (book.connection !== "live") {
+          Queue.offerUnsafe(restarts, undefined);
+        }
+        fork(nudge.release);
+      };
+
       yield* Effect.acquireRelease(
         Effect.sync(() => {
-          const flushHidden = () => {
-            if (document.visibilityState === "hidden") {
-              flush();
-            }
-          };
-          document.addEventListener("visibilitychange", flushHidden);
-          return flushHidden;
+          const listening = new AbortController();
+          const { signal } = listening;
+          document.addEventListener(
+            "visibilitychange",
+            () => {
+              if (document.visibilityState === "hidden") {
+                // The page may never run again.
+                flush();
+              } else {
+                retry();
+              }
+            },
+            { signal }
+          );
+          window.addEventListener("online", retry, { signal });
+          window.addEventListener(
+            "offline",
+            () => {
+              // An open socket can take minutes to notice.
+              lost();
+              Queue.offerUnsafe(restarts, undefined);
+            },
+            { signal }
+          );
+          return listening;
         }),
-        (flushHidden) =>
-          Effect.sync(() =>
-            document.removeEventListener("visibilitychange", flushHidden)
-          )
+        (listening) => Effect.sync(() => listening.abort())
       );
 
       return {
@@ -279,6 +396,18 @@ export class NoteSync extends Context.Service<
         },
         flush,
         get: (id) => book.notes.get(id),
+        keepOpen: (id) => {
+          const before = openId;
+          openId = id;
+          for (const changed of [before, id]) {
+            const record =
+              changed === undefined ? undefined : records.get(changed);
+            if (record) {
+              persist(record);
+            }
+          }
+        },
+        retry,
       };
     })
   );

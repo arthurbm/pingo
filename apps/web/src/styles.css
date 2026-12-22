@@ -83,6 +83,22 @@
   html {
     color: var(--text);
     background: var(--bg);
+    /* The app scrolls inside its panes. Pulling down never reloads it. */
+    /* biome-ignore lint/suspicious/useBaseline: an old browser only keeps its pull to refresh. */
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    /* biome-ignore lint/suspicious/useBaseline: only stops iOS from enlarging text in landscape. */
+    text-size-adjust: 100%;
+  }
+  button,
+  a {
+    touch-action: manipulation;
+  }
+  button {
+    -webkit-user-select: none;
+    /* biome-ignore lint/suspicious/useBaseline: only stops a long press from selecting a label. */
+    user-select: none;
   }
   :focus-visible {
     outline: 2px solid var(--accent);
@@ -98,5 +114,44 @@
   ::placeholder {
     color: var(--soft);
     opacity: 1;
+  }
+}
+
+/*
+ * The visible screen. `--keyboard` is what a phone keyboard covers where it
+ * does not resize the page. See keyboard-inset.ts.
+ */
+@utility app-height {
+  height: calc(100dvh - var(--keyboard, 0px));
+}
+
+/* The text left with a tap on + fades as the plane takes it. */
+@media (prefers-reduced-motion: no-preference) {
+  .leaving {
+    pointer-events: none;
+    animation: leave 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .leaving textarea {
+    animation: lift 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .arriving textarea {
+    animation: arrive 180ms ease 80ms backwards;
+  }
+}
+@keyframes leave {
+  from,
+  to {
+    visibility: visible;
+  }
+}
+@keyframes lift {
+  to {
+    opacity: 0;
+    transform: translate(14px, 2px) scale(0.98);
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
   }
 }

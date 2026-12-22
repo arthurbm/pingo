@@ -49,6 +49,10 @@ export const build = (deployment: Deployment) => {
     throw new Error(`The ${deployment} Worker does not contain ${missing}`);
   }
 
+  if (!files.some(({ file }) => file === "assets/sw.js")) {
+    throw new Error(`The ${deployment} build cannot open offline`);
+  }
+
   const config = JSON.parse(
     readFileSync(join(OUTPUT, "worker.config.json"), "utf8")
   );

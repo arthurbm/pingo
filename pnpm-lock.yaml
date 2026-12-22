@@ -44,6 +44,9 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.2.1
+      idb:
+        specifier: 8.0.4
+        version: 8.0.4
     devDependencies:
       '@cloudflare/vite-plugin':
         specifier: 2.2.0
@@ -1406,6 +1409,9 @@ packages:
   human-signals@8.0.1:
     resolution: {integrity: sha512-eKCa6bwnJhvxj14kZk5NCPc6Hb6BdsU9DZcOnmQKSnO1VKrfV0zCvtttPZUsBvjmNDn8rpcJfpwSYnHBjc95MQ==}
     engines: {node: '>=18.18.0'}
+
+  idb@8.0.4:
+    resolution: {integrity: sha512-jd0ITCrN+Zah4J7R/Z2jnR3W7A4BXDAjmo62MwWuSjxCiueUAf7X5rbodEdidWzeknwXHmLpdZkoiiCppNi30Q==}
 
   is-extglob@2.1.1:
     resolution: {integrity: sha512-SbKbANkN603Vi4jEZv49LeVJMn4yGwsbzZworEoyEiutsN3nJYdbO36zfhGJ6QEDpOZIFkDtnq5JRxmvl3jsoQ==}
@@ -2847,6 +2853,8 @@ snapshots:
   graceful-fs@4.2.12: {}
 
   human-signals@8.0.1: {}
+
+  idb@8.0.4: {}
 
   is-extglob@2.1.1: {}
 

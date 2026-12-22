@@ -3,6 +3,8 @@ import { PingoApi } from "@pingo/domain";
 import { Context, Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
+import { forgetSentNotes } from "#notes/note-database";
+import { installOfflineShell, removeOfflineShell } from "#offline-shell";
 
 /** Remembers the owner who trusts this browser, so it can open offline. */
 const MARKER = "pingo-personal-owner";
@@ -51,8 +53,8 @@ export type SignIn = "current" | "expired" | "unknown";
 
 /**
  * Whose browser this is. `personal` is the one condition for keeping anything
- * on the device. The server decides it. A restricted browser is never
- * `personal`.
+ * on the device: the service worker, notes in IndexedDB and where the person
+ * was. The server decides it. A restricted browser is never `personal`.
  *
  * `owner` names whose text this page holds for as long as it is open. An
  * expired login does not change it, so the text waits for the same owner.
@@ -74,25 +76,39 @@ export type Closed =
 const isReady = ({ status }: CurrentBrowser) =>
   status._tag === "Trusted" && status.recoveryCodeStored;
 
-/** Remembers what the server said for the next opening. */
-const settle = (current: CurrentBrowser) =>
-  marker.set(current.personal && isReady(current) ? current.owner : undefined);
+/**
+ * Stops keeping things here. Text the server never got stays on the device,
+ * unread, until its owner is back: it is the only copy.
+ */
+const stopKeeping = async () => {
+  marker.set(undefined);
+  // One failing must not spare the other.
+  await Promise.allSettled([removeOfflineShell(), forgetSentNotes()]);
+};
 
-/** What is on screen belongs to someone who no longer has access here. */
-const reopenUnless = (owner: string) => (current: CurrentBrowser) =>
-  Effect.sync(() => {
-    settle(current);
-    if (current.owner !== owner || !isReady(current)) {
-      location.reload();
-    }
+/** Starts or stops keeping things here, as the server says. */
+const settle = (current: CurrentBrowser): Effect.Effect<void> => {
+  if (!(current.personal && isReady(current))) {
+    return Effect.promise(stopKeeping);
+  }
+  return Effect.sync(() => {
+    marker.set(current.owner);
+    installOfflineShell();
   });
+};
 
-const open = (owner: string, personal: boolean) =>
-  ThisBrowser.of({
+const open = (owner: string, personal: boolean) => {
+  const isUnchanged = (current: CurrentBrowser) =>
+    isReady(current) && current.personal === personal;
+  return ThisBrowser.of({
     checkSignIn: askServer.pipe(
       Effect.tap((current) =>
         // Someone else's login leaves this page as it is, with its text.
-        current.owner === owner ? reopenUnless(owner)(current) : Effect.void
+        current.owner === owner && !isUnchanged(current)
+          ? settle(current).pipe(
+              Effect.andThen(Effect.sync(() => location.reload()))
+            )
+          : Effect.void
       ),
       Effect.match({
         onFailure: (reason) =>
@@ -104,9 +120,13 @@ const open = (owner: string, personal: boolean) =>
     owner,
     personal,
   });
+};
 
-/** Forgets the owner. For signing out, not for an expired login. */
-export const forgetOwner = Effect.sync(() => marker.set(undefined));
+/**
+ * Forgets who trusts this browser. For signing out, not for an expired login.
+ * Trust itself is on the server, so the same owner gets in again right away.
+ */
+export const forgetOwner = Effect.promise(stopKeeping);
 
 /**
  * Finds out whose browser this is, or fails with what keeps it closed. A
@@ -120,13 +140,25 @@ export const identifyBrowser = Effect.fnUntraced(function* (options: {
   const remembered = options.signingIn ? undefined : marker.get();
   if (remembered === undefined) {
     const current = yield* askServer;
-    settle(current);
+    yield* settle(current);
     return isReady(current)
       ? open(current.owner, current.personal)
       : yield* Effect.fail(current.status._tag);
   }
   yield* askServer.pipe(
-    Effect.flatMap(reopenUnless(remembered)),
+    Effect.tap(settle),
+    Effect.tap((current) =>
+      Effect.sync(() => {
+        if (
+          current.owner !== remembered ||
+          !(current.personal && isReady(current))
+        ) {
+          // Someone else signed in, or this browser is no longer trusted. What
+          // is on screen belongs to the remembered owner.
+          location.reload();
+        }
+      })
+    ),
     Effect.ignore,
     Effect.forkDetach
   );

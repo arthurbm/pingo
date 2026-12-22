@@ -46,7 +46,9 @@ export const makeClient = (owner?: string) => {
     if (!request.headers.has("origin")) {
       request.headers.set("origin", ORIGIN);
     }
-    request.headers.set("cf-connecting-ip", "203.0.113.7");
+    if (!request.headers.has("cf-connecting-ip")) {
+      request.headers.set("cf-connecting-ip", "203.0.113.7");
+    }
     const response = await exports.default.fetch(request);
     for (const header of response.headers.getSetCookie()) {
       const pair = header.split(";", 1)[0] ?? "";

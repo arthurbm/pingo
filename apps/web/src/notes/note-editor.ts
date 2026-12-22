@@ -1,29 +1,41 @@
 import { Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Component } from "effect/ui";
-import { Html } from "effect/ui/html";
+import { Component, UiSchema } from "effect/ui";
+import { Html, HtmlSubscription } from "effect/ui/html";
 import { Icon } from "#icons";
 import { PingoFace, PingoFlight } from "#pingo";
 import { AppRoute } from "#routes";
 import { text } from "#text";
+import { DeviceNotice } from "./device-notice.ts";
+import { Keeping, NewNoteBy } from "./keeping.ts";
+import { NewNoteButton } from "./new-note-button.ts";
 import { NoteField } from "./note-field.ts";
 import { RefusedNote, refusalOf } from "./refused-note.ts";
 import type { SaveStatus } from "./save-status.ts";
 import { NoteSaveStatus } from "./save-status.ts";
+import { WaitingNotes } from "./waiting-notes.ts";
 
 const words: Record<SaveStatus, string | undefined> = {
   blank: undefined,
   NotFound: text.notSaved,
+  offline: text.pendingOffline,
   retrying: text.retrying,
   Stale: text.notSaved,
   saved: text.saved,
   saving: text.saving,
+  signedOut: text.pendingSignIn,
   TooLong: text.notSaved,
 };
 
+const events = { AskedNewNote: { by: NewNoteBy } };
+const NoteEditorMessage = UiSchema.TaggedEnum(events);
+/** The person asked for another **Note** while writing this one. */
+const NoteEditorEvents = UiSchema.TaggedEnum(events);
+
 /** Writes one **Note**, new or existing. It saves by itself. */
 export const NoteEditor = Html.component({
-  message: Schema.Never,
+  events: NoteEditorEvents,
+  message: NoteEditorMessage,
   model: Schema.Null,
   name: "NoteEditor",
   props: Schema.Struct({
@@ -32,27 +44,60 @@ export const NoteEditor = Html.component({
     id: Schema.String,
     /** `capture` is the app's opening screen. `edit` came from reading. */
     purpose: Schema.Literals(["capture", "edit"]),
+    /** A new number, above zero, brings the cursor back to the body. */
+    turn: Schema.Number,
   }),
   queries: {
     status: { args: ({ props }) => ({ id: props.id }), query: NoteSaveStatus },
+    waiting: { args: ({ props }) => ({ id: props.id }), query: WaitingNotes },
   },
+  reads: { keeping: Keeping },
 })
   .make({
     init: () => null,
-    update: ($) => $.model,
+    subscriptions: ({ props }) =>
+      props.active
+        ? [
+            HtmlSubscription.shortcuts([
+              {
+                key: "Enter",
+                message: NoteEditorMessage.AskedNewNote({ by: "keys" }),
+                mod: true,
+                whileTyping: true,
+              },
+            ]),
+          ]
+        : [],
+    update: {
+      AskedNewNote: ($, { by }) =>
+        $.emit(NoteEditorEvents.AskedNewNote({ by })),
+    },
     view: (h) => {
-      const { active, id, purpose } = h.props;
+      const { active, id, purpose, turn } = h.props;
       const status = AsyncResult.match(h.queries.status, {
         onFailure: () => "blank" as const,
         onInitial: () => "blank" as const,
         onSuccess: ({ value }) => value,
       });
+      const { atRisk, others } = AsyncResult.match(h.queries.waiting, {
+        onFailure: () => ({ atRisk: false, others: 0 }),
+        onInitial: () => ({ atRisk: false, others: 0 }),
+        onSuccess: ({ value }) => value,
+      });
+      const { outcome } = h.reads.keeping;
       const reading = AppRoute.ReadNote.href({ params: { id } });
       const refusal = refusalOf(status);
+      const blank = status === "blank";
+      const mark = outcome ?? (others > 0 ? "pending" : null);
+      // The words of the note being written win over news of the last one.
+      const news = [
+        outcome === "kept" && text.keptNote,
+        outcome !== "kept" && others > 0 && text.pendingNotes(others),
+      ].find((line) => line !== false);
 
       return h.form
         .on("submit", () => undefined, { preventDefault: "always" })
-        .class("flex min-h-0 flex-1 flex-col")
+        .class("@container flex min-h-0 flex-1 flex-col")
         .children(
           h.header
             .class(
@@ -63,27 +108,66 @@ export const NoteEditor = Html.component({
                 ? h.a
                     .attrs({ "aria-label": text.backToReading, href: reading })
                     .class(
-                      "grid size-11.5 place-items-center rounded-xl text-text md:hidden"
+                      "grid size-11.5 flex-none place-items-center rounded-xl text-text md:hidden"
                     )
                     .children(Icon(h, "back"))
                 : h.span
-                    .class("size-11 flex-none md:hidden")
+                    .class(
+                      "size-11 flex-none md:hidden",
+                      // Large text on a small phone needs the room for words.
+                      !(blank && news === undefined) && "@max-[18rem]:hidden"
+                    )
                     .children(PingoFace(h, h.id("header"))),
               purpose === "capture" &&
-                status === "blank" &&
+                blank &&
+                (news === undefined || outcome === "kept") &&
                 h.span
-                  .class("font-bold text-fg text-xl md:hidden")
+                  .class("truncate font-bold text-fg text-xl md:hidden")
                   .children("Pingo"),
+              blank &&
+                outcome === "kept" &&
+                h.span
+                  .class("text-accent max-md:hidden")
+                  .children(Icon(h, "check")),
               h.span
                 .attr("role", "status")
-                .class("min-w-0 text-sm text-soft")
-                .children(words[status]),
+                .class(
+                  "min-w-0 text-sm text-soft leading-tight",
+                  // The mark on "Notas" already shows it on a phone.
+                  blank && outcome === "kept" && "max-md:sr-only"
+                )
+                .children(blank ? news : words[status]),
               h.a
                 .attr("href", AppRoute.Notes.href())
                 .class(
                   "ml-auto flex h-11.5 flex-none items-center gap-2 rounded-xl px-2.5 text-[0.9375rem] text-text md:hidden"
                 )
-                .children(Icon(h, "list"), text.notes),
+                .children(
+                  h.span
+                    .attrs({ "data-mark": mark ?? "none", "data-plane": "to" })
+                    .class("group relative size-5 flex-none")
+                    .children(
+                      (
+                        [
+                          ["list", "none", ""],
+                          ["check", "kept", "text-accent"],
+                          ["clock", "pending", "text-notice"],
+                        ] as const
+                      ).map(([icon, shownFor, color]) =>
+                        h.span
+                          .key(icon)
+                          .class(
+                            "absolute inset-0 transition duration-150 ease-out motion-reduce:transition-none",
+                            color,
+                            (mark ?? "none") === shownFor
+                              ? "opacity-100"
+                              : "scale-90 opacity-0"
+                          )
+                          .children(Icon(h, icon))
+                      )
+                    ),
+                  h.span.class("@max-[18rem]:sr-only").children(text.notes)
+                ),
               purpose === "edit" &&
                 h.a
                   .attr("href", reading)
@@ -94,7 +178,8 @@ export const NoteEditor = Html.component({
             ),
           h.div
             .class(
-              "relative flex min-h-0 flex-1 flex-col px-5.5 pt-3 md:px-14 md:pt-3.5"
+              // Scrolls only when large text leaves no room for two lines of body.
+              "relative flex min-h-0 flex-1 flex-col overflow-y-auto px-5.5 pt-3 [scrollbar-width:none] md:px-14 md:pt-3.5"
             )
             .children(
               h.textarea
@@ -109,29 +194,40 @@ export const NoteEditor = Html.component({
                 .class(
                   "field-sizing-content mb-2.5 max-h-22 w-full max-w-160 flex-none resize-none font-bold text-2xl text-fg leading-tight placeholder-shown:mb-1.5 placeholder-shown:font-normal placeholder-shown:text-base placeholder-shown:leading-6 md:text-[1.625rem] md:placeholder-shown:mb-2 md:placeholder-shown:text-[1.0625rem] md:placeholder-shown:leading-9"
                 )
-                .onMount(NoteField({ field: "title", focused: false, id })),
+                .onMount(NoteField({ field: "title", focus: 0, id })),
               h.textarea
                 .key(`body-${id}`)
                 .attrs({
                   "aria-label": text.body,
                   autocomplete: "off",
+                  "data-plane": "from",
                   name: "body",
                   placeholder: text.bodyHint,
                 })
                 .class(
-                  "min-h-0 w-full max-w-160 flex-1 resize-none pb-3 text-lg leading-7 [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] md:text-[1.0625rem] md:leading-6.75"
+                  "min-h-14 w-full max-w-160 flex-1 resize-none pb-3 text-lg leading-7 [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] md:text-[1.0625rem] md:leading-6.75"
                 )
-                .onMount(NoteField({ field: "body", focused: active, id })),
+                .onMount(
+                  NoteField({ field: "body", focus: active ? turn : 0, id })
+                ),
               purpose === "capture" &&
-                status === "blank" &&
+                blank &&
                 h.div
                   .class(
                     "pointer-events-none absolute inset-x-5.5 bottom-9 [@media(height<34rem)]:hidden md:hidden"
                   )
                   .children(PingoFlight(h, h.id("flight")))
             ),
-          refusal && RefusedNote(h, { props: { id, reason: refusal } })
+          refusal && RefusedNote(h, { props: { id, reason: refusal } }),
+          atRisk && DeviceNotice(h, { props: { id } }),
+          h.div
+            .class(
+              "flex flex-none justify-end border-line border-t bg-tools px-3.5 pt-2.25 pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:hidden"
+            )
+            .children(
+              NewNoteButton(h, NoteEditorMessage.AskedNewNote({ by: "tap" }))
+            )
         );
     },
   })
-  .pipe(Component.provide(NoteSaveStatus.layer));
+  .pipe(Component.provide([NoteSaveStatus.layer, WaitingNotes.layer]));

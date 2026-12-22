@@ -18,6 +18,8 @@ interface Browsers {
   readonly owner: string;
   /** A phone-sized touch browser in Brazilian Portuguese. */
   readonly phone: BrowserContext;
+  /** The same phone before anyone signed in. */
+  readonly phoneWithoutOwner: BrowserContext;
 }
 
 export const test = base.extend<Browsers>({
@@ -54,6 +56,11 @@ export const test = base.extend<Browsers>({
   },
   phone: async ({ openBrowser, owner }, use) => {
     await use(await openBrowser(owner, { ...phoneDevice, locale: "pt-BR" }));
+  },
+  phoneWithoutOwner: async ({ openBrowser }, use) => {
+    await use(
+      await openBrowser(undefined, { ...phoneDevice, locale: "pt-BR" })
+    );
   },
 });
 

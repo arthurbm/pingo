@@ -19,8 +19,14 @@ globalThis.fetch = (input, init) => {
   );
 };
 
+const anyAddress = () =>
+  `10.${crypto.getRandomValues(new Uint8Array(3)).join(".")}`;
+
 export default {
-  async fetch(request) {
+  async fetch(received) {
+    const request = new Request(received) as typeof received;
+    // One machine signs in more often than the limit for one address allows.
+    request.headers.set("cf-connecting-ip", anyAddress());
     const response = await development.fetch(request);
     if (!request.url.endsWith("/api/auth/sign-in/social")) {
       return response;
