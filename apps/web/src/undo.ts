@@ -42,6 +42,9 @@ export class Undo extends Command.Service<Undo>()("Undo", {
               return text.noteBack;
             }
             const place = sync.takeBack(id, what);
+            if (place === undefined) {
+              return text.restoreElsewhere;
+            }
             if (pin) {
               sync.pin(id, pin);
             }

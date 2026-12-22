@@ -14,26 +14,31 @@ export interface NoteAccess {
   /** A **Collection** as it may be told, or nothing if it may not be known. */
   readonly collection: (collection: Collection) => Collection | undefined;
   /**
+   * Whether it may put a **Note** in this **Collection**, or change one there.
+   * `null` is the **Inbox**.
+   */
+  readonly mayKeepIn: (collection: string | null) => boolean;
+  /**
    * Whether it may change the **Labels** of a **Note**. They never change who
    * sees it. The names it did not see before are new to it, see `makeLabels`.
    */
   readonly mayLabel: (kept: KeptNote) => boolean;
   /**
    * Whether it may move a **Note** to the archive or **Trash**, or back. The
-   * archive changes nothing about who sees it, so whoever does may use it.
+   * archive changes nothing about who sees it, so whoever does may use it both
+   * ways. Only a personal browser takes one out of **Trash**.
    */
   readonly mayMoveTo: (kept: KeptNote, state: LifecycleState) => boolean;
   /**
    * Among its **Notes**, archived ones too. Nobody finds one that is in
-   * **Trash** there.
+   * **Trash** there. What a **Restricted Session** may not read, it may not
+   * change either.
    */
   readonly mayRead: (kept: KeptNote) => boolean;
-  /** `undefined` asks about creating one. */
-  readonly mayWrite: (saved: KeptNote | undefined) => boolean;
   /**
    * Whether it is a trusted personal browser, which may keep notes offline,
    * manage **Collections** and **Labels**, pin **Notes**, see and empty
-   * **Trash**, and decide about other browsers.
+   * **Trash**, take a **Note** out of it, and decide about other browsers.
    */
   readonly personal: boolean;
   /**
@@ -47,10 +52,10 @@ const isKept = ({ note }: KeptNote) => !isTrashed(note);
 
 const everything: NoteAccess = {
   collection: (collection) => collection,
+  mayKeepIn: () => true,
   mayLabel: isKept,
   mayMoveTo: () => true,
   mayRead: isKept,
-  mayWrite: () => true,
   personal: true,
   waitedFor: () => false,
 };
@@ -85,13 +90,13 @@ const only = (grant: Grant, now: number): NoteAccess => ({
     grant.collections.includes(collection.id)
       ? { ...collection, sharedUntil: grant.expiresAt }
       : undefined,
+  mayKeepIn: (collection) =>
+    collection !== null && grant.collections.includes(collection),
   mayLabel: (kept) => isShared(grant, kept, now),
   mayMoveTo: (kept, state) =>
     isShared(grant, kept, now) &&
-    (state === "archived" ||
-      (state === "active" && lifecycleOf(kept.note) === "archived")),
+    (state !== "active" || lifecycleOf(kept.note) === "archived"),
   mayRead: (kept) => isShared(grant, kept, now),
-  mayWrite: () => false,
   personal: false,
   waitedFor: (kept) =>
     kept.hold !== undefined &&

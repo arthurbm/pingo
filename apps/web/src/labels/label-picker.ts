@@ -9,7 +9,7 @@ import { fold } from "#search/find";
 import { sheet } from "#sheet";
 import { text } from "#text";
 import { isEscape, WayBack } from "#way-back";
-import { ToggleLabel } from "./change-labels.ts";
+import { ToggleLabel } from "./toggle-label.ts";
 
 const PickerMessage = UiSchema.TaggedEnum({
   Clicked: { name: Schema.String, on: Schema.Boolean },
@@ -103,7 +103,7 @@ export const LabelPicker = Html.component({
       const book = bookOf(h.queries.book);
       const all = book?.labels ?? [];
       const mine = book?.notes.get(id)?.labels ?? [];
-      const has = (name: string) => mine.some((mark) => sameLabel(mark, name));
+      const has = (each: string) => mine.some((mark) => sameLabel(mark, each));
       const full = mine.length >= MAX_LABELS;
       const name = labelFrom(typed);
       const shown = matching(all, typed);

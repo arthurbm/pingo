@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
+import { LetGo } from "#let-go";
 import { MovingPingo } from "#mascot/face";
 import { text } from "#text";
 import { FocusNote, Undo, Undoable } from "#undo";
@@ -40,9 +41,13 @@ const Clear = Command.make("ClearToast", { mode: "switch" }, () =>
   Effect.as(Effect.sleep("300 millis"), ToastMessage.Cleared())
 );
 
+/** What the button offered until now stays as it is. */
+const settle = (undo: Undoable | null) =>
+  undo === null ? [] : [LetGo.make({ what: undo }).pipe(Command.asNoop)];
+
 /**
  * The last short confirmation, for whoever shows it. The app hosts it once, and
- * provides `Undo`.
+ * provides `Undo` and `LetGo`.
  */
 export const Toast = Component.define({
   message: ToastMessage,
@@ -102,7 +107,10 @@ export const Toast = Component.define({
     Expired: ($) =>
       $.model.held
         ? $.model
-        : $.evolve({ shown: false, undo: null }).run(Clear.make()),
+        : $.evolve({ shown: false, undo: null }).run(
+            Clear.make(),
+            ...settle($.model.undo)
+          ),
     Held: ($) => $.evolve({ held: true }),
     Released: ($) =>
       $.evolve({ held: false }).run(Expire.make({ millis: WORDS_MILLIS })),
@@ -114,12 +122,18 @@ export const Toast = Component.define({
         turn: (turn) => turn + 1,
         undo,
         words,
-      }).run(Expire.make({ millis: undo ? UNDO_MILLIS : WORDS_MILLIS })),
+      }).run(
+        Expire.make({ millis: undo ? UNDO_MILLIS : WORDS_MILLIS }),
+        ...settle($.model.undo)
+      ),
     Undone: ($, { words }) =>
       $.evolve({ held: false, mood: "glad", shown: true, words }).run(
         Expire.make({ millis: WORDS_MILLIS })
       ),
-    Withdrawn: ($) => $.evolve({ shown: false, undo: null, words: null }),
+    Withdrawn: ($) =>
+      $.evolve({ shown: false, undo: null, words: null }).run(
+        ...settle($.model.undo)
+      ),
   },
 });
 

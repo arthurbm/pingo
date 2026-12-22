@@ -2,7 +2,7 @@ import { Schema } from "effect";
 import { Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Icon } from "#icons";
-import { BringBack } from "#notes/put-away";
+import { BringBack } from "#notes/bring-back";
 import { text } from "#text";
 import { Toast, toast } from "#toast";
 
@@ -40,9 +40,7 @@ export const BringBackButton = Html.component({
         .attrs({ "aria-label": label, title: text.unarchive, type: "button" })
         .class(looks[look])
         .on("click", BringBackMessage.Clicked())
-        .children(
-          look === "main" ? Icon(h, "unarchive") : text.unarchiveShort
-        );
+        .children(look === "main" ? Icon(h, "unarchive") : text.unarchiveShort);
     },
   })
   .pipe(Component.provide(BringBack.layer));

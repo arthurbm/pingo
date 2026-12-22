@@ -98,7 +98,7 @@ test("a work computer hears that the account it saw is gone", async ({
   const work = await (await openBrowser(undefined, computer)).newPage();
   await work.goto("/");
   await allow(page, await askAtWork(work), {
-    collection: "Trabalho",
+    collections: ["Trabalho"],
     hours: "8 horas",
   });
   await expect(work.getByRole("link", { name: "ata" })).toBeVisible();
@@ -131,8 +131,12 @@ test("a page left open does nothing to whoever signed in after it", async ({
   await bruno.goto("/sign-in");
   // Before Google lists the accounts, or his may be missing there.
   const email = await newPerson(bruno);
+  // The browser remembers her, so his window opens as hers until it hears who
+  // signed in. Only then does it let him in, and the editor is his.
+  const letIn = bruno.waitForResponse("**/api/browser/entry");
   await bruno.getByRole("button", { name: "Entrar com o Google" }).click();
   await pickAccount(bruno, email);
+  expect((await letIn).ok()).toBe(true);
   await expect(
     bruno.getByRole("textbox", { name: "Texto da nota" })
   ).toBeFocused();

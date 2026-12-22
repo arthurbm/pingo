@@ -1,39 +1,73 @@
 import { Schema } from "effect";
 import { Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
+import { BringBackButton } from "#archive/bring-back-button";
 import { Icon } from "#icons";
+import { LabelsButton } from "#labels/labels-button";
+import { PinButton } from "#pins/pin-button";
 import { AppRoute } from "#routes";
 import { dayOf, erasureOf, text, timeOf } from "#text";
 import { RestoreButton } from "#trash/restore-button";
-import { TrashButton } from "#trash/trash-button";
+import { Preserved } from "#work/preserved";
 import { absence } from "./absence.ts";
 import { BothVersions } from "./both-versions.ts";
 import { CopyButton } from "./copy-button.ts";
 import { CopyNotice } from "./copy-notice.ts";
 import { destinationOf } from "./destination.ts";
 import { bookOf, LiveNotes } from "./live-notes.ts";
+import { isMenuOpen, MenuFor, moreButton, NoteMenu } from "./note-menu.ts";
 import type { LocalNote } from "./note-record.ts";
+import { PutAwayButton } from "./put-away-button.ts";
 import { ReadingText } from "./reading-text.ts";
 import { RefusedNote } from "./refused-note.ts";
 import { WhoSees } from "./who-sees.ts";
 
-const NoteReaderMessage = UiSchema.TaggedEnum({ ThrewAway: {} });
+const NoteReaderMessage = UiSchema.TaggedEnum({
+  AskedMenu: { menu: MenuFor },
+  ClosedMenu: {},
+  ThrewAway: {},
+});
 const NoteReaderEvents = UiSchema.TaggedEnum({
-  /** The **Note** goes to **Trash**, so there is nothing to read here. */
+  /** The **Note** goes to the archive or **Trash**, so nobody reads it here. */
   ThrewAway: {},
 });
 
-/** What the owner can do to an open **Note**, besides copying it. */
+/**
+ * What a person can do to an open **Note**, besides copying it. A computer has
+ * room for all of it. A phone keeps the way to edit, and the rest in the menu.
+ */
 const changes = (
   h: Html.H<typeof NoteReaderMessage.Type>,
-  { collection, id, state }: LocalNote
+  { archived, id, state }: LocalNote,
+  {
+    atWork,
+    menuOpen,
+    pinned,
+  }: Record<"atWork" | "menuOpen" | "pinned", boolean>
 ) => [
-  // Text that could not be saved has no place in Trash.
-  state._tag !== "Refused" &&
-    TrashButton(h, {
-      onEmit: { ThrewAway: () => NoteReaderMessage.ThrewAway() },
-      props: { collection, id, look: "main" },
-    }),
+  h.div
+    .class("flex-none md:hidden")
+    .children(
+      moreButton(h, id, menuOpen, "main", (menu) =>
+        NoteReaderMessage.AskedMenu({ menu })
+      )
+    ),
+  h.div.class("flex flex-none items-center max-md:hidden").children(
+    LabelsButton(h, { props: { id, look: "icon" } }),
+    !(atWork || archived) && PinButton(h, { props: { id, pinned } }),
+    archived && BringBackButton(h, { props: { id, look: "main" } }),
+    // Text that could not be saved has no place in either.
+    state._tag !== "Refused" &&
+      (["archived", "trashed"] as const)
+        .filter((where) => !(archived && where === "archived"))
+        .map((where) =>
+          PutAwayButton(h, {
+            key: where,
+            onEmit: { Leaves: () => NoteReaderMessage.ThrewAway() },
+            props: { id, look: "main", where },
+          })
+        )
+  ),
   h.a
     .attrs({
       href: AppRoute.EditNote.href({ params: { id } }),
@@ -45,25 +79,49 @@ const changes = (
     .children(Icon(h, "pen"), h.span.class("md:sr-only").children(text.edit)),
 ];
 
+/** The **Labels** of a **Note**, under its text. */
+const labelsUnder = <M>(h: Html.H<M>, note: LocalNote) =>
+  note.labels.length > 0 &&
+  h.ul
+    .attr("aria-label", text.labels)
+    .class("mt-5 flex max-w-160 flex-wrap gap-1.5")
+    .children(
+      note.labels.map((name) =>
+        h.li
+          .key(name)
+          .class(
+            "wrap-anywhere rounded-full bg-control px-3 py-0.5 text-sm text-text leading-5.5"
+          )
+          .children(name)
+      )
+    );
+
 /** One **Note** to read and copy, even from **Trash**. */
 export const NoteReader = Html.component({
   events: NoteReaderEvents,
   message: NoteReaderMessage,
-  model: Schema.Null,
+  model: Schema.Struct({ menu: MenuFor }),
   name: "NoteReader",
   props: Schema.Struct({
+    /** Whether it was opened from the archive, which is then the way back. */
+    fromArchive: Schema.Boolean,
+    /** In a **Restricted Session**, where who sees it goes without saying. */
+    atWork: Schema.Boolean,
     id: Schema.String,
-    /** In a **Restricted Session**, which only reads and copies. */
-    readOnly: Schema.Boolean,
   }),
   queries: { book: { args: () => ({}), query: LiveNotes } },
   reads: { notice: CopyNotice },
 })
   .make({
-    init: () => null,
-    update: { ThrewAway: ($) => $.emit(NoteReaderEvents.ThrewAway()) },
-    view: (h) => {
-      const { id, readOnly } = h.props;
+    init: () => ({ menu: null }),
+    update: {
+      AskedMenu: (_, { menu }) => ({ menu }),
+      ClosedMenu: ($) =>
+        $.evolve({ menu: (menu) => menu && { ...menu, open: false } }),
+      ThrewAway: ($) => $.emit(NoteReaderEvents.ThrewAway()),
+    },
+    view: (h, { menu }) => {
+      const { atWork, fromArchive, id } = h.props;
       const book = bookOf(h.queries.book);
       const thrown = book?.trash.get(id);
       const note = book?.notes.get(id) ?? thrown;
@@ -72,9 +130,12 @@ export const NoteReader = Html.component({
       const moment =
         (thrown && erasureOf(thrown.eraseAt)) ||
         (note && `${dayOf(note.editedAt)}, ${timeOf(note.editedAt)}`);
+      const others = fromArchive
+        ? { href: AppRoute.Archive.href(), label: text.backToArchive }
+        : { href: AppRoute.Notes.href(), label: text.backToNotes };
       const exit = thrown
         ? { href: AppRoute.Trash.href(), label: text.backToTrash }
-        : { href: AppRoute.Notes.href(), label: text.backToNotes };
+        : others;
       const back = h.header
         .class("flex h-15 flex-none items-center gap-1 px-2.5 md:hidden")
         .children(
@@ -84,7 +145,9 @@ export const NoteReader = Html.component({
               "press grid size-11.5 place-items-center rounded-xl text-text"
             )
             .children(Icon(h, "back")),
-          h.span.class("text-sm text-soft").children(moment)
+          h.span
+            .class("text-sm text-soft")
+            .children(note?.archived && `${text.archived}. `, moment)
         );
       const closing = h.a
         .attrs({
@@ -122,13 +185,15 @@ export const NoteReader = Html.component({
               .children(
                 thrown &&
                   h.p.class("font-semibold text-fg").children(text.inTrash),
+                note.archived &&
+                  h.p.class("font-semibold text-fg").children(text.archived),
                 h.p.children(moment),
                 place.id !== null &&
                   h.p
                     .class("flex flex-wrap gap-x-2")
                     .children(
                       place.name,
-                      !readOnly &&
+                      !atWork &&
                         h.b
                           .class("font-semibold text-notice")
                           .children(WhoSees(h, { props: { id } }))
@@ -140,7 +205,11 @@ export const NoteReader = Html.component({
                   RestoreButton(h, { props: { id, look: "main" } }),
                 ]
               : [
-                  ...(readOnly ? [] : changes(h, note)),
+                  ...changes(h, note, {
+                    atWork,
+                    menuOpen: isMenuOpen(menu, id),
+                    pinned: book?.pins.includes(id) === true,
+                  }),
                   CopyButton(h, { key: "copy", props: { id, look: "main" } }),
                 ],
             closing
@@ -169,11 +238,21 @@ export const NoteReader = Html.component({
               .class(
                 "wrap-anywhere max-w-160 select-text whitespace-pre-wrap text-lg leading-7 md:text-[1.0625rem] md:leading-6.75"
               )
-              .onMount(ReadingText({ body: note.body, selections: byHand }))
+              .onMount(ReadingText({ body: note.body, selections: byHand })),
+            labelsUnder(h, note)
           ),
-        BothVersions(h, { props: { id } }),
+        NoteMenu(h, {
+          onEmit: {
+            Closed: () => NoteReaderMessage.ClosedMenu(),
+            Leaves: () => NoteReaderMessage.ThrewAway(),
+          },
+          props: { atWork, menu },
+        }),
+        atWork
+          ? Preserved(h, { props: { id } })
+          : BothVersions(h, { props: { id } }),
         note.state._tag === "Refused" &&
-          RefusedNote(h, { props: { id, reason: note.state.reason } })
+          RefusedNote(h, { props: { atWork, id, reason: note.state.reason } })
       );
     },
   })

@@ -98,6 +98,30 @@ const toldLabels = (
   return labels.length === 0 ? {} : { labels };
 };
 
+/** A **Note** once it is in another state. */
+const movedTo = (
+  before: KeptNote,
+  state: LifecycleState,
+  now: number
+): KeptNote => {
+  const { archived: _, eraseAt, ...rest } = before.note;
+  const note: Note = {
+    ...rest,
+    ...(state === "archived" ? { archived: true } : {}),
+    ...(state === "trashed" ? { eraseAt: now + TRASH_MILLIS } : {}),
+    revision: rest.revision + 1,
+  };
+  return state === "trashed" || eraseAt !== undefined
+    ? {
+        ...before,
+        // Nobody at work has a way to it, now or once it is back.
+        hold: undefined,
+        note: { ...note, collection: null },
+        settled: note.revision,
+      }
+    : { ...before, note };
+};
+
 /** Whether a write starts from a text or a place that is not there any more. */
 const isLate = ({ note, settled }: KeptNote, baseRevision: number) =>
   baseRevision < settled || baseRevision > note.revision;
@@ -151,7 +175,8 @@ export class Notes extends Context.Service<
   {
     /**
      * Moves a **Note** to the archive or **Trash**, or back. `undefined` if
-     * there is none for this **Session**.
+     * there is none for this **Session**. A **Restricted Session** gets one that
+     * went to **Trash** as it last could read it.
      */
     readonly changeState: (
       access: NoteAccess,
@@ -420,24 +445,22 @@ export class Notes extends Context.Service<
       });
       /** Writes the next revision. Whoever asks checked that it may. */
       const apply = Effect.fnUntraced(function* (
+        { personal }: NoteAccess,
         id: string,
         write: NoteWrite,
-        before: KeptNote | undefined
+        before: KeptNote | undefined,
+        collection: string | null
       ) {
-        const { body, collection: wanted, title } = write;
+        const { body, title } = write;
         const saved = before?.note;
-        const collection =
-          wanted === undefined
-            ? (saved?.collection ?? null)
-            : yield* existing(wanted);
         const now = yield* Clock.currentTimeMillis;
         const used = yield* usage.after(saved, { body, title }, now);
-        const hold = holdAfter(
-          before,
-          { body, collection, title },
-          write.hold,
-          now
-        );
+        // A hold gives time to undo showing a private note. One that starts at
+        // work was never private.
+        const hold =
+          before || personal
+            ? holdAfter(before, { body, collection, title }, write.hold, now)
+            : undefined;
         const receipt = {
           editedAt: saved && sameText(saved, write) ? saved.editedAt : now,
           revision: (saved?.revision ?? 0) + 1,
@@ -453,6 +476,17 @@ export class Notes extends Context.Service<
         yield* save(after, used);
         yield* keepReceipt(id, write.operationId, note);
         return { change: { after, before }, receipt };
+      });
+      /** Whether there is, or can be, such a **Note** for this **Session**. */
+      const isHere = Effect.fnUntraced(function* (
+        { mayRead }: NoteAccess,
+        id: string,
+        before: KeptNote | undefined,
+        baseRevision: number
+      ) {
+        return before
+          ? mayRead(before)
+          : baseRevision === 0 && !(yield* isErased(id));
       });
       const refuse = (
         refusal: RefusalReason,
@@ -486,29 +520,16 @@ export class Notes extends Context.Service<
             yield* keepReceipt(id, operationId, before.note);
             return { note: before.note };
           }
-          const { archived: _, eraseAt, ...rest } = before.note;
-          const now = yield* Clock.currentTimeMillis;
-          const revision = rest.revision + 1;
-          const thrown = state === "trashed" || eraseAt !== undefined;
-          const note: Note = {
-            ...rest,
-            ...(state === "archived" ? { archived: true } : {}),
-            ...(state === "trashed" ? { eraseAt: now + TRASH_MILLIS } : {}),
-            revision,
-          };
-          const after = thrown
-            ? {
-                ...before,
-                // Nobody at work has a way to it, now or once it is back.
-                hold: undefined,
-                note: { ...note, collection: null },
-                settled: revision,
-              }
-            : { ...before, note };
+          const after = movedTo(before, state, yield* Clock.currentTimeMillis);
           yield* save(after);
           yield* pins.remove(id);
           yield* keepReceipt(id, operationId, after.note);
-          return { change: { after, before }, note: after.note };
+          return {
+            change: { after, before },
+            // Who has no **Trash** hears nothing of what happens there.
+            note:
+              access.personal || state !== "trashed" ? after.note : before.note,
+          };
         }, sql.withTransaction),
         changeLabels: Effect.fn("Notes.changeLabels")(function* (
           access,
@@ -660,28 +681,30 @@ export class Notes extends Context.Service<
           return revealed;
         }).pipe(sql.withTransaction),
         write: Effect.fn("Notes.write")(function* (access, id, write) {
-          const { baseRevision } = write;
+          const { baseRevision, collection: wanted } = write;
           const before = yield* find(id);
           const saved = before?.note;
-          const isHere = before
-            ? access.mayRead(before) && access.mayWrite(before)
-            : baseRevision === 0 &&
-              access.mayWrite(before) &&
-              !(yield* isErased(id));
-          if (!(isHere || access.personal)) {
+          const collection =
+            wanted === undefined
+              ? (saved?.collection ?? null)
+              : yield* existing(wanted);
+          const here = yield* isHere(access, id, before, baseRevision);
+          // Before anything else, so that a **Restricted Session** gets this one
+          // answer for all that is out of its reach, whatever it wrote.
+          if (!(access.personal || (here && access.mayKeepIn(collection)))) {
             return refuse({ _tag: "NotFound" });
           }
           const repeated = yield* receiptOf(id, write.operationId);
           if (repeated) {
             // The note took this text before it went away, and with it.
-            return isHere || !write.keepBoth
+            return here || !write.keepBoth
               ? { receipt: repeated }
               : refuse({ _tag: "NotFound" }, { copy: null });
           }
           if (isTooLong(write)) {
             return refuse({ _tag: "TooLong" });
           }
-          if (!isHere) {
+          if (!here) {
             return refuse(
               { _tag: "NotFound" },
               yield* keepCopy(access, write, before)
@@ -693,7 +716,7 @@ export class Notes extends Context.Service<
               yield* keepCopy(access, write, before)
             );
           }
-          return yield* apply(id, write, before);
+          return yield* apply(access, id, write, before, collection);
         }, settled),
       };
     })

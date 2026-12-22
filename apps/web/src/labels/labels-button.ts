@@ -8,15 +8,23 @@ import { LabelPicker } from "./label-picker.ts";
 
 const ButtonMessage = UiSchema.TaggedEnum({ ClickedOpen: {}, Closed: {} });
 
+const looks = {
+  dock: "flex h-12.5 min-w-12.5 max-w-full items-center justify-center gap-1.5 rounded-xl bg-control px-3 text-fg",
+  icon: "press grid min-h-10 min-w-10 place-items-center rounded-xl hover:bg-tint",
+};
+
 /**
- * The **Labels** of the **Note** in an editor, and the way to change them. On a
- * phone it is a square beside the destination, with how many there are.
+ * The **Labels** of an open **Note**, and the way to change them. Under an
+ * editor, a phone has a square beside the destination with how many there are.
  */
 export const LabelsButton = Html.component({
   message: ButtonMessage,
   model: Schema.Struct({ open: Schema.Boolean }),
   name: "LabelsButton",
-  props: Schema.Struct({ id: Schema.String }),
+  props: Schema.Struct({
+    id: Schema.String,
+    look: Schema.Literals(["dock", "icon"]),
+  }),
   queries: { book: { args: () => ({}), query: LiveNotes } },
 })
   .make({
@@ -26,7 +34,7 @@ export const LabelsButton = Html.component({
       Closed: () => ({ open: false }),
     },
     view: (h, { open }) => {
-      const { id } = h.props;
+      const { id, look } = h.props;
       const labels = bookOf(h.queries.book)?.notes.get(id)?.labels ?? [];
       const some = labels.length > 0;
       const names = listOf(labels);
@@ -38,9 +46,7 @@ export const LabelsButton = Html.component({
             title: some ? names : text.labels,
             type: "button",
           })
-          .class(
-            "flex h-12.5 min-w-12.5 max-w-full items-center justify-center gap-1.5 rounded-xl bg-control px-3 text-fg"
-          )
+          .class(looks[look])
           // Leaves the cursor in the text, which gets it back afterwards.
           .on("pointerdown", () => undefined, { preventDefault: "always" })
           .on("click", ButtonMessage.ClickedOpen())
@@ -48,13 +54,15 @@ export const LabelsButton = Html.component({
             h.span
               .class(some ? "text-accent" : "text-soft")
               .children(Icon(h, "label")),
-            some &&
+            look === "dock" &&
+              some &&
               h.span
                 .class("font-semibold text-sm md:hidden")
                 .children(`${labels.length}`),
-            h.span
-              .class("truncate text-[0.9375rem] max-md:hidden")
-              .children(some ? labels.join(", ") : text.labels)
+            look === "dock" &&
+              h.span
+                .class("max-w-60 truncate text-[0.9375rem] max-md:hidden")
+                .children(some ? labels.join(", ") : text.labels)
           ),
         LabelPicker(h, {
           onEmit: { Closed: () => ButtonMessage.Closed() },

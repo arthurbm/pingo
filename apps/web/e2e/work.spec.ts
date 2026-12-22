@@ -1,23 +1,22 @@
 import type {
   APIResponse,
-  Browser,
   BrowserContext,
-  BrowserContextOptions,
   Page,
   Request,
   Response,
 } from "@playwright/test";
-import { CHROME, expect, PHONE, test } from "./browsers.ts";
+import {
+  computer,
+  leftOnDevice,
+  NOTHING,
+  openBoth,
+  SERVER,
+} from "./at-work.ts";
+import { expect, PHONE, test } from "./browsers.ts";
 import { away } from "./device.ts";
-import { allow, askAtWork, asPage, enter, newPerson, seed } from "./people.ts";
+import { askAtWork, enter, newPerson, seed } from "./people.ts";
 import { atRest } from "./sheet.ts";
 
-const computer = {
-  locale: "pt-BR",
-  permissions: ["clipboard-read", "clipboard-write"],
-  userAgent: CHROME,
-  viewport: { height: 800, width: 1280 },
-};
 const FIRST = "Prompt:  resuma\n\n\t#123 @você ";
 const REST = "e diga  o que falta 🧡";
 const SHARED = FIRST + REST;
@@ -37,9 +36,6 @@ const KEPT = [/segredo/u, /para a reunião, e mais/u];
 const REQUEST = /^\/allow\/[\w-]{22}$/u;
 const NUMBER = /^Número \d\d$/u;
 const PRIVATE_PLACE = "Destino: Inbox. Só aparelhos pessoais";
-/** Google sends a personal browser back here. The work browser never goes. */
-const SERVER = `http://localhost:${process.env.PINGO_E2E_PORT ?? "5199"}`;
-
 const bodyOf = (page: Page) =>
   page.getByRole("textbox", { name: "Texto da nota" });
 const caretOf = (page: Page) =>
@@ -123,17 +119,6 @@ const dictate = async (page: Page, pieces: readonly string[]) => {
   }
   await keyboard.detach();
 };
-
-/** What the site left on the device. */
-const leftOnDevice = (page: Page) =>
-  page.evaluate(async () => ({
-    caches: await caches.keys(),
-    databases: (await indexedDB.databases()).length,
-    install: document.querySelector("link[rel=manifest]"),
-    local: localStorage.length,
-    session: sessionStorage.length,
-    workers: (await navigator.serviceWorker.getRegistrations()).length,
-  }));
 
 test("the first real test: dictated on the phone, found and copied at work", async ({
   openBrowser,
@@ -267,12 +252,11 @@ test("the first real test: dictated on the phone, found and copied at work", asy
     SHARED
   );
 
-  // Read there too, but not edited.
+  // Read there too.
   await notes.getByRole("link", { name: "Reunião de sexta" }).click();
   await expect(
     work.getByRole("article").getByRole("heading", { name: "Reunião de sexta" })
   ).toBeVisible();
-  await expect(work.getByRole("link", { name: "Editar" })).toHaveCount(0);
   await work.evaluate(() => navigator.clipboard.writeText("de antes"));
   await work
     .getByRole("article")
@@ -330,14 +314,9 @@ test("the first real test: dictated on the phone, found and copied at work", asy
     expect(requests).toEqual([]);
   }
   expect(traffic.api()).not.toMatch(COUNTS);
-  expect(await leftOnDevice(work)).toEqual({
-    caches: [],
-    databases: 0,
-    install: null,
-    local: 0,
-    session: 0,
-    workers: 0,
-  });
+  expect(await leftOnDevice(work)).toEqual(NOTHING);
+  // An answer still on its way would be cut when this browser closes.
+  await workContext.unrouteAll({ behavior: "wait" });
 });
 
 test("text kept by an app without destinations is sent to the inbox", async ({
@@ -398,41 +377,6 @@ const moveTo = async (page: Page, name: string) => {
   await destination(page).click();
   const sheet = await atRest(page.getByRole("dialog", { name: "Guardar em" }));
   await sheet.getByRole("button", { name }).click();
-};
-
-/**
- * A phone and a work browser that may see Trabalho for eight hours, both open.
- * Their clocks can be moved.
- */
-const openBoth = async (
-  open: (
-    owner: undefined,
-    options: BrowserContextOptions
-  ) => ReturnType<Browser["newContext"]>
-) => {
-  const app = await (await open(undefined, PHONE)).newPage();
-  const work = await (await open(undefined, computer)).newPage();
-  await Promise.all([app.clock.install(), work.clock.install()]);
-  await app.goto(SERVER);
-  const email = await newPerson(app);
-  await enter(app, email);
-
-  // The screens of this part have a test of their own.
-  const headers = await asPage(app.request, SERVER);
-  const made = await app.request.put(
-    `${SERVER}/api/collections/${crypto.randomUUID()}`,
-    { data: { color: "blue", icon: "briefcase", name: "Trabalho" }, headers }
-  );
-  expect(made.ok()).toBe(true);
-  await work.goto("/");
-  await allow(app, new URL(await askAtWork(work)).pathname, {
-    collection: "Trabalho",
-    hours: "8 horas",
-  });
-  await expect(work.getByText("Vê só Trabalho, até ")).toBeVisible();
-  await app.getByRole("link", { name: "Voltar às notas" }).click();
-  await expect(bodyOf(app)).toBeFocused();
-  return { app, work };
 };
 
 test("a destination chosen by mistake can be undone before anyone sees it", async ({

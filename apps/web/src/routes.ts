@@ -10,6 +10,8 @@ export const AppRoute = Route.union({
   Allow: Route.make("/allow"),
   /** The request in a scanned QR code. */
   AllowRequest: Route.make("/allow/:id", { params: { id: Schema.String } }),
+  /** The **Notes** that left the list. */
+  Archive: Route.make("/archive"),
   /** Who has access to the notes. */
   Browsers: Route.make("/browsers"),
   /** The editor for a new **Note** on a phone. A computer shows the grid. */
@@ -17,6 +19,8 @@ export const AppRoute = Route.union({
   /** Every **Collection**, to change or delete it. */
   Collections: Route.make("/collections"),
   EditNote: Route.make("/notes/:id/edit", { params: { id: Schema.String } }),
+  /** Every **Label**, to rename or delete it. */
+  Labels: Route.make("/labels"),
   /** Every **Note**: a list on a phone, and the grid on a computer. */
   Notes: Route.make("/notes"),
   NotFound: Route.make("/*"),

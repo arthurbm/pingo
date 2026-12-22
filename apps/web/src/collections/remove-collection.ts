@@ -5,6 +5,7 @@ import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { askFirst } from "#ask-first";
 import { ListBrowsers, nameOf } from "#browsers/list-browsers";
+import { isInFocus } from "#focus/focus";
 import { bookOf, LiveNotes } from "#notes/live-notes";
 import { listOf, text } from "#text";
 import { Toast, toast } from "#toast";
@@ -130,8 +131,8 @@ export const countIn = (
   id: string
 ): number => {
   let count = 0;
-  for (const { collection, draft } of book?.notes.values() ?? []) {
-    count += collection === id && !draft ? 1 : 0;
+  for (const note of book?.notes.values() ?? []) {
+    count += isInFocus({ collection: id }, note) && !note.draft ? 1 : 0;
   }
   return count;
 };

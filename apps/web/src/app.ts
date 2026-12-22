@@ -1,6 +1,7 @@
 import { Effect, Layer, Queue, Schema, Stream } from "effect";
 import { Command, Component, Head, Mount, Router, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
+import { ArchiveScreen } from "./archive/archive-screen.ts";
 import { AllowWork } from "./browsers/allow-work.ts";
 import { ArrivalNotice } from "./browsers/arrival-notice.ts";
 import { BrowserList } from "./browsers/browser-list.ts";
@@ -9,6 +10,8 @@ import { SignInNotice } from "./entry/sign-in-notice.ts";
 import { Focus } from "./focus/focus.ts";
 import type { Over } from "./grid/desk.ts";
 import { Desk } from "./grid/desk.ts";
+import { LabelsScreen } from "./labels/labels-screen.ts";
+import { LetGo } from "./let-go.ts";
 import { millisOf } from "./motion.ts";
 import { CopyPill } from "./notes/both-versions.ts";
 import { CopyNotice } from "./notes/copy-notice.ts";
@@ -162,8 +165,10 @@ const overOn = (route: typeof AppRoute.Type): Over | null => {
       return {
         id: route._tag,
         label: {
+          Archive: text.archive,
           Browsers: text.browsers,
           Collections: text.collections,
+          Labels: text.labels,
           NotFound: text.notFound,
           Trash: text.trash,
         }[route._tag],
@@ -207,6 +212,7 @@ const services = Layer.mergeAll(
   AwaitAnswer.layer,
   Deliveries.layer,
   LateText.layer,
+  LetGo.layer,
   LiveNotes.layer,
   StartNote.layer,
   Undo.layer,
@@ -226,6 +232,8 @@ export const App = Html.component({
   model: Schema.Struct({
     /** The **Note** the opening editor writes. */
     captureId: Schema.String,
+    /** Whether the open **Note** was reached from the archive. */
+    fromArchive: Schema.Boolean,
     /** The **Note** that slides away over the list. */
     leaving: Schema.NullOr(Schema.String),
     onPhone: Schema.Boolean,
@@ -258,6 +266,7 @@ export const App = Html.component({
       const { onPhone } = situation(0);
       return $.set({
         captureId,
+        fromArchive: false,
         leaving: null,
         onPhone,
         previous: null,
@@ -336,6 +345,7 @@ export const App = Html.component({
         const closes = from._tag === "ReadNote" && route._tag === "Notes";
         const slides = onPhone && may && (opens || closes);
         const next = $.evolve({
+          fromArchive: from._tag === "Archive" || (same && $.model.fromArchive),
           leaving: slides && closes ? from.params.id : null,
           previous: (previous) =>
             onPhone || route._tag === "EditNote" ? previous : null,
@@ -348,7 +358,12 @@ export const App = Html.component({
         );
         return slides && closes ? next.run(Land.make()) : next;
       },
-      Closed: ($) => $.run(Navigation.Notes.push().pipe(Command.asNoop)),
+      Closed: ($) =>
+        $.run(
+          ($.model.fromArchive ? Navigation.Archive : Navigation.Notes)
+            .push()
+            .pipe(Command.asNoop)
+        ),
       Landed: ($) =>
         // It may be open again by now, and then nothing leaves.
         $.evolve({ leaving: null }),
@@ -437,8 +452,16 @@ export const App = Html.component({
       },
     },
     view: (h, model) => {
-      const { captureId, onPhone, previous, reading, renamed, route, turn } =
-        model;
+      const {
+        captureId,
+        fromArchive,
+        onPhone,
+        previous,
+        reading,
+        renamed,
+        route,
+        turn,
+      } = model;
       const capturing = route._tag === "Capture";
       const listing = route._tag === "Notes";
 
@@ -457,12 +480,12 @@ export const App = Html.component({
               AppMessage.AskedNewNote({ by, leaving: id }),
             AskedPrivateNote: () => AppMessage.AskedFreshNote(),
           },
-          props: { active, id, purpose, turn: asked },
+          props: { active, id, purpose, turn: asked, work: null },
         });
       const reader = (id: string) =>
         NoteReader(h, {
           onEmit: { ThrewAway: () => AppMessage.ThrewAway() },
-          props: { id, readOnly: false },
+          props: { atWork: false, fromArchive, id },
         });
 
       const allowing = (close: string) =>
@@ -473,6 +496,16 @@ export const App = Html.component({
             id: route._tag === "AllowRequest" ? route.params.id : null,
           },
         });
+
+      /** The screens of the menu that need nothing but a way back. */
+      const menuScreens = (close: string) => [
+        ...(route._tag === "Archive"
+          ? [ArchiveScreen(h, { props: { close } })]
+          : []),
+        ...(route._tag === "Labels"
+          ? [LabelsScreen(h, { props: { close } })]
+          : []),
+      ];
 
       const phone = () => {
         const editors = [
@@ -533,6 +566,9 @@ export const App = Html.component({
               .key(AppRoute.printPath(route))
               .class(pane)
               .children(allowing(text.close)),
+          menuScreens(text.close).map((screen) =>
+            h.div.key(route._tag).class(pane).children(screen)
+          ),
           route._tag === "Browsers" &&
             h.div
               .key("browsers")
@@ -626,13 +662,14 @@ export const App = Html.component({
                     ? undefined
                     : AppMessage.Closed(),
                   over: overOn(route),
-                  readOnly: false,
+                  atWork: false,
                   searching: h.reads.search.open,
                 },
                 h.div.class("contents").children(
                   route._tag === "ReadNote" && reader(route.params.id),
                   route._tag === "EditNote" && written(route.params.id),
                   allowing(text.backToNotes),
+                  ...menuScreens(text.backToNotes),
                   route._tag === "Browsers" &&
                     BrowserList(h, { props: { close: text.backToNotes } }),
                   route._tag === "Collections" &&
@@ -645,7 +682,7 @@ export const App = Html.component({
                     h.p.class("p-6").children(text.notFound)
                 )
               ),
-          SearchView(h, { props: { readOnly: false } }),
+          SearchView(h, { props: { atWork: false } }),
           ToastView(h, {}),
           PaperPlane(h, {})
         );

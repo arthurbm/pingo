@@ -1,17 +1,21 @@
+import { PinPlace } from "@pingo/domain";
 import { Effect, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
+import type { View } from "effect/ui";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { FilterBar } from "#focus/filter-bar";
-import { Focus, isInFocus } from "#focus/focus";
+import { Focus } from "#focus/focus";
 import { nothingInFocus } from "#focus/nothing-in-focus";
+import { onScreen, orderToHold, shownNotes } from "#grid/shown-notes";
 import { Icon } from "#icons";
 import { Plane } from "#pingo";
+import { Pin } from "#pins/change-pins";
+import { movingLook, sortPins } from "#pins/sort-pins";
 import { AppRoute } from "#routes";
 import { SearchButton } from "#search/search-button";
 import { Settles } from "#settle";
 import { dayOf, text, timeOf } from "#text";
-import { TrashButton } from "#trash/trash-button";
 import { whenDrawn } from "#when-drawn";
 import { missingFrom } from "./absence.ts";
 import { Arrivals } from "./arrivals.ts";
@@ -19,7 +23,7 @@ import { besideIn } from "./beside.ts";
 import { CopyButton } from "./copy-button.ts";
 import { RetryButton } from "./device-notice.ts";
 import { bookOf, LiveNotes } from "./live-notes.ts";
-import { newestFirst } from "./newest-first.ts";
+import { isMenuOpen, MenuFor, moreButton, NoteMenu } from "./note-menu.ts";
 import type { LocalNote } from "./note-record.ts";
 import { isPending } from "./note-sync.ts";
 import { preview } from "./preview.ts";
@@ -33,8 +37,11 @@ const NoteListMessage = UiSchema.TaggedEnum({
   /** At the top, or with something else in focus, nothing has to stay. */
   ReachedTop: {},
   ScrolledAway: { order: Schema.Array(Schema.String) },
-  /** The **Note** goes to **Trash**. */
-  ThrewAway: { id: Schema.String },
+  AskedMenu: { menu: MenuFor },
+  ClosedMenu: {},
+  /** The **Note** goes to the archive or **Trash**. */
+  Leaves: { id: Schema.String },
+  MovedPin: { id: Schema.String, place: PinPlace },
 });
 
 /** The cursor goes to the row that takes the place of one that leaves. */
@@ -47,8 +54,8 @@ const FocusRow = Command.make(
     )
 );
 
-const threwAway = ({ id }: { readonly id: string }) =>
-  NoteListMessage.ThrewAway({ id });
+const askedMenu = (menu: NonNullable<MenuFor>) =>
+  NoteListMessage.AskedMenu({ menu });
 
 /** Long enough to look for the word after the movement caught the eye. */
 const Meet = Command.make("MeetNotes", { mode: "switch" }, () =>
@@ -57,12 +64,28 @@ const Meet = Command.make("MeetNotes", { mode: "switch" }, () =>
 
 const Top = Html.ref("NoteListTop", "div");
 
+const headingLook =
+  "px-5.5 pt-3 pb-1 text-sm text-soft md:px-2.5 md:text-[0.8125rem]";
+/** It takes the place of the margin, so the text does not move. */
+const gripLook =
+  "grid h-11.5 w-9 flex-none place-items-center self-center text-soft active:scale-100 data-moving:text-accent";
+
+/** What a screen reader calls a **Note** in the list. */
+const nameOf = (note: LocalNote | undefined) =>
+  note?.title.trim() ||
+  preview(note?.body ?? "").slice(0, 80) ||
+  text.emptyNote;
+
 const noteRow = <M>(
   h: Html.H<M>,
   note: LocalNote,
   pending: boolean,
   fresh: boolean,
-  threw: (event: { readonly id: string }) => M
+  menuOpen: boolean,
+  asked: (menu: NonNullable<MenuFor>) => M,
+  /** Only a pinned one has it, before its text. */
+  grip?: View.Input<M>,
+  look?: string
 ) => {
   const start = preview(note.body);
   const titled = note.title.trim() !== "";
@@ -73,13 +96,16 @@ const noteRow = <M>(
       // The browser skips rows out of sight. With thousands of them, whatever
       // restyles the page, such as opening a dialog, would take most of a second.
       "[contain-intrinsic-block-size:auto_5.5rem] [content-visibility:auto] md:[contain-intrinsic-block-size:auto_3.625rem]",
-      "group relative flex items-center pr-2 not-first:before:absolute not-first:before:inset-x-5.5 not-first:before:top-0 not-first:before:h-px not-first:before:bg-line/65"
+      "group relative flex items-center bg-bg pr-2 not-first:before:absolute not-first:before:inset-x-5.5 not-first:before:top-0 not-first:before:h-px not-first:before:bg-line/65",
+      look
     )
     .children(
+      grip,
       h.a
         .attr("href", AppRoute.ReadNote.href({ params: { id: note.id } }))
         .class(
-          "-outline-offset-2 grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-x-3 rounded-lg px-2.5 py-2.25 max-md:py-3 max-md:pr-1 max-md:pl-5.5"
+          "-outline-offset-2 grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-x-3 rounded-lg px-2.5 py-2.25 max-md:py-3 max-md:pr-1",
+          grip ? "max-md:pl-0" : "max-md:pl-5.5"
         )
         .children(
           h.span
@@ -121,7 +147,8 @@ const noteRow = <M>(
                     "mr-2 inline-flex items-center gap-1 align-bottom font-semibold text-notice [&_svg]:size-3.5"
                   )
                   .children(Icon(h, "clock"), text.pending),
-              timeOf(note.editedAt)
+              timeOf(note.editedAt),
+              note.labels.length > 0 && ` · ${note.labels.join(", ")}`
             )
         ),
       h.div
@@ -130,20 +157,15 @@ const noteRow = <M>(
           "flex flex-none md:absolute md:top-1.25 md:right-1 md:opacity-0 md:focus-within:opacity-100 md:group-hover:opacity-100"
         )
         .children(
-          // Text that could not be saved has no place in Trash.
-          note.state._tag !== "Refused" &&
-            TrashButton(h, {
-              key: `trash-${note.id}`,
-              onEmit: { ThrewAway: threw },
-              props: { collection: note.collection, id: note.id, look: "icon" },
-            }),
+          moreButton(h, note.id, menuOpen, "icon", asked),
           CopyButton(h, { key: note.id, props: { id: note.id, look: "icon" } })
         )
     );
 };
 
 /**
- * Every **Note**, newest first. Once scrolled, it holds its order so nothing
+ * Every **Note**: the pinned ones in the order set by hand, and then the others,
+ * newest first. Once scrolled, it holds its order so nothing
  * moves under the reader, and counts what arrived instead.
  */
 export const NoteList = Html.component({
@@ -153,6 +175,7 @@ export const NoteList = Html.component({
     fresh: Schema.Array(Schema.String),
     /** The order on screen while scrolled. `null` follows the notes. */
     held: Schema.NullOr(Schema.Array(Schema.String)),
+    menu: MenuFor,
   }),
   name: "NoteList",
   queries: {
@@ -171,8 +194,12 @@ export const NoteList = Html.component({
   },
 })
   .make({
-    init: () => ({ fresh: [], held: null }),
+    init: () => ({ fresh: [], held: null, menu: null }),
     update: {
+      AskedMenu: ($, { menu }) => $.evolve({ menu }),
+      ClosedMenu: ($) =>
+        $.evolve({ menu: (menu) => menu && { ...menu, open: false } }),
+      MovedPin: ($, { id, place }) => $.run(Pin.make({ id, place })),
       Arrived: ($, { ids }) =>
         $.evolve({ fresh: (fresh) => [...fresh, ...ids] }).run(Meet.make()),
       ClickedShowNew: ($) =>
@@ -182,32 +209,21 @@ export const NoteList = Html.component({
       Met: ($) => $.evolve({ fresh: [] }),
       ReachedTop: ($) => $.evolve({ held: null }),
       ScrolledAway: ($, { order }) => $.evolve({ held: order }),
-      ThrewAway: ($, { id }) => {
-        const { focus } = $.reads;
-        const shown = new Set(
-          newestFirst(bookOf($.queries.book)?.notes.values() ?? [])
-            .filter((note) => isInFocus(focus, note))
-            .map((note) => note.id)
-        );
-        const order = $.model.held ?? [...shown];
-        const next = besideIn(order, id, (other) => shown.has(other));
+      Leaves: ($, { id }) => {
+        const shown = onScreen(
+          shownNotes(bookOf($.queries.book), $.model.held, $.reads.focus)
+        ).map((note) => note.id);
+        const next = besideIn(shown, id, () => true);
         return next === undefined
           ? $.model
           : $.run(FocusRow.make({ id: next }).pipe(Command.asNoop));
       },
     },
-    view: (h, { fresh, held }) => {
+    view: (h, { fresh, held, menu }) => {
       const book = bookOf(h.queries.book);
       const { focus } = h.reads;
-      const shows = (note: LocalNote) => isInFocus(focus, note);
-      const latest = newestFirst(book?.notes.values() ?? []).filter(shows);
-      const kept = new Set(held);
-      const shown = held
-        ? held.flatMap((id) => book?.notes.get(id) ?? []).filter(shows)
-        : latest;
-      const arrived = held
-        ? latest.filter(({ id }) => !kept.has(id)).length
-        : 0;
+      const { arrived, notes: shown, pinned } = shownNotes(book, held, focus);
+      const total = shown.length + pinned.length + arrived;
       const connection = book?.connection ?? "connecting";
       const missing = book && missingFrom(book);
 
@@ -240,9 +256,7 @@ export const NoteList = Html.component({
                   connection === "lost" &&
                     (book?.limited ? text.limitedBriefly : text.reconnecting),
                   connection === "connecting" && text.connecting,
-                  connection === "live" &&
-                    latest.length > 0 &&
-                    text.noteCount(latest.length)
+                  connection === "live" && total > 0 && text.noteCount(total)
                 ),
               h.div.class("flex-none").children(SearchButton(h, {})),
               h.a
@@ -258,14 +272,14 @@ export const NoteList = Html.component({
           h.div.class("flex-none").children(FilterBar(h, {})),
           h.div
             // Another focus starts at the top, and is no movement of its rows.
-            .key(focus ? `only-${focus.collection}` : "everything")
+            .key(focus ? `only-${Object.values(focus)}` : "everything")
             .class(
               "min-h-0 flex-1 overflow-y-auto pb-6 [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] md:px-2.5"
             )
             .on("scroll", ({ top }) => {
               if (top > 0 && held === null) {
                 return NoteListMessage.ScrolledAway({
-                  order: latest.map(({ id }) => id),
+                  order: orderToHold(book, focus),
                 });
               }
               if (top <= 0 && held !== null) {
@@ -285,7 +299,7 @@ export const NoteList = Html.component({
                     connection !== "signedOut" && RetryButton(h, {})
                   ),
               book?.complete &&
-                shown.length === 0 &&
+                shown.length + pinned.length === 0 &&
                 h.div
                   .class("px-5.5 py-6 md:px-2.5")
                   .children(
@@ -295,15 +309,45 @@ export const NoteList = Html.component({
                       h.p.class("text-soft").children(text.emptyListHint),
                     ]
                   ),
+              pinned.length > 0 &&
+                h.section.key("pinned").children(
+                  h.h3.class(headingLook).children(text.pinned),
+                  sortPins(
+                    h,
+                    {
+                      across: 1,
+                      disabled: pinned.length < 2,
+                      ids: pinned.map(({ id }) => id),
+                      moved: (pin) => NoteListMessage.MovedPin(pin),
+                      nameOf: (id) => nameOf(book?.notes.get(id)),
+                    },
+                    (sortable, { grip }) =>
+                      sortable.root(h.div).children(
+                        sortable.list({ element: h.ul, id: "0" }).children(
+                          pinned.map((note) =>
+                            sortable.item({
+                              element: noteRow(
+                                h,
+                                note,
+                                book !== undefined && isPending(book, note),
+                                fresh.includes(note.id),
+                                isMenuOpen(menu, note.id),
+                                askedMenu,
+                                grip(note.id, gripLook),
+                                `${movingLook.any} ${movingLook.vertical}`
+                              ),
+                              id: note.id,
+                            })
+                          )
+                        )
+                      )
+                  )
+                ),
               days.map(({ day, notes }) =>
                 h.section
                   .key(day)
                   .children(
-                    h.h3
-                      .class(
-                        "px-5.5 pt-3 pb-1 text-sm text-soft md:px-2.5 md:text-[0.8125rem]"
-                      )
-                      .children(day),
+                    h.h3.class(headingLook).children(day),
                     h.ul(
                       notes.map((note) =>
                         h.lazy(
@@ -311,7 +355,8 @@ export const NoteList = Html.component({
                           note,
                           book !== undefined && isPending(book, note),
                           fresh.includes(note.id),
-                          threwAway
+                          isMenuOpen(menu, note.id),
+                          askedMenu
                         )
                       )
                     )
@@ -325,8 +370,15 @@ export const NoteList = Html.component({
                 "-translate-x-1/2 absolute top-15 left-1/2 min-h-10 rounded-full border border-toast-line bg-toast px-4 text-fg text-sm transition-[opacity,scale] duration-swap ease-out starting:opacity-0"
               )
               .on("click", NoteListMessage.ClickedShowNew())
-              .children(text.newNotes(arrived))
+              .children(text.newNotes(arrived)),
+          NoteMenu(h, {
+            onEmit: {
+              Closed: () => NoteListMessage.ClosedMenu(),
+              Leaves: ({ id }) => NoteListMessage.Leaves({ id }),
+            },
+            props: { atWork: false, menu },
+          })
         );
     },
   })
-  .pipe(Component.provide([Arrivals.layer, LiveNotes.layer]));
+  .pipe(Component.provide([Arrivals.layer, LiveNotes.layer, Pin.layer]));

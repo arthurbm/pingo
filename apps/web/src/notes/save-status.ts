@@ -1,6 +1,7 @@
 import { isBlank } from "@pingo/domain";
 import { Effect, Schema, Stream } from "effect";
 import { Query } from "effect/ui";
+import { isUndecided } from "#work/unsent";
 import { Refusal } from "./note-record.ts";
 import type { NoteBook } from "./note-sync.ts";
 import { isPending, NoteSync } from "./note-sync.ts";
@@ -9,7 +10,8 @@ import { isPending, NoteSync } from "./note-sync.ts";
  * What the screen says about saving a **Note**. `blank` is an editor with
  * nothing to save. `offline` text waits for a connection, `limited` text for the
  * end of a limit on requests, and `signedOut` text for its owner. A **Note** in
- * **Trash** has nothing to save. The others are refusals.
+ * **Trash** has nothing to save. `undecided` text is of a work browser and has no
+ * **Collection** yet. The others are refusals.
  */
 export const SaveStatus = Schema.Literals([
   "blank",
@@ -20,6 +22,7 @@ export const SaveStatus = Schema.Literals([
   "limited",
   "signedOut",
   "trashed",
+  "undecided",
   ...Refusal.literals,
 ]);
 export type SaveStatus = typeof SaveStatus.Type;
@@ -31,6 +34,9 @@ const statusOf = (book: NoteBook, id: string): SaveStatus => {
   const note = book.notes.get(id);
   if (!note || (note.draft && isBlank(note))) {
     return "blank";
+  }
+  if (book.device === "unused" && isUndecided(note)) {
+    return "undecided";
   }
   if (isPending(book, note)) {
     if (book.connection === "signedOut") {

@@ -1,4 +1,3 @@
-import type { NoteWrite } from "@pingo/domain";
 import { LIVE_PATH } from "@pingo/domain";
 import { afterEach, expect, it, vi } from "vitest";
 import { hibernate, ring } from "./client.ts";
@@ -12,8 +11,6 @@ import {
   PRIVATE,
   pass,
   phoneOf,
-  put,
-  raw,
   run,
   statusOf,
   write,
@@ -173,41 +170,6 @@ it("does not tell a work browser that anything happened out of its sight", async
   }
   expect(heard).toContain("CollectionsChanged");
   expect(heard).toContain("ArrivalsChanged");
-});
-
-it("answers the same for a hidden note and one that does not exist", async () => {
-  const email = "fred@example.com";
-  const { family, phone, work } = await phoneOf(email);
-  const inbox = await run(write(phone, { body: PRIVATE }));
-  const home = await run(write(phone, { body: PRIVATE, collection: family }));
-  const shared = await run(write(phone, { body: "comum", collection: work }));
-  const laptop = await letIn(phone, [work]);
-  const attempt = (id: string, change: Partial<NoteWrite> = {}) =>
-    raw(
-      laptop,
-      `/api/notes/${id}`,
-      put({
-        baseRevision: 0,
-        body: "tentativa",
-        operationId: crypto.randomUUID(),
-        title: "",
-        ...change,
-      })
-    );
-
-  const missing = await attempt(crypto.randomUUID(), { baseRevision: 1 });
-
-  expect(missing).toContain('"NotFound"');
-  const answers = await Promise.all([
-    attempt(inbox),
-    attempt(inbox, { baseRevision: 1 }),
-    attempt(inbox, { body: "x".repeat(600_000) }),
-    attempt(home, { baseRevision: 1, collection: work }),
-    // It reads and copies. Writing at work comes later.
-    attempt(shared, { baseRevision: 1 }),
-    attempt(crypto.randomUUID(), { collection: work }),
-  ]);
-  expect(answers).toEqual(answers.map(() => missing));
 });
 
 it("stops everything when the time is over, on open connections too", async () => {

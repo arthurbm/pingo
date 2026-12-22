@@ -9,9 +9,9 @@ import { FIRST, Pin } from "#pins/change-pins";
 import { AppRoute } from "#routes";
 import { text } from "#text";
 import { Toast, toast } from "#toast";
+import { BringBack } from "./bring-back.ts";
 import { bookOf, LiveNotes } from "./live-notes.ts";
-import { BringBack, PutAway } from "./put-away.ts";
-import { putAwayToast } from "./put-away-button.ts";
+import { PutAway, putAwayToast } from "./put-away.ts";
 
 /** Which **Note** the menu is about, and whether it is open. */
 export const MenuFor = Schema.NullOr(
@@ -22,6 +22,10 @@ export const MenuFor = Schema.NullOr(
   })
 );
 export type MenuFor = typeof MenuFor.Type;
+
+/** Whether the menu is open for this **Note**. */
+export const isMenuOpen = (menu: MenuFor, id: string): boolean =>
+  menu?.open === true && menu.id === id;
 
 /** The one menu of a screen, whatever card opens it. */
 const MENU = "note-menu";
@@ -61,7 +65,9 @@ const FocusTrigger = Command.make(
   { args: { id: Schema.String } },
   ({ id }) =>
     Effect.sync(() =>
-      document.getElementById(triggerOf(id))?.focus({ preventScroll: true })
+      document
+        .querySelector<HTMLElement>(`#${CSS.escape(triggerOf(id))}`)
+        ?.focus({ preventScroll: true })
     )
 );
 
@@ -69,7 +75,6 @@ const MenuMessage = UiSchema.TaggedEnum({
   Closed: {},
   ClosedLabels: {},
   Picked: { value: Schema.String },
-  PutAway: { undo: PutAway.success },
 });
 const MenuEvents = UiSchema.TaggedEnum({
   Closed: {},
@@ -129,13 +134,12 @@ export const NoteMenu = Html.component({
         }
         switch (value) {
           case "archive":
-          case "trash":
-            return $.emit(MenuEvents.Leaves({ id })).run(
-              PutAway.make({
-                id,
-                where: value === "archive" ? "archived" : "trashed",
-              }).pipe(Command.map((undo) => MenuMessage.PutAway({ undo })))
-            );
+          case "trash": {
+            const where = value === "archive" ? "archived" : "trashed";
+            return $.emit(MenuEvents.Leaves({ id }))
+              .send(Toast, putAwayToast(bookOf($.queries.book), id, where))
+              .run(PutAway.make({ id, where }));
+          }
           case "edit":
             return $.run(
               Navigation.EditNote.push({ params: { id } }).pipe(Command.asNoop)
@@ -153,7 +157,6 @@ export const NoteMenu = Html.component({
             );
         }
       },
-      PutAway: ($, { undo }) => $.send(Toast, putAwayToast(undo)),
     },
     view: (h, { labelling }) => {
       const { atWork, menu: opened } = h.props;

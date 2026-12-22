@@ -1,26 +1,14 @@
-import { Effect, Schema } from "effect";
+import { Schema } from "effect";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { text } from "#text";
+import { DiscardButton } from "#work/discard-button";
 import { CopyButton } from "./copy-button.ts";
+import { DiscardText } from "./discard-text.ts";
 import { Refusal } from "./note-record.ts";
-import { NoteSync } from "./note-sync.ts";
 import type { SaveStatus } from "./save-status.ts";
 
 const RefusedNoteMessage = UiSchema.TaggedEnum({ ClickedUseSaved: {} });
-
-class DiscardText extends Command.Service<DiscardText>()("notes/DiscardText", {
-  args: { id: Schema.String },
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      NoteSync,
-      (sync) =>
-        ({ id }) =>
-          Effect.sync(() => sync.discard(id))
-    )
-  );
-}
 
 const reasons: Record<Refusal, string> = {
   Full: text.refusedFull,
@@ -42,6 +30,8 @@ export const RefusedNote = Html.component({
   model: Schema.Null,
   name: "RefusedNote",
   props: Schema.Struct({
+    /** There, giving the text up is the only way to go on without it. */
+    atWork: Schema.Boolean,
     id: Schema.String,
     reason: Refusal,
   }),
@@ -49,7 +39,8 @@ export const RefusedNote = Html.component({
   .make({
     init: () => null,
     update: {
-      ClickedUseSaved: ($) => $.run(DiscardText.make({ id: $.props.id })),
+      ClickedUseSaved: ($) =>
+        $.run(DiscardText.make({ id: $.props.id }).pipe(Command.asNoop)),
     },
     view: (h) =>
       h.section
@@ -60,11 +51,16 @@ export const RefusedNote = Html.component({
           h.p
             .attr("role", "alert")
             .class("max-w-160 text-notice")
-            .children(reasons[h.props.reason]),
+            .children(
+              h.props.atWork && h.props.reason === "Full"
+                ? text.refusedFullAtWork
+                : reasons[h.props.reason]
+            ),
           h.div.class("flex flex-wrap gap-2").children(
             CopyButton(h, {
               props: { id: h.props.id, label: text.copyMine, look: "plain" },
             }),
+            h.props.atWork && DiscardButton(h, { props: { id: h.props.id } }),
             h.props.reason === "Stale" &&
               h.button
                 .attr("type", "button")
