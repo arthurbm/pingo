@@ -61,9 +61,9 @@ export const roles: Readonly<Record<string, Role>> = {
   name: { loops: 1, plays: "done", seconds: 1.5 },
   nap: { holds: "nap", stays: 0.4 },
   off: { holds: "nap", loops: 1, stays: 0.42 },
-  pile: { looks: ".slips", stays: 0.3 },
+  pile: { looks: ".slips", stays: 0.45 },
   place: { secret: true },
-  same: { looks: ".sheets .paper" },
+  same: { looks: ".sheets .paper", stays: 0.3 },
   steps: { holds: "look" },
   there: { looks: ".screen .paper", plays: "done", stays: 0.2 },
   work: { looks: ".notes" },
@@ -189,10 +189,11 @@ export const readSpots = (
     const feet = tilted(feetOf(box), element, page);
     const { stays } = box;
     let from = feet.y - height * (roles[name]?.calls ?? CALL);
-    if (stays) {
+    // The first word calls him as it comes up, and the others in their turn.
+    const isInTurn = stays !== null && echo > 0;
+    if (stays && isInTurn) {
       const slides = stays.length - height;
       from = stays.from + slides * echoPart(echo, echoes);
-      echo += 1;
     } else {
       // The last one is about to leave by the top, so this one goes earlier.
       from = Math.min(
@@ -204,11 +205,14 @@ export const readSpots = (
     if (index === 0) {
       from = Number.NEGATIVE_INFINITY;
     } else {
-      from = Math.max(from, last + 1 + stayed * height);
+      // He is held for as long as the last place can be seen.
+      const held = Math.min(last + stayed * height, lastTop - height * 0.1);
+      from = Math.max(from, last + 1, held);
       if (index === all.length - 1) {
         from = Math.min(from, longest - 2);
       }
     }
+    echo += stays ? 1 : 0;
     last = from;
     lastTop = stays ? stays.from + stays.length - height : box.top;
 

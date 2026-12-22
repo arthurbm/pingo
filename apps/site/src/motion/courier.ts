@@ -17,6 +17,7 @@ const WING = { room: 84, x: 25, y: 47.5 };
 const FOLD_SECONDS = 0.5;
 const UNFOLD_MILLIS = 420;
 const LONGEST = 22;
+const LOOSE_END = /[\s\p{P}]+$/u;
 
 interface Box extends Point {
   readonly height: number;
@@ -80,18 +81,27 @@ const WAYS: Readonly<Record<"narrow" | "wide", readonly (readonly Pass[])[]>> =
     ],
   };
 
-/** The first words, whole letters only, whatever the script or the emoji. */
-const shortly = (text: string) => {
-  const line = text.trim().replaceAll(/\s+/gu, " ");
+/**
+ * The first words, whole letters only, whatever the script or the emoji.
+ * `fits` says whether a line has room, because an emoji is wider than an "i".
+ */
+const shortly = (text: string, fits: (line: string) => boolean) => {
+  // A long one has no more to show, and segmenting it would take its time.
+  const line = text.trim().slice(0, 400).replaceAll(/\s+/gu, " ");
   const letters = [...new Intl.Segmenter().segment(line)].map(
     ({ segment }) => segment
   );
-  if (letters.length <= LONGEST) {
+  if (letters.length <= LONGEST && fits(line)) {
     return line;
   }
-  const start = letters.slice(0, LONGEST).join("");
+  let length = Math.min(LONGEST, letters.length - 1);
+  while (length > 3 && !fits(`${letters.slice(0, length).join("")}…`)) {
+    length -= 1;
+  }
+  const start = letters.slice(0, length).join("");
   const word = start.lastIndexOf(" ");
-  return `${(word > LONGEST / 2 ? start.slice(0, word) : start).trimEnd()}…`;
+  const whole = word > start.length / 2 ? start.slice(0, word) : start;
+  return `${whole.replace(LOOSE_END, "") || start}…`;
 };
 
 const turnOf = (from: number, to: number) =>
@@ -148,6 +158,35 @@ export const makeCourier = ({ actor, height, page, part, scroll }: Crew) => {
     finish = undefined;
   };
 
+  /** The visitor is somewhere else already, so the plane flies off alone. */
+  const letGo = () => {
+    if (!trip?.isActive()) {
+      cancel();
+      return;
+    }
+    trip.kill();
+    trip = undefined;
+    const end = finish;
+    finish = undefined;
+    end?.();
+    const { transform } = glider.style;
+    const gone = glider.animate(
+      [
+        { opacity: 1, transform },
+        {
+          opacity: 0,
+          transform: `translate(46vw, -34vh) ${transform} scale(0.4)`,
+        },
+      ],
+      { duration: 520, easing: "cubic-bezier(0.4, 0, 0.9, 0.7)", fill: "both" }
+    );
+    gone.onfinish = () => {
+      if (!finish) {
+        cancel();
+      }
+    };
+  };
+
   const send = (
     text: string,
     {
@@ -174,7 +213,7 @@ export const makeCourier = ({ actor, height, page, part, scroll }: Crew) => {
     all.hidden = false;
     const ways = WAYS[isWide ? "wide" : "narrow"];
     const way = ways[trips % ways.length] ?? [];
-    const flight = trips === 0 ? 2.5 : 2.1;
+    const flight = trips === 0 ? 2.3 : 2;
     trips += 1;
 
     const start = layOver(from.paper, from.letters, text);
@@ -189,9 +228,14 @@ export const makeCourier = ({ actor, height, page, part, scroll }: Crew) => {
     actor.prepare(largest * SEAT.size);
     glider.style.width = `${largest}px`;
     glider.style.opacity = "0";
-    wing.textContent = shortly(text);
     wing.removeAttribute("transform");
-    const long = (wing as unknown as SVGTextElement).getComputedTextLength();
+    const lengthOf = (line: string) => {
+      wing.textContent = line;
+      return (wing as unknown as SVGTextElement).getComputedTextLength();
+    };
+    const long = lengthOf(
+      shortly(text, (line) => lengthOf(line) < WING.room * 1.35)
+    );
     const fits = Math.min(1.25, WING.room / Math.max(1, long));
     wing.setAttribute(
       "transform",
@@ -276,6 +320,9 @@ export const makeCourier = ({ actor, height, page, part, scroll }: Crew) => {
       const gone = clamp((clock.time - FOLD_SECONDS) / flight);
       const end = boxOf(to.paper);
       const top = scroll();
+      // Whoever scrolls on has seen enough, and he hurries.
+      const isLeft = end.y < top + height() * 0.3;
+      trip?.timeScale(isLeft ? 1.9 : 1);
       const stops: Stop[] = [
         {
           at: 0,
@@ -352,6 +399,7 @@ export const makeCourier = ({ actor, height, page, part, scroll }: Crew) => {
 
   return {
     cancel,
+    letGo,
     get isAway() {
       return finish !== undefined;
     },

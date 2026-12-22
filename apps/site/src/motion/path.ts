@@ -48,7 +48,7 @@ export interface Moment extends Point {
 
 export const secondsFor = (from: Point, to: Point) => {
   const distance = hypot(to.x - from.x, to.y - from.y);
-  return clamp(0.44 + distance / 2300, 0.52, 1.15);
+  return clamp(0.4 + distance / 2800, 0.48, 0.98);
 };
 
 /**

@@ -5,9 +5,9 @@ import { makeCourier } from "../courier.ts";
 const TYPING_MILLIS = 700;
 const FOLDED_MILLIS = 420;
 
-const isSeen = (element: HTMLElement) => {
+const isSeen = (element: HTMLElement, inside = 0) => {
   const { bottom, top } = element.getBoundingClientRect();
-  return bottom > 0 && top < innerHeight;
+  return bottom > inside && top < innerHeight;
 };
 
 /**
@@ -69,7 +69,11 @@ export const flight = (crew: Crew): Act => {
     }
     send();
     const box = computer.getBoundingClientRect();
-    if (box.top > innerHeight * 0.62 || box.bottom > innerHeight * 1.3) {
+    const isBelow =
+      box.top > innerHeight * 0.62 || box.bottom > innerHeight * 1.3;
+    // The letter he lands on, which stands on the computer.
+    const isAbove = place.getBoundingClientRect().top < 0;
+    if (isBelow || isAbove) {
       // First the sheet becomes a plane, and then everybody follows it.
       clearTimeout(follows);
       follows = window.setTimeout(
@@ -107,7 +111,7 @@ export const flight = (crew: Crew): Act => {
     choose: (next, spots) => {
       if (courier.isAway) {
         // Nobody calls him away from a trip that can still be seen.
-        return isSeen(form) || isSeen(computer)
+        return isSeen(landing, innerHeight * 0.12)
           ? spots.find((spot) => spot.name === "there")
           : undefined;
       }
@@ -134,7 +138,7 @@ export const flight = (crew: Crew): Act => {
         if (to.name === "there") {
           return true;
         }
-        courier.cancel();
+        courier.letGo();
         return false;
       }
       const isAhead = to.from > (from?.from ?? 0);

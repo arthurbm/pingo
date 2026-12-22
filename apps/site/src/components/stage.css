@@ -184,6 +184,7 @@
   left: 0;
   overflow: hidden;
   overflow-wrap: anywhere;
+  tab-size: 4;
   white-space: pre-wrap;
   transform-origin: 50% 50%;
 }

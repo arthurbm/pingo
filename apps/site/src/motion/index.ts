@@ -134,6 +134,8 @@ export const play = (stage: HTMLElement) => {
   let acts: Act[] = [];
 
   const leave = (spot: Spot) => {
+    // Nobody flies asleep.
+    face.awake();
     face.keepSecret(false);
     face.hold(null);
     // Before he goes, he looks where he is going.
@@ -208,6 +210,14 @@ export const play = (stage: HTMLElement) => {
     const soon = isBusy && lead > 0 ? now : spotAt(spots, scroll() + lead);
     // Where the page stays still there is nothing to run ahead of.
     const place = soon?.stays && now?.stays ? now : soon;
+    if (place && here && Math.abs(lead) > 1) {
+      // A slower scroll is still going there, and he does not turn around.
+      const isBack = lead > 0 ? place.from < here.from : place.from > here.from;
+      const isLeft = spots.includes(here) && !chosen(here);
+      if (isBack && isLeft) {
+        return here;
+      }
+    }
     return place && (chosen(place) ?? place);
   };
 
@@ -219,7 +229,13 @@ export const play = (stage: HTMLElement) => {
     if (spot.stays) {
       return HOP;
     }
+    // Whoever jumps here wants to be here, and has not followed him.
+    const isNext =
+      here !== undefined && spots.indexOf(spot) - spots.indexOf(here) === 1;
     if (spot.name === "go") {
+      if (!isNext) {
+        return {};
+      }
       const { matches } = matchMedia(WIDE);
       return { ...roles.go, tour: LAST_FLIGHT[matches ? "wide" : "narrow"] };
     }

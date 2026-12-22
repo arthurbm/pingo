@@ -40,6 +40,7 @@ html[lang="en"] .here-word {
   line-height: 1.36;
   color: inherit;
   overflow-wrap: anywhere;
+  tab-size: 4;
   caret-color: var(--drop-shade);
   /* Room for all of it, also with larger text. */
   field-sizing: content;
@@ -161,6 +162,7 @@ html[lang="en"] .here-word {
   overflow-y: auto;
   overscroll-behavior: auto;
   overflow-wrap: anywhere;
+  tab-size: 4;
   white-space: pre-wrap;
 }
 .other-note {

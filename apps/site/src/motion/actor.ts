@@ -28,7 +28,7 @@ export interface Trip {
 type Doing =
   "crouches" | "flies" | "held" | "pilots" | "rides" | "sits" | "thrown";
 
-const CROUCH_SECONDS = 0.13;
+const CROUCH_SECONDS = 0.11;
 /** How far off the screen he may wait before he flies in, in screens. */
 const NEARBY = 0.1;
 const BODY = { damping: 15, stiffness: 300 };
