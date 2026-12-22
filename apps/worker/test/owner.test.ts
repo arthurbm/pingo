@@ -22,12 +22,6 @@ it("tells a browser whose it is and whether it may keep notes", async () => {
   });
 });
 
-it("tells nothing to a browser without an identity", async () => {
-  const response = await makeClient().fetch("/api/browser");
-
-  expect(response.status).toBe(401);
-});
-
 it("refuses text kept for another owner than the one signed in", async () => {
   const caio = makeClient("caio-next");
   const send = (owner: string) =>

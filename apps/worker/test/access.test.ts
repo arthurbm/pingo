@@ -2,51 +2,28 @@ import type { BrowserStatus } from "@pingo/domain";
 import { WAITING_PATH } from "@pingo/domain";
 import { Effect } from "effect";
 import { afterEach, expect, it, vi } from "vitest";
-import { hibernate, invite, makeClient, rewind, ring } from "./client.ts";
+import { hibernate, makeClient, rewind, ring } from "./client.ts";
+import type { Client } from "./work.ts";
+import {
+  activated,
+  DAY,
+  failure,
+  ownerOf,
+  pass,
+  run,
+  statusOf,
+  write,
+} from "./work.ts";
 
 /** All that a waiting browser may ever hear. */
 const SESSION_CHANGED = '{"_tag":"SessionChanged"}';
 
 const TWO_DIGITS = /^[1-9]\d$/u;
 const MINUTE = 60 * 1000;
-const DAY = 24 * 60 * MINUTE;
-
-const run = Effect.runPromise;
-/** Runs what must fail, and returns the tag of its error. */
-const failure = <A, E extends { readonly _tag: string }>(
-  effect: Effect.Effect<A, E>
-) => run(Effect.map(Effect.flip(effect), ({ _tag }) => _tag));
-type Client = ReturnType<typeof makeClient>;
 
 const WINDOWS =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
 const personal = { access: { _tag: "Personal" as const } };
-
-const statusOf = (client: Client) =>
-  run(Effect.map(client.api.browser.current(), ({ status }) => status));
-
-const write = (client: Client, body: string) =>
-  client.api.notes.write({
-    params: { id: crypto.randomUUID() },
-    payload: {
-      baseRevision: 0,
-      body,
-      operationId: crypto.randomUUID(),
-      title: "",
-    },
-  });
-
-/** Signs in an invited person and activates their first browser. */
-const activated = async (email: string) => {
-  await invite(email);
-  const client = makeClient();
-  await client.signIn(email);
-  const { recoveryCode } = await run(client.api.browser.activate());
-  await run(
-    client.api.browser.confirmRecoveryCode({ payload: { recoveryCode } })
-  );
-  return { client, recoveryCode };
-};
 
 /** Another browser of the same person, signed in and asking for access. */
 const asking = async (email: string) => {
@@ -63,9 +40,6 @@ const numberIn = (status: BrowserStatus) => {
   return status.number;
 };
 
-const ownerOf = (client: Client) =>
-  run(Effect.map(client.api.browser.current(), ({ owner }) => owner));
-
 const approve = (client: Client, id = "") =>
   client.api.browsers.approve({ params: { id }, payload: personal });
 
@@ -80,8 +54,6 @@ const approved = async (phone: Client, email: string) => {
   return client;
 };
 
-const pass = (millis: number) =>
-  vi.useFakeTimers({ now: Date.now() + millis, toFake: ["Date"] });
 afterEach(() => {
   vi.useRealTimers();
 });
@@ -102,7 +74,7 @@ const requestsSeenBy = async (client: Client) => {
 
 it("lets a browser in once a trusted one approves its live request", async () => {
   const { client: phone } = await activated("ana@example.com");
-  await run(write(phone, "segredo da Ana"));
+  await run(write(phone, { body: "segredo da Ana" }));
   const live = await phone.connect();
   expect(await live.next()).toMatchObject({ requests: [] });
   const laptop = makeClient({ userAgent: WINDOWS });
@@ -125,7 +97,7 @@ it("lets a browser in once a trusted one approves its live request", async () =>
   // Asking twice, as a second window would, keeps the same request.
   expect(numberIn(await run(laptop.api.browser.ask()))).toBe(number);
   const waiting = await laptop.connect({}, WAITING_PATH);
-  await run(write(phone, "outra nota, com o pedido aberto"));
+  await run(write(phone, { body: "outra nota, com o pedido aberto" }));
   await live.next();
 
   await run(approve(phone, request?.id));
@@ -275,12 +247,14 @@ it("ends another browser everywhere, even while everything sleeps", async () => 
   await run(phone.api.browsers.end({ params: { id: lostId } }));
 
   expect(await lostLive.closed).toBe(4401);
-  await run(write(phone, "depois de encerrar"));
+  await run(write(phone, { body: "depois de encerrar" }));
   expect(await keptLive.next()).toMatchObject({
     note: { body: "depois de encerrar" },
   });
   expect(lostLive.raw.join("")).not.toContain("depois de encerrar");
-  expect(await failure(write(lost, "ainda aqui?"))).toBe("Unapproved");
+  expect(await failure(write(lost, { body: "ainda aqui?" }))).toBe(
+    "Unapproved"
+  );
   expect(await failure(approve(lost, "any"))).toBe("Unapproved");
   await expect(lost.connect()).rejects.toThrow("HTTP 403");
   expect(await run(lost.api.browser.current())).toMatchObject({
@@ -329,7 +303,7 @@ it("leaves one browser when all end each other at once", async () => {
 
 it("recovers with the code once, and ends everything before it", async () => {
   const { client: phone, recoveryCode } = await activated("ivo@example.com");
-  await run(write(phone, "continua comigo"));
+  await run(write(phone, { body: "continua comigo" }));
   const live = await phone.connect();
   await live.next();
   const { client: other } = await asking("ivo@example.com");
@@ -411,7 +385,7 @@ it("closes a connection when its login expires", async () => {
 
   pass(31 * DAY);
   await laptop.signIn("katia@example.com");
-  await run(write(laptop, "com a entrada vencida"));
+  await run(write(laptop, { body: "com a entrada vencida" }));
   expect(await ring(owner)).toBe(true);
 
   expect(await live.closed).toBe(4401);
@@ -420,7 +394,7 @@ it("closes a connection when its login expires", async () => {
 
 it("keeps an owner from before this version as they were", async () => {
   const { client: phone, recoveryCode } = await activated("lia@example.com");
-  await run(write(phone, "de antes"));
+  await run(write(phone, { body: "de antes" }));
   const owner = await ownerOf(phone);
   await rewind(owner);
 

@@ -24,6 +24,7 @@ import { Grants } from "./grants.ts";
 import { connectionOf, LiveSockets } from "./live-sockets.ts";
 import { migrations } from "./migrations.ts";
 import { Notes } from "./notes.ts";
+import type { Session } from "./session.ts";
 
 const NoteHandlers = HttpApiBuilder.group(
   PingoApi,
@@ -192,7 +193,7 @@ export class OwnerObject extends DurableObject {
   }
 
   /** The browser signed out: nothing more reaches it, and it asks nothing. */
-  disconnect(session: string): Promise<void> {
+  disconnect(session: Session): Promise<void> {
     return this.#run(
       Effect.gen(function* () {
         const live = yield* LiveSockets;

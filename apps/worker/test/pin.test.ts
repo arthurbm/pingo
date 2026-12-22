@@ -110,6 +110,34 @@ it("refuses a PIN after three wrong ones or ten minutes, without saying why", as
   expect(await enter(later, "caio@example.com", next)).toEqual(REFUSED);
 });
 
+it("takes as long to answer a PIN that was never sent", async () => {
+  await withAccount("bento@example.com");
+  const work = makeClient();
+  await send(work, "bento@example.com");
+  const { pin } = await mail.next();
+  // The one place where the wait is real. See setup.ts.
+  const wait = vi
+    .mocked(scheduler.wait)
+    .mockImplementation(
+      (millis) => new Promise((resolve) => setTimeout(resolve, millis))
+    );
+  const timed = async (email: string, typed: string) => {
+    const started = performance.now();
+    const answer = await enter(makeClient(), email, typed);
+    return { answer, took: performance.now() - started };
+  };
+
+  const tries = await Promise.all([
+    timed("ninguem@example.com", pin),
+    timed("bento@example.com", other(pin)),
+  ]);
+
+  wait.mockResolvedValue(undefined);
+  expect(tries.map(({ answer }) => answer)).toEqual([REFUSED, REFUSED]);
+  // A timer may be a moment early.
+  expect(Math.min(...tries.map(({ took }) => took))).toBeGreaterThan(390);
+});
+
 it("stores a PIN only as a hash that needs the secret", async () => {
   await withAccount("duda@example.com");
   await send(makeClient(), "duda@example.com");

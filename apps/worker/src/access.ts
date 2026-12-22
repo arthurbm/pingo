@@ -6,6 +6,7 @@ import type { Grant } from "./grants.ts";
 import { Grants } from "./grants.ts";
 import type { KeptNote } from "./hold.ts";
 import { isRunning } from "./hold.ts";
+import type { Session } from "./session.ts";
 import { isRestricted } from "./session.ts";
 
 /** What one **Session** may do with **Notes**. */
@@ -83,7 +84,7 @@ const only = (grant: Grant, now: number): NoteAccess => ({
 export class Access extends Context.Service<
   Access,
   {
-    readonly of: (session: string) => Effect.Effect<NoteAccess, Unapproved>;
+    readonly of: (session: Session) => Effect.Effect<NoteAccess, Unapproved>;
   }
 >()("pingo/Access") {
   /**

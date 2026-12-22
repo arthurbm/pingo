@@ -3,6 +3,7 @@ import { Clock, Context, Effect, Layer, Schema } from "effect";
 import type { SqlError } from "effect/sql";
 import { SqlClient } from "effect/sql";
 import { earliest } from "./earliest.ts";
+import { Session } from "./session.ts";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -11,14 +12,14 @@ const Row = Schema.Struct({
   expiresAt: Schema.Number,
   grantedAt: Schema.Number,
   lastUsedAt: Schema.Number,
-  session: Schema.String,
+  session: Session,
   ...BrowserDescription.fields,
 });
 /** What a **Restricted Session** may see, and until when. */
 export type Grant = typeof Row.Type;
 const decodeRows = Schema.decodeUnknownSync(Schema.Array(Row));
 const decodeOwners = Schema.decodeUnknownSync(
-  Schema.Array(Schema.Struct({ session: Schema.String }))
+  Schema.Array(Schema.Struct({ session: Session }))
 );
 const sessionsOf = (rows: unknown) =>
   decodeOwners(rows).map(({ session }) => session);
@@ -39,13 +40,13 @@ export class Grants extends Context.Service<
     /** Those that did not expire, the last used first. */
     readonly active: Sql<readonly Grant[]>;
     /** Removes a grant, expired or not. False if there was none. */
-    readonly end: (session: string) => Sql<boolean>;
+    readonly end: (session: Session) => Sql<boolean>;
     /** Removes all of them. Returns whose they were. */
-    readonly endAll: Sql<readonly string[]>;
+    readonly endAll: Sql<readonly Session[]>;
     /** **Sessions** whose grant expired. */
-    readonly expired: Sql<readonly string[]>;
+    readonly expired: Sql<readonly Session[]>;
     readonly give: (
-      session: string,
+      session: Session,
       description: BrowserDescription,
       access: {
         readonly collections: readonly string[];
@@ -55,9 +56,9 @@ export class Grants extends Context.Service<
     /** When the next one expires. */
     readonly nextExpiry: Sql<number | undefined>;
     /** The grant of a **Session**, unless it expired. */
-    readonly of: (session: string) => Sql<Grant | undefined>;
+    readonly of: (session: Session) => Sql<Grant | undefined>;
     readonly used: (
-      session: string,
+      session: Session,
       description?: BrowserDescription
     ) => Sql<void>;
   }

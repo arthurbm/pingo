@@ -47,15 +47,21 @@ export const write = (client: Client, change: Partial<NoteWrite>, id = "") => {
   );
 };
 
+/** Signs in an invited person and activates their first browser. */
+export const activated = async (email: string) => {
+  await invite(email);
+  const client = makeClient();
+  await client.signIn(email);
+  const { recoveryCode } = await run(client.api.browser.activate());
+  await run(
+    client.api.browser.confirmRecoveryCode({ payload: { recoveryCode } })
+  );
+  return { client, recoveryCode };
+};
+
 /** A phone with a shared-to-be and a private **Collection**. */
 export const phoneOf = async (email: string) => {
-  await invite(email);
-  const phone = makeClient();
-  await phone.signIn(email);
-  const { recoveryCode } = await run(phone.api.browser.activate());
-  await run(
-    phone.api.browser.confirmRecoveryCode({ payload: { recoveryCode } })
-  );
+  const { client: phone, recoveryCode } = await activated(email);
   const work = crypto.randomUUID();
   const family = crypto.randomUUID();
   for (const [id, name] of [

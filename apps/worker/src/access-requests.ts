@@ -12,7 +12,7 @@ import { Browsers } from "./browsers.ts";
 import { Collections } from "./collections.ts";
 import { earliest } from "./earliest.ts";
 import { Grants } from "./grants.ts";
-import { isRestricted } from "./session.ts";
+import { isRestricted, Session } from "./session.ts";
 
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
@@ -25,7 +25,7 @@ const REQUEST_MILLIS = 10 * MINUTE;
 const MOST_WAITING = 5;
 
 const Row = Schema.Struct({
-  browser: Schema.String,
+  browser: Session,
   expiresAt: Schema.Number,
   id: Schema.String,
   name: Schema.NullOr(Schema.String),
@@ -58,32 +58,32 @@ export class AccessRequests extends Context.Service<
      * choice that is not allowed, the request goes on waiting.
      */
     readonly approve: (
-      by: string,
+      by: Session,
       id: string,
       choice: AccessChoice
-    ) => Effect.Effect<string, AccessNotAllowed | RequestGone | Unapproved>;
+    ) => Effect.Effect<Session, AccessNotAllowed | RequestGone | Unapproved>;
     /**
      * Returns the browsers whose requests gave way to this one, or `undefined`
      * when it needs no new request.
      */
     readonly ask: (
-      browser: string,
+      browser: Session,
       description: BrowserDescription
-    ) => Effect.Effect<readonly string[] | undefined>;
+    ) => Effect.Effect<readonly Session[] | undefined>;
     /** Browsers whose request ended without a decision. */
-    readonly expired: Effect.Effect<readonly string[]>;
+    readonly expired: Effect.Effect<readonly Session[]>;
     /** When the next waiting request expires. */
     readonly nextExpiry: Effect.Effect<number | undefined>;
     /** Requests that await a decision, oldest first. */
     readonly pending: Effect.Effect<readonly AccessRequest[]>;
     /** Returns the browser that was refused. */
     readonly refuse: (
-      by: string,
+      by: Session,
       id: string
-    ) => Effect.Effect<string, RequestGone | Unapproved>;
-    readonly status: (browser: string) => Effect.Effect<BrowserStatus>;
+    ) => Effect.Effect<Session, RequestGone | Unapproved>;
+    readonly status: (browser: Session) => Effect.Effect<BrowserStatus>;
     /** Drops the request of a browser that signed out. */
-    readonly withdraw: (browser: string) => Effect.Effect<void>;
+    readonly withdraw: (browser: Session) => Effect.Effect<void>;
   }
 >()("pingo/AccessRequests") {
   static readonly layer = Layer.effect(

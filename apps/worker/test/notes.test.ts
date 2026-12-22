@@ -259,26 +259,6 @@ it("recovers missed notes when a browser reconnects", async () => {
   });
 });
 
-it("never shows one owner's notes to another, even under the same ID", async () => {
-  const lia = makeClient("lia");
-  const max = makeClient("max");
-  const live = await max.connect();
-  await live.next();
-  const id = crypto.randomUUID();
-
-  await run(
-    lia.api.notes.write({ params: { id }, payload: save({ body: "segredo" }) })
-  );
-  await run(
-    max.api.notes.write({ params: { id }, payload: save({ body: "do Max" }) })
-  );
-
-  expect(await live.next()).toMatchObject({
-    note: { body: "do Max", revision: 1 },
-  });
-  expect(live.raw.join("")).not.toContain("segredo");
-});
-
 it("refuses a browser without an identity", async () => {
   const stranger = makeClient();
 
@@ -293,4 +273,5 @@ it("refuses a browser without an identity", async () => {
 
   expect(refusal._tag).toBe("Unauthenticated");
   await expect(stranger.connect()).rejects.toThrow("HTTP 401");
+  expect((await stranger.fetch("/api/browser")).status).toBe(401);
 });

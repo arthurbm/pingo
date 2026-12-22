@@ -2,6 +2,7 @@ import { Unauthenticated } from "@pingo/domain";
 import { Effect } from "effect";
 import { Cookies } from "effect/http";
 import { login } from "./login.ts";
+import type { Session } from "./session.ts";
 import { sessionOf } from "./session.ts";
 
 /**
@@ -26,7 +27,7 @@ export interface Identity {
    * is a hash, so it can be stored and shown without giving access. A login by
    * email PIN gives the same browser another one. See `sessionOf`.
    */
-  readonly session: string;
+  readonly session: Session;
 }
 
 export type Identify = (

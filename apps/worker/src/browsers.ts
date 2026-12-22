@@ -12,7 +12,7 @@ import type { SqlError } from "effect/sql";
 import { SqlClient } from "effect/sql";
 import { Grants } from "./grants.ts";
 import { isRecoveryCode, issueRecoveryCode } from "./recovery-code.ts";
-import { isRestricted } from "./session.ts";
+import { isRestricted, Session } from "./session.ts";
 
 const decodeActivations = Schema.decodeUnknownSync(
   Schema.Array(
@@ -27,14 +27,14 @@ const decodeActivations = Schema.decodeUnknownSync(
 const decodeBrowsers = Schema.decodeUnknownSync(
   Schema.Array(
     Schema.Struct({
-      id: Schema.String,
+      id: Session,
       lastUsedAt: Schema.Number,
       ...BrowserDescription.fields,
     })
   )
 );
 const decodeIds = Schema.decodeUnknownSync(
-  Schema.Array(Schema.Struct({ id: Schema.String }))
+  Schema.Array(Schema.Struct({ id: Session }))
 );
 
 /**
@@ -48,7 +48,7 @@ const RECOVERY_TRIES_MILLIS = 15 * 60 * 1000;
 interface ListedBrowser {
   readonly access: BrowserAccess;
   readonly browser: BrowserDescription;
-  readonly id: string;
+  readonly id: Session;
   readonly lastUsedAt: number;
 }
 
@@ -65,12 +65,12 @@ export class Browsers extends Context.Service<
      * may repeat it until the code is stored, in case the answer never arrived.
      */
     readonly activate: (
-      browser: string,
+      browser: Session,
       description: BrowserDescription
     ) => Effect.Effect<string, AlreadyActivated>;
     /** Records that the owner stored this code. It must be the latest one. */
     readonly confirmRecoveryCode: (
-      browser: string,
+      browser: Session,
       code: string
     ) => Effect.Effect<void, RecoveryCodeReplaced | Unapproved>;
     /**
@@ -78,17 +78,17 @@ export class Browsers extends Context.Service<
      * still have open connections.
      */
     readonly end: (
-      by: string,
-      browser: string
-    ) => Effect.Effect<readonly string[], Unapproved>;
+      by: Session,
+      browser: Session
+    ) => Effect.Effect<readonly Session[], Unapproved>;
     /** The same for all others, and refuses every waiting request. */
     readonly endOthers: (
-      by: string
-    ) => Effect.Effect<readonly string[], Unapproved>;
-    readonly isTrusted: (browser: string) => Effect.Effect<boolean>;
+      by: Session
+    ) => Effect.Effect<readonly Session[], Unapproved>;
+    readonly isTrusted: (browser: Session) => Effect.Effect<boolean>;
     /** Every browser with access, the last used first. */
     readonly list: (
-      by: string
+      by: Session
     ) => Effect.Effect<readonly ListedBrowser[], Unapproved>;
     /**
      * Trusts this browser because it has the recovery code, and nothing else.
@@ -96,11 +96,11 @@ export class Browsers extends Context.Service<
      * attempts with the same code, one fails.
      */
     readonly recover: (
-      browser: string,
+      browser: Session,
       description: BrowserDescription,
       code: string
     ) => Effect.Effect<
-      { readonly code: string; readonly ended: readonly string[] },
+      { readonly code: string; readonly ended: readonly Session[] },
       RecoveryCodeRefused | TooManyAttempts
     >;
     /**
@@ -108,23 +108,23 @@ export class Browsers extends Context.Service<
      * the decision, because another one may be ending this very browser.
      */
     readonly requireTrusted: (
-      browser: string
+      browser: Session
     ) => Effect.Effect<void, Unapproved>;
     /** Starts the **Restricted Session** of a browser that asked for one. */
     readonly restrict: (
-      session: string,
+      session: Session,
       description: BrowserDescription,
       access: Parameters<Grants["Service"]["give"]>[2]
     ) => Effect.Effect<void>;
     /** Where a browser stands, apart from its request. See `AccessRequests`. */
-    readonly status: (browser: string) => Effect.Effect<BrowserStatus>;
+    readonly status: (browser: Session) => Effect.Effect<BrowserStatus>;
     readonly trust: (
-      browser: string,
+      browser: Session,
       description: BrowserDescription
     ) => Effect.Effect<void>;
     /** Records that a browser is in use, and what it now calls itself. */
     readonly used: (
-      browser: string,
+      browser: Session,
       description?: BrowserDescription
     ) => Effect.Effect<void>;
   }
@@ -140,20 +140,20 @@ export class Browsers extends Context.Service<
           recovery_stored_at AS recoveryStoredAt FROM activation`,
         (rows) => decodeActivations(rows)[0]
       );
-      const isTrusted = (browser: string) =>
+      const isTrusted = (browser: Session) =>
         Effect.map(
           sql`SELECT 1 FROM trusted_browsers WHERE id = ${browser}`,
           (rows) => rows.length > 0
         );
 
-      const wasEnded = (browser: string) =>
+      const wasEnded = (browser: Session) =>
         Effect.map(
           sql`SELECT 1 FROM ended_browsers WHERE id = ${browser}`,
           (rows) => rows.length > 0
         );
 
       const trust = Effect.fnUntraced(function* (
-        browser: string,
+        browser: Session,
         { name, system }: BrowserDescription
       ) {
         if (isRestricted(browser)) {
@@ -168,7 +168,7 @@ export class Browsers extends Context.Service<
       });
 
       /** Remembers who has to hear that their access was ended. */
-      const recordEnd = Effect.fnUntraced(function* (ids: readonly string[]) {
+      const recordEnd = Effect.fnUntraced(function* (ids: readonly Session[]) {
         const now = yield* Clock.currentTimeMillis;
         for (const id of ids) {
           yield* sql`INSERT OR REPLACE INTO ended_browsers (id, ended_at)
@@ -177,7 +177,7 @@ export class Browsers extends Context.Service<
       });
 
       /** Leaves this browser alone. Returns everyone who lost something. */
-      const endAllExcept = Effect.fnUntraced(function* (browser: string) {
+      const endAllExcept = Effect.fnUntraced(function* (browser: Session) {
         const now = yield* Clock.currentTimeMillis;
         const trusted = decodeIds(
           yield* sql`DELETE FROM trusted_browsers WHERE id <> ${browser}
@@ -212,7 +212,7 @@ export class Browsers extends Context.Service<
         }
       }).pipe(sql.withTransaction);
 
-      const requireTrusted = Effect.fnUntraced(function* (browser: string) {
+      const requireTrusted = Effect.fnUntraced(function* (browser: Session) {
         if (!(yield* isTrusted(browser))) {
           return yield* new Unapproved();
         }

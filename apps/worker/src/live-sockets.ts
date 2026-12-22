@@ -5,6 +5,7 @@ import { HttpServerResponse } from "effect/http";
 import type { NoteAccess } from "./access.ts";
 import { Access } from "./access.ts";
 import { earliest } from "./earliest.ts";
+import { Session } from "./session.ts";
 
 const encodeFrame = Schema.encodeSync(LiveFrame);
 const sessionChanged = encodeFrame({ _tag: "SessionChanged" });
@@ -16,7 +17,7 @@ const sessionChanged = encodeFrame({ _tag: "SessionChanged" });
 const Attachment = Schema.Struct({
   /** When the login that opened it expires. */
   loginExpiresAt: Schema.Number,
-  session: Schema.String,
+  session: Session,
 });
 export type Connection = typeof Attachment.Type;
 const decodeAttachment = Schema.decodeUnknownSync(Attachment);
@@ -66,11 +67,11 @@ export class LiveSockets extends Context.Service<
      * Ends every connection of these **Sessions**, hibernating ones included.
      * Each browser then asks where it stands.
      */
-    readonly close: (sessions: readonly string[]) => Effect.Effect<void>;
+    readonly close: (sessions: readonly Session[]) => Effect.Effect<void>;
     /** Ends the connections whose login expired. */
     readonly closeExpired: Effect.Effect<void>;
     /** The **Sessions** with an open connection. */
-    readonly connected: Effect.Effect<ReadonlySet<string>>;
+    readonly connected: Effect.Effect<ReadonlySet<Session>>;
     /** When the next login behind an open connection expires. */
     readonly nextExpiry: Effect.Effect<number | undefined>;
   }

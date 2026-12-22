@@ -94,17 +94,6 @@ it("holds a shared note for five seconds, then shows it with the phone gone", as
   expect(live.raw.join("")).not.toContain("until");
 });
 
-it("decides by the time, not by an alarm that is late", async () => {
-  const email = "beto@example.com";
-  const { phone, work } = await phoneOf(email);
-  const laptop = await letIn(phone, email, [work]);
-  await send(phone, { body: "ata", collection: work });
-
-  pass(5000);
-
-  expect(await visibleTo(laptop)).toEqual(["ata"]);
-});
-
 it("starts counting only when there is something to show", async () => {
   const email = "bela@example.com";
   const { phone, work } = await phoneOf(email);
@@ -197,6 +186,7 @@ it("holds for the whole time at most, whatever the browser asks", async () => {
   });
   expect(await visibleTo(laptop)).toEqual([]);
 
+  // The time decides, not the alarm, which may be late.
   pass(5000);
 
   expect((await visibleTo(laptop)).sort()).toEqual(["antigo", "demais"]);

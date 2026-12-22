@@ -4,6 +4,7 @@ import { Cookies } from "effect/http";
 import type { Identify } from "../identity.ts";
 import { signedInBrowser } from "../identity.ts";
 import { OwnerObject as DeployedOwnerObject } from "../owner-object.ts";
+import { Session } from "../session.ts";
 import { makeWorker } from "../worker.ts";
 
 /**
@@ -14,7 +15,7 @@ import { makeWorker } from "../worker.ts";
  * the tests start here, and a build that reaches it fails. See vite.config.ts.
  */
 const OWNER_COOKIE = "pingo-dev-owner";
-const SESSION = "development";
+const SESSION = Session.make("development");
 const LOGIN_MILLIS = 24 * 60 * 60 * 1000;
 
 export class OwnerObject extends DeployedOwnerObject {

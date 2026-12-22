@@ -4,7 +4,7 @@ import { HttpServerRequest } from "effect/http";
 import { Access } from "./access.ts";
 import { describeBrowser } from "./browser-description.ts";
 import { LOGIN_EXPIRY_HEADER, SESSION_HEADER } from "./identity.ts";
-import { isRestricted } from "./session.ts";
+import { isRestricted, Session } from "./session.ts";
 
 const headerOf = (name: string) =>
   Effect.flatMap(HttpServerRequest.HttpServerRequest, ({ headers }) => {
@@ -15,7 +15,9 @@ const headerOf = (name: string) =>
   });
 
 /** The **Session** behind this request. */
-export const currentSession = headerOf(SESSION_HEADER);
+export const currentSession = Effect.map(headerOf(SESSION_HEADER), (name) =>
+  Session.make(name)
+);
 
 /** That **Session**, when Google vouched for the person. An email PIN is not enough. */
 export const personalSession = Effect.flatMap(currentSession, (session) =>

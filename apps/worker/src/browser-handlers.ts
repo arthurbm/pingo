@@ -18,7 +18,7 @@ import {
   Deadlines,
 } from "./deadlines.ts";
 import { LiveSockets } from "./live-sockets.ts";
-import { isRestricted } from "./session.ts";
+import { isRestricted, Session } from "./session.ts";
 
 /** What this browser is to its owner, and how it gets in. */
 export const BrowserHandlers = (owner: string) =>
@@ -108,7 +108,7 @@ export const BrowsersHandlers = HttpApiBuilder.group(
       Effect.provideService(AccessRequests, requests)
     );
     /** Closes the connections of whoever gained or lost access. */
-    const settle = Effect.fnUntraced(function* (sessions: readonly string[]) {
+    const settle = Effect.fnUntraced(function* (sessions: readonly Session[]) {
       yield* live.close(sessions);
       if (sessions.some(isRestricted)) {
         yield* announceCollections.pipe(
@@ -130,7 +130,9 @@ export const BrowsersHandlers = HttpApiBuilder.group(
         yield* announce;
       }),
       end: Effect.fn(function* ({ params }) {
-        yield* settle(yield* browsers.end(yield* currentSession, params.id));
+        yield* settle(
+          yield* browsers.end(yield* currentSession, Session.make(params.id))
+        );
       }),
       endOthers: Effect.fn(function* () {
         yield* settle(yield* browsers.endOthers(yield* currentSession));
