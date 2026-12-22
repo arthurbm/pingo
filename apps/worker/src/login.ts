@@ -9,13 +9,6 @@ import { sendPinEmail } from "./pin-email.ts";
 
 const DAY = 60 * 60 * 24;
 
-/**
- * Better Auth, reduced to Google sign-in for invited people and to an email PIN
- * for work browsers of people who already have an account. It knows who somebody
- * is and how they proved it. What a browser may see is decided in the owner's object.
- *
- * It has routes that must never be served, so only login-routes.ts calls it.
- */
 /** The two ways in. No other route of Better Auth may create a login. */
 const methodOf = (
   context: {
@@ -29,6 +22,14 @@ const methodOf = (
   return context?.path === "/sign-in/email-otp" ? "email-pin" : undefined;
 };
 
+/**
+ * Better Auth, reduced to Google sign-in for invited people and to an email PIN
+ * for work browsers of people who already have an account. It knows who somebody
+ * is and how they proved it. What a browser may see is decided in the owner's object.
+ *
+ * It has routes that must never be served, so only login-routes.ts hands it a
+ * request. identity.ts only asks it whose login a request carries.
+ */
 const makeLogin = () =>
   betterAuth({
     account: {

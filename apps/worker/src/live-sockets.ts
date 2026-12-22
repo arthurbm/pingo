@@ -4,6 +4,7 @@ import { Clock, Context, Effect, Layer, Schema } from "effect";
 import { HttpServerResponse } from "effect/http";
 import type { NoteAccess } from "./access.ts";
 import { Access } from "./access.ts";
+import { earliest } from "./earliest.ts";
 
 const encodeFrame = Schema.encodeSync(LiveFrame);
 const sessionChanged = encodeFrame({ _tag: "SessionChanged" });
@@ -123,13 +124,9 @@ export class LiveSockets extends Context.Service<
               new Set(sockets.map((socket) => connectionOf(socket).session))
           ),
           nextExpiry: Effect.map(open, (sockets) =>
-            sockets.length === 0
-              ? undefined
-              : Math.min(
-                  ...sockets.map(
-                    (socket) => connectionOf(socket).loginExpiresAt
-                  )
-                )
+            earliest(
+              sockets.map((socket) => connectionOf(socket).loginExpiresAt)
+            )
           ),
         };
       })

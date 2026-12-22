@@ -7,7 +7,7 @@ import { Html } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
 import { Icon } from "#icons";
 import { destinationOf, namesOf } from "#notes/destination";
-import { LiveNotes } from "#notes/live-notes";
+import { bookOf, LiveNotes } from "#notes/live-notes";
 import type { NoteBook } from "#notes/note-sync";
 import { Server } from "#server";
 import { sheet, sheetAnswer } from "#sheet";
@@ -241,11 +241,7 @@ export const RequestNotice = Html.component({
         onInitial: () => [],
         onSuccess: ({ value }) => value,
       });
-      const book = AsyncResult.match(h.queries.book, {
-        onFailure: () => undefined,
-        onInitial: () => undefined,
-        onSuccess: ({ value }) => value,
-      });
+      const book = bookOf(h.queries.book);
       const access = accessOf(request, chosen, hours);
       // The person is most likely adding the browser that asked last.
       const latest = waiting.at(-1);

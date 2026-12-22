@@ -2,6 +2,7 @@ import { BrowserDescription } from "@pingo/domain";
 import { Clock, Context, Effect, Layer, Schema } from "effect";
 import type { SqlError } from "effect/sql";
 import { SqlClient } from "effect/sql";
+import { earliest } from "./earliest.ts";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -103,9 +104,7 @@ export class Grants extends Context.Service<
               ${now + hours * HOUR}, ${name}, ${system}, ${now})`;
         }),
         nextExpiry: Effect.map(active, (grants) =>
-          grants.length === 0
-            ? undefined
-            : Math.min(...grants.map(({ expiresAt }) => expiresAt))
+          earliest(grants.map(({ expiresAt }) => expiresAt))
         ),
         of: (session) =>
           Effect.map(active, (grants) =>

@@ -49,16 +49,15 @@ const isWaiting = (number: string) =>
 export const AwaitDecision = Mount.make(
   "AwaitDecision",
   { args: { number: Schema.String } },
-  (_: HTMLElement, { number }) =>
-    Effect.gen(function* () {
-      let pause = FIRST_PAUSE_MILLIS;
-      while (true) {
-        yield* Effect.raceFirst(untilChanged, untilBack);
-        if (!(yield* isWaiting(number))) {
-          return EntryMessage.Decided();
-        }
-        yield* Effect.raceFirst(Effect.sleep(pause), untilBack);
-        pause = Math.min(pause * 2, LONGEST_PAUSE_MILLIS);
+  Effect.fn("AwaitDecision")(function* (_: HTMLElement, { number }) {
+    let pause = FIRST_PAUSE_MILLIS;
+    while (true) {
+      yield* Effect.raceFirst(untilChanged, untilBack);
+      if (!(yield* isWaiting(number))) {
+        return EntryMessage.Decided();
       }
-    })
+      yield* Effect.raceFirst(Effect.sleep(pause), untilBack);
+      pause = Math.min(pause * 2, LONGEST_PAUSE_MILLIS);
+    }
+  })
 );

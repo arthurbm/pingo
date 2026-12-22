@@ -24,8 +24,9 @@ export class NoteHold extends Query.StreamService<NoteHold>()(
   static readonly layer = this.toLayer(
     Effect.map(NoteSync, (sync) => ({ id }) => {
       const countDown = (until: number, first: boolean) =>
-        Stream.unfold(0, (pause: number | undefined) =>
-          Effect.gen(function* () {
+        Stream.unfold(
+          0,
+          Effect.fnUntraced(function* (pause: number | undefined) {
             if (pause === undefined) {
               return;
             }

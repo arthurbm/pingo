@@ -10,6 +10,7 @@ Read the decisions that apply to the change.
 - [Better Auth and D1](../adr/0004-better-auth-d1.md) governs identity, session storage and the boundary with per-owner data.
 - [Pilot sign-in](../adr/0005-pilot-sign-in.md) governs personal Google sign-in, work email PINs and recovery after losing all trusted browsers.
 - [Concurrent edits](../adr/0006-concurrent-edits.md) governs revisions, retries and private conflict copies.
+- [Local text on personal browsers](../adr/0007-local-text-on-personal-browsers.md) governs what a browser keeps on the device, and when it goes away.
 - [Search in the page](../adr/0008-search-in-the-page.md) governs where matching runs and what it may reach.
 
 When a proposal conflicts with an ADR, name the decision and explain what changed. Record a new ADR for a consequential trade-off once it is settled. Keep untested options in the [relevant research note](../product.md#where-to-resume). Link each new decision here.

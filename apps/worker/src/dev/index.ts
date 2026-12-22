@@ -1,5 +1,5 @@
 import { exports } from "cloudflare:workers";
-import { Effect } from "effect";
+import { Clock, Effect } from "effect";
 import { Cookies } from "effect/http";
 import type { Identify } from "../identity.ts";
 import { signedInBrowser } from "../identity.ts";
@@ -43,7 +43,7 @@ const identify: Identify = Effect.fn("dev.identify")(function* (request) {
   yield* Effect.promise(() => object.trustDevelopment());
   return {
     cookies: [],
-    loginExpiresAt: Date.now() + LOGIN_MILLIS,
+    loginExpiresAt: (yield* Clock.currentTimeMillis) + LOGIN_MILLIS,
     owner,
     session: SESSION,
   };

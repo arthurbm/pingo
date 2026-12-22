@@ -1,9 +1,8 @@
 import { SIGN_IN_PATH } from "@pingo/domain";
 import { Schema } from "effect";
-import { AsyncResult } from "effect/reactivity";
 import { Component } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { LiveNotes } from "../notes/live-notes.ts";
+import { bookOf, LiveNotes } from "../notes/live-notes.ts";
 import { entryText as text } from "./entry-text.ts";
 
 /**
@@ -20,11 +19,7 @@ export const SignInNotice = Html.component({
     init: () => null,
     update: ($) => $.model,
     view: (h) => {
-      const book = AsyncResult.match(h.queries.book, {
-        onFailure: () => undefined,
-        onInitial: () => undefined,
-        onSuccess: ({ value }) => value,
-      });
+      const book = bookOf(h.queries.book);
       return h.div.attr("role", "status").children(
         book?.connection === "signedOut" &&
           h.div

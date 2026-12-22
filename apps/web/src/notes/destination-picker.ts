@@ -15,7 +15,7 @@ import {
   newCollection,
 } from "./destination.ts";
 import { NoteHold } from "./hold-left.ts";
-import { LiveNotes } from "./live-notes.ts";
+import { bookOf, LiveNotes } from "./live-notes.ts";
 import { NoteSync } from "./note-sync.ts";
 import type { Visibility } from "./visibility.ts";
 import { visibilityOf } from "./visibility.ts";
@@ -123,11 +123,7 @@ export const DestinationPicker = Html.component({
         ),
     },
     view: (h, { failed, naming, open }) => {
-      const book = AsyncResult.match(h.queries.book, {
-        onFailure: () => undefined,
-        onInitial: () => undefined,
-        onSuccess: ({ value }) => value,
-      });
+      const book = bookOf(h.queries.book);
       const collections: readonly Collection[] = book?.collections ?? [];
       const note = book?.notes.get(h.props.id);
       const chosen = destinationOf(collections, note?.collection ?? null);

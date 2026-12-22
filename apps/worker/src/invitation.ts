@@ -1,23 +1,27 @@
 import { INVITATION_REQUIRED } from "@pingo/domain";
+import { Option, Schema } from "effect";
 
 const REFUSED = { error: INVITATION_REQUIRED };
 
-/** What Google says about the person signing in, from the ID token. */
-interface GoogleProfile {
-  readonly email?: unknown;
-  readonly email_verified?: unknown;
-  readonly hd?: unknown;
-  readonly sub?: unknown;
-}
+/**
+ * What Google says, in the ID token, of a person whose address it verified. The
+ * claims of anyone else do not fit.
+ */
+const Verified = Schema.Struct({
+  email: Schema.String,
+  email_verified: Schema.Literal(true),
+  /** The organization that manages the account, if one does. */
+  hd: Schema.optional(Schema.NullOr(Schema.String)),
+  sub: Schema.String,
+});
+const decodeProfile = Schema.decodeUnknownOption(Verified);
 
 /**
  * Whether Google can vouch that this person owns the address today. For any
  * other address it only knows that they did when the account was created.
  */
-const ownsAddress = ({ email, email_verified, hd }: GoogleProfile) =>
-  typeof email === "string" &&
-  email_verified === true &&
-  (email.toLowerCase().endsWith("@gmail.com") || typeof hd === "string");
+const ownsAddress = ({ email, hd }: typeof Verified.Type) =>
+  email.toLowerCase().endsWith("@gmail.com") || typeof hd === "string";
 
 /**
  * Uses the invitation of a new person. The first Google identity to arrive
@@ -25,9 +29,11 @@ const ownsAddress = ({ email, email_verified, hd }: GoogleProfile) =>
  */
 export const acceptInvitation = async (
   identity: D1Database,
-  profile: GoogleProfile
+  /** Unchecked, as it came from Google. */
+  claims: unknown
 ): Promise<undefined | typeof REFUSED> => {
-  if (!ownsAddress(profile)) {
+  const profile = Option.getOrUndefined(decodeProfile(claims));
+  if (!(profile && ownsAddress(profile))) {
     return REFUSED;
   }
   const accepted = await identity

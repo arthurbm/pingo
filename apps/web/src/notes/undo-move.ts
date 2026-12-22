@@ -5,7 +5,7 @@ import { Html } from "effect/ui/html";
 import { text } from "#text";
 import { destinationOf } from "./destination.ts";
 import { NoteHold } from "./hold-left.ts";
-import { LiveNotes } from "./live-notes.ts";
+import { bookOf, LiveNotes } from "./live-notes.ts";
 import { NoteSync } from "./note-sync.ts";
 
 const UndoMessage = UiSchema.TaggedEnum({ Clicked: {} });
@@ -46,7 +46,7 @@ export const UndoMove = Html.component({
     update: { Clicked: ($) => $.run(Undo.make({ id: $.props.id })) },
     view: (h) => {
       const hold = AsyncResult.getOrElse(h.queries.hold, () => null);
-      const book = AsyncResult.getOrElse(h.queries.book, () => undefined);
+      const book = bookOf(h.queries.book);
       const { name } = destinationOf(
         book?.collections ?? [],
         book?.notes.get(h.props.id)?.collection ?? null

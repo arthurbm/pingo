@@ -1,5 +1,4 @@
 import { Schema } from "effect";
-import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { Icon } from "#icons";
@@ -8,7 +7,7 @@ import { SearchButton } from "#search/search-button";
 import { dayOf, text, timeOf } from "#text";
 import { CopyButton } from "./copy-button.ts";
 import { RetryButton } from "./device-notice.ts";
-import { LiveNotes } from "./live-notes.ts";
+import { bookOf, LiveNotes } from "./live-notes.ts";
 import { newestFirst } from "./newest-first.ts";
 import type { LocalNote } from "./note-record.ts";
 import type { NoteBook } from "./note-sync.ts";
@@ -152,11 +151,7 @@ export const NoteList = Html.component({
       ScrolledAway: ($, { order }) => $.evolve({ held: order }),
     },
     view: (h, { held }) => {
-      const book = AsyncResult.match(h.queries.book, {
-        onFailure: () => undefined,
-        onInitial: () => undefined,
-        onSuccess: ({ value }) => value,
-      });
+      const book = bookOf(h.queries.book);
       const latest = newestFirst(book?.notes.values() ?? []);
       const kept = new Set(held);
       const shown = held

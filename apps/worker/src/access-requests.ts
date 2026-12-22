@@ -10,6 +10,7 @@ import { Clock, Context, Effect, Layer, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { Browsers } from "./browsers.ts";
 import { Collections } from "./collections.ts";
+import { earliest } from "./earliest.ts";
 import { Grants } from "./grants.ts";
 import { isRestricted } from "./session.ts";
 
@@ -185,9 +186,7 @@ export class AccessRequests extends Context.Service<
 
         nextExpiry: waiting.pipe(
           Effect.map((requests) =>
-            requests.length === 0
-              ? undefined
-              : Math.min(...requests.map(({ expiresAt }) => expiresAt))
+            earliest(requests.map(({ expiresAt }) => expiresAt))
           ),
           Effect.orDie
         ),
