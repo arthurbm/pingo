@@ -125,12 +125,12 @@ export const makeServer = () => {
                 _tag: "Snapshot" as const,
                 collections,
                 notes: [...notes.values()],
-                requests: [],
+                arrivals: [],
               }),
               Stream.fromQueue(events)
             )
           ),
-        requests: Stream.empty,
+        arrivals: Stream.empty,
       })
     ),
     /** Every write that arrived, refused ones included. */

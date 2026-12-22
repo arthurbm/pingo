@@ -122,8 +122,8 @@ export const moments: readonly Moment[] = [
     what: "O aviso sobe e o Pingo pisca.",
   },
   {
-    label: "Um navegador pede acesso",
-    play: ({ window: { world } }) => Promise.resolve(world.ask()),
+    label: "Um aparelho novo entrou",
+    play: ({ window: { world } }) => Promise.resolve(world.signIn()),
     what: "O aviso desce do topo.",
   },
   {

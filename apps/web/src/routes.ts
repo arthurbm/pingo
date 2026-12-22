@@ -6,6 +6,10 @@ import { Route } from "effect/ui";
  * opens offline once `service-worker.ts` knows it.
  */
 export const AppRoute = Route.union({
+  /** Where a person types the code of a work computer. See `ALLOW_PATH`. */
+  Allow: Route.make("/allow"),
+  /** The request in a scanned QR code. */
+  AllowRequest: Route.make("/allow/:id", { params: { id: Schema.String } }),
   /** Who has access to the notes. */
   Browsers: Route.make("/browsers"),
   /** The editor for a new **Note**. */
@@ -16,3 +20,6 @@ export const AppRoute = Route.union({
   NotFound: Route.make("/*"),
   ReadNote: Route.make("/notes/:id", { params: { id: Schema.String } }),
 });
+
+/** Where a work computer shows its QR code. It has no notes, so no router. */
+export const WORK_PATH = "/work";

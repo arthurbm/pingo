@@ -9,41 +9,27 @@ export class Unauthenticated extends Schema.TaggedError<Unauthenticated>()(
   { httpApiStatus: 401 }
 ) {}
 
-/** The person is signed in, but nobody allowed this browser to see their data. */
+/** Known, but this browser may not do that. */
 export class Unapproved extends Schema.TaggedError<Unapproved>()(
   "Unapproved",
   {},
   { httpApiStatus: 403 }
 ) {}
 
-/**
- * Where a signed-in browser stands. Trust belongs to the browser, not to the
- * login, so signing in again changes nothing here.
- */
+/** Where a browser stands. Its access outlives the login that gave it. */
 export const BrowserStatus = Schema.TaggedUnion({
   /** Its **Restricted Session** reached its end. It may ask again. */
   AccessExpired: {},
-  /** The owner has never activated a browser, so this one may be the first. */
-  AwaitingActivation: {},
-  /** It asked for access, and a trusted browser has not decided yet. */
-  AwaitingApproval: {
-    /** Two digits that the trusted browser shows too. */
-    number: Schema.String,
-  },
-  /** A trusted browser ended its access. Nothing of the owner may stay here. */
+  /** The owner ended its access. Nothing of theirs may stay here. */
   Ended: {},
-  /** Nobody decided in time. It may ask again. */
-  Expired: {},
-  /** The owner has trusted browsers, and this one never asked to join them. */
-  NotAsked: {},
-  /** A trusted browser said no. It may ask again. */
-  Refused: {},
+  /** It has no access yet. */
+  New: {},
   /** A **Restricted Session**. It learns what it sees from `/api/live`. */
   Restricted: { expiresAt: Schema.Number },
   /** A personal browser with full access. */
   Trusted: {
-    /** False until the owner confirms having stored the recovery code. */
-    recoveryCodeStored: Schema.Boolean,
+    /** Always true. Apps from before ADR 0009 do not start without it. */
+    recoveryCodeStored: Schema.optionalKey(Schema.Boolean),
   },
 });
 export type BrowserStatus = typeof BrowserStatus.Type;
@@ -69,35 +55,14 @@ export const BrowserAccess = Schema.TaggedUnion({
 });
 export type BrowserAccess = typeof BrowserAccess.Type;
 
-/** How long a **Restricted Session** can last: 8 hours, 30 days or 90 days. */
-export const AccessHours = Schema.Literals([8, 720, 2160]);
-export type AccessHours = typeof AccessHours.Type;
-
-/**
- * What the person approving gives. It must fit how the browser signed in: an
- * email PIN only ever gets `Restricted`, and Google only `Personal`.
- */
-export const AccessChoice = Schema.TaggedUnion({
-  Personal: {},
-  Restricted: {
-    collections: Schema.NonEmptyArray(CollectionId),
-    hours: AccessHours,
-  },
-});
-export type AccessChoice = typeof AccessChoice.Type;
-
-/** A browser waiting for a trusted one to decide. */
-export const AccessRequest = Schema.Struct({
+/** A personal browser that got in after the last look of the one asking. */
+export const Arrival = Schema.Struct({
+  arrivedAt: Schema.Number,
   browser: BrowserDescription,
-  /** Of this request, not of the browser. Asking again makes another. */
+  /** As in `ApprovedBrowser`, to end its access. */
   id: Schema.String,
-  /** The waiting browser shows the same two digits. */
-  number: Schema.String,
-  requestedAt: Schema.Number,
-  /** Whether it signed in with an email PIN, so it can only be restricted. */
-  restricted: Schema.Boolean,
 });
-export type AccessRequest = typeof AccessRequest.Type;
+export type Arrival = typeof Arrival.Type;
 
 /** A browser that can reach the owner's **Notes**. */
 export const ApprovedBrowser = Schema.Struct({
@@ -112,21 +77,7 @@ export const ApprovedBrowser = Schema.Struct({
 });
 export type ApprovedBrowser = typeof ApprovedBrowser.Type;
 
-/** Somebody decided already, it expired or it never existed. */
-export class RequestGone extends Schema.TaggedError<RequestGone>()(
-  "RequestGone",
-  {},
-  { httpApiStatus: 409 }
-) {}
-
-/** The choice does not fit the request, or names an unknown **Collection**. */
-export class AccessNotAllowed extends Schema.TaggedError<AccessNotAllowed>()(
-  "AccessNotAllowed",
-  {},
-  { httpApiStatus: 422 }
-) {}
-
-/** What the signed-in browser is to its owner. */
+/** What a browser is to its owner. */
 export const CurrentBrowser = Schema.Struct({
   /** Identifies the owner. Never changes, and is not a name to show. */
   owner: Schema.String,
@@ -135,7 +86,7 @@ export const CurrentBrowser = Schema.Struct({
    * the device. A restricted browser keeps nothing.
    */
   personal: Schema.Boolean,
-  /** Whether it signed in with an email PIN, so it can never be personal. */
+  /** Whether it is a work browser, which can never be personal. */
   restricted: Schema.Boolean,
   status: BrowserStatus,
 });
@@ -150,32 +101,7 @@ export const OWNER_HEADER = "x-pingo-owner";
 /** `OWNER_HEADER` for the live connection, which cannot carry headers. */
 export const OWNER_PARAMETER = "owner";
 
-/** A single-use code, shown once. The server keeps only a hash of it. */
-export const RecoveryCode = Schema.Struct({ recoveryCode: Schema.String });
-export type RecoveryCode = typeof RecoveryCode.Type;
-
-/** First activation happens once per owner, and it already did. */
-export class AlreadyActivated extends Schema.TaggedError<AlreadyActivated>()(
-  "AlreadyActivated",
-  {},
-  { httpApiStatus: 409 }
-) {}
-
-/** Another code replaced this one, for example in a second window. */
-export class RecoveryCodeReplaced extends Schema.TaggedError<RecoveryCodeReplaced>()(
-  "RecoveryCodeReplaced",
-  {},
-  { httpApiStatus: 409 }
-) {}
-
-/** Not the owner's current recovery code. Nothing changed. */
-export class RecoveryCodeRefused extends Schema.TaggedError<RecoveryCodeRefused>()(
-  "RecoveryCodeRefused",
-  {},
-  { httpApiStatus: 422 }
-) {}
-
-/** Too many recovery codes were tried. Later ones are not even checked. */
+/** Too many tries in a short time. Later ones are not even checked. */
 export class TooManyAttempts extends Schema.TaggedError<TooManyAttempts>()(
   "TooManyAttempts",
   {},

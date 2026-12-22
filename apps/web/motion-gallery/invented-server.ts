@@ -1,5 +1,5 @@
 import type {
-  AccessRequest,
+  Arrival,
   Collection,
   Note,
   NoteWrite,
@@ -62,11 +62,9 @@ type Network = "off" | "on" | "refusing" | "slow";
 let network: Network = "on";
 let cut: (() => void) | undefined;
 const listeners = new Set<(event: NoteEvent) => void>();
-const requests = Effect.runSync(
-  SubscriptionRef.make<readonly AccessRequest[]>([])
-);
-const setRequests = (next: readonly AccessRequest[]) =>
-  Effect.runSync(SubscriptionRef.set(requests, next));
+const arrivals = Effect.runSync(SubscriptionRef.make<readonly Arrival[]>([]));
+const setArrivals = (next: readonly Arrival[]) =>
+  Effect.runSync(SubscriptionRef.set(arrivals, next));
 
 const offline = Effect.fail("offline" as const);
 const answer = <A>(value: () => A) =>
@@ -103,29 +101,26 @@ const write = ({
     });
   });
 
-const decide = ({ params }: { readonly params: { readonly id: string } }) =>
-  answer(() => {
-    setRequests([]);
-    return params.id;
-  });
+const answerArrival = () => answer(() => setArrivals([]));
 
 export class Server extends Context.Service<
   Server,
   {
+    readonly arrivals: Stream.Stream<readonly Arrival[]>;
     readonly api: HttpApiClient.ForApi<typeof PingoApi>;
     readonly live: (on: {
       readonly connecting: Effect.Effect<void>;
       readonly lost: Effect.Effect<void>;
     }) => Stream.Stream<NoteEvent>;
-    readonly requests: Stream.Stream<readonly AccessRequest[]>;
   }
 >()("pingo/Server") {
   static readonly layer = Layer.succeed(Server, {
+    arrivals: SubscriptionRef.changes(arrivals),
     api: {
       browsers: {
-        approve: decide,
+        end: answerArrival,
         list: () => answer(() => []),
-        refuse: decide,
+        seeArrivals: answerArrival,
       },
       collections: { create: () => answer(() => undefined) },
       notes: { write },
@@ -137,9 +132,9 @@ export class Server extends Context.Service<
             const hear = (event: NoteEvent) => Queue.offerUnsafe(queue, event);
             hear({
               _tag: "Snapshot",
+              arrivals: [],
               collections,
               notes: [...notes.values()],
-              requests: [],
             });
             listeners.add(hear);
             cut = () => Queue.endUnsafe(queue);
@@ -159,7 +154,6 @@ export class Server extends Context.Service<
       );
       return Stream.forever(once);
     },
-    requests: SubscriptionRef.changes(requests),
   });
 }
 
@@ -173,15 +167,13 @@ export const world = {
       hear({ _tag: "NoteWritten", note });
     }
   },
-  /** Another browser asks for access. */
-  ask: () =>
-    setRequests([
+  /** The person signs in on another device. */
+  signIn: () =>
+    setArrivals([
       {
+        arrivedAt: Date.now() - MINUTE,
         browser: { name: "Firefox", system: "Windows" },
         id: crypto.randomUUID(),
-        number: "42",
-        requestedAt: Date.now() - MINUTE,
-        restricted: false,
       },
     ]),
   turn: (next: Network) => {

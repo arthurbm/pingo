@@ -106,7 +106,7 @@ it("keeps text aimed at an unknown collection in the private inbox", async () =>
 it("puts the notes saved before collections existed in the inbox", async () => {
   const phone = makeClient("eva");
   await write(phone, crypto.randomUUID(), { body: "de antes" });
-  await rewind("eva");
+  await rewind("eva", 3);
 
   const { collections, notes } = await snapshot(phone);
 

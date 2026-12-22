@@ -1,3 +1,4 @@
+import { ALLOW_PATH } from "@pingo/domain";
 import { AppRoute } from "#routes";
 
 /** Away for this long, the phone starts a new private **Note**. */
@@ -62,6 +63,8 @@ export const returnTo = (
   return visibleAtWork && left.kind !== "read" ? "ask" : "resume";
 };
 
+const isAllowing = (address: string) => address.startsWith(ALLOW_PATH);
+
 /** What the app shows first. */
 export interface Opening {
   /** The **Note** of the opening editor. */
@@ -88,7 +91,8 @@ export const openingOf = (
     return { captureId, path: address };
   }
   if (isFresh(place, when)) {
-    return { captureId, path: start };
+    // A phone that scanned a QR code came for that, and may never go back to it.
+    return { captureId, path: isAllowing(address) ? address : start };
   }
   if (place.kind === "capture") {
     return { captureId: place.id, path: address };

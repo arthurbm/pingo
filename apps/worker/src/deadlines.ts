@@ -1,14 +1,13 @@
 import { Context, Effect, Layer } from "effect";
-import { AccessRequests } from "./access-requests.ts";
+import { Browsers } from "./browsers.ts";
 import { Collections } from "./collections.ts";
 import { Grants } from "./grants.ts";
 import { LiveSockets } from "./live-sockets.ts";
 import { Notes } from "./notes.ts";
 
 /**
- * What must happen at a certain time although nobody asks: telling open
- * browsers that a request expired, showing a **Note** whose hold ended and
- * ending the connections of an expired login or grant. An object has a single
+ * What must happen at a certain time although nobody asks: showing a **Note**
+ * whose hold ended and ending the connections of an expired login or grant. An object has a single
  * alarm, so it is set for the earliest of them and set again after it rings.
  *
  * An alarm can be late. Nothing depends on it for permission: whoever reads or
@@ -31,11 +30,9 @@ export class Deadlines extends Context.Service<
         const grants = yield* Grants;
         const live = yield* LiveSockets;
         const notes = yield* Notes;
-        const requests = yield* AccessRequests;
 
         const schedule = Effect.gen(function* () {
           const deadlines = [
-            yield* requests.nextExpiry,
             yield* Effect.orDie(grants.nextExpiry),
             yield* live.nextExpiry,
             yield* Effect.orDie(notes.nextReveal),
@@ -52,11 +49,6 @@ export class Deadlines extends Context.Service<
           schedule,
           settle: Effect.gen(function* () {
             yield* live.closeExpired;
-            const expired = yield* requests.expired;
-            if (expired.length > 0) {
-              yield* live.close(expired);
-              yield* announceRequests;
-            }
             const over = yield* Effect.orDie(grants.expired);
             if (over.length > 0) {
               yield* live.close(over);
@@ -72,26 +64,27 @@ export class Deadlines extends Context.Service<
             yield* schedule;
           }).pipe(
             Effect.provideService(Collections, collections),
-            Effect.provideService(LiveSockets, live),
-            Effect.provideService(AccessRequests, requests)
+            Effect.provideService(LiveSockets, live)
           ),
         };
       })
     );
 }
 
-/** Tells every trusted browser which requests await a decision now. */
-export const announceRequests = Effect.gen(function* () {
+/** Tells every personal browser who arrived since it last looked. */
+export const announceArrivals = Effect.gen(function* () {
+  const browsers = yield* Browsers;
   const live = yield* LiveSockets;
-  const requests = yield* AccessRequests;
-  const pending = yield* requests.pending;
-  yield* live.broadcast(({ personal }) =>
-    personal ? { _tag: "RequestsChanged", requests: pending } : undefined
+  const arrivals = yield* browsers.arrivals;
+  yield* live.broadcast(({ personal }, session) =>
+    personal
+      ? { _tag: "ArrivalsChanged", arrivals: arrivals(session) }
+      : undefined
   );
 });
 
 /**
- * Tells every trusted browser which **Collections** there are now and who sees
+ * Tells every personal browser which **Collections** there are now and who sees
  * them. A **Restricted Session** is told nothing, because what it may know of
  * them only changes together with its access, which closes its connection. Even
  * an event that repeats what it knows would show that the owner did something.

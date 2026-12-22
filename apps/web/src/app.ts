@@ -1,8 +1,9 @@
 import { Effect, Layer, Queue, Schema, Stream } from "effect";
 import { Command, Component, Head, Mount, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
+import { AllowWork } from "./browsers/allow-work.ts";
+import { ArrivalNotice } from "./browsers/arrival-notice.ts";
 import { BrowserList } from "./browsers/browser-list.ts";
-import { RequestNotice } from "./browsers/request-notice.ts";
 import { SignInNotice } from "./entry/sign-in-notice.ts";
 import { millisOf } from "./motion.ts";
 import { CopyNotice } from "./notes/copy-notice.ts";
@@ -246,7 +247,7 @@ export const App = Html.component({
         .onMount(WatchReturns())
         .children(
           SignInNotice(h, {}),
-          RequestNotice(h, {}),
+          ArrivalNotice(h, {}),
           h.header
             .class(
               "flex h-15 flex-none items-center border-line border-b px-3.5 max-md:hidden"
@@ -361,6 +362,20 @@ export const App = Html.component({
                           id: route.params.id,
                           purpose: "edit",
                           turn: 1,
+                        },
+                      })
+                    ),
+                (route._tag === "Allow" || route._tag === "AllowRequest") &&
+                  h.div
+                    .key(AppRoute.printPath(route))
+                    .class(place)
+                    .children(
+                      AllowWork(h, {
+                        props: {
+                          id:
+                            route._tag === "AllowRequest"
+                              ? route.params.id
+                              : null,
                         },
                       })
                     ),

@@ -6,7 +6,7 @@ import { Command } from "effect/ui";
 import { NoteStore } from "#notes/note-store";
 import { forgetOwner } from "#this-browser";
 
-/** Ends this browser's login. Its access waits for the same owner. */
+/** Ends this browser's login and its access. */
 export class SignOutNow extends Command.Service<SignOutNow>()(
   "browsers/SignOutNow",
   {

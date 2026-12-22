@@ -19,13 +19,8 @@ const SignOutMessage = UiSchema.TaggedEnum({
 });
 const SignOutEvents = UiSchema.TaggedEnum({ Closed: {} });
 
-const warningsOf = ({ kept, last, unsent }: SignOutCheck) => [
-  ...(unsent > 0
-    ? [kept ? text.unsentKept(unsent) : text.unsentLost(unsent)]
-    : []),
-  ...(last === true ? [text.lastBrowser] : []),
-  ...(last === null ? [text.lastBrowserUnknown] : []),
-];
+const warningOf = ({ kept, unsent }: SignOutCheck) =>
+  kept ? text.unsentKept(unsent) : text.unsentLost(unsent);
 
 /**
  * Asks before signing out, after saying what it would cost. Mounting it opens
@@ -91,9 +86,8 @@ export const SignOut = Html.component({
                 .children(
                   check === null
                     ? h.p.class("text-soft").children(text.signOutChecking)
-                    : warningsOf(check).map((warning) =>
-                        h.p.key(warning).class("text-notice").children(warning)
-                      )
+                    : check.unsent > 0 &&
+                        h.p.class("text-notice").children(warningOf(check))
                 ),
               failed &&
                 h.p

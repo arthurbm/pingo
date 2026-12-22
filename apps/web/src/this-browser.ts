@@ -52,10 +52,10 @@ export const askServer: Effect.Effect<
   Effect.provide(http)
 );
 
-/** Asks the owner's trusted browsers to let this one in. */
-const askForAccess: Effect.Effect<BrowserStatus, "SignedOut" | "Unreachable"> =
+/** Makes this a personal browser of whoever just signed in with Google. */
+const enter: Effect.Effect<CurrentBrowser, "SignedOut" | "Unreachable"> =
   client.pipe(
-    Effect.flatMap((api) => api.browser.ask()),
+    Effect.flatMap((api) => api.browser.enter()),
     Effect.timeout("10 seconds"),
     Effect.mapError(reasonOf),
     Effect.provide(http)
@@ -93,7 +93,7 @@ export type Closed =
 /** What the entry screens start with. */
 export interface Barrier {
   readonly closed: Closed;
-  /** Whether the login came from an email PIN, for a work browser. */
+  /** Whether it is a work browser, which only comes back with a QR code. */
   readonly restricted: boolean;
 }
 const barrier = (closed: Closed, restricted = false): Barrier => ({
@@ -103,8 +103,7 @@ const barrier = (closed: Closed, restricted = false): Barrier => ({
 
 /** Whether nothing is left to do before the notes. */
 const isReady = ({ status }: CurrentBrowser) =>
-  status._tag === "Restricted" ||
-  (status._tag === "Trusted" && status.recoveryCodeStored);
+  status._tag === "Restricted" || status._tag === "Trusted";
 
 /**
  * Stops keeping things here. Text the server never got stays on the device,
@@ -178,8 +177,7 @@ const open = (owner: string, personal: boolean) => {
 };
 
 /**
- * Forgets who trusts this browser. For signing out, not for an expired login.
- * Trust itself is on the server, so the same owner gets in again right away.
+ * Forgets whose browser this is. For signing out, not for an expired login.
  */
 export const forgetOwner = Effect.promise(stopKeeping);
 
@@ -195,6 +193,11 @@ export const identifyBrowser = Effect.fnUntraced(function* (options: {
   const remembered = options.signingIn ? undefined : marker.get();
   if (remembered === undefined) {
     const current = yield* askServer.pipe(
+      Effect.flatMap((asked) =>
+        asked.status._tag === "New" && !asked.restricted
+          ? enter
+          : Effect.succeed(asked)
+      ),
       Effect.tapError((reason) =>
         // A window that was open during a sign-out may have kept more since.
         reason === "SignedOut" && marker.get() === undefined
@@ -204,17 +207,9 @@ export const identifyBrowser = Effect.fnUntraced(function* (options: {
       Effect.mapError((_tag) => barrier({ _tag }))
     );
     yield* settle(current);
-    if (isReady(current)) {
-      return open(current.owner, current.personal);
-    }
-    return yield* Effect.fail(
-      current.status._tag === "NotAsked"
-        ? yield* askForAccess.pipe(
-            Effect.mapError((_tag) => barrier({ _tag })),
-            Effect.map((status) => barrier(status, current.restricted))
-          )
-        : barrier(current.status, current.restricted)
-    );
+    return isReady(current)
+      ? open(current.owner, current.personal)
+      : yield* Effect.fail(barrier(current.status, current.restricted));
   }
   yield* askServer.pipe(
     Effect.tap(settle),

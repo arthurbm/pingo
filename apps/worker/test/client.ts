@@ -5,12 +5,17 @@ import {
 } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import type { LiveEvent } from "@pingo/domain";
-import { LIVE_PATH, LiveFrame, LoginApi, PingoApi } from "@pingo/domain";
+import {
+  LIVE_PATH,
+  LiveFrame,
+  LoginApi,
+  PingoApi,
+  WorkApi,
+} from "@pingo/domain";
 import type { EmulatedPerson } from "@pingo/emulated-google";
 import { Effect, Layer, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
-import { vi } from "vitest";
 import { INVITE } from "../src/invite.ts";
 
 export const ORIGIN = "https://pingo.test";
@@ -97,11 +102,14 @@ export const makeClient = (who?: string | { readonly userAgent: string }) => {
     HttpApiClient.make(LoginApi, { baseUrl: ORIGIN }).pipe(Effect.provide(http))
   );
 
+  const { work } = Effect.runSync(
+    HttpApiClient.make(WorkApi, { baseUrl: ORIGIN }).pipe(Effect.provide(http))
+  );
+
   const connect = async (
-    headers: Record<string, string> = {},
-    path = LIVE_PATH
+    headers: Record<string, string> = {}
   ): Promise<LiveConnection> => {
-    const response = await fetch(`${ORIGIN}${path}`, {
+    const response = await fetch(`${ORIGIN}${LIVE_PATH}`, {
       headers: { upgrade: "websocket", ...headers },
     });
     const socket = response.webSocket;
@@ -143,13 +151,16 @@ export const makeClient = (who?: string | { readonly userAgent: string }) => {
   /** Signs in at the emulated Google, up to the address it sends back to. */
   const authorize = async (
     email: string,
-    person: Partial<EmulatedPerson> = {}
+    person: Partial<EmulatedPerson> = {},
+    request?: string
   ): Promise<string> => {
     await globalThis.fetch(`${GOOGLE}/emulated-google/people`, {
       body: JSON.stringify({ email, subject: `google-${email}`, ...person }),
       method: "POST",
     });
-    const { url } = await Effect.runPromise(login.start());
+    const { url } = await Effect.runPromise(
+      login.start({ payload: request ? { request } : {} })
+    );
     const picker = await (await globalThis.fetch(url)).text();
     const form = picker
       .split("<form")
@@ -176,9 +187,15 @@ export const makeClient = (who?: string | { readonly userAgent: string }) => {
    */
   const signIn = async (
     email: string,
-    person?: Partial<EmulatedPerson>
+    person?: Partial<EmulatedPerson>,
+    request?: string
   ): Promise<string> => {
-    const landed = await fetch(await authorize(email, person));
+    // Google sends the browser back with a link from another site.
+    const landed = await fetch(
+      await authorize(email, person, request),
+      undefined,
+      true
+    );
     return landed.headers.get("location") ?? `HTTP ${landed.status}`;
   };
 
@@ -186,49 +203,17 @@ export const makeClient = (who?: string | { readonly userAgent: string }) => {
     api,
     authorize,
     connect,
+    /** Loses what tells this browser apart, and keeps the rest. */
+    dropCredential: () => {
+      cookies.delete("__Host-pingo-browser");
+    },
     fetch: (path: string, init?: RequestInit) =>
       fetch(`${ORIGIN}${path}`, init),
     /** Opens an address of the app from a link on another site. */
     follow: (target: string) => fetch(new URL(target, ORIGIN), undefined, true),
     login,
     signIn,
-  };
-};
-
-const PIN = /\b\d{6}\b/u;
-
-/** The emails this test file sends. Nothing leaves the machine. */
-export const mailbox = () => {
-  const send = vi.spyOn(env.EMAIL, "send");
-  let read = 0;
-  return {
-    empty: () => {
-      send.mockClear();
-      read = 0;
-    },
-    failNext: (code: string) =>
-      send.mockRejectedValueOnce(
-        Object.assign(new Error("Not delivered to someone@example.com"), {
-          code,
-        })
-      ),
-    /** The next email that was not read yet, and the PIN in it. */
-    next: async () => {
-      const call = await vi.waitFor(() => {
-        const found = send.mock.calls[read];
-        if (!found) {
-          throw new Error("No email arrived");
-        }
-        return found;
-      });
-      read += 1;
-      const message = call[0] as {
-        readonly subject: string;
-        readonly text: string;
-      };
-      return { message, pin: PIN.exec(message.text)?.[0] ?? "" };
-    },
-    sent: () => send.mock.calls.length,
+    work,
   };
 };
 
@@ -244,14 +229,21 @@ export const hibernate = (owner: string) =>
 export const ring = (owner: string) =>
   runDurableObjectAlarm(exports.OwnerObject.getByName(owner));
 
-/** Takes an owner's database back to migration 3, to apply the later ones. */
-export const rewind = async (owner: string) => {
-  await runInDurableObject(exports.OwnerObject.getByName(owner), (_, state) => {
-    for (const statement of [
-      "DROP TABLE holds",
+/** What undoes each later migration, the newest first. */
+const UNDO: readonly (readonly [number, readonly string[]])[] = [
+  [7, ["ALTER TABLE trusted_browsers DROP COLUMN arrivals_seen_at"]],
+  [6, ["DROP TABLE holds"]],
+  [
+    5,
+    [
       "DROP TABLE collections",
       "DROP TABLE grants",
       "ALTER TABLE notes DROP COLUMN collection_id",
+    ],
+  ],
+  [
+    4,
+    [
       "DROP TABLE access_requests",
       "DROP TABLE ended_browsers",
       "ALTER TABLE activation DROP COLUMN recovery_tries",
@@ -259,7 +251,24 @@ export const rewind = async (owner: string) => {
       "ALTER TABLE trusted_browsers DROP COLUMN name",
       "ALTER TABLE trusted_browsers DROP COLUMN system",
       "ALTER TABLE trusted_browsers DROP COLUMN last_used_at",
-      "DELETE FROM effect_sql_migrations WHERE migration_id > 3",
+    ],
+  ],
+];
+
+/**
+ * Takes an owner's database back to a migration, to apply the later ones. More
+ * `statements` leave it as a version of that time would have.
+ */
+export const rewind = async (
+  owner: string,
+  to: number,
+  statements: readonly string[] = []
+) => {
+  await runInDurableObject(exports.OwnerObject.getByName(owner), (_, state) => {
+    for (const statement of [
+      ...UNDO.filter(([id]) => id > to).flatMap(([, undo]) => undo),
+      `DELETE FROM effect_sql_migrations WHERE migration_id > ${to}`,
+      ...statements,
     ]) {
       state.storage.sql.exec(statement);
     }

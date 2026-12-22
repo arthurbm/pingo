@@ -39,6 +39,8 @@ const activate = async () => {
 /** The screens in `routes.ts`. The Worker answers every other address. */
 const isScreen = (pathname: string) =>
   pathname === "/" ||
+  pathname === "/allow" ||
+  pathname.startsWith("/allow/") ||
   pathname === "/browsers" ||
   pathname === "/notes" ||
   pathname.startsWith("/notes/");

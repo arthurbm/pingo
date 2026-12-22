@@ -1,5 +1,5 @@
 import type { ApprovedBrowser, Collection } from "@pingo/domain";
-import { Effect, Schema } from "effect";
+import { Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
@@ -8,11 +8,11 @@ import { Icon } from "#icons";
 import { namesOf } from "#notes/destination";
 import { LiveNotes } from "#notes/live-notes";
 import { AppRoute } from "#routes";
-import { Server } from "#server";
 import { sheet, sheetAnswer } from "#sheet";
 import { dayOf, listOf, text, timeOf, untilOf } from "#text";
 import { Toast, toast } from "#toast";
-import { BrowsersTag, ListBrowsers, nameOf } from "./list-browsers.ts";
+import { EndAccess, googleHint } from "./end-access.ts";
+import { ListBrowsers, nameOf } from "./list-browsers.ts";
 
 /** Whose access is about to end. */
 const Ending = UiSchema.TaggedEnum({
@@ -33,30 +33,6 @@ const BrowserListMessage = UiSchema.TaggedEnum({
   FailedEnd: {},
   RequestedClose: {},
 });
-
-class EndAccess extends Command.Service<EndAccess>()("browsers/EndAccess", {
-  args: { ending: Ending },
-  invalidates: () => [BrowsersTag],
-  success: BrowserListMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      Server,
-      ({ api }) =>
-        ({ ending }) =>
-          (ending._tag === "One"
-            ? api.browsers.end({ params: { id: ending.id } })
-            : api.browsers.endOthers()
-          ).pipe(
-            Effect.timeout("15 seconds"),
-            Effect.match({
-              onFailure: () => BrowserListMessage.FailedEnd(),
-              onSuccess: () => BrowserListMessage.Ended(),
-            })
-          )
-    )
-  );
-}
 
 /** What the access lets a browser see, in words. */
 const accessWords = (
@@ -150,7 +126,15 @@ export const BrowserList = Html.component({
       ClickedEnd: ($) =>
         $.model.ending
           ? $.evolve({ failed: false }).run(
-              EndAccess.make({ ending: $.model.ending })
+              EndAccess.make({
+                id: $.model.ending._tag === "One" ? $.model.ending.id : null,
+              }).pipe(
+                Command.map((outcome) =>
+                  outcome === "ended"
+                    ? BrowserListMessage.Ended()
+                    : BrowserListMessage.FailedEnd()
+                )
+              )
             )
           : $.model,
       Ended: ($) =>
@@ -222,13 +206,19 @@ export const BrowserList = Html.component({
                         h.button
                           .attr("type", "button")
                           .class(
-                            "mt-3 min-h-12 rounded-xl bg-control px-4 font-semibold text-fg max-md:w-full"
+                            "mt-3 min-h-12 rounded-xl bg-control px-4 font-semibold text-fg max-md:w-full md:mr-3"
                           )
                           .on("click", end(Ending.Others()))
                           .children(text.endOthers),
+                      h.a
+                        .attr("href", AppRoute.Allow.href())
+                        .class(
+                          "press mt-3 flex min-h-12 items-center justify-center gap-2.5 rounded-xl bg-control px-4 font-semibold text-fg md:inline-flex"
+                        )
+                        .children(Icon(h, "computer"), text.allowWork),
                       others.length === 0 &&
                         h.p
-                          .class("text-pretty text-[0.9375rem] text-soft")
+                          .class("mt-4 text-pretty text-[0.9375rem] text-soft")
                           .children(text.addBrowserHint),
                     ];
                   },
@@ -267,6 +257,8 @@ export const BrowserList = Html.component({
                           ],
                           ending._tag === "Others" && text.endOthersHint
                         ),
+                      (ending._tag === "Others" || ending.personal) &&
+                        googleHint(h, text.lostDevice),
                       failed &&
                         h.p
                           .attr("role", "alert")

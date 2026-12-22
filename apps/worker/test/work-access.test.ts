@@ -1,28 +1,24 @@
 import type { NoteWrite } from "@pingo/domain";
-import { LIVE_PATH, WAITING_PATH } from "@pingo/domain";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { hibernate, makeClient, ring } from "./client.ts";
+import { LIVE_PATH } from "@pingo/domain";
+import { afterEach, expect, it, vi } from "vitest";
+import { hibernate, ring } from "./client.ts";
 import {
+  askAtWork,
   DAY,
-  decide,
-  failure,
+  enterAs,
   HOUR,
   letIn,
-  mail,
   ownerOf,
   PRIVATE,
   pass,
   phoneOf,
   put,
   raw,
-  requestSeenBy,
   run,
-  signInAtWork,
   statusOf,
   write,
 } from "./work.ts";
 
-beforeEach(() => mail.empty());
 afterEach(() => {
   vi.useRealTimers();
 });
@@ -35,23 +31,10 @@ it("lets a work browser see one collection for as long as the phone says", async
   );
   await run(write(phone, { body: `${PRIVATE} da Inbox` }));
   await run(write(phone, { body: `${PRIVATE} de casa`, collection: family }));
-  const laptop = await signInAtWork(email);
-  const asked = await run(laptop.api.browser.ask());
-  const request = await requestSeenBy(phone);
-  expect(request).toMatchObject({ restricted: true });
-  expect(asked).toEqual({ _tag: "AwaitingApproval", number: request.number });
-  const waiting = await laptop.connect({}, WAITING_PATH);
   const before = Date.now();
 
-  await run(
-    decide(phone, request.id, {
-      _tag: "Restricted",
-      collections: [work],
-      hours: 8,
-    })
-  );
+  const laptop = await letIn(phone, [work], 8);
 
-  await waiting.closed;
   const status = await statusOf(laptop);
   if (status._tag !== "Restricted") {
     throw new Error(status._tag);
@@ -61,6 +44,7 @@ it("lets a work browser see one collection for as long as the phone says", async
   const live = await laptop.connect();
   expect(await live.next()).toEqual({
     _tag: "Snapshot",
+    arrivals: [],
     collections: [
       {
         color: "blue",
@@ -87,137 +71,10 @@ it("lets a work browser see one collection for as long as the phone says", async
   });
 });
 
-it("tells a work browser nothing before it is approved", async () => {
-  const email = "bia@example.com";
-  const { phone, recoveryCode, work } = await phoneOf(email);
-  const id = await run(write(phone, { body: PRIVATE, collection: work }));
-  const laptop = await signInAtWork(email);
-  await run(laptop.api.browser.ask());
-  const { api } = laptop;
-  const { id: request } = await requestSeenBy(phone);
-
-  const answers = [
-    await raw(laptop, "/api/browser"),
-    await raw(laptop, LIVE_PATH, { headers: { upgrade: "websocket" } }),
-    await raw(laptop, "/api/browsers"),
-    await raw(laptop, "/api/browsers/end-others", { method: "POST" }),
-    await raw(laptop, `/api/browsers/${request}`, { method: "DELETE" }),
-    await raw(laptop, `/api/browsers/requests/${request}/refusal`, {
-      method: "POST",
-    }),
-    await raw(
-      laptop,
-      `/api/collections/${crypto.randomUUID()}`,
-      put({ color: "blue", icon: "book", name: "Minha" })
-    ),
-  ];
-
-  expect(answers[0]).toContain('"AwaitingApproval"');
-  expect(answers.slice(1).map((answer) => answer.slice(0, 3))).toEqual(
-    answers.slice(1).map(() => "403")
-  );
-  const said = answers.join("\n");
-  expect(said).not.toContain(PRIVATE);
-  expect(said).not.toContain("Trabalho");
-  expect(said).not.toContain(work);
-  expect(said).not.toContain(id);
-  // Nor may it let itself in, with any access.
-  for (const access of [
-    { _tag: "Personal" as const },
-    {
-      _tag: "Restricted" as const,
-      collections: [work] as const,
-      hours: 8 as const,
-    },
-  ]) {
-    // biome-ignore lint/performance/noAwaitInLoops: the second must fail after the first did.
-    expect(await failure(decide(laptop, request, access))).toBe("Unapproved");
-  }
-  expect(await failure(api.browser.activate())).toBe("Unapproved");
-  expect(
-    await failure(api.browser.recover({ payload: { recoveryCode } }))
-  ).toBe("Unapproved");
-  expect(
-    await failure(
-      api.browser.confirmRecoveryCode({ payload: { recoveryCode } })
-    )
-  ).toBe("Unapproved");
-  expect((await requestSeenBy(phone)).id).toBe(request);
-});
-
-it("never gives an email PIN more than the phone may choose for it", async () => {
-  const email = "caio@example.com";
-  const { phone, work } = await phoneOf(email);
-  const laptop = await signInAtWork(email);
-  await run(laptop.api.browser.ask());
-  const { id } = await requestSeenBy(phone);
-
-  // As an app from before work access would answer.
-  expect(await failure(decide(phone, id, { _tag: "Personal" }))).toBe(
-    "AccessNotAllowed"
-  );
-  const unknown = [work, crypto.randomUUID()] as const;
-  expect(
-    await failure(
-      decide(phone, id, { _tag: "Restricted", collections: unknown, hours: 8 })
-    )
-  ).toBe("AccessNotAllowed");
-  const decision = (access: object) =>
-    phone.fetch(`/api/browsers/requests/${id}/approval`, {
-      ...put({ access }),
-      method: "POST",
-    });
-  const wrong = await Promise.all([
-    decision({ _tag: "Restricted", collections: [], hours: 8 }),
-    decision({ _tag: "Restricted", collections: [work], hours: 100_000 }),
-  ]);
-  expect(wrong.map(({ status }) => status)).toEqual([400, 400]);
-  // Every refused choice leaves the request waiting.
-  expect(await statusOf(laptop)).toMatchObject({ _tag: "AwaitingApproval" });
-
-  const personal = makeClient();
-  await personal.signIn(email);
-  await run(personal.api.browser.ask());
-  const live = await phone.connect();
-  const first = await live.next();
-  const google =
-    first._tag === "Snapshot"
-      ? first.requests.find(({ restricted }) => !restricted)
-      : undefined;
-  expect(
-    await failure(
-      decide(phone, google?.id ?? "", {
-        _tag: "Restricted",
-        collections: [work],
-        hours: 8,
-      })
-    )
-  ).toBe("AccessNotAllowed");
-});
-
-it("gives a trusted browser nothing while it is signed in by email PIN", async () => {
-  const email = "duda@example.com";
-  const { phone } = await phoneOf(email);
-  await run(write(phone, { body: PRIVATE }));
-
-  await signInAtWork(email, phone);
-
-  expect(await run(phone.api.browser.current())).toMatchObject({
-    personal: false,
-    restricted: true,
-    status: { _tag: "NotAsked" },
-  });
-  expect((await phone.fetch("/api/browsers")).status).toBe(403);
-  await expect(phone.connect()).rejects.toThrow("HTTP 403");
-
-  await phone.signIn(email);
-  expect(await statusOf(phone)).toMatchObject({ _tag: "Trusted" });
-});
-
 it("shows changes live and takes a note away once it leaves the collection", async () => {
   const email = "eva@example.com";
   const { family, phone, work } = await phoneOf(email);
-  const laptop = await letIn(phone, email, [work]);
+  const laptop = await letIn(phone, [work]);
   const live = await laptop.connect();
   expect(await live.next()).toMatchObject({ notes: [] });
 
@@ -262,9 +119,9 @@ it("does not tell a work browser that anything happened out of its sight", async
   const email = "nara@example.com";
   const { family, phone, work } = await phoneOf(email);
   const owner = await ownerOf(phone);
-  const both = await letIn(phone, email, [work, family]);
+  const both = await letIn(phone, [work, family]);
   const id = await run(write(phone, { body: "comum", collection: family }));
-  const laptop = await letIn(phone, email, [work]);
+  const laptop = await letIn(phone, [work]);
   const live = await laptop.connect();
   const wide = await both.connect();
   await Promise.all([live.next(), wide.next()]);
@@ -277,14 +134,13 @@ it("does not tell a work browser that anything happened out of its sight", async
       payload: { color: "olive", icon: "book", name: `${PRIVATE} novo` },
     })
   );
-  // Another browser asks, gets in, loses its access by the clock or the phone.
-  const other = await letIn(phone, email, [work], 8);
-  const ended = await letIn(phone, email, [work]);
+  // Another browser gets in, loses its access by the clock or the phone.
+  const other = await letIn(phone, [work], 8);
+  const ended = await letIn(phone, [work]);
   const list = await run(phone.api.browsers.list());
   await run(phone.api.browsers.end({ params: { id: list[0]?.id ?? "" } }));
   expect(await statusOf(ended)).toEqual({ _tag: "Ended" });
-  const asking = await signInAtWork(email);
-  await run(asking.api.browser.ask());
+  await enterAs(email);
   // It keeps seeing this one, so the end of the hold is news only elsewhere.
   await run(
     write(
@@ -314,7 +170,7 @@ it("does not tell a work browser that anything happened out of its sight", async
     );
   }
   expect(heard).toContain("CollectionsChanged");
-  expect(heard).toContain("RequestsChanged");
+  expect(heard).toContain("ArrivalsChanged");
 });
 
 it("answers the same for a hidden note and one that does not exist", async () => {
@@ -323,7 +179,7 @@ it("answers the same for a hidden note and one that does not exist", async () =>
   const inbox = await run(write(phone, { body: PRIVATE }));
   const home = await run(write(phone, { body: PRIVATE, collection: family }));
   const shared = await run(write(phone, { body: "comum", collection: work }));
-  const laptop = await letIn(phone, email, [work]);
+  const laptop = await letIn(phone, [work]);
   const attempt = (id: string, change: Partial<NoteWrite> = {}) =>
     raw(
       laptop,
@@ -356,13 +212,13 @@ it("stops everything when the time is over, on open connections too", async () =
   const email = "gil@example.com";
   const { phone, work } = await phoneOf(email);
   await run(write(phone, { body: "ata", collection: work }));
-  const laptop = await letIn(phone, email, [work], 8);
+  const laptop = await letIn(phone, [work], 8);
   const owner = await ownerOf(phone);
   const live = await laptop.connect();
   await live.next();
   await hibernate(owner);
-  // Signing in again does not extend it.
-  await signInAtWork(email, laptop);
+  // Asking again does not extend it.
+  await askAtWork(laptop);
 
   pass(8 * HOUR + 60_000);
   await run(write(phone, { body: "tarde demais", collection: work }));
@@ -379,9 +235,7 @@ it("stops everything when the time is over, on open connections too", async () =
     collections: [{ id: work, sharedUntil: null }, {}],
   });
   // It may ask again, which needs another approval.
-  expect(await run(laptop.api.browser.ask())).toMatchObject({
-    _tag: "AwaitingApproval",
-  });
+  await askAtWork(laptop);
   await expect(laptop.connect()).rejects.toThrow("HTTP 403");
 });
 
@@ -389,7 +243,7 @@ it("lists a work browser on the phone, which can end its access", async () => {
   const email = "helena@example.com";
   const { phone, work } = await phoneOf(email);
   await run(write(phone, { body: "ata", collection: work }));
-  const laptop = await letIn(phone, email, [work]);
+  const laptop = await letIn(phone, [work]);
   const live = await laptop.connect();
   await live.next();
 
@@ -408,37 +262,31 @@ it("lists a work browser on the phone, which can end its access", async () => {
   expect(await run(phone.api.browsers.list())).toHaveLength(1);
 });
 
-it("ends work access when the owner ends all others or recovers", async () => {
-  const email = "ivo@example.com";
-  const { phone, recoveryCode, work } = await phoneOf(email);
-  const first = await letIn(phone, email, [work]);
-  await run(phone.api.browsers.endOthers());
-  expect(await statusOf(first)).toEqual({ _tag: "Ended" });
-
-  const second = await letIn(phone, email, [work]);
-  const live = await second.connect();
+it("ends work access when the owner ends all others", async () => {
+  const { phone, work } = await phoneOf("ivo@example.com");
+  const laptop = await letIn(phone, [work]);
+  const live = await laptop.connect();
   await live.next();
-  const next = makeClient();
-  await next.signIn(email);
-  await run(next.api.browser.recover({ payload: { recoveryCode } }));
+
+  await run(phone.api.browsers.endOthers());
 
   expect(await live.closed).toBe(4401);
-  expect(await statusOf(second)).toEqual({ _tag: "Ended" });
+  expect(await statusOf(laptop)).toEqual({ _tag: "Ended" });
+  // Another approval brings it back, as what it is then given.
+  await letIn(phone, [work], 8, laptop);
+  expect(await statusOf(laptop)).toMatchObject({ _tag: "Restricted" });
 });
 
-it("keeps a work browser's access through a new login of the same browser", async () => {
-  const email = "lia@example.com";
-  const { phone, work } = await phoneOf(email);
-  const laptop = await letIn(phone, email, [work], 2160);
+it("keeps work access for all the time it was given, without a login", async () => {
+  const { phone, work } = await phoneOf("lia@example.com");
+  const laptop = await letIn(phone, [work], 2160);
   const status = await statusOf(laptop);
-  pass(31 * DAY);
-  expect((await laptop.fetch("/api/browser")).status).toBe(401);
 
-  await signInAtWork(email, laptop);
+  pass(89 * DAY);
+  await enterAs("lia@example.com", phone);
 
   expect(await statusOf(laptop)).toEqual(status);
-  // Nor do asking again and connecting again extend or widen it.
-  expect(await run(laptop.api.browser.ask())).toEqual(status);
+  // Nor does connecting again extend or widen it.
   expect(await (await laptop.connect()).next()).toMatchObject({
     collections: [
       {
@@ -447,11 +295,23 @@ it("keeps a work browser's access through a new login of the same browser", asyn
       },
     ],
   });
-  // A link on another site sends the login without what tells this browser.
-  await laptop.follow("/api/browser");
+  // A link on another site comes without what tells this browser.
+  expect((await laptop.follow("/api/browser")).status).toBe(401);
   expect(await statusOf(laptop)).toEqual(status);
-  // The PIN alone, in any other browser, shows nothing.
-  expect(await statusOf(await signInAtWork(email))).toEqual({
-    _tag: "NotAsked",
-  });
+
+  pass(DAY + 1000);
+  expect(await statusOf(laptop)).toEqual({ _tag: "AccessExpired" });
+});
+
+it("gives up its access when it signs out", async () => {
+  const { phone, work } = await phoneOf("mia@example.com");
+  const laptop = await letIn(phone, [work]);
+  const live = await laptop.connect();
+  await live.next();
+
+  await run(laptop.login.end());
+
+  expect(await live.closed).toBe(4401);
+  expect((await laptop.fetch("/api/browser")).status).toBe(401);
+  expect(await run(phone.api.browsers.list())).toHaveLength(1);
 });

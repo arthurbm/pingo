@@ -1,7 +1,7 @@
-import type { AccessChoice, NoteWrite } from "@pingo/domain";
+import type { NoteWrite, WorkAccess } from "@pingo/domain";
 import { Effect } from "effect";
 import { vi } from "vitest";
-import { invite, mailbox, makeClient } from "./client.ts";
+import { invite, makeClient } from "./client.ts";
 
 /** One owner's phone and work browsers, as the tests of that boundary use them. */
 
@@ -17,7 +17,6 @@ export const DAY = 24 * HOUR;
 /** What no work browser may ever receive, in any answer or event. */
 export const PRIVATE = "segredo";
 
-export const mail = mailbox();
 /** Moves the clock. Give it back with `vi.useRealTimers`. */
 export const pass = (millis: number) =>
   vi.useFakeTimers({ now: Date.now() + millis, toFake: ["Date"] });
@@ -47,21 +46,22 @@ export const write = (client: Client, change: Partial<NoteWrite>, id = "") => {
   );
 };
 
-/** Signs in an invited person and activates their first browser. */
-export const activated = async (email: string) => {
-  await invite(email);
-  const client = makeClient();
+/** One more personal browser of someone who was invited. */
+export const enterAs = async (email: string, client = makeClient()) => {
   await client.signIn(email);
-  const { recoveryCode } = await run(client.api.browser.activate());
-  await run(
-    client.api.browser.confirmRecoveryCode({ payload: { recoveryCode } })
-  );
-  return { client, recoveryCode };
+  await run(client.api.browser.enter());
+  return client;
+};
+
+/** Invites a person and signs their first browser in. */
+export const signedIn = async (email: string) => {
+  await invite(email);
+  return await enterAs(email);
 };
 
 /** A phone with a shared-to-be and a private **Collection**. */
 export const phoneOf = async (email: string) => {
-  const { client: phone, recoveryCode } = await activated(email);
+  const phone = await signedIn(email);
   const work = crypto.randomUUID();
   const family = crypto.randomUUID();
   for (const [id, name] of [
@@ -76,43 +76,32 @@ export const phoneOf = async (email: string) => {
       })
     );
   }
-  return { family, phone, recoveryCode, work };
+  return { family, phone, work };
 };
 
-/** A work browser: signed in by email PIN. */
-export const signInAtWork = async (email: string, client = makeClient()) => {
-  await run(client.login.sendPin({ payload: { email } }));
-  const { pin } = await mail.next();
-  await run(client.login.signInWithPin({ payload: { email, pin } }));
-  return client;
-};
-
-/** The only request that waits for this phone. */
-export const requestSeenBy = async (phone: Client) => {
-  const live = await phone.connect();
-  const first = await live.next();
-  live.close();
-  const [request] = first._tag === "Snapshot" ? first.requests : [];
-  if (!request) {
-    throw new Error("Nobody is waiting");
+/** A browser at work asks for access. Returns what its screen shows. */
+export const askAtWork = async (client: Client) => {
+  const status = await run(client.work.ask());
+  if (status._tag !== "Waiting") {
+    throw new Error(`Not waiting: ${status._tag}`);
   }
-  return request;
+  return status;
 };
-
-export const decide = (phone: Client, id: string, access: AccessChoice) =>
-  phone.api.browsers.approve({ params: { id }, payload: { access } });
 
 /** A work browser that the phone lets into these **Collections**. */
 export const letIn = async (
   phone: Client,
-  email: string,
-  collections: readonly [string, ...string[]],
-  hours: 8 | 720 | 2160 = 720
+  collections: WorkAccess["collections"],
+  hours: WorkAccess["hours"] = 720,
+  work = makeClient()
 ) => {
-  const work = await signInAtWork(email);
-  await run(work.api.browser.ask());
-  const { id } = await requestSeenBy(phone);
-  await run(decide(phone, id, { _tag: "Restricted", collections, hours }));
+  const { id } = await askAtWork(work);
+  await run(
+    phone.api.browsers.approve({
+      params: { id },
+      payload: { collections, hours },
+    })
+  );
   return work;
 };
 
