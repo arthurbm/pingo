@@ -202,4 +202,20 @@ test("draw the map", async ({ openBrowser }) => {
     work.getByRole("heading", { name: "O acesso deste computador" })
   ).toBeVisible();
   await photograph(work, "ended");
+
+  // She leaves for good.
+  await phone.getByRole("link", { name: "Voltar ao texto" }).click();
+  await button(phone, "Pingo, menu").click();
+  await phone.getByRole("menuitem", { name: "Apagar conta" }).click();
+  const goodbye = phone.getByRole("alertdialog", { name: "Apagar sua conta?" });
+  await atRest(goodbye);
+  await goodbye.getByRole("checkbox", { name: "Quero apagar tudo" }).click();
+  const confirm = goodbye.getByRole("button", { name: "Apagar conta" });
+  await expect(confirm).toBeEnabled();
+  await photograph(phone, "delete-account");
+  await confirm.click();
+  await expect(
+    phone.getByRole("heading", { name: "Sua conta foi apagada" })
+  ).toBeVisible();
+  await photograph(phone, "deleted");
 });

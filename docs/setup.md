@@ -1,6 +1,6 @@
 # Operator setup
 
-Accounts and credentials that Pingo needs outside the repository. Product facts and limits below were checked on **2026-12-21**. Check the linked sources again before relying on them.
+Accounts and credentials that Pingo needs outside the repository. Product facts and limits below were checked on **2026-12-22**. Check the linked sources again before relying on them.
 
 Replace `pingonotes.com` with your own domain. Never put account, zone or project IDs, personal addresses or secret values in commits, issues, logs or screenshots.
 
@@ -44,9 +44,15 @@ To confirm that billing is off, open [Billing](https://console.cloud.google.com/
 
 ### Testing or production
 
-An app can stay in **Testing** while it requests only the email address. For that scope Google [skips the tester list, the warning screen and the seven-day expiry](https://support.google.com/cloud/answer/15549945). Pingo enforces invitations itself, so this does not decide who gets in.
+Anyone can sign in either way. While an app is in **Testing** and requests only `openid` and the email address, Google [skips the tester list, the limit of 100 people, the warning screen and the seven-day expiry](https://support.google.com/cloud/answer/15549945). To check it, sign in with an account that is not on the tester list.
 
-**Publish app** stays disabled until **Branding** is complete. An external app in production needs [public home page and privacy policy links](https://support.google.com/cloud/answer/15549049). Google shows its name or logo to everyone only after brand verification, and that needs the domain check in section 3. Publish after the public pages exist.
+Publish anyway before telling many people. **Testing** describes an app that is not for the public, and until its name is verified Google shows only the domain:
+
+1. Under **Branding**, fill in the [three public links](https://support.google.com/cloud/answer/15549049) and save: home page `https://pingonotes.com`, privacy policy `https://app.pingonotes.com/privacy`, terms `https://app.pingonotes.com/terms`. **Publish app** stays disabled until they are there.
+2. Under **Audience**, select **Publish app** and confirm. These scopes [need no review](https://developers.google.com/identity/protocols/oauth2/production-readiness/overview).
+3. To show the name and the logo, finish section 3 and then ask for [brand verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification) under **Branding**. The home page must say what the app does and link to the same privacy policy.
+
+The administrator of a workplace or school can still block Pingo for the accounts they manage. Nothing here changes that.
 
 ## 3. Domain ownership
 
@@ -110,13 +116,37 @@ curl -s -o /dev/null -w '%{http_code}\n' https://dev.pingonotes.com/api/auth/sig
 curl -s -o /dev/null -w '%{http_code}\n' -b pingo-dev-owner=dev https://dev.pingonotes.com/api/browser  # 401
 ```
 
-## 6. Invite people
+## 6. Accounts and limits
 
-```sh
-pnpm invite development <email>
-pnpm invite production <email>
-```
+Anyone whose email address Google verified opens an account by signing in. To cap how many accounts there may be, set `maxAccounts` of a deployment in [`apps/web/deployments.ts`](../apps/web/deployments.ts) and deploy. Without it there is no cap. When the cap is reached, a new person reads that Pingo is full for now, and nothing is created for them. Whoever has an account notices nothing.
 
-The address must be the one of the person's Google account. It must be a Gmail or Google Workspace address, because for any other one Google cannot vouch that the person still owns it. Nothing is sent, so tell them yourself to open the app.
+The limits per address and per person are all in [`apps/web/limits.ts`](../apps/web/limits.ts). [ADR 0010](adr/0010-open-sign-up.md) says why they are far above normal use.
 
-The first Google account that signs in with that address keeps the invitation. Inviting again changes nothing and says whether the person already joined.
+## 7. Watch the free plan
+
+Everyone shares the daily quota of the Cloudflare account. These are the Free limits on **2026-12-22**:
+
+| What | Limit | Source |
+| --- | --- | --- |
+| Worker requests | 100,000 a day, 10 ms of CPU each | [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) |
+| Durable Objects | 100,000 requests, 5 million rows read, 100,000 rows written and 13,000 GB-s a day. 5 GB in total | [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) |
+| D1 | 5 million rows read and 100,000 rows written a day. 500 MB per database | [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/), [D1 limits](https://developers.cloudflare.com/d1/platform/limits/) |
+
+**What runs out first** is the rows written by the Durable Objects. Each automatic save writes two. The browser saves 0.8 seconds after a pause, and every 5 seconds while somebody types without one. Assume 15 saves a minute and 15 minutes of writing a day. A person then takes 450 rows for saves and about 60 for opening the app 20 times, so the plan holds about **200 people who write every day**. With 5 minutes it holds about 500, and with an hour about 55. Opening an account writes 19 rows in D1.
+
+**When something runs out**, it fails until 00:00 UTC. Nothing is charged on the Free plan.
+
+- *Rows written:* nobody can save. What people write stays on their personal devices as pending and goes out by itself later. Opening the app can fail too, because it writes when a browser was last used.
+- *Rows read or Durable Object requests:* notes do not load or sync. Personal devices still accept new text.
+- *Worker requests:* Cloudflare answers [error 1027](https://developers.cloudflare.com/workers/platform/limits/) instead of the API. An installed app still opens and keeps text.
+- *D1:* nobody can sign in, and no browser can prove who it is, so nothing syncs.
+
+**To see the usage**, open the [Cloudflare dashboard](https://dash.cloudflare.com). The Workers overview shows the requests of the day. The Durable Object namespace of `pingo` shows its requests and rows under **Metrics**. The database `pingo-identity` shows its rows under **Metrics**, **Row Metrics**.
+
+**When it gets tight**, set `maxAccounts`, or move to the paid plan. For a flood of requests, Free includes [one rate limiting rule](https://developers.cloudflare.com/waf/rate-limiting-rules/) per zone, which stops an address before it reaches the Worker and its quota. A rule on the path `/api/` with 1,000 requests in 10 seconds is far above what a full office needs.
+
+## 8. Restore and delete
+
+D1 can go back up to 7 days on Free with [Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/). A Durable Object can go back [up to 30 days](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/), by code that asks for it. Pingo has no command for that yet.
+
+People delete their own accounts in the app. If you restore the identity database to a moment before a deletion, the identity comes back and its notes do not. Write down who deleted since that moment and delete them again, because the privacy page promises it.

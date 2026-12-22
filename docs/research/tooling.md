@@ -25,4 +25,4 @@ Keep the contributor prerequisites small. [Bun's native compilation](https://bun
 
 ## Suggested checks before offering self-deployment
 
-Verify button detection with the Worker under `apps/`, confirm the build includes shared contracts, apply [identity migrations](../adr/0004-better-auth-d1.md) to the intended D1 binding and test the sign-in origin, invite policy and [session boundary](../adr/0003-restricted-sessions.md). These checks remain untested.
+Verify button detection with the Worker under `apps/`, confirm the build includes shared contracts, apply [identity migrations](../adr/0004-better-auth-d1.md) to the intended D1 binding and test the sign-in origin, account limits and [session boundary](../adr/0003-restricted-sessions.md). These checks remain untested.

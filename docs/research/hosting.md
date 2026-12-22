@@ -2,7 +2,7 @@
 
 Identity and session durations checked 2026-12-21
 
-## Private pilot
+## Environments
 
 Run two environments on the [dedicated domain](#custom-domain). Production uses the `app` subdomain and holds real notes. Development uses localhost and a `dev` subdomain with sample notes. Give each its own Worker, Durable Objects, D1 database, secrets and Google credentials, because a subdomain alone does not separate data. Disable the [`workers.dev`](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/) route.
 
@@ -12,14 +12,14 @@ Use the [Better Auth and D1 decision](../adr/0004-better-auth-d1.md). Require an
 
 **Independent lifetimes.** Check the authenticated account and the [Pingo Session](../adr/0003-restricted-sessions.md). A personal device approves specific **Collections** for 8 hours, 30 days or 90 days. Expiry requires fresh approval. Neither login renewal nor reconnecting can extend or widen a grant. Revoking a session must stop incoming and outgoing operations.
 
-**Enrollment.** Follow [ADR 0009](../adr/0009-google-alone-and-qr-requests.md). Consume the verified invitation once, at the first sign-in. Work access must function without passkeys.
+**Enrollment.** Follow [ADR 0009](../adr/0009-google-alone-and-qr-requests.md) and [ADR 0010](../adr/0010-open-sign-up.md). The first sign-in with a verified address opens an account. Work access must function without passkeys.
 
 **Recovery.** [Google account recovery](https://support.google.com/accounts/answer/7682439) restores access to Google, and with it to every **Note**. Pingo has no recovery of its own. [Google account selection](https://developers.google.com/identity/openid-connect/openid-connect) can reuse an existing login, so a lost device must also be [removed from the Google account](https://support.google.com/accounts/answer/3067630).
 
 ### Google sign-in
 
-- For personal browsers, configure the [Better Auth Google provider](https://better-auth.com/docs/authentication/google) with basic identity scopes. Register the exact HTTPS callback on the stable pilot host at `/api/auth/callback/google`. [Production OAuth policy](https://developers.google.com/identity/protocols/oauth2/policies) requires a public homepage on a verified domain with terms and privacy links.
-- Enforce invitations in Pingo. [Google Testing](https://support.google.com/cloud/answer/15549945?hl=en) exempts basic sign-in from its tester list. [Validate OAuth identities](https://better-auth.com/docs/concepts/oauth#validate-oauth-user-info) before creation, linking or sign-in. Bind the invited owner to the provider and stable [Google subject](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token). Verify control of outside addresses separately when Google cannot establish current ownership. Disable [implicit email linking](https://better-auth.com/docs/concepts/users-accounts#disable-implicit-linking).
+- For personal browsers, configure the [Better Auth Google provider](https://better-auth.com/docs/authentication/google) with basic identity scopes. Register the exact HTTPS callback on the stable host at `/api/auth/callback/google`. [Production OAuth policy](https://developers.google.com/identity/protocols/oauth2/policies) requires a public homepage on a verified domain with terms and privacy links.
+- Decide in Pingo who may open an account. [Google Testing](https://support.google.com/cloud/answer/15549945?hl=en) exempts basic sign-in from its tester list. [Validate OAuth identities](https://better-auth.com/docs/concepts/oauth#validate-oauth-user-info) before creation, linking or sign-in. Bind the owner to the provider and stable [Google subject](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token). An address outside Gmail and Workspace may have changed hands since Google verified it, so never find an account by it. Disable [implicit email linking](https://better-auth.com/docs/concepts/users-accounts#disable-implicit-linking).
 
 ### Desktop QR request study
 
@@ -31,14 +31,14 @@ Use the [Better Auth and D1 decision](../adr/0004-better-auth-d1.md). Require an
 
 **Alternative considered.** [Better Auth Device Authorization](https://better-auth.com/docs/plugins/device-authorization) can display a QR code. The [1.7.31 implementation](https://github.com/better-auth/better-auth/blob/v1.7.31/packages/better-auth/src/plugins/device-authorization/routes.ts) issues a session token. It does not enforce Pingo collection restrictions. [RFC 10027](https://datatracker.ietf.org/doc/html/rfc10027#section-6.2.1.5) cautions against the device grant for sensitive resources. Avoid transferring a personal session through a [one-time token](https://better-auth.com/docs/plugins/one-time-token), which is tied to the issuing session. The request has not been tested on a managed browser yet.
 
-### Pilot identity options
+### Identity options
 
 **Chosen.** Use [Better Auth in the Worker](https://better-auth.com/docs/guides/cloudflare) and the native binding. Verify these details during the implementation trial.
 
 - **Identity.** [Better Auth accepts a D1 binding directly](https://better-auth.com/blog/1-5#cloudflare-d1-support). Use D1 for users, accounts, sessions and verification data. Start with [versioned SQL migrations](https://developers.cloudflare.com/d1/reference/migrations/) and review the [generated schema](https://better-auth.com/docs/concepts/database). Revisit the [Drizzle adapter](https://better-auth.com/docs/adapters/drizzle) if application-owned relational queries justify the extra schema and migration tooling.
 - **Per-owner data.** Retain [ADR 0001](../adr/0001-cloudflare-durable-object-sqlite.md). Keep notes, labels, collections, their grants and live updates in the owner’s Durable Object. Derive the owner from a verified session. A revoked login must stop access on open sockets too. Test mismatched identities, partial failures and revocation on reconnect.
 - **Access lifecycle.** [Session renewal](https://better-auth.com/docs/concepts/session-management) must never extend the absolute 8-hour, 30-day or 90-day restricted grant. Protect credential enrollment and session management from unapproved or restricted browsers. Recheck the entire set of auth endpoints before enabling plugins.
-- **Pilot constraints.** Verify the Docker path separately. Test the approved sign-in origin before enabling invites.
+- **Constraints.** Verify the Docker path separately. Test the approved sign-in origin before opening it to people.
 
 **Previous Access alternative.** [Access passkeys](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/passkeys/) support optional automatic prompts for returning users. Access handles delivery of login codes and reduces operating work. A passkey can be synchronized, so using the same credential on a new browser does not establish a trusted Pingo **Session** with either provider.
 
@@ -61,7 +61,7 @@ Before switching nameservers, [inventory existing records and wildcard certifica
 
 ## Deployment options
 
-- **Operator's Cloudflare account.** Follow the [deployment checks](tooling.md#deploying-to-another-cloudflare-account). Review [SQLite quotas](https://developers.cloudflare.com/durable-objects/platform/limits/) before expanding invitations.
+- **Operator's Cloudflare account.** Follow the [deployment checks](tooling.md#deploying-to-another-cloudflare-account). The [free plan's daily quota](../setup.md#7-watch-the-free-plan) decides how many people it holds.
 - **Self-hosted Docker.** The [official image](https://github.com/cloudflare/workerd/blob/main/docker/README.md) can serve `cf build` output and keep state on a volume. [`workerd`](https://github.com/cloudflare/workerd#readme) supports SQLite-backed Durable Objects and WebSocket hibernation. Clustering and static asset serving are experimental. Before offering Docker support, test authentication, TLS, revocation, upgrades and backup restoration on a single host.
 
 ## Single-host test before committing to the backend

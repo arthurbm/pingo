@@ -38,11 +38,11 @@ test("a person deletes the account and every open browser lets go of it", async 
   const other = await phone.newPage();
   await other.goto("/");
   await seed(phone, ["segredo antigo"]);
-  const tablet = await (await openBrowser(undefined, computer)).newPage();
-  await tablet.goto("/");
-  await enter(tablet, email);
+  const laptop = await (await openBrowser(undefined, computer)).newPage();
+  await laptop.goto("/");
+  await enter(laptop, email);
   await expect(
-    tablet.getByRole("link", { name: "segredo antigo" })
+    laptop.getByRole("link", { name: "segredo antigo" })
   ).toBeVisible();
 
   // Text that does not get out is counted before anyone confirms.
@@ -58,7 +58,7 @@ test("a person deletes the account and every open browser lets go of it", async 
   await sheet.getByRole("checkbox", { name: "Quero apagar tudo" }).click();
   await confirm.click();
 
-  for (const open of [page, other, tablet]) {
+  for (const open of [page, other, laptop]) {
     // biome-ignore lint/performance/noAwaitInLoops: one browser after another.
     await expect(
       open.getByRole("heading", { name: "Sua conta foi apagada" })
@@ -70,8 +70,8 @@ test("a person deletes the account and every open browser lets go of it", async 
   // The same Google account is a new person, on every device.
   await page.unroute("**/api/notes/**");
   await enter(page, email);
-  await enter(tablet, email);
-  await expect(tablet.getByText("Nenhuma nota aqui")).toBeVisible();
+  await enter(laptop, email);
+  await expect(laptop.getByText("Suas notas aparecem aqui")).toBeVisible();
 });
 
 test("a work computer hears that the account it saw is gone", async ({

@@ -149,6 +149,9 @@ export const PingoMenu = Html.component({
                         .item({ element: h.div, value: "signOut" })
                         .class(itemLook)
                         .children(Icon(h, "leave"), text.signOut),
+                      h.div
+                        .attr("role", "presentation")
+                        .class("mx-3 my-1.25 border-line border-t"),
                       menu
                         .item({ element: h.div, value: "delete" })
                         .class(itemLook)
