@@ -14,6 +14,7 @@ export const askFirst = <M>(
     action,
     busy,
     cancelled,
+    closed,
     confirmed,
     failed,
     open,
@@ -23,6 +24,8 @@ export const askFirst = <M>(
     readonly action: string;
     readonly busy: boolean;
     readonly cancelled: M;
+    /** The sheet is gone, for whoever takes it off the page then. */
+    readonly closed?: M;
     readonly confirmed: M;
     /** Whether the last try failed. It stays open to try again. */
     readonly failed: boolean;
@@ -40,7 +43,7 @@ export const askFirst = <M>(
     onEmit: {
       RequestedClose: () => cancelled,
       RequestedOpen: () => undefined,
-      Settled: () => undefined,
+      Settled: (settled) => (settled.open ? undefined : closed),
     },
     props: { open },
     view: (dialog) =>

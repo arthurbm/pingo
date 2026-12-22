@@ -4,7 +4,9 @@ import { Html, HtmlSubscription } from "effect/ui/html";
 import { AllowWork } from "./browsers/allow-work.ts";
 import { ArrivalNotice } from "./browsers/arrival-notice.ts";
 import { BrowserList } from "./browsers/browser-list.ts";
+import { CollectionsScreen } from "./collections/collections-screen.ts";
 import { SignInNotice } from "./entry/sign-in-notice.ts";
+import { Focus } from "./focus/focus.ts";
 import type { Over } from "./grid/desk.ts";
 import { Desk } from "./grid/desk.ts";
 import { millisOf } from "./motion.ts";
@@ -15,6 +17,7 @@ import { FocusReader } from "./notes/focus-reader.ts";
 import { AwaitAnswer, Keeping, keeping, NewNoteBy } from "./notes/keeping.ts";
 import { PHONE, situation } from "./notes/last-place.ts";
 import { LateText } from "./notes/late-text.ts";
+import { LiveNotes } from "./notes/live-notes.ts";
 import { NewNoteButton } from "./notes/new-note-button.ts";
 import { NoteEditor } from "./notes/note-editor.ts";
 import { NoteList } from "./notes/note-list.ts";
@@ -160,6 +163,7 @@ const overOn = (route: typeof AppRoute.Type): Over | null => {
         id: route._tag,
         label: {
           Browsers: text.browsers,
+          Collections: text.collections,
           NotFound: text.notFound,
           Trash: text.trash,
         }[route._tag],
@@ -203,6 +207,7 @@ const services = Layer.mergeAll(
   AwaitAnswer.layer,
   Deliveries.layer,
   LateText.layer,
+  LiveNotes.layer,
   StartNote.layer,
   Undo.layer,
   Visit.layer
@@ -533,6 +538,11 @@ export const App = Html.component({
               .key("browsers")
               .class(pane)
               .children(BrowserList(h, { props: { close: text.close } })),
+          route._tag === "Collections" &&
+            h.div
+              .key("collections")
+              .class(pane)
+              .children(CollectionsScreen(h, { props: { close: text.close } })),
           route._tag === "Trash" &&
             h.div
               .key("trash")
@@ -619,19 +629,21 @@ export const App = Html.component({
                   readOnly: false,
                   searching: h.reads.search.open,
                 },
-                h.div
-                  .class("contents")
-                  .children(
-                    route._tag === "ReadNote" && reader(route.params.id),
-                    route._tag === "EditNote" && written(route.params.id),
-                    allowing(text.backToNotes),
-                    route._tag === "Browsers" &&
-                      BrowserList(h, { props: { close: text.backToNotes } }),
-                    route._tag === "Trash" &&
-                      TrashScreen(h, { props: { close: text.backToNotes } }),
-                    route._tag === "NotFound" &&
-                      h.p.class("p-6").children(text.notFound)
-                  )
+                h.div.class("contents").children(
+                  route._tag === "ReadNote" && reader(route.params.id),
+                  route._tag === "EditNote" && written(route.params.id),
+                  allowing(text.backToNotes),
+                  route._tag === "Browsers" &&
+                    BrowserList(h, { props: { close: text.backToNotes } }),
+                  route._tag === "Collections" &&
+                    CollectionsScreen(h, {
+                      props: { close: text.backToNotes },
+                    }),
+                  route._tag === "Trash" &&
+                    TrashScreen(h, { props: { close: text.backToNotes } }),
+                  route._tag === "NotFound" &&
+                    h.p.class("p-6").children(text.notFound)
+                )
               ),
           SearchView(h, { props: { readOnly: false } }),
           ToastView(h, {}),
@@ -639,4 +651,6 @@ export const App = Html.component({
         );
     },
   })
-  .pipe(Component.provide([CopyNotice, Keeping, Search, Toast, services]));
+  .pipe(
+    Component.provide([CopyNotice, Focus, Keeping, Search, Toast, services])
+  );

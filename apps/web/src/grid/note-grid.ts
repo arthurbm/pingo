@@ -1,6 +1,10 @@
 import { Effect, Schema, Stream } from "effect";
 import { Command, Component, Mount, Router, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
+import { FilterBar } from "#focus/filter-bar";
+import type { FocusOn } from "#focus/focus";
+import { Focus, isInFocus } from "#focus/focus";
+import { nothingInFocus } from "#focus/nothing-in-focus";
 import { missingFrom } from "#notes/absence";
 import { besideIn } from "#notes/beside";
 import { CopyBody } from "#notes/copy-body";
@@ -8,6 +12,7 @@ import { CopyNotice, copyNotice } from "#notes/copy-notice";
 import { destinationOf } from "#notes/destination";
 import { RetryButton } from "#notes/device-notice";
 import { bookOf, LiveNotes } from "#notes/live-notes";
+import type { LocalNote } from "#notes/note-record";
 import type { NoteBook } from "#notes/note-sync";
 import { isPending, NoteSync } from "#notes/note-sync";
 import { isEmpty } from "#notes/start-note";
@@ -40,6 +45,8 @@ const NoteGridMessage = UiSchema.TaggedEnum({
     /** What was open before, if anything. The cursor may come back from it. */
     left: Schema.NullOr(Schema.String),
   },
+  /** Something else is in focus, so nothing on screen has to stay. */
+  ChangedFocus: {},
   ClickedShowNew: {},
   Copied: {},
   FailedCopy: { id: Schema.String },
@@ -136,17 +143,28 @@ const drawnFrom = (cards: readonly Card[], seen: Seen, reach = -1) => {
 /** The notes on screen, to keep them there. */
 const orderOf = (
   book: NoteBook | undefined,
-  held: readonly string[] | null
+  held: readonly string[] | null,
+  focus: FocusOn
 ): readonly string[] =>
-  held ?? shownNotes(book, null).notes.map(({ id }) => id);
+  held ?? shownNotes(book, null, focus).notes.map(({ id }) => id);
+
+const isShown = (book: NoteBook | undefined, focus: FocusOn, id: string) => {
+  const note = book?.notes.get(id);
+  return note !== undefined && isInFocus(focus, note);
+};
+
+/** What just opened, if it is a **Note** that nobody wrote yet. */
+const freshIn = (book: NoteBook | undefined, over: string | null) =>
+  over !== null && (book?.notes.get(over)?.draft ?? true) ? over : null;
 
 /** The cursor leaves a card that goes to **Trash** for the one beside it. */
 const moveOn = (
   book: NoteBook | undefined,
   order: readonly string[],
-  id: string
+  id: string,
+  focus: FocusOn
 ) => {
-  const next = besideIn(order, id, (other) => book?.notes.has(other) === true);
+  const next = besideIn(order, id, (other) => isShown(book, focus, other));
   return next === undefined
     ? { commands: [], model: { current: null, focused: false } }
     : {
@@ -156,6 +174,14 @@ const moveOn = (
         model: { current: next, focused: true, held: order },
       };
 };
+
+/** Says where a **Note** is that the grid does not show now. */
+const keptWords = (book: NoteBook | undefined, { collection }: LocalNote) =>
+  text.keptIn(
+    collection === null
+      ? null
+      : destinationOf(book?.collections ?? [], collection).name
+  );
 
 const focused = (id: string) => NoteGridMessage.Focused({ id });
 const threwAway = ({ id }: { readonly id: string }) =>
@@ -171,6 +197,8 @@ export const NoteGrid = Html.component({
   model: Schema.Struct({
     /** The card that has the cursor, or had it last. */
     current: Schema.NullOr(Schema.String),
+    /** The **Note** that is being written over the grid for the first time. */
+    fresh: Schema.NullOr(Schema.String),
     focused: Schema.Boolean,
     /** The order on screen while it may not change. */
     held: Schema.NullOr(Schema.Array(Schema.String)),
@@ -192,11 +220,18 @@ export const NoteGrid = Html.component({
     searching: Schema.Boolean,
   }),
   queries: { book: { args: () => ({}), query: LiveNotes } },
+  reads: {
+    focus: {
+      onChange: () => NoteGridMessage.ChangedFocus(),
+      provider: Focus,
+    },
+  },
 })
   .make({
     init: () => ({
       current: null,
       focused: false,
+      fresh: null,
       held: null,
       layout: new Layout(),
       rest: 0,
@@ -212,7 +247,9 @@ export const NoteGrid = Html.component({
           }),
     update: {
       ArrangedRest: ($) => $.evolve({ rest: (rest) => rest + 1 }),
-      BroughtUp: ($, { id, there }) => {
+      BroughtUp: ($, { id, there: exists }) => {
+        const note = exists ? bookOf($.queries.book)?.notes.get(id) : undefined;
+        const there = note !== undefined && isInFocus($.reads.focus, note);
         const back = there ? id : $.model.current;
         const next = $.evolve({
           current: back,
@@ -220,28 +257,45 @@ export const NoteGrid = Html.component({
           held: there ? null : $.model.held,
           top: there ? 0 : $.model.top,
         });
+        // A new one is not among these, so the grid cannot show that it is safe.
+        const told =
+          note && !there && id === $.model.fresh
+            ? next.send(
+                Toast,
+                toast.Said({
+                  mood: "glad",
+                  words: keptWords(bookOf($.queries.book), note),
+                })
+              )
+            : next;
         return back === null
-          ? next
-          : next.run(
+          ? told
+          : told.run(
               FocusCard.make({ id: back, whole: there }).pipe(Command.asNoop)
             );
       },
       ChangedCover: ($, { left }) => {
         const { over, searching } = $.props;
         const { current, focused: here, held, layout, scrolled } = $.model;
+        const { focus } = $.reads;
         const book = bookOf($.queries.book);
-        const order = orderOf(book, held);
+        const order = orderOf(book, held, focus);
         if (over !== null || searching) {
           // What was just written here is no news to announce later.
           const written =
             left !== null &&
             book?.notes.get(left)?.draft === false &&
             !order.includes(left);
-          return $.evolve({ held: written ? [left, ...order] : order });
+          return $.evolve({
+            fresh: freshIn(book, over),
+            held: written ? [left, ...order] : order,
+          });
         }
-        const { arrived, notes } = shownNotes(book, held);
-        if (left !== null && order.includes(left) && !book?.notes.has(left)) {
-          const { commands, model } = moveOn(book, order, left);
+        const { arrived, notes } = shownNotes(book, held, focus);
+        // Thrown away while it was open, or moved out of what is in focus.
+        const leaves = left !== null && !isShown(book, focus, left);
+        if (leaves && order.includes(left)) {
+          const { commands, model } = moveOn(book, order, left, focus);
           return $.evolve(model).run(...commands);
         }
         if (left !== null && !order.includes(left)) {
@@ -268,8 +322,26 @@ export const NoteGrid = Html.component({
           ? $.model
           : $.evolve({ held: null });
       },
+      ChangedFocus: ($) => {
+        const { over, searching } = $.props;
+        const covered = over !== null || searching;
+        return $.evolve({
+          current: null,
+          focused: false,
+          held: covered
+            ? orderOf(bookOf($.queries.book), null, $.reads.focus)
+            : null,
+          top: 0,
+        }).run(
+          HtmlCommand.ScrollIntoView.make({ ref: Top }).pipe(Command.asNoop)
+        );
+      },
       ClickedShowNew: ($) => {
-        const { notes } = shownNotes(bookOf($.queries.book), null);
+        const { notes } = shownNotes(
+          bookOf($.queries.book),
+          null,
+          $.reads.focus
+        );
         const first = notes[0]?.id;
         const next = $.evolve({ held: null, top: 0 }).run(
           HtmlCommand.ScrollIntoView.make({ ref: Top }).pipe(Command.asNoop)
@@ -295,7 +367,7 @@ export const NoteGrid = Html.component({
         $.evolve({
           current: id,
           focused: true,
-          held: (held) => orderOf(bookOf($.queries.book), held),
+          held: (held) => orderOf(bookOf($.queries.book), held, $.reads.focus),
         }),
       LeftFocus: ($) => {
         const busy =
@@ -313,7 +385,11 @@ export const NoteGrid = Html.component({
           return next;
         }
         // Another width puts every card on another line.
-        const { notes } = shownNotes(bookOf($.queries.book), held);
+        const { notes } = shownNotes(
+          bookOf($.queries.book),
+          held,
+          $.reads.focus
+        );
         const { cards } = layout.arrange(notes, size.room, {
           reach: first.index,
           still: held !== null,
@@ -340,7 +416,11 @@ export const NoteGrid = Html.component({
       },
       PressedMove: ($, { key }) => {
         const { current, held, layout } = $.model;
-        const { notes } = shownNotes(bookOf($.queries.book), held);
+        const { notes } = shownNotes(
+          bookOf($.queries.book),
+          held,
+          $.reads.focus
+        );
         const from = notes.findIndex(({ id }) => id === current);
         const to = notes[neighbour(layout.cards, from, key, notes.length)]?.id;
         return to === undefined
@@ -353,17 +433,19 @@ export const NoteGrid = Html.component({
         $.evolve({
           held: (held) =>
             scrolled || $.model.focused
-              ? orderOf(bookOf($.queries.book), held)
+              ? orderOf(bookOf($.queries.book), held, $.reads.focus)
               : null,
           scrolled,
           top,
         }),
       ThrewAway: ($, { id }) => {
         const book = bookOf($.queries.book);
+        const { focus } = $.reads;
         const { commands, model } = moveOn(
           book,
-          orderOf(book, $.model.held),
-          id
+          orderOf(book, $.model.held, focus),
+          id,
+          focus
         );
         return $.evolve(model).run(...commands);
       },
@@ -371,8 +453,9 @@ export const NoteGrid = Html.component({
     view: (h, model) => {
       const { current, held, layout, size } = model;
       const { over, readOnly } = h.props;
+      const { focus } = h.reads;
       const book = bookOf(h.queries.book);
-      const { arrived, notes } = shownNotes(book, held);
+      const { arrived, notes } = shownNotes(book, held, focus);
       const connection = book?.connection ?? "connecting";
       const missing = book && missingFrom(book);
       const reach = current ? notes.findIndex(({ id }) => id === current) : -1;
@@ -397,7 +480,6 @@ export const NoteGrid = Html.component({
           within ? undefined : NoteGridMessage.LeftFocus()
         )
         .children(
-          // The place for filters.
           h.header
             .class(
               "flex min-h-12 flex-none flex-wrap items-center gap-x-3 px-6 max-md:px-4"
@@ -412,7 +494,8 @@ export const NoteGrid = Html.component({
                   connection === "live" &&
                     notes.length > 0 &&
                     text.noteCount(notes.length + arrived)
-                )
+                ),
+              FilterBar(h, {})
             ),
           h.div
             .attr("data-grid", "")
@@ -452,11 +535,15 @@ export const NoteGrid = Html.component({
                   ),
               book?.complete &&
                 notes.length === 0 &&
-                EmptyGrid(
-                  h,
-                  readOnly ? book.collections.map(({ name }) => name) : null,
-                  h.id("flight")
-                ),
+                (focus === null
+                  ? EmptyGrid(
+                      h,
+                      readOnly
+                        ? book.collections.map(({ name }) => name)
+                        : null,
+                      h.id("flight")
+                    )
+                  : nothingInFocus(h, book, focus)),
               book &&
                 all &&
                 notes.length > 0 &&

@@ -20,7 +20,7 @@ Open [capture.html](../../prototypes/capture.html) directly in a browser. Keep t
 
 **Compare drop colors.** The [comparison](../../prototypes/palettes.html) opens on Céu. Change the drop color to compare the adjusted save and copy actions across Mel and Grafite. Changes here are temporary. The [editor](../../prototypes/capture.html) has its own [appearance preferences](#appearance-preferences).
 
-In the full editor, tap Pingo to change the palette, pick a drop color or try four empty states including a blank background. The drawing disappears when writing starts. The collection filter now opens over the results and keeps the current search. Check whether it is still easy to dismiss and inspect the matches.
+In the full editor, tap Pingo to change the palette, pick a drop color or try four empty states including a blank background. The drawing disappears when writing starts. The collection filter of the study opens over the results and keeps the current search. Check whether it is still easy to dismiss and inspect the matches.
 
 **Editor boundary.** Start with plain text and keep the existing verbatim copy check. A rich editor would require decisions about paste conversion, markup and clipboard output. If long notes become hard to scan, first test light formatting in the reading view while leaving the source untouched.
 
@@ -159,6 +159,8 @@ Cards are placed by position and size alone, so a later animation can use `trans
 | Open a **Note** | 78 ms | 182 ms | 236–295 ms |
 
 The last column goes from a quiet to a busier moment of the laptop. Without slowing, everything stays near one frame. Slowed four times on the wide window, ordinary scrolling can drop to about 36 frames per second, and dragging the scroll bar across thousands of **Notes** visibly lags. A **Note** that arrives causes no long task. No other computer, no Safari or Firefox and no screen reader was tried.
+
+**Filter, 2026-12-22.** The grid and the phone's list start with a row of places: the **Inbox** and each **Collection**, the favorites first. Choosing one leaves only that one in the row, beside “Mostrar tudo”. Three rows were compared. One that always shows every place keeps the names of everything else in sight, and on a phone the chosen one can scroll out of view. A single button that opens a list hides what there is and takes two taps every time. With more than seven places, the last button opens a list of all.
 
 ### Keyboard acceptance checks
 

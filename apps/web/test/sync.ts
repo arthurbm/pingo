@@ -263,7 +263,7 @@ export const makeServer = () => {
     },
     /** Another browser deletes a **Collection**. */
     removedElsewhere: (id: string) => {
-      existing = existing.filter((collection) => collection.id !== id);
+      existing = existing.filter((known) => known.id !== id);
       for (const [note, saved] of notes) {
         if (saved.collection === id) {
           notes.set(note, { ...saved, collection: null });

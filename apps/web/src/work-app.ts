@@ -3,6 +3,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, Router, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { SignOutNow } from "./browsers/sign-out-now.ts";
+import { Focus } from "./focus/focus.ts";
 import { Desk } from "./grid/desk.ts";
 import { MovingPingo } from "./mascot/face.ts";
 import { CopyNotice } from "./notes/copy-notice.ts";
@@ -165,5 +166,12 @@ export const WorkApp = Html.component({
     },
   })
   .pipe(
-    Component.provide([CopyNotice, Search, Toast, services, SignOutNow.layer])
+    Component.provide([
+      CopyNotice,
+      Focus,
+      Search,
+      Toast,
+      services,
+      SignOutNow.layer,
+    ])
   );

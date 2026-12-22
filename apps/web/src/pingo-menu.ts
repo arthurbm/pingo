@@ -35,6 +35,7 @@ const backToTrigger = () =>
 const items = [
   { label: text.allowWork, value: "allow" },
   { label: text.browsers, value: "browsers" },
+  { label: text.collections, value: "collections" },
   { label: text.trash, value: "trash" },
   { label: text.appearance, value: "appearance" },
   { label: text.signOut, value: "signOut" },
@@ -169,6 +170,17 @@ export const PingoMenu = Html.component({
                         })
                         .class(itemLook)
                         .children(Icon(h, "phone"), text.browsers),
+                      menu
+                        .linkItem({
+                          closeOnClick: true,
+                          element: h.a.attr(
+                            "href",
+                            AppRoute.Collections.href()
+                          ),
+                          value: "collections",
+                        })
+                        .class(itemLook)
+                        .children(Icon(h, "collections"), text.collections),
                       menu
                         .linkItem({
                           closeOnClick: true,

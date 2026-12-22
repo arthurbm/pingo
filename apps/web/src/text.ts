@@ -1,4 +1,74 @@
 const en = {
+  browsersChecking: "Checking which work browsers see it…",
+  browsersEnd: (names: string, count: number) =>
+    count === 1
+      ? `${names} sees nothing else, so its access ends.`
+      : `${names} see nothing else, so their access ends.`,
+  browsersLoseIt: (names: string, count: number) =>
+    `${names} ${count === 1 ? "stops" : "stop"} seeing it at once.`,
+  browsersUnknown:
+    "We could not check which work browsers see it. Check your connection.",
+  collectionCreated: "Collection created",
+  collectionDeleted: (count: number) =>
+    count === 0
+      ? "Collection deleted"
+      : `Collection deleted. ${count === 1 ? "1 note is" : `${count} notes are`} in the Inbox`,
+  collectionGone: "This Collection was deleted on another device.",
+  collectionNotes: (count: number) => {
+    if (count === 0) {
+      return "It has no notes.";
+    }
+    return count === 1
+      ? "Its note is kept and goes to the Inbox."
+      : `Its ${count} notes are kept and go to the Inbox.`;
+  },
+  collectionSaved: "Collection saved",
+  collections: "Collections",
+  collectionsAtLimit: "You reached the limit of 500 Collections.",
+  collectionsHint:
+    "Each note is in one Collection or in the Inbox. Favorites come first when you choose.",
+  color: "Color",
+  colorNames: {
+    blue: "Blue",
+    green: "Green",
+    olive: "Olive",
+    pink: "Pink",
+    violet: "Violet",
+  },
+  delete: "Delete",
+  deleteCollection: "Delete Collection",
+  deleteCollectionTitle: (name: string) => `Delete ${name}?`,
+  editCollection: "Edit Collection",
+  editOf: (name: string) => `Edit: ${name}`,
+  favoriteOf: (name: string) => `Favorite: ${name}`,
+  icon: "Icon",
+  manageCollections: "Organize Collections",
+  markFavorite: "Mark as favorite",
+  nameNeeded: "Write a name.",
+  nameTaken: "Another Collection has this name.",
+  save: "Save",
+  symbolNames: {
+    book: "Book",
+    briefcase: "Briefcase",
+    bulb: "Bulb",
+    cap: "Studies",
+    cart: "Shopping",
+    chat: "Conversation",
+    code: "Code",
+    globe: "Globe",
+    heart: "Heart",
+    house: "House",
+    music: "Music",
+    people: "People",
+  },
+  unmarkFavorite: "Remove from favorites",
+  emptyCollection: (name: string) => `Nothing in ${name} yet.`,
+  emptyInbox: "Nothing in the Inbox.",
+  everything: "Everything",
+  keptIn: (name: string | null) => `Note kept in ${name ?? "the Inbox"}`,
+  more: "More",
+  showEverything: "Show everything",
+  showOnly: "Show only",
   backInInbox: "Note back in the Inbox",
   backToTrash: "Back to Trash",
   bothKept: "Both versions were kept",
@@ -254,6 +324,77 @@ const en = {
 type Catalog = typeof en;
 
 const ptBR: Catalog = {
+  browsersChecking: "Conferindo quais navegadores do trabalho veem…",
+  browsersEnd: (names, count) =>
+    count === 1
+      ? `${names} não vê mais nada além dela, então o acesso dele acaba.`
+      : `${names} não veem mais nada além dela, então o acesso deles acaba.`,
+  browsersLoseIt: (names, count) =>
+    `${names} ${count === 1 ? "deixa" : "deixam"} de ver esta coleção na hora.`,
+  browsersUnknown:
+    "Não deu para conferir quais navegadores do trabalho veem esta coleção. Confira sua conexão.",
+  collectionCreated: "Coleção criada",
+  collectionDeleted: (count) =>
+    count === 0
+      ? "Coleção excluída"
+      : `Coleção excluída. ${count === 1 ? "1 nota foi" : `${count} notas foram`} para a Inbox`,
+  collectionGone: "Esta coleção foi excluída em outro aparelho.",
+  collectionNotes: (count) => {
+    if (count === 0) {
+      return "Ela não tem notas.";
+    }
+    return count === 1
+      ? "A nota dela é mantida e vai para a Inbox."
+      : `As ${count} notas dela são mantidas e vão para a Inbox.`;
+  },
+  collectionSaved: "Coleção salva",
+  collections: "Coleções",
+  collectionsAtLimit: "Você chegou ao limite de 500 coleções.",
+  collectionsHint:
+    "Cada nota fica em uma coleção ou na Inbox. As favoritas aparecem primeiro na hora de escolher.",
+  color: "Cor",
+  colorNames: {
+    blue: "Azul",
+    green: "Verde",
+    olive: "Oliva",
+    pink: "Rosa",
+    violet: "Violeta",
+  },
+  delete: "Excluir",
+  deleteCollection: "Excluir coleção",
+  deleteCollectionTitle: (name) => `Excluir ${name}?`,
+  editCollection: "Editar coleção",
+  editOf: (name) => `Editar: ${name}`,
+  favoriteOf: (name) => `Favorita: ${name}`,
+  icon: "Ícone",
+  manageCollections: "Organizar coleções",
+  markFavorite: "Marcar como favorita",
+  nameNeeded: "Escreva um nome.",
+  nameTaken: "Outra coleção já tem este nome.",
+  save: "Salvar",
+  symbolNames: {
+    book: "Livro",
+    briefcase: "Maleta",
+    bulb: "Lâmpada",
+    cap: "Estudos",
+    cart: "Compras",
+    chat: "Conversa",
+    code: "Código",
+    globe: "Globo",
+    heart: "Coração",
+    house: "Casa",
+    music: "Música",
+    people: "Pessoas",
+  },
+  unmarkFavorite: "Tirar das favoritas",
+  emptyCollection: (name) => `Nada em ${name} ainda.`,
+  emptyInbox: "Nada na Inbox.",
+  everything: "Tudo",
+  keptIn: (name) =>
+    name === null ? "Nota guardada na Inbox" : `Nota guardada em ${name}`,
+  more: "Mais",
+  showEverything: "Mostrar tudo",
+  showOnly: "Mostrar só",
   backInInbox: "Nota de volta na Inbox",
   backToTrash: "Voltar à Lixeira",
   bothKept: "As duas versões foram guardadas",

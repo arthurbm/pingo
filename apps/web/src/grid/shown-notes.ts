@@ -1,3 +1,5 @@
+import type { FocusOn } from "#focus/focus";
+import { isInFocus } from "#focus/focus";
 import { newestFirst } from "#notes/newest-first";
 import type { LocalNote } from "#notes/note-record";
 import type { NoteBook } from "#notes/note-sync";
@@ -15,23 +17,28 @@ type Held = readonly string[] | null;
 /** The last answer for each set of notes: the grid asks at every step it scrolls. */
 const answers = new WeakMap<
   NoteBook["notes"],
-  { readonly held: Held; readonly shown: ShownNotes }
+  {
+    readonly focus: FocusOn;
+    readonly held: Held;
+    readonly shown: ShownNotes;
+  }
 >();
 
 /**
- * What the grid shows: every **Note**, newest first, or those of `held` in that
- * order. One that left is gone at once, held or not.
+ * What the grid shows: every **Note** in focus, newest first, or those of
+ * `held` in that order. One that left is gone at once, held or not.
  */
 export const shownNotes = (
   book: NoteBook | undefined,
-  held: Held
+  held: Held,
+  focus: FocusOn
 ): ShownNotes => {
   if (!book) {
     return nothing;
   }
   const { notes } = book;
   const known = answers.get(notes);
-  if (known?.held === held) {
+  if (known?.held === held && known.focus === focus) {
     return known.shown;
   }
   let shown: ShownNotes;
@@ -39,13 +46,22 @@ export const shownNotes = (
   if (held && held.length > 0) {
     const kept = new Set(held);
     let arrived = 0;
-    for (const { draft, id } of notes.values()) {
-      arrived += draft || kept.has(id) ? 0 : 1;
+    for (const note of notes.values()) {
+      const news = !(note.draft || kept.has(note.id)) && isInFocus(focus, note);
+      arrived += news ? 1 : 0;
     }
-    shown = { arrived, notes: held.flatMap((id) => notes.get(id) ?? []) };
+    const there = held.flatMap((id) => notes.get(id) ?? []);
+    shown = {
+      arrived,
+      notes: there.filter((note) => isInFocus(focus, note)),
+    };
   } else {
-    shown = { arrived: 0, notes: newestFirst(notes.values()) };
+    const all = newestFirst(notes.values());
+    shown = {
+      arrived: 0,
+      notes: all.filter((note) => isInFocus(focus, note)),
+    };
   }
-  answers.set(notes, { held, shown });
+  answers.set(notes, { focus, held, shown });
   return shown;
 };

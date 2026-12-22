@@ -14,6 +14,8 @@ export const AppRoute = Route.union({
   Browsers: Route.make("/browsers"),
   /** The editor for a new **Note** on a phone. A computer shows the grid. */
   Capture: Route.make("/"),
+  /** Every **Collection**, to change or delete it. */
+  Collections: Route.make("/collections"),
   EditNote: Route.make("/notes/:id/edit", { params: { id: Schema.String } }),
   /** Every **Note**: a list on a phone, and the grid on a computer. */
   Notes: Route.make("/notes"),

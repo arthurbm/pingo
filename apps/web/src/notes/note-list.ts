@@ -2,6 +2,9 @@ import { Effect, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
+import { FilterBar } from "#focus/filter-bar";
+import { Focus, isInFocus } from "#focus/focus";
+import { nothingInFocus } from "#focus/nothing-in-focus";
 import { Icon } from "#icons";
 import { Plane } from "#pingo";
 import { AppRoute } from "#routes";
@@ -27,6 +30,7 @@ const NoteListMessage = UiSchema.TaggedEnum({
   ClickedShowNew: {},
   /** They are not new anymore. */
   Met: {},
+  /** At the top, or with something else in focus, nothing has to stay. */
   ReachedTop: {},
   ScrolledAway: { order: Schema.Array(Schema.String) },
   /** The **Note** goes to **Trash**. */
@@ -162,6 +166,9 @@ export const NoteList = Html.component({
     },
     book: { args: () => ({}), query: LiveNotes },
   },
+  reads: {
+    focus: { onChange: () => NoteListMessage.ReachedTop(), provider: Focus },
+  },
 })
   .make({
     init: () => ({ fresh: [], held: null }),
@@ -176,11 +183,14 @@ export const NoteList = Html.component({
       ReachedTop: ($) => $.evolve({ held: null }),
       ScrolledAway: ($, { order }) => $.evolve({ held: order }),
       ThrewAway: ($, { id }) => {
-        const { notes = new Map<string, LocalNote>() } =
-          bookOf($.queries.book) ?? {};
-        const order =
-          $.model.held ?? newestFirst(notes.values()).map((note) => note.id);
-        const next = besideIn(order, id, (other) => notes.has(other));
+        const { focus } = $.reads;
+        const shown = new Set(
+          newestFirst(bookOf($.queries.book)?.notes.values() ?? [])
+            .filter((note) => isInFocus(focus, note))
+            .map((note) => note.id)
+        );
+        const order = $.model.held ?? [...shown];
+        const next = besideIn(order, id, (other) => shown.has(other));
         return next === undefined
           ? $.model
           : $.run(FocusRow.make({ id: next }).pipe(Command.asNoop));
@@ -188,10 +198,12 @@ export const NoteList = Html.component({
     },
     view: (h, { fresh, held }) => {
       const book = bookOf(h.queries.book);
-      const latest = newestFirst(book?.notes.values() ?? []);
+      const { focus } = h.reads;
+      const shows = (note: LocalNote) => isInFocus(focus, note);
+      const latest = newestFirst(book?.notes.values() ?? []).filter(shows);
       const kept = new Set(held);
       const shown = held
-        ? held.flatMap((id) => book?.notes.get(id) ?? [])
+        ? held.flatMap((id) => book?.notes.get(id) ?? []).filter(shows)
         : latest;
       const arrived = held
         ? latest.filter(({ id }) => !kept.has(id)).length
@@ -242,7 +254,10 @@ export const NoteList = Html.component({
                 )
                 .children(Icon(h, "close"))
             ),
+          h.div.class("flex-none").children(FilterBar(h, {})),
           h.div
+            // Another focus starts at the top, and is no movement of its rows.
+            .key(focus ? `only-${focus.collection}` : "everything")
             .class(
               "min-h-0 flex-1 overflow-y-auto pb-6 [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] md:px-2.5"
             )
@@ -273,8 +288,11 @@ export const NoteList = Html.component({
                 h.div
                   .class("px-5.5 py-6 md:px-2.5")
                   .children(
-                    h.p.class("font-semibold text-fg").children(text.noNotes),
-                    h.p.class("text-soft").children(text.emptyListHint)
+                    focus && nothingInFocus(h, book, focus),
+                    focus === null && [
+                      h.p.class("font-semibold text-fg").children(text.noNotes),
+                      h.p.class("text-soft").children(text.emptyListHint),
+                    ]
                   ),
               days.map(({ day, notes }) =>
                 h.section

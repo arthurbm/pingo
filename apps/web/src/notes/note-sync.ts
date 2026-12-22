@@ -75,7 +75,7 @@ export const NoteBook = Schema.Struct({
    * left here. A personal browser is always `open`.
    */
   access: Schema.Literals(["open", "ending", "over"]),
-  /** Every **Collection** this browser may know, in the order of creation. */
+  /** Every **Collection** this browser may know, the favorites first. */
   collections: Schema.Array(Collection),
   /** Whether the server's notes ever arrived, or this is only what was here. */
   complete: Schema.Boolean,
@@ -91,6 +91,8 @@ export const NoteBook = Schema.Struct({
    * moment ago, so code that leaves the page asks `keepAll` first.
    */
   device: Schema.Literals(["kept", "failed", "unused"]),
+  /** Whether there is an **Inbox** here. A work browser is told of none. */
+  inbox: Schema.Boolean,
   /** What a person finds in lists and by searching. */
   notes: Schema.ReadonlyMap(Schema.String, LocalNote),
   /** What is in **Trash**. Always empty in a work browser. */
@@ -224,6 +226,7 @@ export class NoteSync extends Context.Service<
         complete: false,
         connection: "connecting",
         device: deviceState(),
+        inbox: browser.personal,
         notes: new Map(),
         trash: new Map(),
       };
@@ -492,24 +495,29 @@ export class NoteSync extends Context.Service<
         return { notes, trash };
       };
 
+      /** A **Collection** is gone, if any. `learn` shows it. */
+      const detachAll = (collection: string | undefined) => {
+        if (collection === undefined) {
+          return;
+        }
+        for (const record of records.values()) {
+          const left = detached(record, collection);
+          if (left !== record) {
+            records.set(left.id, left);
+            persist(left);
+          }
+        }
+        book = { ...book, ...everything() };
+      };
+
       const receive = (event: NoteEvent) => {
         if (event._tag === "NoteWritten") {
           change(event.note.id, (record) => heard(record, event.note));
           return;
         }
         if (event._tag === "CollectionsChanged") {
-          const { collections, removed } = event;
-          if (removed !== undefined) {
-            for (const record of records.values()) {
-              const left = detached(record, removed);
-              if (left !== record) {
-                records.set(left.id, left);
-                persist(left);
-              }
-            }
-            book = { ...book, ...everything() };
-          }
-          learn(collections);
+          detachAll(event.removed);
+          learn(event.collections);
           return;
         }
         if (event._tag === "NoteRemoved") {

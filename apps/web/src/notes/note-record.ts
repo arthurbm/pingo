@@ -845,11 +845,11 @@ export const detached = (
   if (!waits) {
     return next;
   }
-  const isThere =
+  const done =
     unconfirmed.moveOnly && !sending && next.saved?.collection === null;
   return {
     ...next,
-    unconfirmed: isThere ? undefined : { ...unconfirmed, collection: null },
+    unconfirmed: done ? undefined : { ...unconfirmed, collection: null },
   };
 };
 
