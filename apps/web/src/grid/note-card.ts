@@ -64,7 +64,9 @@ const actions = <M>(
                 title: text.edit,
               })
               .class(
-                "grid size-9 place-items-center rounded-lg text-soft hover:bg-tint hover:text-fg"
+                // Where large text leaves little width, it would lie in the
+                // middle of the card, where people press to open it.
+                "grid size-9 @max-[15rem]:hidden place-items-center rounded-lg text-soft hover:bg-tint hover:text-fg"
               )
               .children(Icon(h, "pen")),
             // Text that could not be saved has no place in Trash.
@@ -118,7 +120,7 @@ export const noteCard = <M>(
       "aria-setsize": `${count}`,
     })
     .class(
-      "group contain-strict absolute scroll-my-4 overflow-hidden rounded-xl border border-line/70 bg-panel px-4 pt-[0.8125rem] hover:border-control has-[>a:focus-visible]:outline-2 has-[>a:focus-visible]:outline-accent has-[>a:focus-visible]:-outline-offset-2"
+      "group @container contain-strict absolute scroll-my-4 overflow-hidden rounded-xl border border-line/70 bg-panel px-4 pt-[0.8125rem] hover:border-control has-[>a:focus-visible]:outline-2 has-[>a:focus-visible]:outline-accent has-[>a:focus-visible]:-outline-offset-2"
     )
     .style({
       height: `${(lines + FRAME_LINES) * LINE - GAP}rem`,
