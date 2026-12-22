@@ -1,5 +1,6 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./browsers.ts";
+import { startNote } from "./computer.ts";
 import { seed } from "./people.ts";
 
 const WRITES = "**/api/notes/*";
@@ -31,6 +32,7 @@ test("typing keeps its text and caret while other windows save", async ({
   await app.clock.install();
   await app.goto("/");
   const computer = await open(desktop);
+  await startNote(computer);
   const body = bodyOf(app);
   await body.pressSequentially("começo fim");
   await body.evaluate((node: HTMLTextAreaElement) =>
@@ -73,7 +75,7 @@ test("an edit from an old revision is refused and its text is kept", async ({
   for (const page of [app, computer]) {
     // biome-ignore lint/performance/noAwaitInLoops: two short navigations.
     await page.getByRole("link", { name: "base" }).click();
-    await page.getByRole("link", { name: EDIT }).click();
+    await page.getByRole("article").getByRole("link", { name: EDIT }).click();
   }
   await computer.route(WRITES, (route) => route.abort());
   await bodyOf(computer).fill("do computador");
@@ -124,17 +126,15 @@ test("reconnecting recovers missed notes and keeps unsent text", async ({
     }
   });
   await computer.goto("/");
-  await expect(computer.getByText("No notes yet")).toBeVisible();
+  await expect(computer.getByText("Your notes show up here")).toBeVisible();
 
   network.reachable = false;
   await drop?.();
   await expect(computer.getByText("Reconnecting…")).toBeVisible();
   await computer.route(WRITES, (route) => route.abort());
-  await bodyOf(computer).pressSequentially("ainda aqui");
+  await (await startNote(computer)).pressSequentially("ainda aqui");
   await seed(phone, ["escrita durante a queda"]);
-  await expect(
-    computer.getByRole("link", { name: "escrita durante a queda" })
-  ).toBeHidden();
+  await expect(computer.getByText("Reconnecting…")).toBeVisible();
 
   network.reachable = true;
   await expect(
@@ -183,14 +183,15 @@ test("an update does not move the text being read", async ({
   expect(await topLine()).toBe(reading);
 });
 
-test("an arriving note does not move a scrolled list", async ({
+test("an arriving note does not move a scrolled grid", async ({
   desktop,
   phone,
 }) => {
-  await seed(phone, numbered(20, "nota"));
+  await seed(phone, numbered(60, "nota"));
   const computer = await open(desktop);
-  const row = computer.getByRole("link", { exact: false, name: "nota 5" });
-  await row.scrollIntoViewIfNeeded();
+  const row = computer.getByRole("link", { exact: true, name: "nota 5" });
+  await computer.getByRole("link", { name: "nota 59" }).press("End");
+  await expect(computer.getByRole("link", { name: "nota 0" })).toBeFocused();
   await expect(row).toBeInViewport();
   const before = await row.boundingBox();
 
@@ -252,7 +253,7 @@ test("when copying fails the app says so and selects the text", async ({
   const selection = () =>
     computer.evaluate(() => document.getSelection()?.toString());
   await expect.poll(selection).toBe("copie\n  à mão");
-  await computer.getByRole("heading", { name: "Notes" }).click();
+  await computer.getByRole("article").getByText("Today,").last().click();
   await computer
     .getByRole("article")
     .getByRole("button", { name: "Copy text" })
@@ -265,7 +266,7 @@ test("a title is enough for a note and clearing it keeps the note", async ({
   phone,
 }) => {
   const [app, computer] = await Promise.all([open(phone), open(desktop)]);
-  await expect(computer.getByText("No notes yet")).toBeVisible();
+  await expect(computer.getByText("Your notes show up here")).toBeVisible();
   const title = app.getByRole("textbox", { name: "Título opcional" });
   await title.fill("Só o título");
   await expect(

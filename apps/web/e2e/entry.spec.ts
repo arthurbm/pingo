@@ -73,9 +73,6 @@ test("another device opens every note, and the first one hears of it", async ({
   await signIn.click();
   await pickAccount(second, email);
   await expect(
-    second.getByRole("textbox", { name: "Note text" })
-  ).toBeFocused();
-  await expect(
     second.getByRole("link", { name: "só no celular" })
   ).toBeVisible();
 

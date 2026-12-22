@@ -12,6 +12,7 @@ import {
 import { followKeyboard } from "./keyboard-inset.ts";
 import { pingo } from "./mascot/pingo.ts";
 import { FirstScreen } from "./notes/first-screen.ts";
+import { situation } from "./notes/last-place.ts";
 import { NoteStore } from "./notes/note-store.ts";
 import { AppRoute, WORK_PATH } from "./routes.ts";
 import { language } from "./text.ts";
@@ -52,8 +53,12 @@ const workApp = (browser: ThisBrowser["Service"]) => {
   );
 };
 
-const app = (browser: ThisBrowser["Service"]) =>
-  BrowserHost.mount(App, props, root).pipe(
+const app = (browser: ThisBrowser["Service"]) => {
+  // On a phone the editor starts it, once it takes text.
+  if (!situation(0).onPhone) {
+    pingo.startMotion();
+  }
+  return BrowserHost.mount(App, props, root).pipe(
     Layer.provide(
       Layer.unwrap(
         Effect.map(FirstScreen, ({ path }) => {
@@ -76,6 +81,7 @@ const app = (browser: ThisBrowser["Service"]) =>
     Layer.provideMerge(NoteStore.layer),
     Layer.provide(Layer.succeed(ThisBrowser, browser))
   );
+};
 
 const closed = (screen: ReturnType<typeof screenFor>) => {
   pingo.startMotion();

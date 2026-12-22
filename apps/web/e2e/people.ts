@@ -1,5 +1,6 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
+import { inTheApp } from "./computer.ts";
 import { scan } from "./scan.ts";
 
 const PORT = process.env.PINGO_E2E_PORT ?? "5199";
@@ -36,9 +37,7 @@ export const pickAccount = async (page: Page, email: string) => {
 export const enter = async (page: Page, email: string) => {
   await page.getByRole("button", { name: "Entrar com o Google" }).click();
   await pickAccount(page, email);
-  await expect(
-    page.getByRole("textbox", { name: "Texto da nota" })
-  ).toBeFocused();
+  await inTheApp(page);
 };
 
 /** Shows the QR code of a work computer, and reads it as a camera would. */

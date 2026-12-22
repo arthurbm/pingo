@@ -1,14 +1,18 @@
 import { Effect, Layer, Queue, Schema, Stream } from "effect";
 import { Command, Component, Head, Mount, Router, UiSchema } from "effect/ui";
-import { Html } from "effect/ui/html";
+import { Html, HtmlSubscription } from "effect/ui/html";
 import { AllowWork } from "./browsers/allow-work.ts";
 import { ArrivalNotice } from "./browsers/arrival-notice.ts";
 import { BrowserList } from "./browsers/browser-list.ts";
 import { SignInNotice } from "./entry/sign-in-notice.ts";
+import type { Over } from "./grid/desk.ts";
+import { Desk } from "./grid/desk.ts";
 import { millisOf } from "./motion.ts";
 import { CopyNotice } from "./notes/copy-notice.ts";
 import { Deliveries } from "./notes/deliveries.ts";
+import { FocusReader } from "./notes/focus-reader.ts";
 import { AwaitAnswer, Keeping, keeping, NewNoteBy } from "./notes/keeping.ts";
+import { PHONE, situation } from "./notes/last-place.ts";
 import { LateText } from "./notes/late-text.ts";
 import { NewNoteButton } from "./notes/new-note-button.ts";
 import { NoteEditor } from "./notes/note-editor.ts";
@@ -37,6 +41,7 @@ const AppMessage = UiSchema.TaggedEnum({
   AskedFreshNote: {},
   /** **+** or its shortcut. `leaving` is the **Note** being written, if any. */
   AskedNewNote: { by: NewNoteBy, leaving: Schema.NullOr(Schema.String) },
+  ChangedLayout: { onPhone: Schema.Boolean },
   ChangedRoute: {
     route: AppRoute,
     /** Whether a **Note** may slide over the list, or back. */
@@ -44,6 +49,8 @@ const AppMessage = UiSchema.TaggedEnum({
   },
   /** The **Note** that slid away is out of sight. */
   Landed: {},
+  /** Closes what a computer has open over the grid. */
+  Closed: {},
   StartedNote: {
     /** `null` when it takes the place of the one before an absence. */
     by: Schema.NullOr(NewNoteBy),
@@ -94,14 +101,71 @@ const placeOf = (route: typeof AppRoute.Type, captureId: string) => {
 };
 
 /**
- * One pane of the screen. A phone shows one at a time, stacked, and a computer
- * shows the list beside another. A hidden pane stays in place, so it keeps its
- * scroll position and caret, but cannot be reached.
+ * Where the panes of a phone go: one fills the screen, over the others. A
+ * hidden pane stays in place, so it keeps its scroll position and caret, but
+ * cannot be reached.
  */
-const pane = {
-  hidden: "invisible",
-  hiddenOnPhone: "max-md:invisible",
-  shown: "",
+const pane = "absolute inset-0 flex flex-col bg-bg";
+const hidden = "invisible";
+
+/** The **Note** being written, if any. A computer has no opening editor. */
+const writingOn = (
+  route: typeof AppRoute.Type,
+  captureId: string,
+  onPhone: boolean
+) => {
+  if (route._tag === "EditNote") {
+    return route.params.id;
+  }
+  return onPhone && route._tag === "Capture" ? captureId : null;
+};
+
+/** What a computer shows over the grid at this address. */
+const overOn = (route: typeof AppRoute.Type): Over | null => {
+  switch (route._tag) {
+    case "Capture":
+    case "Notes":
+      return null;
+    case "EditNote":
+      return {
+        id: route.params.id,
+        label: text.writing,
+        takesCursor: true,
+        tall: true,
+      };
+    case "ReadNote":
+      return {
+        id: route.params.id,
+        label: text.reading,
+        takesCursor: true,
+        tall: false,
+      };
+    case "Allow":
+    case "AllowRequest":
+      return {
+        id: route._tag,
+        label: text.allowWork,
+        takesCursor: route._tag === "Allow",
+        tall: false,
+      };
+    default:
+      return {
+        id: route._tag,
+        label: route._tag === "Browsers" ? text.browsers : text.notFound,
+        takesCursor: false,
+        tall: false,
+      };
+  }
+};
+
+/** On a computer the cursor follows what opens over the grid. */
+const follow = (route: typeof AppRoute.Type, onPhone: boolean) => {
+  const over = overOn(route);
+  // These two have a field that takes it by itself.
+  const typing = route._tag === "EditNote" || route._tag === "Allow";
+  return onPhone || over === null || typing
+    ? []
+    : [FocusReader.make({ id: over.id }).pipe(Command.asNoop)];
 };
 
 /**
@@ -109,11 +173,10 @@ const pane = {
  * states and not steps, so going back halfway turns around from there.
  */
 const slide = {
-  behind: "max-md:-translate-x-[22%]",
-  gone: "max-md:pointer-events-none max-md:translate-x-full md:hidden",
-  in: "max-md:starting:translate-x-full",
-  moves:
-    "max-md:transition-[translate,visibility,opacity] max-md:duration-move max-md:ease-drawer",
+  behind: "-translate-x-[22%]",
+  gone: "pointer-events-none translate-x-full",
+  in: "starting:translate-x-full",
+  moves: "transition-[translate,visibility,opacity] duration-move ease-drawer",
 };
 
 const services = Layer.mergeAll(
@@ -139,6 +202,7 @@ export const App = Html.component({
     captureId: Schema.String,
     /** The **Note** that slides away over the list. */
     leaving: Schema.NullOr(Schema.String),
+    onPhone: Schema.Boolean,
     /**
      * The **Note** it wrote before. Its editor stays in place, out of sight,
      * so that focus moves straight from one text area to the next and whatever
@@ -147,6 +211,8 @@ export const App = Html.component({
     previous: Schema.NullOr(
       Schema.Struct({ id: Schema.String, leaving: Schema.Boolean })
     ),
+    /** Whether the **Note** being edited was open to read before. */
+    reading: Schema.Boolean,
     route: AppRoute,
     /** Whether the list and a **Note** slide. False after any other move. */
     slides: Schema.Boolean,
@@ -155,24 +221,53 @@ export const App = Html.component({
   }),
   name: "App",
   props: Schema.Struct({ captureId: Schema.String, route: AppRoute }),
+  reads: { search: Search },
 })
   .make({
     head: () => [Head.title("Pingo")],
     init: ($) => {
       const { captureId, route } = $.props;
+      const { onPhone } = situation(0);
       return $.set({
         captureId,
         leaving: null,
+        onPhone,
         previous: null,
+        reading: false,
         route,
         slides: false,
         turn: 1,
-      }).run(Visit.make(placeOf(route, captureId)));
+      }).run(Visit.make(placeOf(route, captureId)), ...follow(route, onPhone));
     },
     subscriptions: ({ model }) => [
       Router.subscription(AppRoute, model.route, (route) =>
         AppMessage.ChangedRoute({ route, slides: mayTakeSlide() })
       ),
+      HtmlSubscription.onMediaQuery(PHONE, (onPhone) =>
+        AppMessage.ChangedLayout({ onPhone })
+      ),
+      // An editor listens for its own.
+      ...(model.onPhone || model.route._tag === "EditNote"
+        ? []
+        : [
+            HtmlSubscription.shortcuts([
+              {
+                key: "Enter",
+                message: AppMessage.AskedNewNote({ by: "keys", leaving: null }),
+                mod: true,
+              },
+              ...(overOn(model.route) === null
+                ? []
+                : [
+                    {
+                      key: "Escape",
+                      message: AppMessage.Closed(),
+                      // The code of a work computer is typed in one of them.
+                      whileTyping: true,
+                    },
+                  ]),
+            ]),
+          ]),
     ],
     update: {
       AskedNewNote: ($, { by, leaving }) =>
@@ -181,18 +276,50 @@ export const App = Html.component({
             Command.map((started) => AppMessage.StartedNote({ by, ...started }))
           )
         ),
+      ChangedLayout: ($, { onPhone }) => {
+        const { captureId: id, onPhone: before, reading, route } = $.model;
+        const next = $.evolve({ leaving: null, onPhone, slides: false });
+        // It also tells how the page opened, which changes nothing.
+        if (onPhone === before) {
+          return next;
+        }
+        // A phone turned on its side has room for the grid. What it was writing
+        // stays open over it, and turning back gives the opening editor again.
+        if (route._tag === "Capture" && !onPhone) {
+          const params = { id };
+          return $.evolve({
+            leaving: null,
+            onPhone,
+            previous: null,
+            reading: false,
+            route: AppRoute.EditNote({ params }),
+            slides: false,
+          }).run(Navigation.EditNote.replace({ params }).pipe(Command.asNoop));
+        }
+        return route._tag === "EditNote" && route.params.id === id && !reading
+          ? next.run(Navigation.Capture.replace().pipe(Command.asNoop))
+          : next;
+      },
       ChangedRoute: ($, { route, slides: may }) => {
-        const { captureId, route: from } = $.model;
+        const { captureId, onPhone, reading, route: from } = $.model;
+        const same = overOn(from)?.id === overOn(route)?.id;
         const opens = from._tag === "Notes" && route._tag === "ReadNote";
         const closes = from._tag === "ReadNote" && route._tag === "Notes";
-        const slides = may && (opens || closes);
+        const slides = onPhone && may && (opens || closes);
         const next = $.evolve({
           leaving: slides && closes ? from.params.id : null,
+          previous: (previous) =>
+            onPhone || route._tag === "EditNote" ? previous : null,
+          reading: same && (reading || from._tag === "ReadNote"),
           route,
           slides,
-        }).run(Visit.make(placeOf(route, captureId)));
+        }).run(
+          Visit.make(placeOf(route, captureId)),
+          ...follow(route, onPhone)
+        );
         return slides && closes ? next.run(Land.make()) : next;
       },
+      Closed: ($) => $.run(Navigation.Notes.push().pipe(Command.asNoop)),
       Landed: ($) =>
         // It may be open again by now, and then nothing leaves.
         $.evolve({ leaving: null }),
@@ -208,186 +335,219 @@ export const App = Html.component({
           )
         ),
       StartedNote: ($, { by, captureId, left }) => {
-        const { captureId: before, previous, route } = $.model;
+        const { captureId: before, onPhone, previous, route } = $.model;
+        const writing = writingOn(route, before, onPhone);
+        const behind = onPhone ? before : writing;
+        const editing = AppRoute.EditNote({ params: { id: captureId } });
         const next = $.evolve({
           captureId,
           previous:
-            captureId === before
+            behind === null || behind === captureId
               ? previous
-              : { id: before, leaving: by === "tap" && left === before },
+              : {
+                  id: behind,
+                  leaving: onPhone && by === "tap" && left === before,
+                },
+          reading: false,
+          // The next editor takes the cursor in the same step, so that no key
+          // falls between the two.
+          route: onPhone ? route : editing,
           turn: (turn) => turn + 1,
-        }).run(Visit.make({ id: captureId, kind: "capture" }));
+        }).run(
+          Visit.make({ id: captureId, kind: onPhone ? "capture" : "edit" })
+        );
         const told =
           left !== null && by !== null
             ? next.send(Keeping, keeping.LeftNote({ by, id: left }))
             : next;
-        return route._tag === "Capture"
+        if (onPhone) {
+          return route._tag === "Capture"
+            ? told
+            : told.run(Navigation.Capture.push().pipe(Command.asNoop));
+        }
+        return writing === captureId
           ? told
-          : told.run(Navigation.Capture.push().pipe(Command.asNoop));
+          : told.run(
+              Navigation.EditNote.push({ params: { id: captureId } }).pipe(
+                Command.asNoop
+              )
+            );
       },
     },
-    view: (h, { captureId, leaving, previous, route, slides, turn }) => {
+    view: (h, model) => {
+      const { captureId, onPhone, previous, reading, route, turn } = model;
       const capturing = route._tag === "Capture";
       const listing = route._tag === "Notes";
-      const place = "absolute inset-0 flex flex-col bg-bg";
-      const writing =
-        route._tag === "Capture" || route._tag === "EditNote"
-          ? placeOf(route, captureId).id
-          : null;
-      const reading = route._tag === "ReadNote" ? route.params.id : null;
-      const readers = [...new Set([leaving, reading])].filter(
-        (id) => id !== null
-      );
-      const editors = [
-        ...(previous ? [{ ...previous, current: false }] : []),
-        { current: true, id: captureId, leaving: false },
-      ];
+
+      const editor = (
+        id: string,
+        purpose: "capture" | "edit" | "grid",
+        active: boolean,
+        /** Grows to bring the cursor back. */
+        asked: number
+      ) =>
+        NoteEditor(h, {
+          // The same **Note** can also be in the opening editor.
+          key: purpose === "capture" ? id : `over-${id}`,
+          onEmit: {
+            AskedNewNote: ({ by }) =>
+              AppMessage.AskedNewNote({ by, leaving: id }),
+            AskedPrivateNote: () => AppMessage.AskedFreshNote(),
+          },
+          props: { active, id, purpose, turn: asked },
+        });
+      const reader = (id: string) =>
+        NoteReader(h, { props: { id, readOnly: false } });
+
+      const allowing = (close: string) =>
+        (route._tag === "Allow" || route._tag === "AllowRequest") &&
+        AllowWork(h, {
+          props: {
+            close,
+            id: route._tag === "AllowRequest" ? route.params.id : null,
+          },
+        });
+
+      const phone = () => {
+        const editors = [
+          ...(previous ? [{ ...previous, current: false }] : []),
+          { current: true, id: captureId, leaving: false },
+        ];
+        const { leaving, slides } = model;
+        const open = route._tag === "ReadNote" ? route.params.id : null;
+        const readers = [...new Set([leaving, open])].filter(
+          (id) => id !== null
+        );
+        return h.main.class("relative min-h-0 flex-1").children(
+          h.div
+            .class(
+              pane,
+              !listing && hidden,
+              slides && slide.moves,
+              open !== null && slide.behind
+            )
+            .children(NoteList(h, {})),
+          h.div
+            .attr("aria-hidden", "true")
+            .class(
+              "pointer-events-none absolute inset-0 bg-black",
+              slides && slide.moves,
+              open === null ? "invisible opacity-0" : "opacity-40"
+            ),
+          editors.map(({ current, id, leaving: flies }) =>
+            h.div
+              .key(id)
+              .attr("aria-hidden", current ? undefined : "true")
+              .class(
+                pane,
+                flies && "leaving",
+                current && previous?.leaving && "arriving",
+                !(current && capturing) && hidden
+              )
+              .children(editor(id, "capture", current && capturing, turn))
+          ),
+          readers.map((id) =>
+            h.div
+              .key(`read-${id}`)
+              .attr("inert", id === open ? undefined : "")
+              .class(
+                pane,
+                slides && `${slide.moves} ${slide.in}`,
+                id !== open && slide.gone
+              )
+              .children(reader(id))
+          ),
+          route._tag === "EditNote" &&
+            h.div
+              .key(AppRoute.printPath(route))
+              .class(pane)
+              .children(editor(route.params.id, "edit", true, 1)),
+          (route._tag === "Allow" || route._tag === "AllowRequest") &&
+            h.div
+              .key(AppRoute.printPath(route))
+              .class(pane)
+              .children(allowing(text.close)),
+          route._tag === "Browsers" &&
+            h.div
+              .key("browsers")
+              .class(pane)
+              .children(BrowserList(h, { props: { close: text.close } })),
+          route._tag === "NotFound" &&
+            h.p.class(pane, "p-6").children(text.notFound)
+        );
+      };
+
+      const written = (id: string) =>
+        h.div.class("relative flex min-h-0 flex-1 flex-col").children(
+          [...(previous && previous.id !== id ? [previous.id] : []), id].map(
+            (each) =>
+              h.div
+                .key(each)
+                .attr("aria-hidden", each === id ? undefined : "true")
+                .class("absolute inset-0 flex flex-col", each !== id && hidden)
+                .children(
+                  editor(each, reading ? "edit" : "grid", each === id, turn)
+                )
+          )
+        );
       return h.div
         .class("app-height flex flex-col overflow-hidden")
         .onMount(WatchReturns())
         .children(
           SignInNotice(h, {}),
           ArrivalNotice(h, {}),
-          h.header
-            .class(
-              "flex h-15 flex-none items-center border-line border-b px-3.5 max-md:hidden"
-            )
-            .children(
-              PingoMenu(h, {
-                props: {
-                  named: true,
-                  noteId: placeOf(route, captureId).id,
-                  shown: true,
-                  spare: false,
-                },
-              }),
-              h.div
-                .class("ml-auto flex items-center gap-2.5")
-                .children(
+          !onPhone &&
+            h.header
+              .class(
+                "flex min-h-15 flex-none items-center border-line border-b px-3.5"
+              )
+              .children(
+                PingoMenu(h, {
+                  props: {
+                    named: true,
+                    noteId: placeOf(route, captureId).id,
+                    shown: true,
+                    spare: false,
+                  },
+                }),
+                h.div.class("ml-auto flex items-center gap-2.5").children(
                   SearchButton(h, {}),
                   NewNoteButton(
                     h,
-                    AppMessage.AskedNewNote({ by: "tap", leaving: writing })
+                    AppMessage.AskedNewNote({
+                      by: "tap",
+                      leaving: writingOn(route, captureId, onPhone),
+                    })
                   )
                 )
-            ),
-          h.main
-            .class(
-              "relative min-h-0 flex-1 md:grid md:grid-cols-[23.25rem_minmax(0,1fr)]"
-            )
-            .children(
-              h.div
-                .class(
-                  "border-line max-md:absolute max-md:inset-0 max-md:bg-bg md:relative md:border-r",
-                  "flex min-h-0 flex-col",
-                  listing ? pane.shown : pane.hiddenOnPhone,
-                  slides && slide.moves,
-                  reading !== null && slide.behind
-                )
-                .children(
-                  NoteList(h, {
-                    props: {
-                      open:
-                        route._tag === "ReadNote" || route._tag === "EditNote"
-                          ? route.params.id
-                          : null,
-                      readOnly: false,
-                    },
-                  })
-                ),
-              h.div
-                .attr("aria-hidden", "true")
-                .class(
-                  "pointer-events-none absolute inset-0 bg-black md:hidden",
-                  slides && slide.moves,
-                  reading === null ? "invisible opacity-0" : "opacity-40"
-                ),
-              h.div.class("max-md:contents md:relative md:min-h-0").children(
-                editors.map(({ current, id, leaving: flies }) =>
-                  h.div
-                    .key(id)
-                    .attr("aria-hidden", current ? undefined : "true")
-                    .class(
-                      place,
-                      flies && "leaving",
-                      current && previous?.leaving && "arriving",
-                      current && capturing && pane.shown,
-                      current && listing && pane.hiddenOnPhone,
-                      !(current && (capturing || listing)) && pane.hidden
-                    )
-                    .children(
-                      NoteEditor(h, {
-                        key: id,
-                        onEmit: {
-                          AskedNewNote: ({ by }) =>
-                            AppMessage.AskedNewNote({ by, leaving: id }),
-                          AskedPrivateNote: () => AppMessage.AskedFreshNote(),
-                        },
-                        props: {
-                          active: current && capturing,
-                          id,
-                          purpose: "capture",
-                          turn,
-                        },
-                      })
-                    )
-                ),
-                readers.map((id) =>
-                  h.div
-                    .key(`read-${id}`)
-                    .attr("inert", id === reading ? undefined : "")
-                    .class(
-                      place,
-                      slides && `${slide.moves} ${slide.in}`,
-                      id !== reading && slide.gone
-                    )
-                    .children(NoteReader(h, { props: { id, readOnly: false } }))
-                ),
-                route._tag === "EditNote" &&
-                  h.div
-                    .key(AppRoute.printPath(route))
-                    .class(place)
-                    .children(
-                      NoteEditor(h, {
-                        onEmit: {
-                          AskedNewNote: ({ by }) =>
-                            AppMessage.AskedNewNote({
-                              by,
-                              leaving: route.params.id,
-                            }),
-                          AskedPrivateNote: () => AppMessage.AskedFreshNote(),
-                        },
-                        props: {
-                          active: true,
-                          id: route.params.id,
-                          purpose: "edit",
-                          turn: 1,
-                        },
-                      })
-                    ),
-                (route._tag === "Allow" || route._tag === "AllowRequest") &&
-                  h.div
-                    .key(AppRoute.printPath(route))
-                    .class(place)
-                    .children(
-                      AllowWork(h, {
-                        props: {
-                          id:
-                            route._tag === "AllowRequest"
-                              ? route.params.id
-                              : null,
-                        },
-                      })
-                    ),
-                route._tag === "Browsers" &&
-                  h.div
-                    .key("browsers")
-                    .class(place)
-                    .children(BrowserList(h, {})),
-                route._tag === "NotFound" &&
-                  h.p.class(place, "p-6").children(text.notFound)
-              )
-            ),
+              ),
+          onPhone
+            ? phone()
+            : Desk(
+                h,
+                {
+                  // Not over what someone types or is about to decide.
+                  clickedBeside: ["Allow", "AllowRequest", "EditNote"].includes(
+                    route._tag
+                  )
+                    ? undefined
+                    : AppMessage.Closed(),
+                  over: overOn(route),
+                  readOnly: false,
+                  searching: h.reads.search.open,
+                },
+                h.div
+                  .class("contents")
+                  .children(
+                    route._tag === "ReadNote" && reader(route.params.id),
+                    route._tag === "EditNote" && written(route.params.id),
+                    allowing(text.backToNotes),
+                    route._tag === "Browsers" &&
+                      BrowserList(h, { props: { close: text.backToNotes } }),
+                    route._tag === "NotFound" &&
+                      h.p.class("p-6").children(text.notFound)
+                  )
+              ),
           SearchView(h, { props: { readOnly: false } }),
           ToastView(h, {}),
           PaperPlane(h, {})

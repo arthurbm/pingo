@@ -1,12 +1,13 @@
 import { Layer, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, Router, UiSchema } from "effect/ui";
-import { Html } from "effect/ui/html";
+import { Html, HtmlSubscription } from "effect/ui/html";
 import { SignOutNow } from "./browsers/sign-out-now.ts";
+import { Desk } from "./grid/desk.ts";
 import { MovingPingo } from "./mascot/face.ts";
 import { CopyNotice } from "./notes/copy-notice.ts";
+import { FocusReader } from "./notes/focus-reader.ts";
 import { LiveNotes } from "./notes/live-notes.ts";
-import { NoteList } from "./notes/note-list.ts";
 import { NoteReader } from "./notes/note-reader.ts";
 import { NoteSync } from "./notes/note-sync.ts";
 import { AppRoute } from "./routes.ts";
@@ -20,9 +21,18 @@ import { Toast, ToastView } from "./toast.ts";
 const WorkMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: AppRoute },
   ClickedSignOut: {},
+  /** Closes the **Note** open over the grid. */
+  Closed: {},
   /** On its way out, or not. Either way there is nothing to change here. */
   TriedSignOut: {},
 });
+
+const Navigation = Router.navigable(AppRoute);
+
+const follow = (route: typeof AppRoute.Type) =>
+  route._tag === "ReadNote"
+    ? [FocusReader.make({ id: route.params.id }).pipe(Command.asNoop)]
+    : [];
 
 const services = LiveNotes.layer.pipe(
   Layer.provideMerge(NoteSync.layer),
@@ -39,21 +49,30 @@ export const WorkApp = Html.component({
   name: "WorkApp",
   props: Schema.Struct({ route: AppRoute }),
   queries: { book: { args: () => ({}), query: LiveNotes } },
+  reads: { search: Search },
 })
   .make({
     head: () => [Head.title("Pingo")],
-    init: ($) => ({ route: $.props.route }),
+    init: ($) => $.set({ route: $.props.route }).run(...follow($.props.route)),
     subscriptions: ({ model }) => [
       Router.subscription(AppRoute, model.route, (route) =>
         WorkMessage.ChangedRoute({ route })
       ),
+      ...(model.route._tag === "ReadNote"
+        ? [
+            HtmlSubscription.shortcuts([
+              { key: "Escape", message: WorkMessage.Closed() },
+            ]),
+          ]
+        : []),
     ],
     update: {
-      ChangedRoute: ($, { route }) => $.evolve({ route }),
+      ChangedRoute: ($, { route }) => $.evolve({ route }).run(...follow(route)),
       ClickedSignOut: ($) =>
         $.run(
           SignOutNow.make().pipe(Command.map(() => WorkMessage.TriedSignOut()))
         ),
+      Closed: ($) => $.run(Navigation.Notes.push().pipe(Command.asNoop)),
       TriedSignOut: ($) => $.model,
     },
     view: (h, { route }) => {
@@ -117,29 +136,28 @@ export const WorkApp = Html.component({
                     h.p.class("text-soft").children(text.accessOverHint)
                   )
               )
-          : h.main
-              .class(
-                "relative min-h-0 flex-1 md:grid md:grid-cols-[23.25rem_minmax(0,1fr)]"
-              )
-              .children(
-                h.div
-                  .class(
-                    "flex min-h-0 flex-col border-line max-md:absolute max-md:inset-0 md:border-r",
-                    reading !== null && "max-md:invisible"
-                  )
-                  .children(
-                    NoteList(h, { props: { open: reading, readOnly: true } })
-                  ),
-                reading !== null &&
-                  h.div
-                    .key(reading)
-                    .class(
-                      "flex min-h-0 flex-col max-md:absolute max-md:inset-0"
-                    )
-                    .children(
-                      NoteReader(h, { props: { id: reading, readOnly: true } })
-                    )
-              ),
+          : Desk(
+              h,
+              {
+                clickedBeside: WorkMessage.Closed(),
+                over:
+                  reading === null
+                    ? null
+                    : {
+                        id: reading,
+                        label: text.reading,
+                        takesCursor: true,
+                        tall: false,
+                      },
+                readOnly: true,
+                searching: h.reads.search.open,
+              },
+              reading !== null &&
+                NoteReader(h, {
+                  key: reading,
+                  props: { id: reading, readOnly: true },
+                })
+            ),
         access !== "over" && SearchView(h, { props: { readOnly: true } }),
         ToastView(h, {})
       );

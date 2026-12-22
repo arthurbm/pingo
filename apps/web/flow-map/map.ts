@@ -102,7 +102,7 @@ export const screens = {
   },
   "computer-notes": {
     about:
-      "As mesmas notas do celular, com a lista ao lado do texto. O que você escreve em um aparelho aparece no outro na hora.",
+      "Todas as notas em cartões, da mais nova para a mais antiga, prontas para copiar. Clique em uma para ler. O que você escreve no celular chega aqui na hora.",
     row: "computer",
     title: "Notas no computador",
     x: 1620,
@@ -138,7 +138,7 @@ export const screens = {
   },
   "work-notes": {
     about:
-      "O computador do trabalho mostra só a coleção liberada, até a hora marcada. Dá para ler e copiar, mas não para editar.",
+      "Os mesmos cartões, só com a coleção liberada e até a hora marcada. Dá para ler e copiar, mas não para editar.",
     row: "work",
     title: "Notas no trabalho",
     x: 1620,

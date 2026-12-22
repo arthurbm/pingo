@@ -31,6 +31,19 @@ const words: Record<SaveStatus, string | undefined> = {
   TooLong: text.notSaved,
 };
 
+const Purpose = Schema.Literals(["capture", "edit", "grid"]);
+
+/** Where the editor goes back to, unless it is where everything starts. */
+const wayBack = (purpose: typeof Purpose.Type, id: string) =>
+  ({
+    capture: undefined,
+    edit: {
+      href: AppRoute.ReadNote.href({ params: { id } }),
+      label: text.backToReading,
+    },
+    grid: { href: AppRoute.Notes.href(), label: text.backToNotes },
+  })[purpose];
+
 const NoteEditorMessage = UiSchema.TaggedEnum(noteDockEvents);
 /** The person asked for another **Note** while this one is open. */
 const NoteEditorEvents = UiSchema.TaggedEnum(noteDockEvents);
@@ -45,8 +58,11 @@ export const NoteEditor = Html.component({
     /** Whether it is on screen, and so holds the cursor. */
     active: Schema.Boolean,
     id: Schema.String,
-    /** `capture` is the app's opening screen. `edit` came from reading. */
-    purpose: Schema.Literals(["capture", "edit"]),
+    /**
+     * `capture` is the opening screen of a phone. `edit` came from reading and
+     * goes back there, and `grid` came from the grid of a computer.
+     */
+    purpose: Purpose,
     /** A new number, above zero, brings the cursor back to the body. */
     turn: Schema.Number,
   }),
@@ -91,7 +107,7 @@ export const NoteEditor = Html.component({
       });
       const trouble = AsyncResult.getOrElse(h.queries.trouble, () => null);
       const { notes: kept, outcome } = h.reads.keeping;
-      const reading = AppRoute.ReadNote.href({ params: { id } });
+      const back = wayBack(purpose, id);
       const refusal = refusalOf(status);
       const blank = status === "blank";
       const mark = outcome ?? (others > 0 ? "pending" : null);
@@ -108,12 +124,12 @@ export const NoteEditor = Html.component({
         .children(
           h.header
             .class(
-              "flex h-15 flex-none items-center gap-1.5 pr-2.5 pl-3.5 md:order-last md:h-16 md:px-14"
+              "flex h-15 flex-none items-center gap-1.5 pr-2.5 pl-3.5 md:mt-2 md:h-13 md:pr-4 md:pl-14"
             )
             .children(
-              purpose === "edit"
+              back
                 ? h.a
-                    .attrs({ "aria-label": text.backToReading, href: reading })
+                    .attrs({ "aria-label": back.label, href: back.href })
                     .class(
                       "press grid size-11.5 flex-none place-items-center rounded-xl text-text md:hidden"
                     )
@@ -179,9 +195,9 @@ export const NoteEditor = Html.component({
                     ),
                   h.span.class("@max-[18rem]:sr-only").children(text.notes)
                 ),
-              purpose === "edit" &&
+              back &&
                 h.a
-                  .attr("href", reading)
+                  .attr("href", back.href)
                   .class(
                     "press ml-auto flex min-h-10 items-center rounded-xl bg-control px-4 font-semibold text-fg max-md:hidden"
                   )

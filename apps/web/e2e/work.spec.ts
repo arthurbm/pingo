@@ -270,7 +270,7 @@ test("the first real test: dictated on the phone, found and copied at work", asy
   // Read there too, but not edited.
   await notes.getByRole("link", { name: "Reunião de sexta" }).click();
   await expect(
-    work.getByRole("heading", { name: "Reunião de sexta" })
+    work.getByRole("article").getByRole("heading", { name: "Reunião de sexta" })
   ).toBeVisible();
   await expect(work.getByRole("link", { name: "Editar" })).toHaveCount(0);
   await work.evaluate(() => navigator.clipboard.writeText("de antes"));
@@ -559,6 +559,12 @@ test("work access warns, ends on time and ends from the phone", async ({
   await app.clock.fastForward(6000);
   await app.context().setOffline(false);
   await expect(listed(work)).toHaveCount(1);
+  // With room for the grid, its card tells the owner. Work is told nothing.
+  const { height = 0, width = 0 } = app.viewportSize() ?? {};
+  await app.setViewportSize({ height: 800, width: 1280 });
+  await expect(listed(app)).toContainText("Visível no trabalho");
+  await expect(listed(work)).not.toContainText("Visível");
+  await app.setViewportSize({ height, width });
   await listed(work).getByRole("link").click();
   const reading = work.getByRole("article").getByText("ata da reunião");
   await expect(reading).toBeVisible();

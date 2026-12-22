@@ -1,11 +1,11 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./browsers.ts";
+import { gridOf, startNote } from "./computer.ts";
 import { atOnce } from "./keys.ts";
 import { seed } from "./people.ts";
 
 const LONG = `${"palavra comum ".repeat(800)}o Trem das onze ${"depois disso ".repeat(200)}`;
 
-const bodyOf = (page: Page) => page.getByRole("textbox", { name: "Note text" });
 const dialogOf = (page: Page) =>
   page.getByRole("dialog", { name: "Search notes" });
 const fieldOf = (page: Page) =>
@@ -41,13 +41,13 @@ test("the keyboard finds a half-remembered text and copies it exactly", async ({
     "sete",
     "oito",
   ]);
-  const body = bodyOf(page);
+  const body = await startNote(page);
   await body.fill("um rascunho aberto");
   await body.evaluate((node: HTMLTextAreaElement) =>
     node.setSelectionRange(3, 11)
   );
   // Saved, it is a note like the others, and the newest.
-  await expect(page.getByRole("listitem")).toHaveCount(9);
+  await expect(page.getByText("9 notes")).toBeVisible();
 
   await page.keyboard.press("Control+k");
   const field = fieldOf(page);
@@ -161,7 +161,7 @@ test("no key is lost on the way to another field or back", async ({
   desktop,
 }) => {
   const page = await open(desktop, ["um", "dois"]);
-  const body = bodyOf(page);
+  const body = await startNote(page);
   const field = fieldOf(page);
   await body.fill("velha ");
 
@@ -187,6 +187,7 @@ test("no key is lost on the way to another field or back", async ({
   await expect(body).toHaveValue("velha cdefgh");
   await atOnce(page, "^Enter", "n", "o", "v", "a");
   await expect(body).toHaveValue("nova");
+  await page.getByRole("link", { name: "Done" }).click();
   await expect(page.getByRole("link", { name: "velha cdefgh" })).toBeVisible();
 });
 
@@ -200,7 +201,7 @@ test("a copy the browser refuses never looks like success", async ({
     await page.keyboard.press("Enter");
     await expect(dialogOf(page)).toBeHidden();
   };
-  await bodyOf(page).focus();
+  await gridOf(page).getByRole("link", { name: "copie" }).focus();
   await copyFirst();
   await expect(page.getByText("Text copied")).toBeVisible();
   await page.evaluate(async () => {

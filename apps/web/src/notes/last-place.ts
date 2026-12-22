@@ -4,8 +4,12 @@ import { AppRoute } from "#routes";
 /** Away for this long, the phone starts a new private **Note**. */
 const FRESH_AFTER_MILLIS = 15 * 60 * 1000;
 
-/** The layout where one pane fills the screen. Matches Tailwind's `max-md`. */
-const phone = matchMedia("(width < 48rem)");
+/**
+ * Where one pane fills the screen. A narrow window on a computer, or large text
+ * there, is no phone: whoever has a mouse finds the grid.
+ */
+export const PHONE = "(width < 48rem) and (not (pointer: fine))";
+const phone = matchMedia(PHONE);
 
 /** When and where a person comes back. */
 export interface Situation {
@@ -99,5 +103,7 @@ export const openingOf = (
   }
   const editing = AppRoute.EditNote.href({ params: { id: place.id } });
   const there = place.kind === "read" ? reading : editing;
-  return { captureId, path: address === start ? there : address };
+  // A computer opens on every note.
+  const asked = address !== start || !when.onPhone;
+  return { captureId, path: asked ? address : there };
 };

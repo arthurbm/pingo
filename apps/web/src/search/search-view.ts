@@ -4,6 +4,7 @@ import { Html, HtmlSubscription } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
 import { CoversPingo } from "#mascot/covers";
 import { CopyNotice, copyNotice } from "#notes/copy-notice";
+import { FocusReader } from "#notes/focus-reader";
 import { appearAtOnce } from "#notes/slide";
 import { AppRoute } from "#routes";
 import { text } from "#text";
@@ -19,27 +20,6 @@ const SearchViewMessage = UiSchema.TaggedEnum({
   Opened: { id: Schema.String },
   PressedShortcut: {},
 });
-
-const nextFrame = Effect.callback<void>((resume) => {
-  const frame = requestAnimationFrame(() => resume(Effect.void));
-  return Effect.sync(() => cancelAnimationFrame(frame));
-});
-
-/** Puts the cursor in the opened **Note**, to scroll or read it by keyboard. */
-const FocusReader = Command.make(
-  "FocusReader",
-  { args: { id: Schema.String } },
-  ({ id }) =>
-    // The reader is drawn a few frames after the address changes.
-    Effect.gen(function* () {
-      let reader: HTMLElement | null = null;
-      while (!reader) {
-        yield* nextFrame;
-        reader = document.querySelector(`[data-scroller="${CSS.escape(id)}"]`);
-      }
-      reader.focus({ preventScroll: true });
-    }).pipe(Effect.timeoutOption("1 second"))
-);
 
 /** Whoever searches wants the text, not a way through the list. */
 const AppearAtOnce = Command.make("AppearAtOnce", {}, () =>

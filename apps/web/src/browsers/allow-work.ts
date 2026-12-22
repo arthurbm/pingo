@@ -148,7 +148,11 @@ export const AllowWork = Html.component({
     step: Step,
   }),
   name: "AllowWork",
-  props: Schema.Struct({ id: Schema.NullOr(Schema.String) }),
+  props: Schema.Struct({
+    /** Where its close button says it leads. */
+    close: Schema.String,
+    id: Schema.NullOr(Schema.String),
+  }),
   queries: { book: { args: () => ({}), query: LiveNotes } },
 })
   .make({
@@ -375,7 +379,7 @@ export const AllowWork = Html.component({
                 .children(titleOf(step)),
               h.a
                 .attrs({
-                  "aria-label": text.close,
+                  "aria-label": h.props.close,
                   href: AppRoute.Capture.href(),
                 })
                 .class(

@@ -128,7 +128,30 @@ Use the [two dark themes and adjusted accents](#appearance-preferences) with sub
 - **A slower processor.** With Chromium slowed four times on a busy laptop, opening and the first letter each took about 0.9 s, and later letters 0.2 s. No real phone was measured.
 - **`Notes.list`.** 48 ms for 5,000 **Notes** in `workerd`, and 14 ms to encode them. The clock there stands still while code runs, so both come from repeating the step 20 times within one connection and timing it from outside. The object does nothing else for those 60 ms, once per connection.
 - **The snapshot.** 4.5 MB of JSON in one frame. It arrived 0.5–0.9 s after the page asked, and the list was on screen 0.7–1.2 s later. Over a real network its size decides: uncompressed, it takes 3.6 s at 10 Mbit/s, on every connection and reconnection. This is fine for the pilot and the first thing to change if someone gets near 5,000 **Notes**. Whether Cloudflare compresses it was not checked.
-- **Rows out of sight.** Opening any dialog restyled all 45,000 elements of the list, twice, and took 0.7 s. The list now lets the browser skip those rows (`content-visibility`), which leaves 5,000 elements and the times above.
+- **Rows out of sight.** Opening any dialog restyled all 45,000 elements of the list, twice, and took 0.7 s. The list, now only on the phone, lets the browser skip those rows (`content-visibility`), which leaves 5,000 elements and the times above. The computer opens on the [grid](#grid-on-the-computer).
+
+### Grid on the computer
+
+**Decided 2026-12-22.** The computer opens on a grid of **Notes** instead of a list beside one open **Note**. Two layouts were built with the same 40 texts in Portuguese and compared at 800, 1440 and 1920 px.
+
+- **Lanes**, where each card goes to the shortest column, leave no gaps inside. But the eye cannot tell which card comes next, every card has the same width and the columns end at different heights.
+- **Blocks**, the one chosen, fill the full width a few **Notes** at a time: a row of cards of equal height, or a tall card beside two rows. Longer texts get more columns. Of all the ways to cut the next **Notes** into blocks, the one that hides the least text and leaves the least empty paper wins. The order on screen, in the document and for the keyboard is the same, newest first.
+
+Cards are placed by position and size alone, so a later animation can use `transform`. Notes are arranged in pages of 24 to 72, cut by their IDs from the oldest one. A new **Note** therefore moves only the cards of its own page. The first pages are arranged at once and the rest while the browser is idle. Only the cards near the screen exist in the document, so the browser's own Ctrl/Cmd+F does not find the others. Pingo's search does.
+
+**Measured in the app, 2026-12-22.** One owner had 5,000 synthetic **Notes**. The built app ran in headless Chromium with the local development Worker, on a laptop shared with other work.
+
+| What | 1440 × 900 | 1440 × 900, processor slowed 4× | 1920 × 1080, slowed 4× |
+| --- | --- | --- | --- |
+| First cards after navigation | 0.7 s | 2.0 s | 1.8–2.8 s |
+| Frame while scrolling 60 px each, median | 17 ms | 17 ms | 18–28 ms |
+| The same, p95 | 19 ms | 29 ms | 36–70 ms |
+| Frame while scrolling 1,200 px each, median | 22 ms | 101 ms | 114–148 ms |
+| Arrow key | 19–32 ms | 25–79 ms | 23–116 ms |
+| End and Home | 15–30 ms | 54–69 ms | 73–79 ms |
+| Open a **Note** | 78 ms | 182 ms | 236–295 ms |
+
+The last column goes from a quiet to a busier moment of the laptop. Without slowing, everything stays near one frame. Slowed four times on the wide window, ordinary scrolling can drop to about 36 frames per second, and dragging the scroll bar across thousands of **Notes** visibly lags. A **Note** that arrives causes no long task. No other computer, no Safari or Firefox and no screen reader was tried.
 
 ### Keyboard acceptance checks
 

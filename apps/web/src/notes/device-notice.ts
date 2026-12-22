@@ -60,10 +60,7 @@ export const DeviceNotice = Html.component({
       ),
 });
 
-/**
- * Says where the text is while the server is out of reach. A computer shows the
- * same beside the list.
- */
+/** Says where the text is while the server is out of reach. */
 export const OfflineNotice = Html.component({
   message: Schema.Never,
   model: Schema.Null,
@@ -76,7 +73,7 @@ export const OfflineNotice = Html.component({
     view: (h) =>
       h.section
         .class(
-          "flex flex-none flex-wrap items-center gap-x-3 gap-y-2 border-line border-t bg-panel py-2 pr-3.5 pl-5.5 text-[0.9375rem] leading-5.5 transition-opacity duration-swap ease-out starting:opacity-0 md:hidden"
+          "flex flex-none flex-wrap items-center gap-x-3 gap-y-2 border-line border-t bg-panel py-2 pr-3.5 pl-5.5 text-[0.9375rem] leading-5.5 transition-opacity duration-swap ease-out starting:opacity-0 md:pr-4 md:pl-14"
         )
         .children(
           h.p

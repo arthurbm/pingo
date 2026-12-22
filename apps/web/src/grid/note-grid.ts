@@ -1,0 +1,492 @@
+import { Effect, Schema, Stream } from "effect";
+import { Command, Component, Mount, Router, UiSchema } from "effect/ui";
+import { Html, HtmlCommand } from "effect/ui/html";
+import { missingFrom } from "#notes/absence";
+import { CopyBody } from "#notes/copy-body";
+import { CopyNotice, copyNotice } from "#notes/copy-notice";
+import { destinationOf } from "#notes/destination";
+import { RetryButton } from "#notes/device-notice";
+import { bookOf, LiveNotes } from "#notes/live-notes";
+import type { NoteBook } from "#notes/note-sync";
+import { isPending, NoteSync } from "#notes/note-sync";
+import { isEmpty } from "#notes/start-note";
+import { visibilityOf, visibilityWords } from "#notes/visibility";
+import { AppRoute } from "#routes";
+import { text } from "#text";
+import { Toast, toast } from "#toast";
+import { whenDrawn } from "#when-drawn";
+import { ArrangeRest } from "./arrange-rest.ts";
+import { EmptyGrid } from "./empty-grid.ts";
+import type { Card } from "./layout.ts";
+import { Layout } from "./layout.ts";
+import type { Measured } from "./measure-room.ts";
+import { MeasureRoom } from "./measure-room.ts";
+import { isMoveKey, MOVE_KEYS, neighbour } from "./neighbour.ts";
+import { noteCard } from "./note-card.ts";
+import { GAP, LINE } from "./shape.ts";
+import { shownNotes } from "./shown-notes.ts";
+
+/** Scrolling this many lines draws the next cards. */
+const STEP = 12;
+
+const Size = Schema.declare((size): size is Measured => size !== undefined);
+
+const NoteGridMessage = UiSchema.TaggedEnum({
+  ArrangedRest: {},
+  BroughtUp: { id: Schema.String, there: Schema.Boolean },
+  /** Something opened over the grid, or closed and showed it again. */
+  ChangedCover: {
+    /** What closed, if the cursor comes back to the grid from there. */
+    left: Schema.NullOr(Schema.String),
+  },
+  ClickedShowNew: {},
+  Copied: {},
+  FailedCopy: { id: Schema.String },
+  Focused: { id: Schema.String },
+  LeftFocus: {},
+  Measured: { size: Size },
+  PressedCopy: {},
+  PressedMove: { key: Schema.Literals(MOVE_KEYS) },
+  Scrolled: { scrolled: Schema.Boolean, top: Schema.Number },
+});
+
+const Navigation = Router.navigable(AppRoute);
+const Top = Html.ref("NoteGridTop", "div");
+
+const cardAt = (id: string) => `[data-card="${CSS.escape(id)}"]`;
+
+/** Puts the cursor on a card, and brings it in sight if it is out of it. */
+const FocusCard = Command.make(
+  "FocusCard",
+  { args: { id: Schema.String, whole: Schema.Boolean }, mode: "switch" },
+  ({ id, whole }) =>
+    whenDrawn(cardAt(id), (link) => {
+      link.focus({ preventScroll: true });
+      const card = link.closest("li");
+      const seen = link.closest("[data-grid]")?.getBoundingClientRect();
+      const box = card?.getBoundingClientRect();
+      const partly =
+        box && seen && box.bottom > seen.top && box.top < seen.bottom;
+      // Coming back to a card moves nothing if any of it is still there.
+      if (whole || !partly) {
+        card?.scrollIntoView({ block: "nearest" });
+      }
+    })
+);
+
+/** Goes to a **Note** that was just written, once it counts as one. */
+class BringUp extends Command.Service<BringUp>()("grid/BringUp", {
+  args: { id: Schema.String },
+  /** Whether there is such a note. Nothing was written, or it is gone. */
+  success: Schema.Boolean,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.map(NoteSync, (sync) => ({ id }) => {
+      if (isEmpty(sync.get(id))) {
+        return Effect.succeed(false);
+      }
+      sync.flush(id);
+      return sync.changes.pipe(
+        Stream.filter(({ notes }) => notes.get(id)?.draft === false),
+        Stream.runHead,
+        Effect.timeoutOption("2 seconds"),
+        Effect.map((answer) => answer._tag === "Some")
+      );
+    })
+  );
+}
+
+/** Keeps in sight what was there before the grid got another size. */
+const ShowAgain = Command.make(
+  "ShowAgain",
+  { args: { id: Schema.String }, mode: "switch" },
+  ({ id }) =>
+    whenDrawn(cardAt(id), (link) =>
+      link.closest("li")?.scrollIntoView({ block: "start" })
+    )
+);
+
+/** Whether the keys for copying would copy something the person selected. */
+const hasSelection = () => (getSelection()?.toString() ?? "") !== "";
+
+const stepOf = (line: number) => Math.floor(line / STEP) * STEP;
+
+interface Seen {
+  readonly size: Measured | null;
+  readonly top: number;
+}
+
+/** How many lines show at a time. As many are drawn above and below them. */
+const linesIn = ({ size }: Seen) => (size ? size.height / LINE : 0);
+const lastLine = (seen: Seen) => seen.top + STEP + 2 * linesIn(seen);
+
+/** The cards near what shows, and the one at `reach`. */
+const drawnFrom = (cards: readonly Card[], seen: Seen, reach = -1) => {
+  const first = seen.top - linesIn(seen);
+  const last = lastLine(seen);
+  return cards.filter(
+    ({ index, lines, top }) =>
+      index === reach || (top + lines >= first && top <= last)
+  );
+};
+
+/** The notes on screen, to keep them there. */
+const orderOf = (
+  book: NoteBook | undefined,
+  held: readonly string[] | null
+): readonly string[] =>
+  held ?? shownNotes(book, null).notes.map(({ id }) => id);
+
+const focused = (id: string) => NoteGridMessage.Focused({ id });
+
+/**
+ * Every **Note** as a card, newest first. Once someone scrolls, points the
+ * keyboard at a card or has something open over it, the cards stay where they
+ * are, and a counter offers what arrived.
+ */
+export const NoteGrid = Html.component({
+  message: NoteGridMessage,
+  model: Schema.Struct({
+    /** The card that has the cursor, or had it last. */
+    current: Schema.NullOr(Schema.String),
+    focused: Schema.Boolean,
+    /** The order on screen while it may not change. */
+    held: Schema.NullOr(Schema.Array(Schema.String)),
+    layout: Schema.instanceOf(Layout),
+    /** Grows when the height of everything becomes known. */
+    rest: Schema.Number,
+    /** Whether the first line is out of sight. */
+    scrolled: Schema.Boolean,
+    size: Schema.NullOr(Size),
+    /** The line at the top of what shows, in steps. */
+    top: Schema.Number,
+  }),
+  name: "NoteGrid",
+  props: Schema.Struct({
+    /** What is open over the grid: the ID of a **Note**, or another name. */
+    over: Schema.NullOr(Schema.String),
+    /** In a **Restricted Session**, which only reads and copies. */
+    readOnly: Schema.Boolean,
+    searching: Schema.Boolean,
+  }),
+  queries: { book: { args: () => ({}), query: LiveNotes } },
+})
+  .make({
+    init: () => ({
+      current: null,
+      focused: false,
+      held: null,
+      layout: new Layout(),
+      rest: 0,
+      scrolled: false,
+      size: null,
+      top: 0,
+    }),
+    onPropsChange: ({ over, searching }, before) =>
+      over === before.over && searching === before.searching
+        ? undefined
+        : NoteGridMessage.ChangedCover({
+            left: over === null ? before.over : null,
+          }),
+    update: {
+      ArrangedRest: ($) => $.evolve({ rest: (rest) => rest + 1 }),
+      BroughtUp: ($, { id, there }) => {
+        const back = there ? id : $.model.current;
+        const next = $.evolve({
+          current: back,
+          focused: back !== null,
+          held: there ? null : $.model.held,
+          top: there ? 0 : $.model.top,
+        });
+        return back === null
+          ? next
+          : next.run(
+              FocusCard.make({ id: back, whole: there }).pipe(Command.asNoop)
+            );
+      },
+      ChangedCover: ($, { left }) => {
+        const { over, searching } = $.props;
+        const { current, focused: here, held, layout, scrolled } = $.model;
+        const order = orderOf(bookOf($.queries.book), held);
+        if (over !== null || searching) {
+          return $.evolve({ held: order });
+        }
+        const { arrived, notes } = shownNotes(bookOf($.queries.book), held);
+        if (left !== null && !order.includes(left)) {
+          return $.run(
+            BringUp.make({ id: left }).pipe(
+              Command.map((there) =>
+                NoteGridMessage.BroughtUp({ id: left, there })
+              )
+            )
+          );
+        }
+        const drawn = drawnFrom(layout.cards, $.model).some(
+          ({ id }) => id === left
+        );
+        const back = drawn
+          ? left
+          : (notes.find(({ id }) => id === current)?.id ?? null);
+        if (left !== null && back !== null) {
+          return $.evolve({ current: back, focused: true }).run(
+            FocusCard.make({ id: back, whole: false }).pipe(Command.asNoop)
+          );
+        }
+        return here || scrolled || arrived > 0
+          ? $.model
+          : $.evolve({ held: null });
+      },
+      ClickedShowNew: ($) => {
+        const { notes } = shownNotes(bookOf($.queries.book), null);
+        const first = notes[0]?.id;
+        const next = $.evolve({ held: null, top: 0 }).run(
+          HtmlCommand.ScrollIntoView.make({ ref: Top }).pipe(Command.asNoop)
+        );
+        return first
+          ? next.run(
+              FocusCard.make({ id: first, whole: true }).pipe(Command.asNoop)
+            )
+          : next;
+      },
+      Copied: ($) =>
+        $.send(CopyNotice, copyNotice.Copied()).send(
+          Toast,
+          toast.Said({ mood: "wink", words: text.copied })
+        ),
+      FailedCopy: ($, { id }) =>
+        $.send(CopyNotice, copyNotice.FailedCopy({ id }))
+          .send(Toast, toast.Withdrawn())
+          .run(
+            Navigation.ReadNote.push({ params: { id } }).pipe(Command.asNoop)
+          ),
+      Focused: ($, { id }) =>
+        $.evolve({
+          current: id,
+          focused: true,
+          held: (held) => orderOf(bookOf($.queries.book), held),
+        }),
+      LeftFocus: ($) => {
+        const busy =
+          $.model.scrolled || $.props.searching || $.props.over !== null;
+        return $.evolve({
+          focused: false,
+          held: (held) => (busy ? held : null),
+        });
+      },
+      Measured: ($, { size }) => {
+        const { held, layout, scrolled, size: before } = $.model;
+        const next = $.evolve({ size });
+        const first = layout.cards.find(({ top }) => top >= $.model.top);
+        if (!(before && scrolled && first) || before.room === size.room) {
+          return next;
+        }
+        // Another width puts every card on another line.
+        const { notes } = shownNotes(bookOf($.queries.book), held);
+        const { cards } = layout.arrange(notes, size.room, {
+          reach: first.index,
+          still: held !== null,
+          until: 0,
+        });
+        return $.evolve({
+          size,
+          top: stepOf(cards[first.index]?.top ?? 0),
+        }).run(ShowAgain.make({ id: first.id }).pipe(Command.asNoop));
+      },
+      PressedCopy: ($) => {
+        const { current: id } = $.model;
+        return id === null
+          ? $.model
+          : $.run(
+              CopyBody.make({ id }).pipe(
+                Command.map((outcome) =>
+                  outcome === "copied"
+                    ? NoteGridMessage.Copied()
+                    : NoteGridMessage.FailedCopy({ id })
+                )
+              )
+            );
+      },
+      PressedMove: ($, { key }) => {
+        const { current, held, layout } = $.model;
+        const { notes } = shownNotes(bookOf($.queries.book), held);
+        const from = notes.findIndex(({ id }) => id === current);
+        const to = notes[neighbour(layout.cards, from, key, notes.length)]?.id;
+        return to === undefined
+          ? $.model
+          : $.evolve({ current: to }).run(
+              FocusCard.make({ id: to, whole: true }).pipe(Command.asNoop)
+            );
+      },
+      Scrolled: ($, { scrolled, top }) =>
+        $.evolve({
+          held: (held) =>
+            scrolled || $.model.focused
+              ? orderOf(bookOf($.queries.book), held)
+              : null,
+          scrolled,
+          top,
+        }),
+    },
+    view: (h, model) => {
+      const { current, held, layout, size } = model;
+      const { over, readOnly } = h.props;
+      const book = bookOf(h.queries.book);
+      const { arrived, notes } = shownNotes(book, held);
+      const connection = book?.connection ?? "connecting";
+      const missing = book && missingFrom(book);
+      const reach = current ? notes.findIndex(({ id }) => id === current) : -1;
+      const all =
+        size &&
+        layout.arrange(notes, size.room, {
+          reach,
+          still: held !== null,
+          until: lastLine(model),
+        });
+      const cards = all
+        ? drawnFrom(all.cards, model, reach).flatMap((card) => {
+            const note = notes[card.index];
+            return note ? [{ card, note }] : [];
+          })
+        : [];
+
+      return h.nav
+        .attr("aria-label", text.notes)
+        .class("relative flex min-h-0 flex-1 flex-col")
+        .on("focusout", ({ within }) =>
+          within ? undefined : NoteGridMessage.LeftFocus()
+        )
+        .children(
+          // The place for filters.
+          h.header
+            .class(
+              "flex min-h-12 flex-none flex-wrap items-center gap-x-3 px-6 max-md:px-4"
+            )
+            .children(
+              h.h2.class("font-semibold text-fg text-lg").children(text.notes),
+              h.span
+                .class("text-[0.8125rem] text-soft")
+                .children(
+                  connection === "lost" && text.reconnecting,
+                  connection === "connecting" && text.connecting,
+                  connection === "live" &&
+                    notes.length > 0 &&
+                    text.noteCount(notes.length + arrived)
+                )
+            ),
+          h.div
+            .attr("data-grid", "")
+            .class(
+              "relative min-h-0 flex-1 overflow-y-auto px-6 pb-6 [overflow-anchor:none] [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] max-md:px-4"
+            )
+            .on("scroll", ({ top }) => {
+              if (!size) {
+                return;
+              }
+              const step = stepOf(top / size.rem / LINE);
+              const scrolled = top > 0;
+              return step === model.top && scrolled === model.scrolled
+                ? undefined
+                : NoteGridMessage.Scrolled({ scrolled, top: step });
+            })
+            .onMount(
+              MeasureRoom().pipe(
+                Mount.map((measured) =>
+                  NoteGridMessage.Measured({ size: measured })
+                )
+              )
+            )
+            .children(
+              h.div.ref(Top).class("-mb-4 h-4"),
+              missing !== undefined &&
+                h.div
+                  .class(
+                    "mb-4 flex max-w-160 flex-wrap items-center gap-3 rounded-xl bg-panel p-4"
+                  )
+                  .children(
+                    h.p
+                      .attr("role", "status")
+                      .class("min-w-50 flex-1")
+                      .children(missing),
+                    connection !== "signedOut" && RetryButton(h, {})
+                  ),
+              book?.complete &&
+                notes.length === 0 &&
+                EmptyGrid(
+                  h,
+                  readOnly ? book.collections.map(({ name }) => name) : null,
+                  h.id("flight")
+                ),
+              book &&
+                all &&
+                notes.length > 0 &&
+                h.ul
+                  .class("relative")
+                  .style({ height: `${all.lines * LINE - GAP}rem` })
+                  .on(
+                    "keydown",
+                    (event) => {
+                      const { alt, ctrl, key, meta, shift } = event;
+                      if (
+                        ctrl !== meta &&
+                        !(alt || shift) &&
+                        key.toLowerCase() === "c" &&
+                        !hasSelection()
+                      ) {
+                        return NoteGridMessage.PressedCopy();
+                      }
+                      return isMoveKey(key) && !(alt || ctrl || meta || shift)
+                        ? NoteGridMessage.PressedMove({ key })
+                        : undefined;
+                    },
+                    { preventDefault: true }
+                  )
+                  .onMount(
+                    ArrangeRest({ complete: all.complete, layout }).pipe(
+                      Mount.map(() => NoteGridMessage.ArrangedRest())
+                    )
+                  )
+                  .children(
+                    cards.map(({ card, note }) => {
+                      const place = destinationOf(
+                        book.collections,
+                        note.collection
+                      );
+                      return h.lazy(
+                        noteCard<typeof NoteGridMessage.Type>,
+                        note,
+                        card,
+                        size.room.column,
+                        notes.length,
+                        readOnly,
+                        isPending(book, note),
+                        note.collection === null ? undefined : place.name,
+                        place.icon,
+                        place.color,
+                        readOnly
+                          ? undefined
+                          : visibilityWords[visibilityOf(book, note, null)],
+                        focused
+                      );
+                    })
+                  )
+            ),
+          h.div
+            .attr("role", "status")
+            .class(
+              "absolute inset-x-0 top-12 z-2 flex justify-center empty:hidden"
+            )
+            .children(
+              arrived > 0 &&
+                over === null &&
+                h.button
+                  .attr("type", "button")
+                  .class(
+                    "min-h-10 rounded-full border border-toast-line bg-toast px-4 font-semibold text-fg text-sm"
+                  )
+                  .on("click", NoteGridMessage.ClickedShowNew())
+                  .children(text.newNotes(arrived))
+            )
+        );
+    },
+  })
+  .pipe(Component.provide([BringUp.layer, CopyBody.layer, LiveNotes.layer]));

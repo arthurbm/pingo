@@ -1,5 +1,6 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./browsers.ts";
+import { startNote } from "./computer.ts";
 import { atOnce } from "./keys.ts";
 import { seed } from "./people.ts";
 import { atRest } from "./sheet.ts";
@@ -28,6 +29,7 @@ const open = async (desktop: BrowserContext) => {
   const page = await desktop.newPage();
   await page.goto("/");
   await expect(page.getByRole("listitem")).toHaveCount(2);
+  await startNote(page);
   return page;
 };
 

@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, PHONE, test } from "./browsers.ts";
+import { startNote } from "./computer.ts";
 import { onDevice } from "./device.ts";
 import { enter, newPerson, pickAccount } from "./people.ts";
 import { atRest } from "./sheet.ts";
@@ -26,7 +27,7 @@ test("ending a browser's access erases it, even text it never sent", async ({
   await enter(other, email);
 
   await laptop.setOffline(true);
-  await bodyOf(other).fill("nunca enviada");
+  await (await startNote(other)).fill("nunca enviada");
   await expect.poll(() => onDevice(other)).toContain("nunca enviada");
 
   await menuItem(app, "Aparelhos com acesso");

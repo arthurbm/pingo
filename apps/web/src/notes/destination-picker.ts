@@ -20,8 +20,7 @@ import { NoteHold } from "./hold-left.ts";
 import { bookOf, LiveNotes } from "./live-notes.ts";
 import { NoteSync } from "./note-sync.ts";
 import { NoteReveal } from "./reveal.ts";
-import type { Visibility } from "./visibility.ts";
-import { visibilityOf } from "./visibility.ts";
+import { visibilityOf, visibilityWords } from "./visibility.ts";
 import { Whereabouts } from "./whereabouts.ts";
 
 const PickerMessage = UiSchema.TaggedEnum({
@@ -98,13 +97,6 @@ const Nudges = Mount.make(
     )
 );
 
-/** What to say instead of who sees the destination, until it is so. */
-const unsettled: Partial<Record<Visibility, string>> = {
-  arriving: text.willShow,
-  held: text.stillPersonal,
-  leaving: text.leavingWork,
-};
-
 const optionLook =
   "flex min-h-14 w-full items-center gap-3.5 rounded-xl px-2.5 text-left text-fg hover:bg-tint active:scale-100";
 
@@ -172,7 +164,8 @@ export const DestinationPicker = Html.component({
       const here = {
         ...chosen,
         shared: chosen.shared || visibility === "leaving",
-        visibility: (visibility && unsettled[visibility]) ?? chosen.visibility,
+        visibility:
+          (visibility && visibilityWords[visibility]) ?? chosen.visibility,
       };
       const option = (
         place: Destination,

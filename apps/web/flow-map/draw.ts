@@ -31,12 +31,18 @@ const CODE = /^Código \d{8}$/u;
 
 /** Oldest first, as she wrote them. */
 const AT_HOME = [
+  "Tamanho do filtro: 16 x 25 cm",
+  "Ideia de fim de semana: subir a trilha do mirante cedo, levar lanche e voltar antes do calor. Ver se a Lia topa ir junto e se dá para deixar o carro na entrada do parque.",
+  "Comprar pilha AA",
+  "A frase do podcast: ninguém procrastina por preguiça, e sim para fugir de um sentimento ruim",
   "Livros para a viagem: um de contos e um guia de trilhas curtas",
   "Receita da tia: 3 bananas, 2 ovos, aveia e canela. Forno a 180° por 25 minutos",
   "Presente da Lia: ingressos para o teatro, antes do dia 12",
 ];
 const FOR_WORK = [
+  "Sala do time: terceiro andar",
   "Perguntas para a entrevista: como você decide o que fica de fora?",
+  "O relatório não abre? Primeiro pergunte o navegador e a versão. Quase sempre é um bloqueador de anúncios. Se não for, peça a tela inteira do erro.",
   "Checklist de lançamento\n\n1. Conferir os textos\n2. Avisar o suporte\n3. Publicar às 10h",
 ];
 const FIRST_NOTE =
@@ -102,8 +108,9 @@ test("draw the map", async ({ openBrowser }) => {
   await photograph(laptop, "start-computer");
   await button(laptop, "Entrar com o Google").click();
   await pickAccount(laptop, ANA);
-  await laptop.getByRole("link", { name: "Receita da tia" }).click();
-  await expect(laptop.getByRole("article")).toBeVisible();
+  await expect(
+    laptop.getByRole("link", { name: "Receita da tia" })
+  ).toBeVisible();
   await photograph(laptop, "computer-notes");
   await button(phone, "Um novo aparelho entrou").click();
   await atRest(phone.getByRole("dialog"));
@@ -155,10 +162,9 @@ test("draw the map", async ({ openBrowser }) => {
   await places.getByRole("button", { name: "Trabalho" }).click();
   await expect(button(phone, "Desfazer")).toBeVisible();
   await photograph(phone, "hold");
-  await work
-    .getByRole("link", { name: "Resuma a reunião" })
-    .click({ timeout: 15_000 });
-  await expect(work.getByRole("article")).toBeVisible();
+  await expect(
+    work.getByRole("link", { name: "Resuma a reunião" })
+  ).toBeVisible({ timeout: 15_000 });
   await photograph(work, "work-notes");
 
   // Coming back to a note that work can see.
