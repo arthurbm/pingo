@@ -184,6 +184,60 @@ it("only acts for pages of the app", async () => {
   await (await fred.connect()).next();
 });
 
+it("changes nothing when another site opens an address of the app", async () => {
+  await invite("gabi@example.com");
+  const gabi = makeClient();
+  await gabi.signIn("gabi@example.com");
+  await run(gabi.api.browser.activate());
+  const before = await run(gabi.api.browser.current());
+  expect(before.status).toMatchObject({ _tag: "Trusted" });
+  await invite("intruso@example.com");
+  const theirs = await makeClient().authorize("intruso@example.com");
+
+  for (const address of [
+    "/api/browser",
+    "/api/browser/request",
+    "/api/browser/waiting",
+    "/api/browsers",
+    "/api/live",
+    "/api/auth/get-session",
+    "/api/auth/sign-out",
+    "/api/auth/callback/google?code=any&state=any",
+    // A sign-in somebody else started, to put their account here.
+    theirs,
+  ]) {
+    // biome-ignore lint/performance/noAwaitInLoops: each may change the next.
+    const answer = await gabi.follow(address);
+    expect(answer.headers.getSetCookie().join(), address).not.toContain(
+      "pingo-browser"
+    );
+  }
+
+  expect(await run(gabi.api.browser.current())).toEqual(before);
+});
+
+it("gives a browser its credential only when the app asks for access", async () => {
+  await invite("hugo@example.com");
+  const hugo = makeClient();
+  await hugo.signIn("hugo@example.com");
+  const given = async (path: string, init?: RequestInit) =>
+    (await hugo.fetch(path, init)).headers
+      .getSetCookie()
+      .filter((cookie) => cookie.startsWith("__Host-pingo-browser="));
+
+  expect(await given("/api/browser")).toEqual([]);
+  expect(await given("/api/browsers/end-others", { method: "POST" })).toEqual(
+    []
+  );
+  const [first = ""] = await given("/api/browser/activation", {
+    method: "POST",
+  });
+
+  expect(first).toContain("SameSite=Strict");
+  // From then on it is the same one, renewed at each start.
+  expect(await given("/api/browser")).toEqual([first]);
+});
+
 it("has no development identity in the deployed Worker", async () => {
   const response = await deployed.fetch(
     new Request(`${ORIGIN}/api/browser`, {

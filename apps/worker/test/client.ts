@@ -17,6 +17,7 @@ export const ORIGIN = "https://pingo.test";
 const GOOGLE = "https://accounts.google.com";
 const FIELD = /name="(?<name>[^"]+)" value="(?<value>[^"]*)"/gu;
 const EXPIRED = /; max-age=0/iu;
+const STRICT = /; samesite=strict/iu;
 const decodeFrame = Schema.decodeUnknownSync(LiveFrame);
 
 /** One open live connection, read one event at a time. */
@@ -40,19 +41,28 @@ export interface LiveConnection {
 export const makeClient = (who?: string | { readonly userAgent: string }) => {
   const owner = typeof who === "string" ? who : undefined;
   const cookies = new Map<string, string>();
+  /** Cookies the browser keeps from a request that another site started. */
+  const strict = new Set<string>();
   // Its own address, because starting a sign-in is limited for each one.
   const address = `10.${crypto.getRandomValues(new Uint8Array(3)).join(".")}`;
   if (owner !== undefined) {
     cookies.set("pingo-dev-owner", owner);
   }
 
-  const fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+  const fetch = async (
+    input: RequestInfo | URL,
+    init?: RequestInit,
+    fromElsewhere = false
+  ) => {
     const request = new Request(input, { redirect: "manual", ...init });
     request.headers.set(
       "cookie",
-      Array.from(cookies, ([name, value]) => `${name}=${value}`).join("; ")
+      Array.from(cookies)
+        .filter(([name]) => !(fromElsewhere && strict.has(name)))
+        .map(([name, value]) => `${name}=${value}`)
+        .join("; ")
     );
-    if (!request.headers.has("origin")) {
+    if (!(fromElsewhere || request.headers.has("origin"))) {
       request.headers.set("origin", ORIGIN);
     }
     if (typeof who === "object") {
@@ -69,6 +79,9 @@ export const makeClient = (who?: string | { readonly userAgent: string }) => {
         cookies.delete(name);
       } else {
         cookies.set(name, pair.slice(name.length + 1));
+        if (STRICT.test(header)) {
+          strict.add(name);
+        }
       }
     }
     return response;
@@ -127,11 +140,8 @@ export const makeClient = (who?: string | { readonly userAgent: string }) => {
     };
   };
 
-  /**
-   * Signs in through the emulated Google and returns the page the browser lands
-   * on. `person` changes what Google says about them.
-   */
-  const signIn = async (
+  /** Signs in at the emulated Google, up to the address it sends back to. */
+  const authorize = async (
     email: string,
     person: Partial<EmulatedPerson> = {}
   ): Promise<string> => {
@@ -157,15 +167,29 @@ export const makeClient = (who?: string | { readonly userAgent: string }) => {
         redirect: "manual",
       }
     );
-    const landed = await fetch(chosen.headers.get("location") ?? "");
+    return chosen.headers.get("location") ?? "";
+  };
+
+  /**
+   * Signs in through the emulated Google and returns the page the browser lands
+   * on. `person` changes what Google says about them.
+   */
+  const signIn = async (
+    email: string,
+    person?: Partial<EmulatedPerson>
+  ): Promise<string> => {
+    const landed = await fetch(await authorize(email, person));
     return landed.headers.get("location") ?? `HTTP ${landed.status}`;
   };
 
   return {
     api,
+    authorize,
     connect,
     fetch: (path: string, init?: RequestInit) =>
       fetch(`${ORIGIN}${path}`, init),
+    /** Opens an address of the app from a link on another site. */
+    follow: (target: string) => fetch(new URL(target, ORIGIN), undefined, true),
     login,
     signIn,
   };

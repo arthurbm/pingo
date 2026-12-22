@@ -168,3 +168,38 @@ test("signing in again never costs text that only this window has", async ({
   await expect(body).toHaveValue("escrita sem entrada");
   await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
 });
+
+test("a link on another site does not end a browser's trust", async ({
+  openBrowser,
+}) => {
+  const browser = await openBrowser(undefined, phone);
+  const page = await openPage(browser);
+  const email = await newPerson(page);
+  await invite(email);
+  await activate(page, email);
+  // The same server under a name that is another site for the browser.
+  const elsewhere = new URL("/privacy", page.url());
+  const target = new URL("/api/browser", page.url());
+  elsewhere.hostname = "127.0.0.1";
+  const arrived = page.waitForRequest("**/api/browser");
+
+  await page.goto(elsewhere.href);
+  await page.evaluate((href) => {
+    const link = document.createElement("a");
+    link.href = href;
+    document.body.append(link);
+    link.click();
+  }, target.href);
+
+  // Only the login came along.
+  const cookies = (await (await arrived).allHeaders()).cookie;
+  expect(cookies).toContain("session_token");
+  expect(cookies).not.toContain("pingo-browser");
+  await page.waitForURL(target.href);
+  // Asks the server, because the app opens from memory before it does.
+  await page.goto("/");
+  const current = await page.evaluate(async () =>
+    (await fetch("/api/browser")).json()
+  );
+  expect(current.status).toMatchObject({ _tag: "Trusted" });
+});

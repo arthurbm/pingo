@@ -42,6 +42,20 @@ const BROWSER_COOKIE = "__Host-pingo-browser";
 const BROWSER_COOKIE_SECONDS = 400 * 24 * 60 * 60;
 const CREDENTIAL = /^[\w-]{43}$/u;
 
+/**
+ * How the app asks to become one of the owner's browsers. Only these give a
+ * browser its credential, and the Worker refuses them from any other origin.
+ *
+ * Any other request may lack the credential although the browser has one: a
+ * link on another site sends the login, whose cookie is `Lax`, and not this
+ * one. A new credential in the answer would replace it and end the trust.
+ */
+const ASKS_FOR_ACCESS = new Set([
+  "POST /api/browser/activation",
+  "POST /api/browser/recovery",
+  "POST /api/browser/request",
+]);
+
 const newCredential = () =>
   crypto.getRandomValues(new Uint8Array(32)).toBase64({
     alphabet: "base64url",
@@ -53,7 +67,10 @@ const hashOf = async (credential: string) => {
   return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)).toHex();
 };
 
-/** Requires a login, and gives a browser that has none its credential. */
+/**
+ * Requires a login. Without a credential, the browser is one that nobody knows,
+ * and it only gets one when the app asks for access.
+ */
 export const signedInBrowser: Identify = Effect.fn("signedInBrowser")(
   function* (request) {
     const { headers, response } = yield* Effect.promise(() =>
@@ -70,12 +87,18 @@ export const signedInBrowser: Identify = Effect.fn("signedInBrowser")(
     const saved = Cookies.parseHeader(request.headers.get("cookie") ?? "")[
       BROWSER_COOKIE
     ];
-    const credential =
-      saved && CREDENTIAL.test(saved) ? saved : newCredential();
+    const known = saved !== undefined && CREDENTIAL.test(saved);
+    const credential = known ? saved : newCredential();
+    const { pathname } = new URL(request.url);
+    const kept = known || ASKS_FOR_ACCESS.has(`${request.method} ${pathname}`);
     return {
       cookies: [
         ...headers.getSetCookie(),
-        `${BROWSER_COOKIE}=${credential}; Max-Age=${BROWSER_COOKIE_SECONDS}; Path=/; HttpOnly; Secure; SameSite=Strict`,
+        ...(kept
+          ? [
+              `${BROWSER_COOKIE}=${credential}; Max-Age=${BROWSER_COOKIE_SECONDS}; Path=/; HttpOnly; Secure; SameSite=Strict`,
+            ]
+          : []),
       ],
       loginExpiresAt: response.session.expiresAt.getTime(),
       owner: response.user.id,
