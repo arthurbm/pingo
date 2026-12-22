@@ -165,21 +165,34 @@ test("an update does not move the text being read", async ({
   const text = computer.getByRole("article").getByText("linha 0 linha 1");
   await expect(text).toBeVisible();
   const scroller = computer.locator("[data-scroller]");
-  const topLine = () =>
+  /** Nothing while the browser did not draw the part of the text there yet. */
+  const lineAtTop = () =>
     scroller.evaluate((node) => {
       const box = node.getBoundingClientRect();
       const range = document.caretRangeFromPoint(box.left + 60, box.top + 40);
-      const data = range?.startContainer.textContent ?? "";
+      const isDrawn = range?.startContainer.parentElement?.checkVisibility({
+        contentVisibilityAuto: true,
+      });
+      const data = (isDrawn && range?.startContainer.textContent) || "";
       const start = data.lastIndexOf("\n", (range?.startOffset ?? 0) - 1) + 1;
       return data.slice(start, data.indexOf("\n", start));
     });
+  const topLine = async () => {
+    let line = "";
+    await expect
+      .poll(async () => {
+        line = await lineAtTop();
+        return line;
+      })
+      .toMatch(LINE);
+    return line;
+  };
   await scroller.evaluate((node) => {
     node.scrollTop = 20_000;
   });
   // What was only guessed about the lines above is known once they are drawn.
   await expect(text).not.toBeInViewport();
   const reading = await topLine();
-  expect(reading).toMatch(LINE);
 
   await app.getByRole("link", { name: "linha 0" }).click();
   await app.getByRole("link", { name: "Editar" }).click();
