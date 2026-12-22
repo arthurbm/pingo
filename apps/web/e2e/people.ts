@@ -4,10 +4,10 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import { STATE } from "./state.ts";
 
+const PORT = process.env.PINGO_E2E_PORT ?? "5199";
 /** Google is next to the app, on the development server. */
-const GOOGLE = `http://localhost:${process.env.PINGO_E2E_PORT ?? "5199"}`;
+const GOOGLE = `http://localhost:${PORT}`;
 
 /** Someone with a Google account, whom nobody invited yet. */
 export const newPerson = async (page: Page) => {
@@ -22,7 +22,7 @@ export const newPerson = async (page: Page) => {
 /** Runs the operator's own command against the server under test. */
 export const invite = (email: string) =>
   promisify(execFile)("node", ["scripts/invite.ts", "local", email], {
-    env: { ...process.env, PINGO_STATE: STATE },
+    env: { ...process.env, PINGO_PORT: PORT },
   });
 
 /** Picks the account on the page Google shows. */

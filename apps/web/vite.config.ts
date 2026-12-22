@@ -6,11 +6,10 @@ import { bindings } from "cf/config";
 import type { Plugin } from "vite";
 import { defineConfig } from "vite";
 import { emulatedGooglePlugin } from "./scripts/emulated-google-plugin.ts";
-import { LOCAL_DATABASE, LOCAL_STATE } from "./scripts/local.ts";
+import { LOCAL_DATABASE, LOCAL_PORT, LOCAL_STATE } from "./scripts/local.ts";
 import { serviceWorker } from "./service-worker-plugin.ts";
 
-const port = Number(process.env.PINGO_PORT ?? 5173);
-const origin = `http://localhost:${port}`;
+const origin = `http://localhost:${LOCAL_PORT}`;
 
 /**
  * Turns the development deployment into the local one: the entry with the
@@ -73,5 +72,5 @@ export default defineConfig(({ command }) => ({
       persistState: { path: LOCAL_STATE },
     }),
   ],
-  server: { port, strictPort: true },
+  server: { port: LOCAL_PORT, strictPort: true },
 }));

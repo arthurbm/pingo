@@ -1,7 +1,7 @@
 import { INVITE } from "../../worker/src/invite.ts";
 import { deployments, isDeployment } from "../deployments.ts";
-import { ask, fail, findDatabase, LOCAL } from "./cf.ts";
-import { LOCAL_DATABASE } from "./local.ts";
+import { ask, fail, findDatabase } from "./cf.ts";
+import { askLocalDatabase } from "./local.ts";
 
 const ADDRESS = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
 
@@ -16,26 +16,26 @@ if (!ADDRESS.test(email ?? "")) {
   fail("That is not an email address.");
 }
 
-const target = () => {
+const invite = () => {
   if (!isDeployment(environment)) {
-    return [LOCAL_DATABASE, ...LOCAL];
+    return askLocalDatabase({ params: [email ?? ""], sql: INVITE }).catch(() =>
+      fail("The local server did not answer. Start `pnpm dev` first.")
+    );
   }
   const { database } = deployments[environment];
-  return [
+  return ask(
+    "d1",
+    "raw",
     findDatabase(database) ??
       fail(`There is no ${environment} database. Deploy it first.`),
-  ];
+    "--sql",
+    INVITE,
+    "--params",
+    email ?? ""
+  );
 };
 
-const [result] = ask<{ results: { rows: number[][] } }[]>(
-  "d1",
-  "raw",
-  ...target(),
-  "--sql",
-  INVITE,
-  "--params",
-  email ?? ""
-);
+const [result] = (await invite()) as { results: { rows: number[][] } }[];
 const used = result?.results.rows[0]?.[0];
 if (used === undefined) {
   fail("The database did not confirm the invitation.");

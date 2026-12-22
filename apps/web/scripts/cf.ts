@@ -36,13 +36,10 @@ export const ask = <Answer>(...args: readonly string[]): Answer => {
     ) as Answer;
   } catch {
     return fail(
-      `\`cf ${args.slice(0, 2).join(" ")}\` failed. For \`local\`, start \`pnpm dev\` once first. Otherwise check your login with \`pnpm --filter @pingo/web exec cf auth whoami\`.`
+      `\`cf ${args.slice(0, 2).join(" ")}\` failed. Check your login with \`pnpm --filter @pingo/web exec cf auth whoami\`.`
     );
   }
 };
-
-/** Points a D1 command at the data of the local server. */
-export const LOCAL = ["--local", "--persist-to", LOCAL_STATE];
 
 /** The ID of a deployed database, which stays out of the repository. */
 export const findDatabase = (name: string): string | undefined =>
@@ -50,6 +47,7 @@ export const findDatabase = (name: string): string | undefined =>
     (database) => database.name === name
   )?.uuid;
 
+/** Only for before the local server starts. See `askLocalDatabase`. */
 export const migrateLocal = () => {
   execFileSync(
     "cf",
@@ -60,7 +58,9 @@ export const migrateLocal = () => {
       LOCAL_DATABASE,
       "--dir",
       MIGRATIONS,
-      ...LOCAL,
+      "--local",
+      "--persist-to",
+      LOCAL_STATE,
     ],
     { cwd: WEB, stdio: ["ignore", "ignore", "inherit"] }
   );
