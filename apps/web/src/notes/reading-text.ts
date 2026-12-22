@@ -18,7 +18,7 @@ const elementOf = ({ href, kind, text }: Piece) => {
   }
   if (kind === "code") {
     const code = document.createElement("code");
-    code.className = `${CODE} rounded-md px-1 py-0.5`;
+    code.className = `${CODE} box-decoration-clone rounded-md px-1 py-0.5`;
     code.textContent = text;
     return code;
   }

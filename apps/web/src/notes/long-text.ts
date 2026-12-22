@@ -86,13 +86,17 @@ const ToEnd = Mount.make("ToEnd", {}, (control: HTMLElement) =>
 
 const pill = <M>(h: Html.H<M>, words: string) =>
   h.button
-    .attrs({ hidden: "", type: "button" })
+    .attrs({ hidden: "", title: words, type: "button" })
     .class(
-      "absolute right-3 bottom-3 flex h-11 items-center gap-2 rounded-full border border-line bg-control pr-4.5 pl-3.5 font-semibold text-[0.9375rem] text-fg shadow-[0_6px_20px_var(--shadow)]"
+      "absolute right-3 bottom-3 flex h-11 items-center gap-2 rounded-full border border-line bg-control pr-4.5 pl-3.5 font-semibold text-[0.9375rem] text-fg shadow-[0_6px_20px_var(--shadow)] @max-[18rem]:px-3"
     )
     // The cursor and a phone's keyboard stay in the text.
     .on("pointerdown", () => undefined, { preventDefault: "always" })
-    .children(Icon(h, "down"), words);
+    .children(
+      Icon(h, "down"),
+      // Large text on a small phone needs the room to read.
+      h.span.class("@max-[18rem]:sr-only").children(words)
+    );
 
 /** For the text area right before it. */
 export const goToEnd = <M>(h: Html.H<M>) =>
