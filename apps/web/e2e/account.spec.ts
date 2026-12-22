@@ -129,8 +129,10 @@ test("a page left open does nothing to whoever signed in after it", async ({
   await tablet.clearCookies();
   const bruno = await tablet.newPage();
   await bruno.goto("/sign-in");
+  // Before Google lists the accounts, or his may be missing there.
+  const email = await newPerson(bruno);
   await bruno.getByRole("button", { name: "Entrar com o Google" }).click();
-  await pickAccount(bruno, await newPerson(bruno));
+  await pickAccount(bruno, email);
   await expect(
     bruno.getByRole("textbox", { name: "Texto da nota" })
   ).toBeFocused();

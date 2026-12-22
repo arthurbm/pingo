@@ -11,7 +11,7 @@ const ENDS = "Chrome no Linux não vê mais nada além dela";
 const SYSTEM = /\([^)]*\)/u;
 const FAVORITE_FIRST = [/Trabalho/u, /Família/u];
 const PLACES = [/Inbox/u, /Trabalho/u, /Família/u, /Nova/u];
-const KEPT = [/ata da reunião/u, /receita/u];
+const KEPT = [/receita/u, /ata da reunião/u];
 const IN_FOCUS = [/pauta/u, /ata/u];
 const SHOW_ONLY = /^(?:Show only|Mostrar só)$/u;
 
@@ -77,17 +77,12 @@ test("Focus Mode limits the grid until the person leaves it", async ({
   await expect(notes(page)).toHaveCount(3);
 });
 
-test("a phone manages its collections, and says what work loses", async ({
-  openBrowser,
-  phoneWithoutOwner: phone,
+test("a phone creates, changes and chooses its collections", async ({
+  phone,
 }) => {
+  await create(phone, "Família");
   const app = await phone.newPage();
   await app.goto("/");
-  const email = await newPerson(app);
-  await enter(app, email);
-  const family = await create(phone, "Família");
-  await seed(phone, ["receita"], { collection: family, hold: 0 });
-
   await app.getByRole("button", { name: "Pingo, menu" }).tap();
   await app.getByRole("menuitem", { name: "Coleções" }).tap();
   await app.getByRole("button", { name: "Nova coleção" }).tap();
@@ -127,6 +122,24 @@ test("a phone manages its collections, and says what work loses", async ({
   await expect(
     app.getByRole("button", { name: "Destino:" })
   ).toHaveAccessibleName("Destino: Trabalho. Só aparelhos pessoais");
+});
+
+test("deleting a collection says what work loses, and work loses it at once", async ({
+  openBrowser,
+  phoneWithoutOwner: phone,
+}) => {
+  const app = await phone.newPage();
+  await app.goto("/");
+  await enter(app, await newPerson(app));
+  const form = app.getByRole("dialog");
+  for (const [name, text] of [
+    ["Trabalho", "ata da reunião"],
+    ["Família", "receita"],
+  ] as const) {
+    // biome-ignore lint/performance/noAwaitInLoops: they keep the order they were created in.
+    const collection = await create(phone, name);
+    await seed(phone, [text], { collection, hold: 0 });
+  }
 
   const computer = await openBrowser(undefined, {
     locale: "pt-BR",
@@ -139,8 +152,7 @@ test("a phone manages its collections, and says what work loses", async ({
   await app.getByRole("button", { name: "Trabalho" }).tap();
   await app.getByRole("button", { name: "Família" }).tap();
   await app.getByRole("button", { name: "Permitir acesso" }).tap();
-  // The note waits a moment before work first sees it.
-  await expect(notes(work)).toHaveCount(2, { timeout: 15_000 });
+  await expect(notes(work)).toHaveCount(2);
 
   // Work filters what it may see, and has nowhere to change it.
   await expect(filters(work).getByRole("button")).toHaveText([

@@ -171,7 +171,7 @@ const moveOn = (
         commands: [
           FocusCard.make({ id: next, whole: true }).pipe(Command.asNoop),
         ],
-        model: { current: next, focused: true, held: order },
+        model: { current: next, focused: true, held: order, moving: true },
       };
 };
 
@@ -203,6 +203,8 @@ export const NoteGrid = Html.component({
     /** The order on screen while it may not change. */
     held: Schema.NullOr(Schema.Array(Schema.String)),
     layout: Schema.instanceOf(Layout),
+    /** Whether the cursor is on its way to `current` from a card that goes. */
+    moving: Schema.Boolean,
     /** Grows when the height of everything becomes known. */
     rest: Schema.Number,
     /** Whether the first line is out of sight. */
@@ -234,6 +236,7 @@ export const NoteGrid = Html.component({
       fresh: null,
       held: null,
       layout: new Layout(),
+      moving: false,
       rest: 0,
       scrolled: false,
       size: null,
@@ -368,8 +371,13 @@ export const NoteGrid = Html.component({
           current: id,
           focused: true,
           held: (held) => orderOf(bookOf($.queries.book), held, $.reads.focus),
+          moving: false,
         }),
       LeftFocus: ($) => {
+        if ($.model.moving) {
+          // The card it was on is gone. The next one has it in a moment.
+          return $.model;
+        }
         const busy =
           $.model.scrolled || $.props.searching || $.props.over !== null;
         return $.evolve({
