@@ -101,7 +101,7 @@ export const ArrivalNotice = Html.component({
       Ended: ($) =>
         $.evolve({ open: false }).send(
           Toast,
-          toast.Said({ words: text.accessEnded })
+          toast.Said({ mood: "serious", words: text.accessEnded })
         ),
       Failed: ($) => $.evolve({ failed: true }),
       RequestedClose: ($) => $.evolve({ open: false }),
@@ -118,7 +118,7 @@ export const ArrivalNotice = Html.component({
               .key(next.id)
               .attr("type", "button")
               .class(
-                "flex items-center gap-3 rounded-2xl bg-control text-left text-fg starting:opacity-0 transition-opacity duration-200 ease-out motion-reduce:transition-none",
+                "flex items-center gap-3 rounded-2xl bg-control text-left text-fg starting:opacity-0 transition duration-move ease-out active:scale-100 motion-safe:starting:-translate-y-2.5 motion-reduce:duration-swap",
                 "max-md:mx-3.5 max-md:mt-2.5 max-md:w-[calc(100%-1.75rem)] max-md:p-3 max-md:pl-3.5",
                 "md:-translate-x-1/2 md:absolute md:top-2.5 md:left-1/2 md:h-10 md:rounded-xl md:px-3.5"
               )

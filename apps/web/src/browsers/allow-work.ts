@@ -97,7 +97,7 @@ const choices = (
         .key(id)
         .attrs({ "aria-pressed": on ? "true" : "false", type: "button" })
         .class(
-          "flex min-h-12 w-full items-center gap-3.5 rounded-xl px-2.5 text-left font-semibold text-fg hover:bg-tint"
+          "flex min-h-12 w-full items-center gap-3.5 rounded-xl px-2.5 text-left font-semibold text-fg hover:bg-tint active:scale-100"
         )
         .on("click", AllowMessage.ClickedToggle({ collection: id }))
         .children(
@@ -206,7 +206,7 @@ export const AllowWork = Html.component({
         h.p.attr("role", "status").class(look.text).children(what);
       const backToNotes = h.a
         .attr("href", AppRoute.Capture.href())
-        .class("mt-5 inline-flex items-center justify-center", look.plain)
+        .class("press mt-5 inline-flex items-center justify-center", look.plain)
         .children(text.backToNotes);
 
       const code = () => [

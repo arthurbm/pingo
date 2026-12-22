@@ -4,6 +4,6 @@
     "lib": ["es2024", "dom", "dom.iterable"],
     "types": ["vite/client"]
   },
-  "include": ["src", "test"],
-  "exclude": ["src/service-worker.ts"]
+  "include": ["src", "test", "motion-gallery"],
+  "exclude": ["src/service-worker.ts", "motion-gallery/vite.config.ts"]
 }

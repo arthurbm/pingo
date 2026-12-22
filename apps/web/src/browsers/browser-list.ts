@@ -140,7 +140,7 @@ export const BrowserList = Html.component({
       Ended: ($) =>
         $.evolve({ open: false }).send(
           Toast,
-          toast.Said({ words: text.accessEnded })
+          toast.Said({ mood: "serious", words: text.accessEnded })
         ),
       FailedEnd: ($) => $.evolve({ failed: true }),
       RequestedClose: ($) => $.evolve({ open: false }),
@@ -172,7 +172,7 @@ export const BrowserList = Html.component({
                   href: AppRoute.Capture.href(),
                 })
                 .class(
-                  "ml-auto grid size-11.5 place-items-center rounded-xl text-text"
+                  "press ml-auto grid size-11.5 place-items-center rounded-xl text-text"
                 )
                 .children(Icon(h, "close"))
             ),
@@ -213,7 +213,7 @@ export const BrowserList = Html.component({
                       h.a
                         .attr("href", AppRoute.Allow.href())
                         .class(
-                          "mt-3 flex min-h-12 items-center justify-center gap-2.5 rounded-xl bg-control px-4 font-semibold text-fg md:inline-flex"
+                          "press mt-3 flex min-h-12 items-center justify-center gap-2.5 rounded-xl bg-control px-4 font-semibold text-fg md:inline-flex"
                         )
                         .children(Icon(h, "computer"), text.allowWork),
                       others.length === 0 &&

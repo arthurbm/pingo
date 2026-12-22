@@ -42,9 +42,13 @@ const local = (deployed: CloudflareConfig): CloudflareConfig => {
   };
 };
 
-const LOCAL_ONLY = /\/worker\/src\/dev\/|\/emulated-google\/|\/@emulators\//u;
+const LOCAL_ONLY =
+  /\/worker\/src\/dev\/|\/emulated-google\/|\/@emulators\/|\/motion-gallery\//u;
 
-/** No build may contain the development identity or the emulated Google. */
+/**
+ * No build may contain the development identity, the emulated Google or the page
+ * that plays every movement over an invented server.
+ */
 const refuseLocalModules: Plugin = {
   apply: "build",
   enforce: "pre",

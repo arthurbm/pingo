@@ -3,14 +3,15 @@ import { AsyncResult } from "effect/reactivity";
 import { Component, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { Icon } from "#icons";
-import { PingoFlight } from "#pingo";
+import { PingoFlight } from "#mascot/scene";
 import { PingoMenu } from "#pingo-menu";
 import { AppRoute } from "#routes";
 import { text } from "#text";
-import { DeviceNotice } from "./device-notice.ts";
+import { DeviceNotice, OfflineNotice } from "./device-notice.ts";
 import { Keeping } from "./keeping.ts";
 import { NoteDock, noteDockEvents } from "./note-dock.ts";
 import { NoteField } from "./note-field.ts";
+import { NoteTrouble } from "./note-trouble.ts";
 import { RefusedNote, refusalOf } from "./refused-note.ts";
 import type { SaveStatus } from "./save-status.ts";
 import { NoteSaveStatus } from "./save-status.ts";
@@ -49,6 +50,7 @@ export const NoteEditor = Html.component({
   }),
   queries: {
     status: { args: ({ props }) => ({ id: props.id }), query: NoteSaveStatus },
+    trouble: { args: ({ props }) => ({ id: props.id }), query: NoteTrouble },
     waiting: { args: ({ props }) => ({ id: props.id }), query: WaitingNotes },
   },
   reads: { keeping: Keeping },
@@ -85,15 +87,17 @@ export const NoteEditor = Html.component({
         onInitial: () => ({ atRisk: false, others: 0 }),
         onSuccess: ({ value }) => value,
       });
-      const { outcome } = h.reads.keeping;
+      const trouble = AsyncResult.getOrElse(h.queries.trouble, () => null);
+      const { notes: kept, outcome } = h.reads.keeping;
       const reading = AppRoute.ReadNote.href({ params: { id } });
       const refusal = refusalOf(status);
       const blank = status === "blank";
       const mark = outcome ?? (others > 0 ? "pending" : null);
       // The words of the note being written win over news of the last one.
       const news = [
-        outcome === "kept" && text.keptNote,
+        outcome === "kept" && text.keptNotes(kept),
         outcome !== "kept" && others > 0 && text.pendingNotes(others),
+        outcome !== "kept" && trouble === "slow" && text.saving,
       ].find((line) => line !== false);
 
       return h.form
@@ -109,7 +113,7 @@ export const NoteEditor = Html.component({
                 ? h.a
                     .attrs({ "aria-label": text.backToReading, href: reading })
                     .class(
-                      "grid size-11.5 flex-none place-items-center rounded-xl text-text md:hidden"
+                      "press grid size-11.5 flex-none place-items-center rounded-xl text-text md:hidden"
                     )
                     .children(Icon(h, "back"))
                 : h.div
@@ -123,6 +127,9 @@ export const NoteEditor = Html.component({
                         props: {
                           named:
                             blank && (news === undefined || outcome === "kept"),
+                          noteId: id,
+                          shown: active,
+                          spare: blank,
                         },
                       })
                     ),
@@ -142,7 +149,7 @@ export const NoteEditor = Html.component({
               h.a
                 .attr("href", AppRoute.Notes.href())
                 .class(
-                  "ml-auto flex h-11.5 flex-none items-center gap-2 rounded-xl px-2.5 text-[0.9375rem] text-text md:hidden"
+                  "press ml-auto flex h-11.5 flex-none items-center gap-2 rounded-xl px-2.5 text-[0.9375rem] text-text md:hidden"
                 )
                 .children(
                   h.span
@@ -159,7 +166,7 @@ export const NoteEditor = Html.component({
                         h.span
                           .key(icon)
                           .class(
-                            "absolute inset-0 transition duration-150 ease-out motion-reduce:transition-none",
+                            "absolute inset-0 transition duration-swap ease-out motion-reduce:transition-none",
                             color,
                             (mark ?? "none") === shownFor
                               ? "opacity-100"
@@ -174,14 +181,14 @@ export const NoteEditor = Html.component({
                 h.a
                   .attr("href", reading)
                   .class(
-                    "ml-auto flex min-h-10 items-center rounded-xl bg-control px-4 font-semibold text-fg max-md:hidden"
+                    "press ml-auto flex min-h-10 items-center rounded-xl bg-control px-4 font-semibold text-fg max-md:hidden"
                   )
                   .children(text.done)
             ),
           h.div
             .class(
               // Scrolls only when large text leaves no room for two lines of body.
-              "relative flex min-h-0 flex-1 flex-col overflow-y-auto px-5.5 pt-3 [scrollbar-width:none] md:px-14 md:pt-3.5"
+              "relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-5.5 pt-3 [scrollbar-width:none] md:px-14 md:pt-3.5"
             )
             .children(
               h.textarea
@@ -216,12 +223,20 @@ export const NoteEditor = Html.component({
                 blank &&
                 h.div
                   .class(
-                    "pointer-events-none absolute inset-x-5.5 bottom-9 [@media(height<34rem)]:hidden md:hidden"
+                    // Clips the plane where it leaves by one side and returns.
+                    "pointer-events-none absolute inset-0 overflow-hidden [@media(height<34rem)]:hidden md:hidden"
                   )
-                  .children(PingoFlight(h, h.id("flight")))
+                  .children(
+                    h.div
+                      .class("absolute inset-x-5.5 bottom-9")
+                      .children(
+                        PingoFlight(h, h.id("flight"), { shown: active })
+                      )
+                  )
             ),
           refusal && RefusedNote(h, { props: { id, reason: refusal } }),
           atRisk && DeviceNotice(h, { props: { id } }),
+          trouble === "unreachable" && !atRisk && OfflineNotice(h, {}),
           NoteDock(h, {
             onEmit: {
               AskedNewNote: ({ by }) => NoteEditorMessage.AskedNewNote({ by }),
@@ -232,4 +247,10 @@ export const NoteEditor = Html.component({
         );
     },
   })
-  .pipe(Component.provide([NoteSaveStatus.layer, WaitingNotes.layer]));
+  .pipe(
+    Component.provide([
+      NoteSaveStatus.layer,
+      NoteTrouble.layer,
+      WaitingNotes.layer,
+    ])
+  );

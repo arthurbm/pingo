@@ -14,6 +14,7 @@ const LOCAL_ONLY = [
   "emulated-google",
   "@emulators/",
   "worker/src/dev/",
+  "motion-gallery/",
 ];
 
 /** What a Worker that signs in through the real Google always contains. */

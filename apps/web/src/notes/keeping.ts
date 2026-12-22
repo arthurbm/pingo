@@ -1,5 +1,8 @@
 import { Effect, Schema, Stream } from "effect";
+import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema } from "effect/ui";
+import { pingo } from "#mascot/pingo";
+import { Deliveries } from "./deliveries.ts";
 import type { NoteBook } from "./note-sync.ts";
 import { isPending, NoteSync } from "./note-sync.ts";
 
@@ -12,7 +15,9 @@ const ANSWER_MILLIS = 2000;
 export const NewNoteBy = Schema.Literals(["keys", "tap"]);
 
 const KeepingMessage = UiSchema.TaggedEnum({
-  Answered: { outcome: Schema.Literals(["kept", "pending"]) },
+  Answered: { by: NewNoteBy, outcome: Schema.Literals(["kept", "pending"]) },
+  /** Everything that had to wait for a connection got to the server. */
+  Delivered: { notes: Schema.Number },
   Expired: {},
   LeftNote: { by: NewNoteBy, id: Schema.String },
 });
@@ -53,6 +58,7 @@ export class AwaitAnswer extends Command.Service<AwaitAnswer>()(
             Effect.timeoutOption(ANSWER_MILLIS),
             Effect.map((answer) =>
               KeepingMessage.Answered({
+                by,
                 outcome:
                   answer._tag === "Some" && answer.value._tag === "Some"
                     ? answer.value.value
@@ -68,23 +74,48 @@ const Expire = Command.make("ExpireKeeping", { mode: "switch" }, () =>
   Effect.as(Effect.sleep("1.8 seconds"), KeepingMessage.Expired())
 );
 
+/** He nods for what the server confirmed, and only for that. */
+const Nod = Command.make("PingoNods", {}, () =>
+  Effect.sync(() => pingo.play("header", "saved"))
+)
+  .make()
+  .pipe(Command.asNoop);
+
 /**
- * What became of the **Note** a person just left with **+**. The app hosts it
- * once. The editor never waits for it.
+ * What became of the **Note** a person just left with **+**, or of the ones
+ * that had to wait. The app hosts it once. The editor never waits for it.
  */
 export const Keeping = Component.define({
   message: KeepingMessage,
   model: Schema.Struct({
     /** Grows with each paper plane. */
     flight: Schema.Number,
+    /** How many **Notes** the outcome is about. */
+    notes: Schema.Number,
     outcome: Schema.NullOr(Schema.Literals(["kept", "pending"])),
   }),
   name: "Keeping",
+  queries: {
+    delivery: {
+      args: () => ({}),
+      onChange: (result) =>
+        AsyncResult.isSuccess(result)
+          ? KeepingMessage.Delivered({ notes: result.value.notes })
+          : undefined,
+      query: Deliveries,
+    },
+  },
   shares: { receives: ["LeftNote"], value: ({ model }) => model },
 }).make({
-  init: () => ({ flight: 0, outcome: null }),
+  init: () => ({ flight: 0, notes: 1, outcome: null }),
   update: {
-    Answered: ($, { outcome }) => $.evolve({ outcome }).run(Expire.make()),
+    // Without a tap there was no plane, so the mark says it all.
+    Answered: ($, { by, outcome }) => {
+      const next = $.evolve({ notes: 1, outcome }).run(Expire.make());
+      return by === "tap" && outcome === "kept" ? next.run(Nod) : next;
+    },
+    Delivered: ($, { notes }) =>
+      $.evolve({ notes, outcome: "kept" }).run(Expire.make(), Nod),
     Expired: ($) => $.evolve({ outcome: null }),
     LeftNote: ($, { by, id }) =>
       $.evolve({

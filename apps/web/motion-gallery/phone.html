@@ -1,0 +1,19 @@
+<!doctype html>
+<html data-theme="mel" lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta content="width=device-width, initial-scale=1" name="viewport">
+    <title>Pingo</title>
+    <link href="/src/styles.css" rel="stylesheet">
+    <script>
+    "use strict";
+    // The moments find what to tap by its name in Portuguese.
+    Object.defineProperty(navigator, "language", { value: "pt-BR" });
+    Object.defineProperty(navigator, "languages", { value: ["pt-BR"] });
+    </script>
+    <script src="./phone.ts" type="module"></script>
+  </head>
+  <body>
+    <div id="app"></div>
+  </body>
+</html>

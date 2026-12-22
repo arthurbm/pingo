@@ -61,7 +61,7 @@ export const CopyButton = Html.component({
       SucceededCopyBody: ($) =>
         $.send(CopyNotice, copyNotice.Copied()).send(
           Toast,
-          toast.Said({ words: text.copied })
+          toast.Said({ mood: "wink", words: text.copied })
         ),
     },
     view: (h) => {

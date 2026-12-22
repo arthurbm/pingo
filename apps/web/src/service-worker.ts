@@ -22,7 +22,8 @@ const install = async () => {
     __SHELL_FILES__.map((file) => new Request(file, { cache: "reload" }))
   );
   // Safe because the app is one script that is already running in any open
-  // window. With code loaded on demand, an old window could miss its files.
+  // window. Only the moving face loads later (packages/mascot), and a window
+  // that cannot find it any more keeps the still one.
   await worker.skipWaiting();
 };
 

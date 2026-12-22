@@ -1,10 +1,14 @@
+import type { Gesture } from "@pingo/mascot";
 import { Schema } from "effect";
-import { UiSchema } from "effect/ui";
+import { AsyncResult } from "effect/reactivity";
+import { Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Menu } from "effect/ui/kit";
 import { SignOut } from "./browsers/sign-out.ts";
 import { Icon } from "./icons.ts";
-import { PingoFace } from "./pingo.ts";
+import { MovingPingo } from "./mascot/face.ts";
+import type { Trouble } from "./notes/note-trouble.ts";
+import { NoteTrouble } from "./notes/note-trouble.ts";
 import { AppRoute } from "./routes.ts";
 import { text } from "./text.ts";
 
@@ -24,6 +28,14 @@ const items = [
 const itemLook =
   "flex min-h-12 cursor-pointer items-center gap-3.5 rounded-xl px-3 font-medium text-fg outline-none data-highlighted:bg-tint [&_svg]:text-soft";
 
+/** How he shows what the words beside him say. */
+const faceOf: Record<NonNullable<Trouble>, Gesture> = {
+  atRisk: "blocked",
+  refused: "blocked",
+  slow: "working",
+  unreachable: "waiting",
+};
+
 /**
  * Pingo himself, who opens the menu of the app: everything that is not about
  * one **Note**.
@@ -35,85 +47,106 @@ export const PingoMenu = Html.component({
   props: Schema.Struct({
     /** Whether his name has room beside him. */
     named: Schema.Boolean,
+    /** The **Note** on screen with him. */
+    noteId: Schema.String,
+    /** False in a pane that keeps its place out of sight. */
+    shown: Schema.Boolean,
+    /** Whether he idles while no other Pingo does. Never beside a text. */
+    spare: Schema.Boolean,
   }),
-}).make({
-  init: () => ({ open: false, signingOut: false }),
-  update: {
-    ClosedSignOut: ($) => $.evolve({ signingOut: false }),
-    Picked: ($, { value }) =>
-      value === "signOut" ? $.evolve({ signingOut: true }) : $.model,
-    RequestedClose: ($) => $.evolve({ open: false }),
-    RequestedOpen: ($) => $.evolve({ open: true }),
+  queries: {
+    trouble: {
+      args: ({ props }) => ({ id: props.noteId }),
+      query: NoteTrouble,
+    },
   },
-  view: (h, { open, signingOut }) =>
-    h.div.class("flex-none").children(
-      Menu(h, {
-        onEmit: {
-          Highlighted: () => undefined,
-          Picked: ({ value }) => PingoMenuMessage.Picked({ value }),
-          RequestedClose: () => PingoMenuMessage.RequestedClose(),
-          RequestedOpen: () => PingoMenuMessage.RequestedOpen(),
-          RequestedQuery: () => undefined,
-          Settled: () => undefined,
-        },
-        props: { items, open, sideOffset: 6 },
-        view: (menu) =>
-          h.div(
-            menu
-              .trigger({ element: h.button })
-              .attrs({ "aria-label": text.menu, type: "button" })
-              .class(
-                "flex min-h-11 items-center gap-1.5 rounded-xl pr-1 font-bold text-fg text-xl md:text-[1.1875rem]"
-              )
-              .children(
-                h.span
-                  .class("size-11 flex-none md:size-10")
-                  .children(PingoFace(h, h.id("brand"))),
-                h.props.named && "Pingo",
-                h.props.named &&
-                  h.span
-                    .class("text-soft [&_svg]:size-3.5")
-                    .children(Icon(h, "down"))
-              ),
-            menu
-              .positioner(
-                h.div.class("overflow-visible border-0 bg-transparent p-0")
-              )
-              .children(
-                menu
-                  .popup(
-                    h.div.class(
-                      "w-76 origin-(--transform-origin) rounded-2xl border border-line bg-panel p-1.25 text-base text-text shadow-[0_14px_36px_#0007] outline-none transition duration-150 ease-out data-ending-style:scale-97 data-starting-style:scale-97 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none"
+})
+  .make({
+    init: () => ({ open: false, signingOut: false }),
+    update: {
+      ClosedSignOut: ($) => $.evolve({ signingOut: false }),
+      Picked: ($, { value }) =>
+        value === "signOut" ? $.evolve({ signingOut: true }) : $.model,
+      RequestedClose: ($) => $.evolve({ open: false }),
+      RequestedOpen: ($) => $.evolve({ open: true }),
+    },
+    view: (h, { open, signingOut }) => {
+      const trouble = AsyncResult.getOrElse(h.queries.trouble, () => null);
+      return h.div.class("flex-none").children(
+        Menu(h, {
+          onEmit: {
+            Highlighted: () => undefined,
+            Picked: ({ value }) => PingoMenuMessage.Picked({ value }),
+            RequestedClose: () => PingoMenuMessage.RequestedClose(),
+            RequestedOpen: () => PingoMenuMessage.RequestedOpen(),
+            RequestedQuery: () => undefined,
+            Settled: () => undefined,
+          },
+          props: { items, open, sideOffset: 6 },
+          view: (menu) =>
+            h.div(
+              menu
+                .trigger({ element: h.button })
+                .attrs({ "aria-label": text.menu, type: "button" })
+                .class(
+                  "flex min-h-11 items-center gap-1.5 rounded-xl pr-1 font-bold text-fg text-xl md:text-[1.1875rem]"
+                )
+                .children(
+                  h.span.class("size-11 flex-none md:size-10").children(
+                    MovingPingo(h, h.id("brand"), {
+                      holds: trouble && faceOf[trouble],
+                      idles: h.props.spare ? "spare" : "never",
+                      part: "header",
+                      shown: h.props.shown,
+                    })
+                  ),
+                  h.props.named && "Pingo",
+                  h.props.named &&
+                    h.span
+                      .class("text-soft [&_svg]:size-3.5")
+                      .children(Icon(h, "down"))
+                ),
+              menu
+                .positioner(
+                  h.div.class("overflow-visible border-0 bg-transparent p-0")
+                )
+                .children(
+                  menu
+                    .popup(
+                      h.div.class(
+                        "w-76 origin-(--transform-origin) rounded-2xl border border-line bg-panel p-1.25 text-base text-text shadow-[0_14px_36px_#0007] outline-none transition duration-swap ease-out data-ending-style:scale-97 data-starting-style:scale-97 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none"
+                      )
                     )
-                  )
-                  .children(
-                    menu
-                      .linkItem({
-                        closeOnClick: true,
-                        element: h.a.attr("href", AppRoute.Allow.href()),
-                        value: "allow",
-                      })
-                      .class(itemLook)
-                      .children(Icon(h, "computer"), text.allowWork),
-                    menu
-                      .linkItem({
-                        closeOnClick: true,
-                        element: h.a.attr("href", AppRoute.Browsers.href()),
-                        value: "browsers",
-                      })
-                      .class(itemLook)
-                      .children(Icon(h, "phone"), text.browsers),
-                    menu
-                      .item({ element: h.div, value: "signOut" })
-                      .class(itemLook)
-                      .children(Icon(h, "leave"), text.signOut)
-                  )
-              )
-          ),
-      }),
-      signingOut &&
-        SignOut(h, {
-          onEmit: { Closed: () => PingoMenuMessage.ClosedSignOut() },
-        })
-    ),
-});
+                    .children(
+                      menu
+                        .linkItem({
+                          closeOnClick: true,
+                          element: h.a.attr("href", AppRoute.Allow.href()),
+                          value: "allow",
+                        })
+                        .class(itemLook)
+                        .children(Icon(h, "computer"), text.allowWork),
+                      menu
+                        .linkItem({
+                          closeOnClick: true,
+                          element: h.a.attr("href", AppRoute.Browsers.href()),
+                          value: "browsers",
+                        })
+                        .class(itemLook)
+                        .children(Icon(h, "phone"), text.browsers),
+                      menu
+                        .item({ element: h.div, value: "signOut" })
+                        .class(itemLook)
+                        .children(Icon(h, "leave"), text.signOut)
+                    )
+                )
+            ),
+        }),
+        signingOut &&
+          SignOut(h, {
+            onEmit: { Closed: () => PingoMenuMessage.ClosedSignOut() },
+          })
+      );
+    },
+  })
+  .pipe(Component.provide(NoteTrouble.layer));
