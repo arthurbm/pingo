@@ -41,10 +41,10 @@ export const reading = (): Kept | undefined => {
 };
 
 /** Puts it back where it was, after the page around it changed. */
-export const goBackTo = (kept: Kept | undefined) => {
-  if (kept) {
-    const { top } = kept.node.getBoundingClientRect();
-    scrollBy({ behavior: "instant", top: top - kept.part * innerHeight });
+export const goBackTo = (read: Kept | undefined) => {
+  if (read) {
+    const { top } = read.node.getBoundingClientRect();
+    scrollBy({ behavior: "instant", top: top - read.part * innerHeight });
     stayPut();
   }
 };

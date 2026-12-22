@@ -1,6 +1,7 @@
 import type { Act, Crew } from "../act.ts";
 import { all } from "../act.ts";
-import { cue, DOWN, UP } from "../cue.ts";
+import { cue } from "../cue.ts";
+import { DOWN, UP } from "../curves.ts";
 import type { Point } from "../path.ts";
 import { clamp, smooth } from "../path.ts";
 

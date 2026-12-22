@@ -210,7 +210,7 @@ export const makeCourier = ({
   let errand: Errand | undefined;
   let goal: Box | undefined;
 
-  const boxOf = (element: Element): Box => {
+  const middleOf = (element: Element): Box => {
     const box = element.getBoundingClientRect();
     return {
       height: box.height,
@@ -224,7 +224,7 @@ export const makeCourier = ({
     const { fontSize, lineHeight } = getComputedStyle(letters);
     const { padding } = getComputedStyle(paper);
     const size = { height: paper.offsetHeight, width: paper.offsetWidth };
-    return { box: boxOf(paper), fontSize, lineHeight, padding, size };
+    return { box: middleOf(paper), fontSize, lineHeight, padding, size };
   };
   type Looks = ReturnType<typeof looksOf>;
   const wear = ({ fontSize, lineHeight, padding, size }: Looks) => {
@@ -320,7 +320,7 @@ export const makeCourier = ({
     // Everything is read before anything changes.
     const looks = looksOf(from);
     const { box: start } = looks;
-    goal = boxOf(to.paper);
+    goal = middleOf(to.paper);
     const width = page.clientWidth;
     const largest = isWide()
       ? Math.min(width * 0.54, height() * 0.86)
@@ -530,7 +530,7 @@ export const makeCourier = ({
     /** The computer may be somewhere else now. */
     measure: () => {
       if (errand) {
-        goal = boxOf(errand.to.paper);
+        goal = middleOf(errand.to.paper);
       }
     },
     send,

@@ -1,9 +1,11 @@
 name: Publish
 
 # Each branch publishes to one environment. GitHub gives the credentials of an
-# environment only to its own branch, so nothing else can publish, not even a
-# pull request that changes this file. #12 adds `dev`, the development
-# environment, and a job for the app next to the one for the page.
+# environment only to its own branch: `main` for production and `dev` for
+# development. A pull request gets none, even if it changes this file. Both
+# hold the same Cloudflare token for now, so whoever can push to `dev` could
+# change this file there and publish anything with it. #12 adds `dev`, the
+# development environment, and a job for the app next to the one for the page.
 on:
   push:
     branches: [ main ]

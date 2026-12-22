@@ -1,7 +1,6 @@
+import { OUT } from "./curves.ts";
 import type { Life } from "./life.ts";
 import type { Spot } from "./places.ts";
-
-const OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
 
 /** A landing sends out a wave, and what he lands on gives way a little. */
 export const makeRipple =

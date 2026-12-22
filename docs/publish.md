@@ -27,7 +27,7 @@ A push to `main` publishes to production. [`publish.yml`](../.github/workflows/p
 2. Runs every check of a pull request, for the same commit and that same range.
 3. Builds, uploads what it built, and checks the live page for up to a minute.
 
-Runs wait for each other, so two pushes publish in order. No other branch and no pull request can publish, because GitHub gives the `production` credentials only to `main`.
+Runs wait for each other, so two pushes publish in order. GitHub gives the `production` credentials only to `main`, and a pull request gets none. The `development` environment gives **the same Cloudflare token** to `dev`. So someone who can push to `dev` could change the workflow there and publish with it, in production too. Give push access to `dev` only to people who may publish.
 
 A change only to a file in the root of the repository or to the workflow does not count as a change of the page. To publish anyway, or to try again:
 

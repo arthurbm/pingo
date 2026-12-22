@@ -1,9 +1,9 @@
 import type { Act, Crew } from "../act.ts";
 import { all } from "../act.ts";
+import { OUT } from "../curves.ts";
 
 const MOVES_MILLIS = 230;
 const HIDES_MILLIS = 300;
-const OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
 
 /** Pingo hides what work may not see, and keeps the secret in his own ways. */
 export const work = (crew: Crew): Act => {

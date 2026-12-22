@@ -4,7 +4,7 @@
 
 A private, real-time inbox for thoughts, prompts and snippets across your devices.
 
-**First stage live · 2026-12-22.** The [glossary](../GLOSSARY.md) defines terms. The [v0 spec](https://github.com/arthurbm/pingo/issues/1) holds the agreed behavior and delivery order. Its first stage, up to the first real use, is on `app.pingonotes.com`. The [landing page](adr/0010-landing-page.md) is on `pingonotes.com`. Real use decides the next tickets and whether the frontend stays on Effect UI. `pnpm flow-map` draws every screen and how they connect.
+**First stage live · 2026-12-22.** The [glossary](../GLOSSARY.md) defines terms. The [v0 spec](https://github.com/arthurbm/pingo/issues/1) holds the agreed behavior and delivery order. Its first stage, up to the first real use, is on `app.pingonotes.com`. The [landing page](adr/0011-landing-page.md) is on `pingonotes.com`. Real use decides the next tickets and whether the frontend stays on Effect UI. `pnpm flow-map` draws every screen and how they connect.
 
 The phone is often the easiest place to dictate a thought. Its destination might be a closed laptop or a managed browser that cannot install software. Save quickly even when the next use is unknown, then retrieve exactly what is needed without exposing unrelated notes.
 
@@ -29,7 +29,7 @@ Dictate a prompt while walking with the personal laptop off. Select Trabalho, co
 - **Export.** From a trusted personal browser, download a ZIP with one Markdown file per exported **Note** and a JSON file with metadata, **Collections** and **Labels**. Include archived notes. Leave **Trash** out unless the owner opts in. Defer Google Keep import beyond v0.
 - **Distribution.** Open source with an invite-only pilot on a [dedicated domain](research/hosting.md#custom-domain) and deployment in the operator's Cloudflare account. Start with a README covering use, setup, access, backup and restore. Leave the Docker experiment until after v0.
 
-Keep files, native audio capture, transcription, public sign-up, collaboration, billing, AI processing, native apps and external integrations outside the first release. The [landing page](adr/0010-landing-page.md) is a separate app. The README is sufficient for initial documentation.
+Keep files, native audio capture, transcription, public sign-up, collaboration, billing, AI processing, native apps and external integrations outside the first release. The [landing page](adr/0011-landing-page.md) is a separate app. The README is sufficient for initial documentation.
 
 ## Where to resume
 

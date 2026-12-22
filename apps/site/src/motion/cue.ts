@@ -1,4 +1,5 @@
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { DOWN, UP } from "./curves.ts";
 import type { Life } from "./life.ts";
 
 /**
@@ -72,10 +73,6 @@ export interface Drop {
   readonly from: number;
   readonly turn?: number;
 }
-
-/** The curves of a fall and of a bounce. */
-export const DOWN = "cubic-bezier(0.45, 0, 0.9, 0.55)";
-export const UP = "cubic-bezier(0.1, 0.45, 0.5, 1)";
 
 /** How long a fall takes, and when it hits the ground. */
 export const timeOf = ({ delay = 0, from }: Drop) => {
