@@ -10,6 +10,10 @@ const SITE = "https://pingonotes.com";
 /** What each language calls things. Written here, not read from the page. */
 const languages = {
   en: {
+    account: {
+      closed: "It's on its way, in time for the opening.",
+      open: "the account you already have, and nothing to memorize.",
+    },
     button: "See the code",
     carry: "Take it to the computer",
     field: "Your idea",
@@ -22,6 +26,10 @@ const languages = {
     words: "idea offline this this pile invisible ditched insist pingo write",
   },
   pt: {
+    account: {
+      closed: "Está a caminho e chega antes da abertura.",
+      open: "a conta que você já tem, sem nada para decorar.",
+    },
     button: "Ver o código",
     carry: "Levar para o computador",
     field: "Sua ideia",
@@ -105,8 +113,10 @@ for (const [folder, text] of both) {
     await page.close();
   });
 
-  test(`${folder}: the main button is honest`, async ({ page }) => {
+  test(`${folder}: the button and the way in are honest`, async ({ page }) => {
     await page.goto(`/${folder}/`);
+    await expect(page.getByText(text.account.closed)).toBeVisible();
+    await expect(page.getByText(text.account.open)).toHaveCount(0);
     const button = page.locator("[data-main-button]");
     await expect(button).toHaveText([text.button, text.button]);
     for (const link of await button.all()) {
@@ -117,6 +127,8 @@ for (const [folder, text] of both) {
       );
     }
     await page.goto(`${openURL}/${folder}/`);
+    await expect(page.getByText(text.account.open)).toBeVisible();
+    await expect(page.getByText(text.account.closed)).toHaveCount(0);
     await expect(button).toHaveText([text.open, text.open]);
     for (const link of await button.all()) {
       // biome-ignore lint/performance/noAwaitInLoops: there are two.

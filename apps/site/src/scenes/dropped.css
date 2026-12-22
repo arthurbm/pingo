@@ -97,7 +97,7 @@ html[lang="en"] .dropped-word .line + .line {
     font-size: 5vw;
   }
   .fallen p {
-    font-size: calc(var(--read) * 0.96);
+    font-size: var(--read);
   }
   .fallen li:nth-child(1) {
     display: grid;

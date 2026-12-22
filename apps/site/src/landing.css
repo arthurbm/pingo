@@ -53,8 +53,9 @@
 }
 
 main {
+  position: relative;
   /* The halos leave their scenes on purpose, and never the page. */
-  overflow-x: clip;
+  overflow: clip;
   isolation: isolate;
 }
 

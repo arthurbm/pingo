@@ -1,3 +1,4 @@
+import { PINGO_IS_OPEN } from "../settings.ts";
 import type { Story } from "./story.ts";
 import { decisions } from "./story.ts";
 
@@ -7,7 +8,9 @@ export const pt: Story = {
     items: [
       {
         name: "código, ativação e PIN",
-        stayed: "a conta que você já tem, sem nada para decorar.",
+        stayed: PINGO_IS_OPEN
+          ? "a conta que você já tem, sem nada para decorar."
+          : "entrar com a conta que você já tem. Está a caminho e chega antes da abertura.",
         why: "Este existiu. Para entrar, você ativava o navegador, guardava um código de recuperação e, no trabalho, ainda digitava um PIN que chegava por e-mail. Três fechaduras num bloco de notas. Bastou usar de verdade para ver o exagero.",
       },
       {

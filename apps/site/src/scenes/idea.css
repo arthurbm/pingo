@@ -202,6 +202,9 @@ html[lang="en"] .fading {
     max-width: 31em;
     margin: 0;
   }
+  .when {
+    font-size: var(--read);
+  }
   .fading li:nth-child(1) {
     max-width: 48vw;
   }

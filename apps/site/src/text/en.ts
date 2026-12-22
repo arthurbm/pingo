@@ -1,3 +1,4 @@
+import { PINGO_IS_OPEN } from "../settings.ts";
 import type { Story } from "./story.ts";
 import { decisions } from "./story.ts";
 
@@ -7,7 +8,9 @@ export const en: Story = {
     items: [
       {
         name: "codes, activation and a PIN",
-        stayed: "the account you already have, and nothing to memorize.",
+        stayed: PINGO_IS_OPEN
+          ? "the account you already have, and nothing to memorize."
+          : "signing in with the account you already have. It's on its way, in time for the opening.",
         why: "This one was real. To get in, you activated the browser, saved a recovery code and, at work, typed a PIN from an email. Three locks on a notepad. It only took using it to see how silly that was.",
       },
       {
@@ -41,7 +44,7 @@ export const en: Story = {
         why: "A list of ideas waiting for your verdict, every week. You have bills for that.",
       },
     ],
-    say: "Pingo almost had all of this. One part even got built.",
+    say: "Pingo almost had all of this. One of them even made it out the door.",
     stayed: "Instead",
     word: { lines: ["dıt", "ched"], says: "ditched" },
   },
@@ -267,7 +270,7 @@ old oven, 10 more minutes`,
     privateNote: "gift for Bea: the lighthouse book",
     word: {
       hidden: "invisible",
-      seen: { lines: ["vısı", "ble"], says: "visible" },
+      seen: { lines: ["vısi", "ble"], says: "visible" },
     },
   },
 };
