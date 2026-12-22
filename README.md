@@ -1,6 +1,6 @@
 # Pingo
 
-A private, real-time inbox for thoughts, prompts and snippets across your devices. Pingo is under construction: today an invited person can sign in with Google, activate their first browser, write, read and copy **Notes**, see them live in every open window, keep capturing without a connection, and share chosen **Collections** with a work browser. Read the [product brief](docs/product.md) for where it is going.
+A private, real-time inbox for thoughts, prompts and snippets across your devices. Pingo is under construction: today an invited person can sign in with Google, activate their first browser, write, read and copy **Notes**, see them live in every open window, keep capturing without a connection, share chosen **Collections** with a work browser, and find and copy a **Note** by keyboard. Read the [product brief](docs/product.md) for where it is going.
 
 ## Run it locally
 
