@@ -132,14 +132,23 @@ export const BrowsersHandlers = (owner: string) =>
           const ended = yield* browsers.end(by, browser);
           yield* settle(ended);
           if (browser !== by) {
-            yield* endLogins(owner, [browser]);
+            const over = yield* browsers.ended;
+            yield* endLogins(
+              owner,
+              over.filter(({ id }) => id === browser)
+            );
           }
         }),
         endOthers: Effect.fn(function* () {
           const by = yield* currentSession;
           const ended = yield* browsers.endOthers(by);
           yield* settle(ended);
-          yield* endLogins(owner, ended);
+          // Not only the ones of this time: the last try may have failed here.
+          const over = yield* browsers.ended;
+          yield* endLogins(
+            owner,
+            over.filter(({ id }) => id !== by)
+          );
           yield* endOtherLogins(owner, by);
         }),
         findRequest: Effect.fn(function* ({ payload }) {

@@ -9,15 +9,14 @@ const nextFrame = Effect.callback<void>((resume) => {
  * Acts on an element that is drawn a few frames after what asked for it. Gives
  * up in silence if it takes a second.
  */
-export const whenDrawn = (
+export const whenDrawn = Effect.fnUntraced(function* (
   selector: string,
   act: (element: HTMLElement) => void
-) =>
-  Effect.gen(function* () {
-    let element: HTMLElement | null = null;
-    while (!element || element.closest("[inert]")) {
-      yield* nextFrame;
-      element = document.querySelector(selector);
-    }
-    act(element);
-  }).pipe(Effect.timeoutOption("1 second"));
+) {
+  let element: HTMLElement | null = null;
+  while (!element || element.closest("[inert]")) {
+    yield* nextFrame;
+    element = document.querySelector(selector);
+  }
+  act(element);
+}, Effect.timeoutOption("1 second"));

@@ -47,7 +47,7 @@ export const PingoApi = HttpApi.make("pingo")
          * Session** only gets it to **Trash**, and what it could last read.
          */
         HttpApiEndpoint.put("changeState", "/notes/:id/state", {
-          error: [Unauthenticated, Unapproved, WriteRefused],
+          error: [...Refused, Unapproved, WriteRefused],
           params: { id: NoteId },
           payload: NoteStateChange,
           success: Note,
@@ -56,7 +56,7 @@ export const PingoApi = HttpApi.make("pingo")
       .add(
         /** Only from **Trash**, and only for a personal browser. */
         HttpApiEndpoint.post("erase", "/trash/erase", {
-          error: [Unauthenticated, Unapproved],
+          error: [...Refused, Unapproved],
           payload: NotesToErase,
           success: Schema.Void,
         })

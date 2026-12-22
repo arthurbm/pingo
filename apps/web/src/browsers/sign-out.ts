@@ -12,7 +12,7 @@ const SignOutMessage = UiSchema.TaggedEnum({
   ClickedSignOut: {},
   /** The sheet is gone. */
   Closed: {},
-  FailedSignOut: {},
+  FailedSignOut: { problem: Schema.String },
   /** The browser is already on its way to the first screen. */
   Leaving: {},
   RequestedClose: {},
@@ -32,8 +32,9 @@ export const SignOut = Html.component({
   model: Schema.Struct({
     /** `null` until everything is known. */
     check: Schema.NullOr(SignOutCheck),
-    failed: Schema.Boolean,
     open: Schema.Boolean,
+    /** Why the last try did not work. */
+    problem: Schema.NullOr(Schema.String),
   }),
   name: "SignOut",
   props: Schema.Struct({
@@ -43,7 +44,7 @@ export const SignOut = Html.component({
 })
   .make({
     init: ($) =>
-      $.set({ check: null, failed: false, open: true }).run(
+      $.set({ check: null, open: true, problem: null }).run(
         CheckSignOut.make().pipe(
           Command.map((check) => SignOutMessage.Checked({ check }))
         )
@@ -51,21 +52,21 @@ export const SignOut = Html.component({
     update: {
       Checked: ($, { check }) => $.evolve({ check }),
       ClickedSignOut: ($) =>
-        $.evolve({ failed: false }).run(
+        $.evolve({ problem: null }).run(
           SignOutNow.make().pipe(
-            Command.map((outcome) =>
-              outcome === "leaving"
+            Command.map((problem) =>
+              problem === null
                 ? SignOutMessage.Leaving()
-                : SignOutMessage.FailedSignOut()
+                : SignOutMessage.FailedSignOut({ problem })
             )
           )
         ),
       Closed: ($) => $.emit(SignOutEvents.Closed()),
-      FailedSignOut: ($) => $.evolve({ failed: true }),
+      FailedSignOut: ($, { problem }) => $.evolve({ problem }),
       Leaving: ($) => $.model,
       RequestedClose: ($) => $.evolve({ open: false }),
     },
-    view: (h, { check, failed, open }) =>
+    view: (h, { check, open, problem }) =>
       AlertDialog(h, {
         onEmit: {
           RequestedClose: () => SignOutMessage.RequestedClose(),
@@ -95,11 +96,11 @@ export const SignOut = Html.component({
                     : check.unsent > 0 &&
                         h.p.class("text-notice").children(warningOf(check))
                 ),
-              failed &&
+              problem !== null &&
                 h.p
                   .attr("role", "alert")
                   .class("mb-3 text-[0.9375rem] text-notice leading-5.5")
-                  .children(text.failed),
+                  .children(problem),
               h.div.class("flex gap-2.5").children(
                 dialog
                   .close(dialog.initialFocus(h.button.class(sheetAnswer.plain)))

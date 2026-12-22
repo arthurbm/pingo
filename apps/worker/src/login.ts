@@ -3,6 +3,7 @@ import { SIGN_IN_PATH } from "@pingo/domain";
 import { betterAuth } from "better-auth";
 import { networkOf } from "./network.ts";
 import { addressToKeep, refusalOf } from "./sign-up.ts";
+import { forgetOldRequests } from "./work-requests.ts";
 
 const DAY = 60 * 60 * 24;
 
@@ -153,9 +154,7 @@ export const removeLeftovers = () =>
     env.IDENTITY.prepare("DELETE FROM attempt WHERE until <= ?1").bind(
       Date.now()
     ),
-    env.IDENTITY.prepare(
-      "DELETE FROM work_request WHERE expires_at <= ?1"
-    ).bind(Date.now() - 24 * 60 * 60 * 1000),
+    forgetOldRequests(Date.now()),
     // Addresses that Better Auth counted here before ADR 0010.
     env.IDENTITY.prepare("DELETE FROM rateLimit"),
   ]);

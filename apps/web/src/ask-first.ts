@@ -15,8 +15,8 @@ export const askFirst = <M>(
     busy,
     cancelled,
     confirmed,
-    failed,
     open,
+    problem,
     question,
   }: {
     /** The verb of the answer that does it. */
@@ -24,9 +24,9 @@ export const askFirst = <M>(
     readonly busy: boolean;
     readonly cancelled: M;
     readonly confirmed: M;
-    /** Whether the last try failed. It stays open to try again. */
-    readonly failed: boolean;
     readonly open: boolean;
+    /** Why the last try did not work. It stays open to try again. */
+    readonly problem: string | null;
     /** It stays while the sheet closes. `null` before the first one. */
     readonly question: {
       readonly details: View.Input<M>;
@@ -55,11 +55,11 @@ export const askFirst = <M>(
               )
               .children(question.details),
             question.more,
-            failed &&
+            problem !== null &&
               h.p
                 .attr("role", "alert")
                 .class("mb-3 text-[0.9375rem] text-notice leading-5.5")
-                .children(text.failed),
+                .children(problem),
             h.div
               .class("flex gap-2.5")
               .children(

@@ -170,19 +170,20 @@ it("stops looking codes up after ten tries of one person", async () => {
 });
 
 it("limits how many requests one address makes", async () => {
-  const ask = async () =>
+  const ask = async (address: string) =>
     (
       await makeClient().fetch("/api/work/request", {
-        headers: { "cf-connecting-ip": "198.51.100.7" },
+        headers: { "cf-connecting-ip": address },
         method: "POST",
       })
     ).status;
-  const answers = await Promise.all(Array.from({ length: 61 }, ask));
+  expect(await ask("198.51.100.7")).toBe(200);
+  await env.IDENTITY.prepare("UPDATE attempt SET count = ?1")
+    .bind(env.LIMITS.address.workRequests.most)
+    .run();
 
-  expect(answers.toSorted()).toEqual([
-    ...Array.from({ length: 60 }, () => 200),
-    429,
-  ]);
+  expect(await ask("198.51.100.7")).toBe(429);
+  expect(await ask("198.51.100.8")).toBe(200);
 });
 
 it("gives only what the person who answers has, and to one of them", async () => {
@@ -199,6 +200,7 @@ it("gives only what the person who answers has, and to one of them", async () =>
   await run(approve(other, id, [theirs]));
 
   expect(await failure(approve(phone, id, [work]))).toBe("RequestGone");
+  expect(await statusOf(laptop)).toMatchObject({ _tag: "Restricted" });
   const live = await laptop.connect();
   expect(await live.next()).toMatchObject({ notes: [{ body: "da Gabi" }] });
   expect(live.raw.join("")).not.toContain(PRIVATE);
@@ -286,6 +288,7 @@ it("only lets a person who entered answer a request", async () => {
   const { id } = await askAtWork(makeClient());
   const visitor = makeClient();
   await visitor.signIn("lia@example.com");
+  expect(await statusOf(visitor)).toEqual({ _tag: "New" });
 
   expect(await failure(request(visitor, id))).toBe("Unapproved");
   expect(await failure(approve(visitor, id, [crypto.randomUUID()]))).toBe(

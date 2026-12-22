@@ -158,6 +158,9 @@ it("refuses every other route of Better Auth", async () => {
 
   expect(answers).toEqual(closed.map((route) => `404 ${route}`));
   expect((await eva.fetch("/api/auth/callback/github")).status).toBe(404);
+  // Whoever does not say whose page it is learns even less.
+  expect((await eva.fetch("/api/auth")).status).toBe(401);
+  await run(eva.api.browser.current());
   expect((await eva.fetch("/api/auth")).status).toBe(404);
   expect(await run(eva.login.current())).toEqual({ email: "eva@example.com" });
 });

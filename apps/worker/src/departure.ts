@@ -1,5 +1,5 @@
 import type { Unapproved } from "@pingo/domain";
-import { Context, Effect, Layer } from "effect";
+import { Clock, Context, Effect, Layer } from "effect";
 import { SqlClient } from "effect/sql";
 import { forgetOwner } from "./browser-owners.ts";
 import { Browsers } from "./browsers.ts";
@@ -46,14 +46,15 @@ export class Departure extends Context.Service<
           left.length > 0 ? "leaving" : "staying";
 
         const finish = Effect.gen(function* () {
+          const now = yield* Clock.currentTimeMillis;
           // Set before anything can fail, and `deleteAll` takes it away.
           yield* Effect.promise(() =>
-            state.storage.setAlarm(Date.now() + RETRY_MILLIS)
+            state.storage.setAlarm(now + RETRY_MILLIS)
           );
           const ended = yield* browsers.ended;
           yield* forgetOwner(
             owner,
-            ended.filter((browser) => !isRestricted(browser))
+            ended.map(({ id }) => id).filter((id) => !isRestricted(id))
           );
           yield* Effect.promise(() => state.storage.deleteAll());
           stage = "gone";

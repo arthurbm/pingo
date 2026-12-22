@@ -1,53 +1,68 @@
-import { PingoApi } from "@pingo/domain";
-import { Effect, Layer, Schema } from "effect";
-import { FetchHttpClient } from "effect/http";
-import { HttpApiClient } from "effect/http-api";
+import { TooManyAttempts, Unauthenticated } from "@pingo/domain";
+import { Effect, Schema } from "effect";
 import { Command } from "effect/ui";
+import { whyNot } from "#failure";
 import { NoteStore } from "#notes/note-store";
+import { Server } from "#server";
+import { text } from "#text";
 import { askServer, eraseOwner, ThisBrowser } from "#this-browser";
 
-/** Deletes the account with everything in it, here and on the server. */
+const problemOf = (error: unknown) => {
+  if (error instanceof Unauthenticated) {
+    return text.deleteAccountSignIn;
+  }
+  return error instanceof TooManyAttempts
+    ? `${text.nothingDeleted} ${whyNot(error)}`
+    : text.deleteAccountFailed;
+};
+
+/**
+ * Deletes the account of this page's owner with everything in it, here and on
+ * the server.
+ */
 export class DeleteAccountNow extends Command.Service<DeleteAccountNow>()(
   "browsers/DeleteAccountNow",
   {
-    /** `leaving` once the browser is on its way to the first screen. */
-    success: Schema.Literals(["leaving", "failed"]),
+    /**
+     * What went wrong, in words. `null` once the browser is on its way to the
+     * first screen.
+     */
+    success: Schema.NullOr(Schema.String),
   }
 ) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const store = yield* NoteStore;
       const { owner } = yield* ThisBrowser;
-      const { account } = yield* HttpApiClient.make(PingoApi, {
-        baseUrl: location.origin,
-      });
+      const { api } = yield* Server;
       /** The answer can get lost although the account is gone. */
-      const isGone = Effect.map(
-        askServer,
-        ({ status }) =>
-          status._tag === "Ended" && status.accountDeleted === true
+      const isGone = askServer.pipe(
+        Effect.map(
+          (current) =>
+            // Somebody else's account may have ended here.
+            current.owner === owner &&
+            current.status._tag === "Ended" &&
+            current.status.accountDeleted === true
+        ),
+        Effect.orElseSucceed(() => false)
       );
       return () =>
-        account.delete().pipe(
+        api.account.delete().pipe(
           Effect.timeout("20 seconds"),
-          Effect.as(true),
-          Effect.catch(() => isGone),
-          Effect.flatMap((gone) =>
-            gone
+          Effect.as(null),
+          Effect.catch((error) =>
+            Effect.map(isGone, (gone) => (gone ? null : problemOf(error)))
+          ),
+          Effect.tap((problem) =>
+            problem === null
               ? Effect.promise(store.flush).pipe(
                   Effect.andThen(eraseOwner(owner)),
-                  Effect.andThen(
-                    Effect.sync(() => {
-                      // The server says there why nothing is left.
-                      location.replace("/");
-                      return "leaving" as const;
-                    })
-                  )
+                  // The server says there why nothing is left.
+                  Effect.andThen(Effect.sync(() => location.replace("/")))
                 )
-              : Effect.succeed("failed" as const)
-          ),
-          Effect.catch(() => Effect.succeed("failed" as const))
+              : Effect.void
+          )
         );
     })
-  ).pipe(Layer.provide(FetchHttpClient.layer));
+  );
 }

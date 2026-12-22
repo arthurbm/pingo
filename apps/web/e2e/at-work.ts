@@ -1,7 +1,7 @@
 import type { Browser, BrowserContextOptions, Page } from "@playwright/test";
 import { CHROME, expect, PHONE } from "./browsers.ts";
 import { inTheApp } from "./computer.ts";
-import { allow, askAtWork, enter, newPerson } from "./people.ts";
+import { allow, askAtWork, asPage, enter, newPerson } from "./people.ts";
 
 export const computer = {
   locale: "pt-BR",
@@ -53,7 +53,7 @@ export const openBoth = async (
   await enter(app, email);
 
   // The screens of this part have a test of their own.
-  const headers = { origin: SERVER };
+  const headers = await asPage(app.request, SERVER);
   for (const name of collections) {
     // biome-ignore lint/performance/noAwaitInLoops: they keep this order.
     const made = await app.request.put(

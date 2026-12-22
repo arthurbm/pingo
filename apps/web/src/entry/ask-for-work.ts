@@ -24,10 +24,10 @@ export const AskForWork = Command.make("AskForWork", {}, () =>
   Effect.flatMap(work, ({ ask }) => ask()).pipe(
     Effect.timeout("15 seconds"),
     Effect.map((status) => EntryMessage.Heard({ status })),
-    Effect.catchTag("TooManyAttempts", () =>
-      Effect.succeed(EntryMessage.Failed({ tooMany: true }))
+    Effect.catchTag("TooManyAttempts", ({ seconds }) =>
+      Effect.succeed(EntryMessage.Failed({ seconds }))
     ),
-    Effect.catch(() => Effect.succeed(EntryMessage.Failed({ tooMany: false }))),
+    Effect.catch(() => Effect.succeed(EntryMessage.Failed({ seconds: null }))),
     Effect.provide(http)
   )
 );

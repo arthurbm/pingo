@@ -11,6 +11,7 @@ import {
   copyIdOf,
   isBlank,
   lifecycleOf,
+  TooManyAttempts,
   TRASH_MILLIS,
   Unapproved,
   WriteRefused,
@@ -47,9 +48,10 @@ export const collections = [
 /**
  * With `deaf`, writes arrive and nobody hears the answers. With `slow`, each
  * answer takes five seconds. With `full`, the owner is at a limit. With
- * `refusing`, this browser has no access any more.
+ * `refusing`, this browser has no access any more. With `limited`, too many
+ * requests came in the last minute.
  */
-type Network = "deaf" | "full" | "off" | "on" | "refusing" | "slow";
+type Network = "deaf" | "full" | "limited" | "off" | "on" | "refusing" | "slow";
 
 /**
  * A server with one owner, that keeps every write it hears. `apps/worker/test`
@@ -212,6 +214,9 @@ export const makeServer = ({
     Effect.gen(function* () {
       yield* reached;
       heard.push(payload);
+      if (network === "limited") {
+        return yield* new TooManyAttempts({ seconds: 60 });
+      }
       const receipt = receipts.get(payload.operationId);
       if (receipt) {
         return isHere(id, payload) || !payload.keepBoth
@@ -329,6 +334,7 @@ export const makeServer = ({
               }),
           },
         } as never,
+        login: {} as never,
         // As the real one: `SessionChanged` ends it, and it connects again.
         live: ({ connecting, lost }) =>
           Stream.fromEffectDrain(connecting).pipe(

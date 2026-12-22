@@ -1,4 +1,5 @@
-import type { BrowserContext, Page } from "@playwright/test";
+import { OWNER_HEADER } from "@pingo/domain";
+import type { APIRequestContext, BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { inTheApp } from "./computer.ts";
 import { scan } from "./scan.ts";
@@ -64,6 +65,19 @@ export const allow = async (
   ).toBeVisible();
 };
 
+/**
+ * What the app sends along with each request: that it comes from the app, and
+ * whose page it is. A request from a test has no page.
+ */
+export const asPage = async (
+  request: APIRequestContext,
+  origin = test.info().project.use.baseURL ?? ""
+) => {
+  const current = await request.get(`${origin}/api/browser`);
+  const { owner } = await current.json();
+  return { [OWNER_HEADER]: String(owner), origin };
+};
+
 /** Saves one note per text straight through the contract, in order. */
 export const seed = async (
   browser: BrowserContext,
@@ -74,8 +88,7 @@ export const seed = async (
     readonly hold?: number;
   } = {}
 ) => {
-  // A write must come from the app, and a request from a test has no page.
-  const headers = { origin: test.info().project.use.baseURL ?? "" };
+  const headers = await asPage(browser.request);
   for (const body of texts) {
     // biome-ignore lint/performance/noAwaitInLoops: the order of the notes matters.
     const response = await browser.request.put(

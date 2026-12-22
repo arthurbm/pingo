@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { Clock, Effect } from "effect";
+import type { EndedBrowser } from "./browsers.ts";
 import type { Session } from "./session.ts";
 import { isRestricted } from "./session.ts";
 
@@ -15,19 +16,22 @@ const WORK_MILLIS = 120 * DAY;
 /** The longest a browser keeps its cookie, and so what it has to erase. */
 const PERSONAL_MILLIS = 400 * DAY;
 
+const millisOf = (session: Session) =>
+  isRestricted(session) ? WORK_MILLIS : PERSONAL_MILLIS;
+
 /**
- * Leads a browser without a login to an owner. Not if the account was deleted
+ * Leads a browser without a login to an owner. `since` is when it got or lost
+ * its access there, and the last of these is what it hears about. Not if the account was deleted
  * meanwhile, because its object is empty and would take the browser for new.
  */
-const lead = (session: Session, owner: string, now: number) =>
+const lead = (session: Session, owner: string, since: number) =>
   env.IDENTITY.prepare(
-    `INSERT OR REPLACE INTO browser_owner (session, owner, forget_at)
-      SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM user WHERE id = ?2)`
-  ).bind(
-    session,
-    owner,
-    now + (isRestricted(session) ? WORK_MILLIS : PERSONAL_MILLIS)
-  );
+    `INSERT INTO browser_owner (session, owner, forget_at)
+      SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM user WHERE id = ?2)
+      ON CONFLICT (session) DO UPDATE SET owner = excluded.owner,
+        forget_at = excluded.forget_at, account_ended = 0
+        WHERE excluded.forget_at >= forget_at`
+  ).bind(session, owner, since + millisOf(session));
 
 const deleteLogins = "DELETE FROM session WHERE userId = ?1 AND browser";
 
@@ -36,20 +40,30 @@ export interface BrowserOwner {
   readonly accountEnded: 0 | 1;
   readonly forgetAt: number;
   readonly owner: string;
+  readonly session: Session;
 }
 
-/** The owner that a browser without a login belongs to. */
-export const ownerOf = Effect.fn("ownerOf")(function* (session: Session) {
+/**
+ * Whose a browser without a login is. One that was used in both ways is two
+ * **Sessions**, and the one with the latest news answers.
+ */
+export const ownerOf = Effect.fn("ownerOf")(function* (
+  sessions: readonly Session[]
+) {
   const now = yield* Clock.currentTimeMillis;
-  return yield* Effect.promise(() =>
+  const { results } = yield* Effect.promise(() =>
     env.IDENTITY.prepare(
-      `SELECT owner, forget_at AS forgetAt, account_ended AS accountEnded
+      `SELECT session, owner, forget_at AS forgetAt,
+          account_ended AS accountEnded
         FROM browser_owner
-        WHERE session = ?1 AND forget_at > ?2`
+        WHERE session IN (SELECT value FROM json_each(?1)) AND forget_at > ?2`
     )
-      .bind(session, now)
-      .first<BrowserOwner>()
+      .bind(JSON.stringify(sessions), now)
+      .all<BrowserOwner>()
   );
+  const since = ({ forgetAt, session }: BrowserOwner) =>
+    forgetAt - millisOf(session);
+  return results.toSorted((a, b) => since(b) - since(a))[0];
 });
 
 /** Lets a work browser reach this owner. Returns the statement, to batch it. */
@@ -85,19 +99,19 @@ export const bindLogin = Effect.fn("bindLogin")(
 /**
  * Ends the logins of personal browsers whose access the owner ended. They can
  * still find the owner's object, only to hear about it and erase what they keep.
+ * Repeating it changes nothing.
  */
 export const endLogins = Effect.fn("endLogins")(function* (
   owner: string,
-  browsers: readonly Session[]
+  browsers: readonly EndedBrowser[]
 ) {
-  const now = yield* Clock.currentTimeMillis;
-  const personal = browsers.filter((browser) => !isRestricted(browser));
+  const personal = browsers.filter(({ id }) => !isRestricted(id));
   if (personal.length > 0) {
     yield* Effect.promise(() =>
       env.IDENTITY.batch(
-        personal.flatMap((browser) => [
-          env.IDENTITY.prepare(`${deleteLogins} = ?2`).bind(owner, browser),
-          lead(browser, owner, now),
+        personal.flatMap(({ endedAt, id }) => [
+          env.IDENTITY.prepare(`${deleteLogins} = ?2`).bind(owner, id),
+          lead(id, owner, endedAt),
         ])
       )
     );
@@ -128,8 +142,8 @@ export const forgetBrowser = Effect.fn("forgetBrowser")((session: Session) =>
 
 /**
  * Removes a person and everything about them, in one step. Each browser keeps a
- * sign that the account ended, so that it erases its own copy. Repeating it
- * changes nothing, also after they or somebody else signed in on one of them.
+ * sign that the account ended, so that it erases its own copy, unless somebody
+ * else is signed in there by now. Repeating it changes nothing.
  */
 export const forgetOwner = Effect.fn("forgetOwner")(function* (
   owner: string,
@@ -147,9 +161,16 @@ export const forgetOwner = Effect.fn("forgetOwner")(function* (
           SELECT value, ?1, ?2, 1 FROM json_each(?3)
             WHERE EXISTS (SELECT 1 FROM user WHERE id = ?1)
               AND NOT EXISTS (SELECT 1 FROM session
-                WHERE browser = value AND userId <> ?1)
+                WHERE browser = value AND userId <> ?1 AND expiresAt > ?4
+                  AND createdAt > (SELECT COALESCE(MAX(createdAt), '')
+                    FROM session WHERE browser = value AND userId = ?1))
           ON CONFLICT (session) DO NOTHING`
-      ).bind(owner, now + PERSONAL_MILLIS, JSON.stringify(browsers)),
+      ).bind(
+        owner,
+        now + PERSONAL_MILLIS,
+        JSON.stringify(browsers),
+        new Date(now).toISOString()
+      ),
       env.IDENTITY.prepare("DELETE FROM work_request WHERE owner = ?1").bind(
         owner
       ),

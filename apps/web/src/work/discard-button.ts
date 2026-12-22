@@ -51,8 +51,8 @@ export const DiscardButton = Html.component({
           busy: false,
           cancelled: DiscardButtonMessage.Cancelled(),
           confirmed: DiscardButtonMessage.Confirmed(),
-          failed: false,
           open,
+          problem: null,
           question: { details: text.discardHint, title: text.discardTitle },
         })
       ),

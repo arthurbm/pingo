@@ -3,6 +3,7 @@ import {
   ALLOW_PATH,
   EMAIL_NOT_VERIFIED,
   TOO_MANY_ACCOUNTS,
+  WorkRequestId,
 } from "@pingo/domain";
 import { Schema } from "effect";
 import type { View } from "effect/ui";
@@ -12,6 +13,7 @@ import type { IconName } from "#icons";
 import { Icon } from "#icons";
 import { MovingPingo } from "#mascot/face";
 import { WORK_PATH } from "#routes";
+import { waitOf } from "#text";
 import type { Barrier } from "#this-browser";
 import { AskForWork, AwaitAnswer } from "./ask-for-work.ts";
 import { reopen, SignIn } from "./ask-server.ts";
@@ -68,15 +70,18 @@ export const signInProblem = (search: string): Screen | undefined => {
   }
 };
 
-const REQUEST = new RegExp(`^${ALLOW_PATH}/(?<id>[\\w-]{22})$`, "u");
+const isRequest = Schema.is(WorkRequestId);
 
 /** The request a phone scanned, from the address it opened or came back to. */
 export const scannedRequest = ({
   pathname,
   search,
-}: Pick<Location, "pathname" | "search">): string | null =>
-  REQUEST.exec(pathname)?.groups?.id ??
-  new URLSearchParams(search).get("request");
+}: Pick<Location, "pathname" | "search">): string | null => {
+  const id = pathname.startsWith(`${ALLOW_PATH}/`)
+    ? pathname.slice(ALLOW_PATH.length + 1)
+    : new URLSearchParams(search).get("request");
+  return isRequest(id) ? id : null;
+};
 
 /** The first screen for a browser that is not ready to show notes. */
 export const screenFor = (
@@ -89,11 +94,12 @@ export const screenFor = (
   if (closed._tag === "Busy") {
     return Screen.Busy();
   }
-  if (closed._tag === "Ended" && !restricted) {
-    return closed.accountDeleted ? Screen.Deleted() : Screen.Ended();
-  }
+  // Whatever ended here before is erased by now, and this asks for something new.
   if (location.pathname === WORK_PATH) {
     return Screen.Work();
+  }
+  if (closed._tag === "Ended" && !restricted) {
+    return closed.accountDeleted ? Screen.Deleted() : Screen.Ended();
   }
   if (closed._tag === "Ended") {
     return Screen.WorkEnded();
@@ -221,8 +227,11 @@ export const Entry = Html.component({
         $.evolve({ notice: "" }).run(SignIn.make({ request: $.props.request })),
       ClickedStart: ($) =>
         $.evolve({ notice: "", screen: Screen.Start(), waiting: null }),
-      Failed: ($, { tooMany }) =>
-        $.evolve({ notice: tooMany ? text.tooMany : text.failed }),
+      Failed: ($, { seconds }) =>
+        $.evolve({
+          notice:
+            seconds === null ? text.failed : text.tooMany(waitOf(seconds)),
+        }),
       Heard: ($, { status }) => {
         switch (status._tag) {
           case "Waiting":

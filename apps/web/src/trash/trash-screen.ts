@@ -193,8 +193,8 @@ export const TrashScreen = Html.component({
           busy: h.isRunning(Erase),
           cancelled: TrashMessage.Cancelled(),
           confirmed: TrashMessage.Confirmed(),
-          failed,
           open,
+          problem: failed ? text.failed : null,
           question: erasing && {
             details: [
               erasing.name !== null &&

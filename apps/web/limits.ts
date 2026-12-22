@@ -15,22 +15,32 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
 export const limits = {
-  /** Of an address that a whole office, school or mobile network may share. */
+  /**
+   * Of an address that a whole office, school or mobile network may share. Only
+   * a script reaches these, and it then stands in the way of everyone who shares
+   * the address. ADR 0010 says why Pingo does not tell them apart. A sign-in
+   * that starts writes 5 rows in D1 and a QR code 6, so one address that never
+   * stops takes some 70,000 of the 100,000 rows of a day.
+   */
   address: {
     /** Accounts that new people open. */
     accounts: { millis: DAY, most: 100 },
     /** Requests to the API, counted by Cloudflare. The period is in seconds. */
-    requests: { limit: 3000, period: 60 as const },
+    requests: { limit: 6000, period: 60 as const },
     /** Sign-ins that start. */
-    signIns: { millis: HOUR, most: 200 },
+    signIns: { millis: HOUR, most: 400 },
     /** QR codes that work computers ask for. */
-    workRequests: { millis: HOUR, most: 60 },
+    workRequests: { millis: HOUR, most: 150 },
   },
   /** Of one person, through all their browsers. */
   person: {
     collections: 500,
     notes: 10_000,
-    /** Counted by Cloudflare. The period is in seconds. */
+    /**
+     * Counted by Cloudflare. The period is in seconds. Each work browser has as
+     * many of its own, so that one that lost its access takes none from the
+     * person.
+     */
     requests: { limit: 1500, period: 60 as const },
     /** Eleven hours of writing without a stop. Each one is written to disk. */
     savesPerDay: 10_000,

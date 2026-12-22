@@ -34,14 +34,24 @@ const en = {
   trashEmptyHint: "The notes you delete stay here for 30 days.",
   trashHint: "Notes stay here for 30 days and then are erased.",
   collectionsFull:
-    "You reached the limit of 500 Collections. Keep this note in one you have.",
+    "You reached the limit of Collections. Keep this note in one you have.",
   deleteAccount: "Delete account",
   deleteAccountFailed:
     "Nothing was deleted. Check your connection and try again.",
   deleteAccountHint:
     "Every note and Collection is erased for good, and every device and work computer loses access. One that is offline erases its copy when it connects. If you want to keep some text, copy it first.",
+  deleteAccountSignIn:
+    "Nothing was deleted. Sign in again with the account of these notes, then try once more.",
   deleteAccountSure: "I want to erase everything",
   deleteAccountTitle: "Delete your account?",
+  limited: (wait: string) =>
+    `Too many requests came from this network or this account. Pingo tries again in ${wait}.`,
+  limitedBriefly: "Taking a short break",
+  nothingDeleted: "Nothing was deleted.",
+  pendingLimited: (wait: string) =>
+    `Pending. Too many requests, it is sent in ${wait}`,
+  tooMany: (wait: string) =>
+    `Too many requests in a short time. Try again in ${wait}.`,
   refusedFull:
     "Your Pingo reached its limit of notes or of text. This text was not saved and is only here. Erase some old notes, from Trash too, and it is sent by itself.",
   refusedPaused:
@@ -100,7 +110,6 @@ const en = {
   requestNumber: "The computer's screen should show this number",
   requestSignIn: "Sign in again to answer this request.",
   requestTitle: (name: string) => `Let ${name} in?`,
-  requestTooMany: "Too many attempts. Wait 10 minutes and try again.",
   signInAgain: "Sign in again",
   thisBrowser: "This device",
   workCollection: "Work",
@@ -313,13 +322,22 @@ const ptBR: Catalog = {
   trashEmptyHint: "As notas que você excluir ficam aqui por 30 dias.",
   trashHint: "As notas ficam aqui por 30 dias e depois são apagadas.",
   collectionsFull:
-    "Você chegou ao limite de 500 coleções. Guarde esta nota em uma que já existe.",
+    "Você chegou ao limite de coleções. Guarde esta nota em uma que já existe.",
   deleteAccount: "Apagar conta",
   deleteAccountFailed: "Nada foi apagado. Confira sua conexão e tente de novo.",
   deleteAccountHint:
     "Todas as notas e coleções são apagadas para sempre, e todos os aparelhos e computadores do trabalho perdem o acesso. Quem estiver sem conexão apaga a cópia dele quando se conectar. Se quiser guardar algum texto, copie antes.",
+  deleteAccountSignIn:
+    "Nada foi apagado. Entre de novo com a conta destas notas e tente outra vez.",
   deleteAccountSure: "Quero apagar tudo",
   deleteAccountTitle: "Apagar sua conta?",
+  limited: (wait) =>
+    `Chegaram pedidos demais desta rede ou desta conta. O Pingo tenta de novo em ${wait}.`,
+  limitedBriefly: "Pausa curta",
+  nothingDeleted: "Nada foi apagado.",
+  pendingLimited: (wait) => `Pendente. Pedidos demais, envia em ${wait}`,
+  tooMany: (wait) =>
+    `Foram pedidos demais em pouco tempo. Tente de novo em ${wait}.`,
   refusedFull:
     "Seu Pingo chegou ao limite de notas ou de texto. Este texto não foi salvo e está só aqui. Apague notas antigas, também da Lixeira, e ele será enviado sozinho.",
   refusedPaused:
@@ -377,7 +395,6 @@ const ptBR: Catalog = {
   requestNumber: "A tela do computador deve mostrar este número",
   requestSignIn: "Entre de novo para responder a este pedido.",
   requestTitle: (name) => `Liberar ${name}?`,
-  requestTooMany: "Foram muitas tentativas. Espere 10 minutos e tente de novo.",
   signInAgain: "Entrar de novo",
   thisBrowser: "Este aparelho",
   workCollection: "Trabalho",
@@ -622,6 +639,23 @@ export const whenOf = (moment: number) => {
     return timeOf(moment);
   }
   return day === text.yesterday ? day : shortDate.format(moment);
+};
+
+const unit = (name: "hour" | "minute") =>
+  new Intl.NumberFormat(language, {
+    style: "unit",
+    unit: name,
+    unitDisplay: "long",
+  });
+const inMinutes = unit("minute");
+const inHours = unit("hour");
+
+/** How long to wait, never less than it takes. */
+export const waitOf = (seconds: number) => {
+  const minutes = Math.max(1, Math.ceil(seconds / 60));
+  return minutes < 60
+    ? inMinutes.format(minutes)
+    : inHours.format(Math.ceil(minutes / 60));
 };
 
 const list = new Intl.ListFormat(language);
