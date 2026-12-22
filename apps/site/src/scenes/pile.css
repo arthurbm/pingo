@@ -151,9 +151,13 @@ html[lang="en"] .slips {
   bottom: 15.2rem;
   z-index: 1;
 }
+/* It is said over other papers, so it has a dark ground of its own. */
 .pile .poster > .spot .speech {
-  right: 108%;
+  right: 106%;
   left: auto;
+  padding: 0.28em 0.5em 0.34em;
+  background: #211a17;
+  border-radius: 0.5em;
 }
 .others {
   display: none;

@@ -135,17 +135,26 @@ export const makeItinerary = ({
       ? isSeen(here, scroll() + reader.speed * arrives, height() * 0.06)
       : landed < staysFor(here) && isSeen(here);
 
-  /** He ran ahead of someone who stopped, and it is a good place to be. */
-  const isAhead = (spots: readonly Spot[], here: Spot) => {
+  /**
+   * He is further than the scroll says, because he ran ahead. He does not turn
+   * around for someone who only got slower, and stays with someone who stopped,
+   * as long as they see him there.
+   */
+  const turningBack = (spots: readonly Spot[], soon: Spot, here: Spot) => {
+    const { heading, lead } = reader;
+    if (Math.abs(lead) > 1) {
+      return isSeen(here, scroll() + lead) ? here : soon;
+    }
     const now = spotAt(spots, scroll());
     const steps = now ? Math.abs(spots.indexOf(here) - spots.indexOf(now)) : 0;
-    return steps === 1 && isSeen(here, scroll(), height() * 0.1);
+    const isNear = steps === 1 && isSeen(here, scroll(), height() * 0.1);
+    return heading !== 0 && isNear ? here : soon;
   };
 
   return {
     next: (spots: readonly Spot[], state: Now): Spot | undefined => {
       const { here } = state;
-      const { heading, lead } = reader;
+      const { heading } = reader;
       const soon = byScroll(spots, state);
       const picked = soon && chosen(soon, spots);
       if (!soon || picked || !(here && spots.includes(here))) {
@@ -156,15 +165,10 @@ export const makeItinerary = ({
       }
       const isBack =
         heading > 0 ? soon.from < here.from : soon.from > here.from;
-      if (Math.abs(lead) > 1) {
-        // A slower scroll is still going there, and he does not turn around.
-        // One that is about to end is not, and he comes back to be seen.
-        const isComing = isSeen(here, scroll() + lead);
-        const back = isComing ? here : soon;
-        const place = isBack ? back : inTime(spots, soon, here);
-        return chosen(place, spots) ?? place;
-      }
-      return heading !== 0 && isBack && isAhead(spots, here) ? here : soon;
+      const place = isBack
+        ? turningBack(spots, soon, here)
+        : inTime(spots, soon, here);
+      return chosen(place, spots) ?? place;
     },
     /** How long somebody has to see him there before he goes on. */
     staysFor,

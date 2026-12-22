@@ -367,6 +367,15 @@ test("Pingo can be poked with a key, and carried without scrolling the page", as
   const box = await pingo(page).boundingBox();
   const x = (box?.x ?? 0) + (box?.width ?? 0) / 2;
   const y = (box?.y ?? 0) + (box?.height ?? 0) * 0.6;
+  // A button that is let go somewhere else does not leave him in the hand.
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 320, y - 80);
+  await page.mouse.up();
+  await page.mouse.move(x, y);
+  await page.mouse.move(x + 9, y + 9, { steps: 3 });
+  await expect(pingo(page)).not.toHaveAttribute("data-held");
+
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + 320, y - 80, { steps: 8 });
