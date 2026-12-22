@@ -38,6 +38,7 @@ test("the opening editor starts over once its note is thrown away", async ({
 }) => {
   const page = await open(phone, "/");
   const body = page.getByRole("textbox", TEXT);
+  await expect(body).toBeFocused();
   await body.fill("engano");
   await page.getByRole("link", { name: "Notas" }).tap();
   await pick(page, "engano", DELETE);

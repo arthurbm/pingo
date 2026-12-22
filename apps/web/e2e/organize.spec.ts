@@ -47,6 +47,7 @@ test("a label goes on a text while it is dictated, and finds it later", async ({
   const page = await phone.newPage();
   await page.goto("/");
   const body = page.getByRole("textbox", TEXT);
+  await expect(body).toBeFocused();
   await body.fill("revise este texto sem mudar o tom");
   await body.evaluate((field: HTMLTextAreaElement) =>
     field.setSelectionRange(17, 17)
