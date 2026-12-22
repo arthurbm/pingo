@@ -75,6 +75,7 @@ const roles = {
   same: { looks: ".sheets .paper", stays: 0.3 },
   steps: { holds: "look" },
   there: { looks: ".screen .paper", plays: "done", rests: 0.15, stays: 0.2 },
+  tug: { looks: ".pile-word" },
   work: { looks: ".notes" },
 } as const satisfies Readonly<Record<string, Role>>;
 

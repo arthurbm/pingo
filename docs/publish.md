@@ -11,7 +11,7 @@ How `pingonotes.com` gets a new version, how to go back, and how to replace the 
 
 Cloudflare adds its Web Analytics script to every page it sends to a browser, and [that is on by default](https://developers.cloudflare.com/web-analytics/get-started/). Pingo has no analytics, and its content policy stops the script before it loads. What stays is an error in the console of every visitor. In the dashboard, open **Web Analytics > Manage site** for the domain and choose **Disable**. This also covers the app.
 
-`Cache-Control: no-transform` would stop it from this repository, but Cloudflare then also [stops compressing the page](https://developers.cloudflare.com/speed/optimization/content/compression/).
+`Cache-Control: no-transform` would stop it from this repository, but Cloudflare then also [stops compressing the page](https://developers.cloudflare.com/speed/optimization/content/compression/). Tried on `site-dev` on 2026-12-22: the script was gone, and the page went from 24 KB to 98 KB.
 
 To see whether it is off, this must print `0`:
 

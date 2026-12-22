@@ -359,6 +359,22 @@ html[data-live] .found[data-found] .copied {
   }
 }
 
+/* Only where a screen is so low that he would be gone for all of it. */
+.moves .pile-say .spot {
+  display: none;
+}
+@media (max-height: 32em) {
+  .pile-say h2 {
+    position: relative;
+  }
+  .moves .pile-say .spot {
+    --spot: 3.75rem;
+
+    right: 0;
+    display: block;
+  }
+}
+
 @media (max-width: 18em) {
   .typed {
     font-size: 1.5rem;

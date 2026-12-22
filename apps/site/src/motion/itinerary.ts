@@ -15,6 +15,10 @@ const READING_ON = 0.7;
 const HURRY = 0.68;
 /** He gathers himself for about this long before he goes. */
 const GATHERS = 0.1;
+/** Quicker than this nobody sees him fly. */
+const SHORTEST = 0.36;
+/** A loop takes at least this long, or it is only a twitch. */
+const LOOPS_FROM_SECONDS = 0.55;
 
 export interface Now {
   /** Seconds until he is where he goes, if he is in the air. */
@@ -78,7 +82,13 @@ export const makeItinerary = ({
         { x: from.x, y: from.y - scroll() },
         { x: spot.at().x, y: feetAt(spot, at) }
       );
-    return natural * mix(1, HURRY, hurry());
+    const hurried = natural * mix(1, HURRY, hurry());
+    if (reader.speed <= 0 || spot.stays) {
+      return hurried;
+    }
+    // Late is worse than quick: he is there while it can still be seen.
+    const left = (feetAt(spot) - spot.size) / reader.speed;
+    return clamp(left - GATHERS - staysFor(spot), SHORTEST, hurried);
   };
 
   /** The next place where he can stand before the reader has left it. */
@@ -148,7 +158,10 @@ export const makeItinerary = ({
         heading > 0 ? soon.from < here.from : soon.from > here.from;
       if (Math.abs(lead) > 1) {
         // A slower scroll is still going there, and he does not turn around.
-        const place = isBack ? here : inTime(spots, soon, here);
+        // One that is about to end is not, and he comes back to be seen.
+        const isComing = isSeen(here, scroll() + lead);
+        const back = isComing ? here : soon;
+        const place = isBack ? back : inTime(spots, soon, here);
         return chosen(place, spots) ?? place;
       }
       return heading !== 0 && isBack && isAhead(spots, here) ? here : soon;
@@ -179,7 +192,9 @@ export const makeItinerary = ({
       const { x, y } = spot.at();
       const at = point();
       const isFar = Math.hypot(x - at.x, y - at.y) > LOOP_FROM;
-      const loops = isFar && !isInAir ? (roleOf(spot.name).loops ?? 0) : 0;
+      const isSlow = seconds >= LOOPS_FROM_SECONDS;
+      const loops =
+        isFar && isSlow && !isInAir ? (roleOf(spot.name).loops ?? 0) : 0;
       return { loops, seconds };
     },
   };
