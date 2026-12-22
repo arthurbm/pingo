@@ -51,11 +51,13 @@ export const CopyButton = Html.component({
           )
         ),
       FailedCopyBody: ($) =>
-        $.send(CopyNotice, copyNotice.FailedCopy({ id: $.props.id })).run(
-          Navigation.ReadNote.push({ params: { id: $.props.id } }).pipe(
-            Command.asNoop
-          )
-        ),
+        $.send(CopyNotice, copyNotice.FailedCopy({ id: $.props.id }))
+          .send(Toast, toast.Withdrawn())
+          .run(
+            Navigation.ReadNote.push({ params: { id: $.props.id } }).pipe(
+              Command.asNoop
+            )
+          ),
       SucceededCopyBody: ($) =>
         $.send(CopyNotice, copyNotice.Copied()).send(
           Toast,

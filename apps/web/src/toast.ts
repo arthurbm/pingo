@@ -7,6 +7,8 @@ const ToastMessage = UiSchema.TaggedEnum({
   Expired: {},
   /** Something just worked. A failure belongs next to what failed instead. */
   Said: { words: Schema.String },
+  /** Something failed after it, so the confirmation would read as its own. */
+  Withdrawn: {},
 });
 
 const Expire = Command.make("ExpireToast", { mode: "switch" }, () =>
@@ -18,12 +20,13 @@ export const Toast = Component.define({
   message: ToastMessage,
   model: Schema.Struct({ words: Schema.NullOr(Schema.String) }),
   name: "Toast",
-  shares: { receives: ["Said"], value: ({ model }) => model },
+  shares: { receives: ["Said", "Withdrawn"], value: ({ model }) => model },
 }).make({
   init: () => ({ words: null }),
   update: {
     Expired: ($) => $.evolve({ words: null }),
     Said: ($, { words }) => $.evolve({ words }).run(Expire.make()),
+    Withdrawn: ($) => $.evolve({ words: null }),
   },
 });
 

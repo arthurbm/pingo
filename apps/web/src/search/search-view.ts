@@ -73,6 +73,7 @@ export const SearchView = Html.component({
     FailedCopy: ($, { id }) =>
       $.send(Search, search.Closed())
         .send(CopyNotice, copyNotice.FailedCopy({ id }))
+        .send(Toast, toast.Withdrawn())
         .run(Navigation.ReadNote.push({ params: { id } }).pipe(Command.asNoop)),
     Opened: ($, { id }) =>
       $.send(Search, search.Closed()).run(

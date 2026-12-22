@@ -4,7 +4,7 @@ Every browser receives the **Notes** its **Session** may see when it connects, a
 
 This keeps the promises of [Restricted Sessions](0003-restricted-sessions.md) with one filter instead of two. The server applies permission when it builds the snapshot, so matching can only reach what was already allowed. A work browser has no private text, result or count to leak, and it cannot say that something is hidden because it does not know. When access to a **Note** ends, the event that takes it off the screen also takes it out of the results.
 
-Matching on the server would run inside the owner's Durable Object, which handles one thing at a time, and every letter typed would compete with saving. In the page it costs the server nothing, keeps working when the connection drops, and no query leaves the browser. [Measured with 5,000 **Notes**](../research/interface.md#search-feasibility), it answers within a few frames.
+Matching on the server would run inside the owner's Durable Object, which handles one thing at a time, and every letter typed would compete with saving. In the page it costs the server nothing, keeps working when the connection drops, and no query leaves the browser. [Measured with 5,000 **Notes**](../research/interface.md#search-feasibility), the first letter takes about 0.2 s and each later one a few frames.
 
 ## Consequences
 

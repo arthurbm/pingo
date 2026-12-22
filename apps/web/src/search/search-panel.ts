@@ -19,6 +19,8 @@ import { keyLook, mainKey } from "./search-button.ts";
 const RECENT = 6;
 /** Nobody reads further. Another word finds the rest. */
 const MOST = 50;
+/** More than fits on a line. A screen reader says all of it. */
+const FIRST_LINE = 120;
 
 const SearchPanelMessage = UiSchema.TaggedEnum({
   /** The notes changed, or just came. */
@@ -91,7 +93,9 @@ const row = <M>(
   const place = destinationOf(book.collections, note.collection);
   // An untitled note is its own first line, if that already shows the match.
   const whole = title === "" && !inBody.deep;
-  const first = whole ? inBody : passage(title || body, title ? query : "");
+  const first = whole
+    ? inBody
+    : passage(title || body.slice(0, FIRST_LINE), title ? query : "");
   return [
     h.span
       .class(

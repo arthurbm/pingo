@@ -111,6 +111,23 @@ Use the [two dark themes and adjusted accents](#appearance-preferences) with sub
 
 **Earlier recommendation.** Use Fuse for suggestions. Keep literal priority and reference handling in Pingo. Neither variant needs to compute approximate matches on technical identifiers. A single-word gate excluded a phrase that Fuse alone matched. Test phrases, short words and long dictations before choosing thresholds. The checks document behavior, including false positives. They do not establish search quality, production latency or authorization.
 
+**Measured in the app, 2026-12-22.** Search runs [in the page](../adr/0008-search-in-the-page.md). One owner had 5,000 synthetic **Notes** with a median of 291 characters, a mean of 703 and a maximum of 5,310, written through the API. The built app ran in headless Chromium against the local development Worker, on a four-core laptop shared with other work. Each range goes from a quiet to a busy moment, as medians.
+
+| What | Time |
+| --- | --- |
+| Open the search | 126–228 ms |
+| First letter, which reads every **Note** once | 132–222 ms |
+| Each later letter | 25–41 ms |
+| Each arrow key | 17–29 ms |
+| Save request, with nobody searching | 65–124 ms |
+| Save request, while someone searches | 74–174 ms |
+
+- **Saving.** Search sends the server nothing, so the difference between the last two rows is the laptop's, not the Durable Object's. Three saves of each kind are too few to say more.
+- **A slower processor.** With Chromium slowed four times on a busy laptop, opening and the first letter each took about 0.9 s, and later letters 0.2 s. No real phone was measured.
+- **`Notes.list`.** 48 ms for 5,000 **Notes** in `workerd`, and 14 ms to encode them. The clock there stands still while code runs, so both come from repeating the step 20 times within one connection and timing it from outside. The object does nothing else for those 60 ms, once per connection.
+- **The snapshot.** 4.5 MB of JSON in one frame. It arrived 0.5–0.9 s after the page asked, and the list was on screen 0.7–1.2 s later. Over a real network its size decides: uncompressed, it takes 3.6 s at 10 Mbit/s, on every connection and reconnection. This is fine for the pilot and the first thing to change if someone gets near 5,000 **Notes**. Whether Cloudflare compresses it was not checked.
+- **Rows out of sight.** Opening any dialog restyled all 45,000 elements of the list, twice, and took 0.7 s. The list now lets the browser skip those rows (`content-visibility`), which leaves 5,000 elements and the times above.
+
 ### Keyboard acceptance checks
 
 Exercise the dialog with [inline Combobox navigation](https://github.com/Effect-TS/effect/blob/effect@4.2.1/packages/effect/src/ui/kit/internal/combobox.ts#L1645-L1652). Verify shortcuts in context before wiring selection to clipboard writes.

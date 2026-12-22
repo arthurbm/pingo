@@ -157,17 +157,24 @@ test("a copy the browser refuses never looks like success", async ({
   desktop,
 }) => {
   const page = await open(desktop, ["copie\n  à mão"]);
-  await page.evaluate(() => {
+  const copyFirst = async () => {
+    await page.keyboard.press("Control+k");
+    await expect(highlighted(page)).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(dialogOf(page)).toBeHidden();
+  };
+  await bodyOf(page).focus();
+  await copyFirst();
+  await expect(page.getByText("Text copied")).toBeVisible();
+  await page.evaluate(async () => {
+    await navigator.clipboard.writeText("de antes");
     navigator.clipboard.writeText = () => Promise.reject(new Error("blocked"));
   });
-  await bodyOf(page).focus();
-  await page.keyboard.press("Control+k");
-  await expect(highlighted(page)).toBeVisible();
-  await page.keyboard.press("Enter");
 
-  await expect(dialogOf(page)).toBeHidden();
+  await copyFirst();
   await expect(page.getByRole("alert")).toContainText("did not let Pingo copy");
-  await expect(page.getByText("Text copied")).toBeHidden();
+  // Not even the words of the copy before it, which would go away on their own.
+  expect(await page.getByText("Text copied").count()).toBe(0);
   // The text is selected, so the keyboard alone finishes the job.
   await expect
     .poll(() => page.evaluate(() => document.getSelection()?.toString()))
