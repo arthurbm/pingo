@@ -309,10 +309,12 @@ export class Notes extends Context.Service<
       const pinnedNow = Effect.gen(function* () {
         const { notes: ids, revision } = yield* pins.read;
         const known = yield* labels.all;
+        // As one value: a query takes a hundred, and there can be more pins.
         const rows =
           ids.length === 0
             ? []
-            : yield* sql`${keptNotes} WHERE ${sql.in("id", ids)}`;
+            : yield* sql`${keptNotes} WHERE id IN
+                (SELECT value FROM json_each(${JSON.stringify(ids)}))`;
         const notes = new Map(
           decodeNotes(rows, known).map((kept) => [kept.note.id, kept])
         );

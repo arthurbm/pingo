@@ -48,7 +48,7 @@ Install the test browser once with `pnpm --filter @pingo/web exec playwright ins
 | Mode | Address | Worker | Identity database |
 | --- | --- | --- | --- |
 | `development` | `dev.pingonotes.com` | `pingo-dev` | `pingo-identity-dev` |
-| `production` | `app.pingonotes.com`, public pages on `pingonotes.com` | `pingo` | `pingo-identity` |
+| `production` | `app.pingonotes.com` | `pingo` | `pingo-identity` |
 
 To create the accounts and credentials a deployment needs, deploy it, and watch the free plan, follow the [setup guide](docs/setup.md).
 

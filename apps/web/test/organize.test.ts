@@ -3,7 +3,9 @@ import { TestClock } from "effect/testing";
 import { expect, it } from "vitest";
 import type { NoteRecord } from "#notes/note-record";
 import type { NoteSync } from "#notes/note-sync";
-import { FAMILY, makeServer, onPhone, WORK } from "./sync.ts";
+import { text } from "#text";
+import { Undoable, undone } from "#undo";
+import { atWork, FAMILY, makeServer, onPhone, WORK } from "./sync.ts";
 
 const ID = "3f6c1f0e-0d3c-4a2e-9d55-0a51e4f0a001";
 const TWO = "3f6c1f0e-0d3c-4a2e-9d55-0a51e4f0a002";
@@ -213,6 +215,83 @@ it("takes the pin of an archived note, and gives it back with an undo", () => {
       yield* TestClock.adjust(SETTLED);
       expect(server.pins()).toEqual([TWO, ID]);
       expect(sync.current().pins).toEqual([TWO, ID]);
+    })
+  );
+});
+
+it("undoes the archive and Trash after the Collection was deleted, without it", () => {
+  const server = makeServer();
+  for (const id of [ID, TWO, THREE]) {
+    server.elsewhere(id, { body: `texto ${id.at(-1)}`, collection: FAMILY });
+  }
+  server.movedElsewhere(THREE, "archived");
+  return onPhone(server, (sync) =>
+    Effect.gen(function* () {
+      const was = { collection: FAMILY, pin: null };
+      sync.archive(ID);
+      sync.throwAway(TWO);
+      sync.throwAway(THREE);
+      yield* TestClock.adjust(SETTLED);
+      server.removedElsewhere(FAMILY);
+      yield* TestClock.adjust(0);
+
+      const { Archived, ThrewAway } = Undoable;
+      expect(undone(sync, Archived({ id: ID, pin: null }))).toBe(text.noteBack);
+      expect(
+        undone(sync, ThrewAway({ ...was, archived: false, id: TWO }))
+      ).toBe(text.backInInbox);
+      expect(
+        undone(sync, ThrewAway({ ...was, archived: true, id: THREE }))
+      ).toBe(text.backInArchive);
+      yield* TestClock.adjust(SETTLED);
+
+      for (const [id, archived] of [
+        [ID, false],
+        [TWO, false],
+        [THREE, true],
+      ] as const) {
+        const here = { archived, collection: null };
+        expect(sync.get(id)).toMatchObject({
+          ...here,
+          state: { _tag: "Confirmed" },
+        });
+        expect(server.saved(id)?.collection).toBeNull();
+        expect(server.saved(id)?.archived ?? false).toBe(archived);
+      }
+    })
+  );
+});
+
+it("says at work that a note is gone when its Collection was deleted before the undo", () => {
+  const server = makeServer({ sees: [WORK, FAMILY] });
+  for (const id of [ID, TWO]) {
+    server.elsewhere(id, { body: "ata", collection: WORK });
+    server.labelledElsewhere(id, ["Prompt"]);
+  }
+  server.elsewhere(THREE, { body: "receita", collection: FAMILY });
+  return atWork(server, (sync) =>
+    Effect.gen(function* () {
+      expect(sync.current().labels).toEqual(["Prompt"]);
+      sync.archive(ID);
+      sync.throwAway(TWO);
+      yield* TestClock.adjust("1 second");
+      server.removedElsewhere(WORK);
+      yield* TestClock.adjust(0);
+
+      const { Archived, ThrewAway } = Undoable;
+      expect([
+        undone(sync, Archived({ id: ID, pin: null })),
+        undone(
+          sync,
+          ThrewAway({ archived: false, collection: WORK, id: TWO, pin: null })
+        ),
+      ]).toEqual([text.noLongerHere, text.noLongerHere]);
+      yield* TestClock.adjust(SETTLED);
+      // Nothing was asked of the server but the archive, before all this.
+      expect(server.moves).toHaveLength(1);
+      expect([...sync.current().notes.keys()]).toEqual([THREE]);
+      // A filter by this one ends, because no note here has it.
+      expect(sync.current().labels).toEqual([]);
     })
   );
 });

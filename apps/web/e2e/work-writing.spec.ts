@@ -17,6 +17,12 @@ const HOUR = 60 * 60_000;
 const bodyOf = (page: Page) =>
   page.getByRole("textbox", { name: "Texto da nota" });
 const cards = (page: Page) => gridOf(page).getByRole("listitem");
+/** Where a new note may go. The filter of the grid has the same names. */
+const choose = (page: Page, name: string) =>
+  page
+    .getByRole("group", { name: "Onde guardar?" })
+    .getByRole("button", { name })
+    .click();
 const saved = (page: Page) =>
   expect(
     page.getByRole("status").getByText("Salvo", { exact: true })
@@ -112,9 +118,7 @@ test("a note at work goes where the person says, and ending access clears its te
   await expect(
     work.getByText("Escolha onde guardar para salvar")
   ).toBeVisible();
-  // Beside the text, and not the filter of the grid behind it.
-  const choices = work.getByRole("group", { name: "Onde guardar?" });
-  await choices.getByRole("button", { name: "Ideias" }).click();
+  await choose(work, "Ideias");
   await expect(body).toBeFocused();
   await saved(work);
   const place = work.getByRole("button", { name: "Destino:" });
@@ -138,7 +142,7 @@ test("a note at work goes where the person says, and ending access clears its te
   await expect(app.getByText("Nenhuma nota aqui")).toBeVisible();
 
   await startNote(work);
-  await choices.getByRole("button", { name: "Trabalho" }).click();
+  await choose(work, "Trabalho");
   await work.keyboard.type("não enviado");
   await saved(work);
   await work.context().setOffline(true);

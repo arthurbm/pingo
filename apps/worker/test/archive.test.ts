@@ -130,14 +130,39 @@ it("does not let work archive or bring back what it may not see", async () => {
   expect(live.raw.join("")).not.toContain(PRIVATE);
 });
 
-it("leaves an archived note archived when its Collection is deleted", async () => {
-  const { phone, work } = await phoneOf("davi@example.com");
-  const id = await run(write(phone, { body: "ata", collection: work }));
-  await run(move(phone, id, "archived"));
+it("leaves notes archived and pinned when their Collection is deleted, and takes both from work", async () => {
+  const { family, phone, work } = await phoneOf("davi@example.com");
+  const [shelved, top] = [
+    await run(write(phone, { body: "ata", collection: work })),
+    await run(write(phone, { body: "pauta", collection: work })),
+  ];
+  const first = { after: null, before: null };
+  await run(phone.api.notes.pin({ params: { id: top }, payload: first }));
+  await run(move(phone, shelved, "archived"));
+  const both = await letIn(phone, [work, family]);
+  const { live } = await open(both);
 
   await run(phone.api.collections.remove({ params: { id: work } }));
 
-  const { first } = await open(phone);
-  expect(first.archive).toMatchObject([{ body: "ata", collection: null }]);
-  expect(first.notes).toEqual([]);
+  const mine = (await open(phone)).first;
+  expect(mine.archive).toMatchObject([{ body: "ata", collection: null }]);
+  expect(mine.notes).toMatchObject([{ body: "pauta", collection: null }]);
+  expect(mine.pins?.notes).toEqual([top]);
+  // The window at work is open, and searching there finds the archive too.
+  const lost = [await live.next(), await live.next()];
+  expect(lost).toHaveLength(2);
+  expect(lost).toEqual(
+    expect.arrayContaining(
+      [shelved, top].map((id) => ({ _tag: "NoteRemoved", id }))
+    )
+  );
+  expect(await live.next()).toMatchObject({
+    _tag: "CollectionsChanged",
+    collections: [{ id: family }],
+  });
+  expect((await open(both)).first).toMatchObject({
+    archive: [],
+    notes: [],
+    pins: { notes: [] },
+  });
 });

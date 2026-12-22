@@ -74,6 +74,7 @@ import {
   leftOf,
   refusedAtWork,
   typedAtWork,
+  withWayBackIn,
 } from "./record-at-work.ts";
 
 const FIRST_RETRY_MILLIS = 500;
@@ -411,6 +412,11 @@ export class NoteSync extends Context.Service<
           knownCollections.keep(browser.owner, collections);
         }
         publish({ ...book, collections });
+        if (!browser.personal) {
+          for (const id of records.keys()) {
+            change(id, (record) => withWayBackIn(record, collections));
+          }
+        }
       };
 
       /** An answer can arrive after the event of a later change. */

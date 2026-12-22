@@ -27,8 +27,8 @@ export const deployments = {
   production: {
     app: `app.${DOMAIN}`,
     database: "pingo-identity",
-    // The root holds the public pages, which the same Worker serves.
-    domains: [`app.${DOMAIN}`, DOMAIN],
+    // The root of the domain belongs to the landing page, a Worker of its own.
+    domains: [`app.${DOMAIN}`],
     name: "pingo",
   },
 } satisfies Record<string, Settings> as Record<

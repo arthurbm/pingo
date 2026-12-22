@@ -1,4 +1,4 @@
-import type { NoteText, RefusalReason } from "@pingo/domain";
+import type { Collection, NoteText, RefusalReason } from "@pingo/domain";
 import { isBlank } from "@pingo/domain";
 import type { NoteChange, NoteRecord, Sending } from "./note-record.ts";
 import {
@@ -42,6 +42,18 @@ export const typedAtWork = (
   const { revealAt: _, ...unconfirmed } = next.unconfirmed;
   return { ...next, held: undefined, unconfirmed };
 };
+
+/**
+ * With these **Collections** left. An undo that leads to one that was deleted
+ * would only be refused, and take the **Note** off the screen.
+ */
+export const withWayBackIn = (
+  record: NoteRecord,
+  collections: readonly Collection[]
+): NoteRecord =>
+  record.held && !collections.some(({ id }) => id === record.held?.back)
+    ? { ...record, held: undefined }
+    : record;
 
 /** Two texts that have nowhere else to go, as one. */
 const joined = (a: NoteText | undefined, b: NoteText): NoteText =>

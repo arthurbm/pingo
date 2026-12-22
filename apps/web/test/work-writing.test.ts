@@ -295,3 +295,57 @@ it("hides everything until it knows why its access changed", () => {
     () => "unknown"
   );
 });
+
+it("keeps what was being written into a collection that is deleted, and puts it nowhere else", () => {
+  const server = withNote([WORK, FAMILY]);
+  return atWork(server, (sync) =>
+    Effect.gen(function* () {
+      // One is on its way without an answer, and the other did not leave yet.
+      server.turn("off");
+      sync.edit(ID, { body: "resposta" });
+      yield* TestClock.adjust(SETTLED);
+      sync.start(NEW);
+      sync.edit(NEW, { body: "nova", collection: WORK });
+      server.removedElsewhere(WORK);
+      yield* TestClock.adjust(0);
+      server.turn("on");
+      yield* TestClock.adjust("1 minute");
+
+      for (const [id, body] of [
+        [ID, "resposta"],
+        [NEW, "nova"],
+      ] as const) {
+        expect(sync.get(id)).toMatchObject({
+          body,
+          state: { _tag: "Refused", reason: "NotFound" },
+        });
+      }
+      expect(warns()).toBe(true);
+      // Neither the Inbox nor the Collection that is left got any of it.
+      expect(server.savedAll()).toMatchObject([
+        { body: "do começo", collection: null, id: ID },
+      ]);
+
+      sync.discard(ID);
+      sync.discard(NEW);
+      expect(sync.current().notes.size).toBe(0);
+      expect(warns()).toBe(false);
+    })
+  );
+});
+
+it("has no way back to a collection that is deleted during the time to undo", () => {
+  const server = withNote([WORK, FAMILY]);
+  return atWork(server, (sync) =>
+    Effect.gen(function* () {
+      sync.edit(ID, { collection: FAMILY });
+      sync.flush(ID);
+      yield* TestClock.adjust("1 second");
+      expect(sync.get(ID)?.held).toMatchObject({ back: WORK });
+      server.removedElsewhere(WORK);
+      yield* TestClock.adjust(0);
+
+      expect(sync.get(ID)).toMatchObject({ collection: FAMILY, held: null });
+    })
+  );
+});
