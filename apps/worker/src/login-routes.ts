@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { SIGN_IN_PATH } from "@pingo/domain";
 import { login, removeHalfCreatedPeople } from "./login.ts";
+import { sendPin, signInWithPin } from "./pin-routes.ts";
 
 export const LOGIN_PATH = "/api/auth/";
 export const SIGN_OUT_PATH = `${LOGIN_PATH}sign-out`;
@@ -38,6 +39,9 @@ const routes: Record<string, (request: Request) => Promise<Response>> = {
       headers,
     });
   },
+  "POST /email-otp/send-verification-otp": (request) =>
+    sendPin(request, forward),
+  "POST /sign-in/email-otp": (request) => signInWithPin(request, forward),
   "POST /sign-in/social": (request) =>
     forward(request, {
       callbackURL: "/",

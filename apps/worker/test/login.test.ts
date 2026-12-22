@@ -127,6 +127,8 @@ it("refuses every other route of Better Auth", async () => {
   const open = new Set([
     "GET /callback/:id",
     "GET /get-session",
+    "POST /email-otp/send-verification-otp",
+    "POST /sign-in/email-otp",
     "POST /sign-in/social",
     "POST /sign-out",
   ]);

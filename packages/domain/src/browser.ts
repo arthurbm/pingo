@@ -1,5 +1,6 @@
 // biome-ignore-all lint/style/noExcessiveClassesPerFile: an error of the contract is one short class.
 import { Schema } from "effect";
+import { CollectionId } from "./collections.ts";
 
 /** The request carries no login this deployment accepts. */
 export class Unauthenticated extends Schema.TaggedError<Unauthenticated>()(
@@ -20,6 +21,8 @@ export class Unapproved extends Schema.TaggedError<Unapproved>()(
  * login, so signing in again changes nothing here.
  */
 export const BrowserStatus = Schema.TaggedUnion({
+  /** Its **Restricted Session** reached its end. It may ask again. */
+  AccessExpired: {},
   /** The owner has never activated a browser, so this one may be the first. */
   AwaitingActivation: {},
   /** It asked for access, and a trusted browser has not decided yet. */
@@ -35,6 +38,8 @@ export const BrowserStatus = Schema.TaggedUnion({
   NotAsked: {},
   /** A trusted browser said no. It may ask again. */
   Refused: {},
+  /** A **Restricted Session**. It learns what it sees from `/api/live`. */
+  Restricted: { expiresAt: Schema.Number },
   /** A personal browser with full access. */
   Trusted: {
     /** False until the owner confirms having stored the recovery code. */
@@ -52,15 +57,34 @@ export const BrowserDescription = Schema.Struct({
 });
 export type BrowserDescription = typeof BrowserDescription.Type;
 
-/**
- * What an approved browser may see. The person approving chooses it, and the
- * list of browsers shows it.
- */
+/** What an approved browser may see. */
 export const BrowserAccess = Schema.TaggedUnion({
-  /** A trusted personal browser: every **Note**, and decisions like this one. */
+  /** A trusted personal browser: every **Note**, and decisions about others. */
   Personal: {},
+  /** A **Restricted Session**: the **Notes** in these, and nothing else. */
+  Restricted: {
+    collections: Schema.Array(CollectionId),
+    expiresAt: Schema.Number,
+  },
 });
 export type BrowserAccess = typeof BrowserAccess.Type;
+
+/** How long a **Restricted Session** can last: 8 hours, 30 days or 90 days. */
+export const AccessHours = Schema.Literals([8, 720, 2160]);
+export type AccessHours = typeof AccessHours.Type;
+
+/**
+ * What the person approving gives. It must fit how the browser signed in: an
+ * email PIN only ever gets `Restricted`, and Google only `Personal`.
+ */
+export const AccessChoice = Schema.TaggedUnion({
+  Personal: {},
+  Restricted: {
+    collections: Schema.NonEmptyArray(CollectionId),
+    hours: AccessHours,
+  },
+});
+export type AccessChoice = typeof AccessChoice.Type;
 
 /** A browser waiting for a trusted one to decide. */
 export const AccessRequest = Schema.Struct({
@@ -70,6 +94,8 @@ export const AccessRequest = Schema.Struct({
   /** The waiting browser shows the same two digits. */
   number: Schema.String,
   requestedAt: Schema.Number,
+  /** Whether it signed in with an email PIN, so it can only be restricted. */
+  restricted: Schema.Boolean,
 });
 export type AccessRequest = typeof AccessRequest.Type;
 
@@ -93,6 +119,13 @@ export class RequestGone extends Schema.TaggedError<RequestGone>()(
   { httpApiStatus: 409 }
 ) {}
 
+/** The choice does not fit the request, or names an unknown **Collection**. */
+export class AccessNotAllowed extends Schema.TaggedError<AccessNotAllowed>()(
+  "AccessNotAllowed",
+  {},
+  { httpApiStatus: 422 }
+) {}
+
 /** What the signed-in browser is to its owner. */
 export const CurrentBrowser = Schema.Struct({
   /** Identifies the owner. Never changes, and is not a name to show. */
@@ -102,6 +135,8 @@ export const CurrentBrowser = Schema.Struct({
    * the device. A restricted browser keeps nothing.
    */
   personal: Schema.Boolean,
+  /** Whether it signed in with an email PIN, so it can never be personal. */
+  restricted: Schema.Boolean,
   status: BrowserStatus,
 });
 export type CurrentBrowser = typeof CurrentBrowser.Type;

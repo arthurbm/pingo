@@ -23,6 +23,9 @@ export default defineConfig(({ mode }) => {
         APP_ORIGIN: bindings.text(`https://${app}`),
         ASSETS: bindings.assets(),
         BETTER_AUTH_SECRET: bindings.secret(),
+        EMAIL: bindings.sendEmail({
+          allowedSenderAddresses: ["login@pingonotes.com"],
+        }),
         GOOGLE_CLIENT_ID: bindings.secret(),
         GOOGLE_CLIENT_SECRET: bindings.secret(),
         IDENTITY: bindings.d1({ name: database }),

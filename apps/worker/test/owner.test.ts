@@ -17,6 +17,7 @@ it("tells a browser whose it is and whether it may keep notes", async () => {
   expect(await run(makeClient("lia").api.browser.current())).toEqual({
     owner: "lia",
     personal: true,
+    restricted: false,
     status: { _tag: "Trusted", recoveryCodeStored: true },
   });
 });

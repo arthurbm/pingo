@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 import { AccessRequest } from "./browser.ts";
-import { Note } from "./notes.ts";
+import { Collection } from "./collections.ts";
+import { Note, NoteId } from "./notes.ts";
 
 /** Where a browser opens its live connection. */
 export const LIVE_PATH = "/api/live";
@@ -17,6 +18,13 @@ export const WAITING_PATH = "/api/browser/waiting";
  * carries what the receiving **Session** may see.
  */
 export const LiveEvent = Schema.TaggedUnion({
+  /** Every **Collection** this **Session** may know about. */
+  CollectionsChanged: { collections: Schema.Array(Collection) },
+  /**
+   * This **Session** can no longer see a **Note** that it could see before.
+   * Nothing says where the note went, or whether it still exists.
+   */
+  NoteRemoved: { id: NoteId },
   NoteWritten: { note: Note },
   /** Every request that awaits a decision. Only for trusted browsers. */
   RequestsChanged: { requests: Schema.Array(AccessRequest) },
@@ -27,6 +35,8 @@ export const LiveEvent = Schema.TaggedUnion({
    */
   SessionChanged: {},
   Snapshot: {
+    /** As in `CollectionsChanged`. */
+    collections: Schema.Array(Collection),
     notes: Schema.Array(Note),
     /** As in `RequestsChanged`. Empty for a browser that cannot decide. */
     requests: Schema.Array(AccessRequest),

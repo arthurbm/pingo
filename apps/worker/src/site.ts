@@ -1,10 +1,9 @@
 import { env } from "cloudflare:workers";
 import font from "../../web/src/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2?url";
+import { acceptedLanguages, languageFrom } from "./language.ts";
 import { siteText } from "./site-text.ts";
 
 const SOURCE_CODE = "https://github.com/arthurbm/pingo";
-const PORTUGUESE = /^pt\b/iu;
-const SUPPORTED = /^(?:pt|en)\b/iu;
 
 /** Colors from the Mel theme and the face at rest, both from the web app. */
 const STYLE = `
@@ -28,14 +27,11 @@ footer a{display:inline-flex;align-items:center;min-height:44px;color:#bfaaa0}
 const FACE = `<svg aria-hidden="true" viewBox="6 3 88 92"><defs><linearGradient id="drop" x1="0" x2="0" y1=".14" y2="1"><stop offset="0" stop-color="#ffae57"/><stop offset=".72" stop-color="#ff8b40"/><stop offset="1" stop-color="#f36b2c"/></linearGradient></defs><path d="M54 8C56 24 89 32 89 57C89 79 72 92 50 92C27 92 11 78 11 57C11 35 34 25 48 9C50 7 52 7 54 8Z" fill="url(#drop)"/><path d="M24 43Q26 39 31 35" fill="none" stroke="#ffcf8e" stroke-linecap="round" stroke-width="3.6"/><g transform="translate(49.13 52.25)"><g fill="#ed5b30"><ellipse cx="-20.5" cy="8.5" rx="5.2" ry="2.55"/><ellipse cx="20.5" cy="8.5" rx="5.2" ry="2.55"/></g><path d="M-13-4.2V2.4M13-4.2V2.4" stroke="#49200f" stroke-linecap="round" stroke-width="7.6"/><g fill="#ffe7ba"><circle cx="-13.55" cy="-3.85" r="1.7"/><circle cx="12.45" cy="-3.85" r="1.7"/></g><path d="M-4.85 10.8C-2.62 15.7 2.62 15.7 4.85 10.8C2.62 15.7-2.62 15.7-4.85 10.8Z" fill="#49200f" stroke="#49200f" stroke-linejoin="round" stroke-width="3.25"/></g></svg>`;
 
 /** `?lang=` wins, then the first language of the browser that Pingo has. */
-const languageOf = (request: Request, url: URL): keyof typeof siteText => {
-  const wanted = [
+const languageOf = (request: Request, url: URL) =>
+  languageFrom([
     url.searchParams.get("lang") ?? "",
-    ...(request.headers.get("accept-language") ?? "").split(","),
-  ].map((tag) => tag.trim());
-  const found = wanted.find((tag) => SUPPORTED.test(tag)) ?? "en";
-  return PORTUGUESE.test(found) ? "pt-BR" : "en";
-};
+    ...acceptedLanguages(request.headers.get("accept-language")),
+  ]);
 
 const names = {
   "/": "home",

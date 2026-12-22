@@ -2,6 +2,7 @@ import { Unauthenticated } from "@pingo/domain";
 import { Effect } from "effect";
 import { Cookies } from "effect/http";
 import { login } from "./login.ts";
+import { sessionOf } from "./session.ts";
 
 /**
  * Tells the owner's object which **Session** a request belongs to. The Worker
@@ -22,7 +23,8 @@ export interface Identity {
   readonly owner: string;
   /**
    * Identifies the browser, not the login, because trust outlives a login. It
-   * is a hash, so it can be stored and shown without giving access.
+   * is a hash, so it can be stored and shown without giving access. A login by
+   * email PIN gives the same browser another one. See `sessionOf`.
    */
   readonly session: string;
 }
@@ -77,7 +79,10 @@ export const signedInBrowser: Identify = Effect.fn("signedInBrowser")(
       ],
       loginExpiresAt: response.session.expiresAt.getTime(),
       owner: response.user.id,
-      session: yield* Effect.promise(() => hashOf(credential)),
+      session: sessionOf(
+        yield* Effect.promise(() => hashOf(credential)),
+        response.session.signInMethod
+      ),
     };
   }
 );

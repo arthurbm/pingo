@@ -1,11 +1,13 @@
 import { Context, Effect, Layer } from "effect";
 import { AccessRequests } from "./access-requests.ts";
+import { Collections } from "./collections.ts";
+import { Grants } from "./grants.ts";
 import { LiveSockets } from "./live-sockets.ts";
 
 /**
  * What must happen at a certain time although nobody asks: telling open
  * browsers that a request expired, and ending the connections of an expired
- * login. An object has a single alarm, so it is set for the earliest of them
+ * login or grant. An object has a single alarm, so it is set for the earliest of them
  * and set again after it rings.
  *
  * An alarm can be late. Nothing depends on it for permission: whoever reads or
@@ -24,12 +26,15 @@ export class Deadlines extends Context.Service<
     Layer.effect(
       Deadlines,
       Effect.gen(function* () {
+        const collections = yield* Collections;
+        const grants = yield* Grants;
         const live = yield* LiveSockets;
         const requests = yield* AccessRequests;
 
         const schedule = Effect.gen(function* () {
           const deadlines = [
             yield* requests.nextExpiry,
+            yield* Effect.orDie(grants.nextExpiry),
             yield* live.nextExpiry,
           ].filter((moment) => moment !== undefined);
           const alarm = yield* Effect.promise(() => state.storage.getAlarm());
@@ -49,8 +54,14 @@ export class Deadlines extends Context.Service<
               yield* live.close(expired);
               yield* announceRequests;
             }
+            const over = yield* Effect.orDie(grants.expired);
+            if (over.length > 0) {
+              yield* live.close(over);
+              yield* announceCollections;
+            }
             yield* schedule;
           }).pipe(
+            Effect.provideService(Collections, collections),
             Effect.provideService(LiveSockets, live),
             Effect.provideService(AccessRequests, requests)
           ),
@@ -63,8 +74,19 @@ export class Deadlines extends Context.Service<
 export const announceRequests = Effect.gen(function* () {
   const live = yield* LiveSockets;
   const requests = yield* AccessRequests;
-  yield* live.broadcast(
-    { _tag: "RequestsChanged", requests: yield* requests.pending },
-    ({ personal }) => personal
+  const pending = yield* requests.pending;
+  yield* live.broadcast(({ personal }) =>
+    personal ? { _tag: "RequestsChanged", requests: pending } : undefined
   );
+});
+
+/** Tells each browser which **Collections** it may know about now. */
+export const announceCollections = Effect.gen(function* () {
+  const live = yield* LiveSockets;
+  const collections = yield* Collections;
+  const seenBy = yield* Effect.orDie(collections.seenBy);
+  yield* live.broadcast((access) => ({
+    _tag: "CollectionsChanged",
+    collections: seenBy(access),
+  }));
 });

@@ -1,4 +1,4 @@
-import type { BrowserStatus } from "@pingo/domain";
+import type { BrowserAccess, BrowserStatus } from "@pingo/domain";
 import {
   AlreadyActivated,
   BrowserDescription,
@@ -10,7 +10,9 @@ import {
 import { Clock, Context, Effect, Layer, Schema } from "effect";
 import type { SqlError } from "effect/sql";
 import { SqlClient } from "effect/sql";
+import { Grants } from "./grants.ts";
 import { isRecoveryCode, issueRecoveryCode } from "./recovery-code.ts";
+import { isRestricted } from "./session.ts";
 
 const decodeActivations = Schema.decodeUnknownSync(
   Schema.Array(
@@ -42,16 +44,17 @@ const decodeIds = Schema.decodeUnknownSync(
 const RECOVERY_TRIES = 5;
 const RECOVERY_TRIES_MILLIS = 15 * 60 * 1000;
 
-/** A trusted browser, as the owner's list shows it. */
-interface TrustedBrowser {
+/** A browser with access, as the owner's list shows it. */
+interface ListedBrowser {
+  readonly access: BrowserAccess;
   readonly browser: BrowserDescription;
   readonly id: string;
   readonly lastUsedAt: number;
 }
 
 /**
- * The browsers an owner trusts. A browser is known by the hash of its
- * credential, which is also the ID of its **Session**.
+ * The browsers an owner let in. A browser is known by the ID of its
+ * **Session**. See `sessionOf`.
  */
 export class Browsers extends Context.Service<
   Browsers,
@@ -83,10 +86,10 @@ export class Browsers extends Context.Service<
       by: string
     ) => Effect.Effect<readonly string[], Unapproved>;
     readonly isTrusted: (browser: string) => Effect.Effect<boolean>;
-    /** Every trusted browser, the last used first. */
+    /** Every browser with access, the last used first. */
     readonly list: (
       by: string
-    ) => Effect.Effect<readonly TrustedBrowser[], Unapproved>;
+    ) => Effect.Effect<readonly ListedBrowser[], Unapproved>;
     /**
      * Trusts this browser because it has the recovery code, and nothing else.
      * All other access ends and the code is replaced, in one step: of two
@@ -107,13 +110,19 @@ export class Browsers extends Context.Service<
     readonly requireTrusted: (
       browser: string
     ) => Effect.Effect<void, Unapproved>;
+    /** Starts the **Restricted Session** of a browser that asked for one. */
+    readonly restrict: (
+      session: string,
+      description: BrowserDescription,
+      access: Parameters<Grants["Service"]["give"]>[2]
+    ) => Effect.Effect<void>;
     /** Where a browser stands, apart from its request. See `AccessRequests`. */
     readonly status: (browser: string) => Effect.Effect<BrowserStatus>;
     readonly trust: (
       browser: string,
       description: BrowserDescription
     ) => Effect.Effect<void>;
-    /** Records that a trusted browser is in use, and what it now calls itself. */
+    /** Records that a browser is in use, and what it now calls itself. */
     readonly used: (
       browser: string,
       description?: BrowserDescription
@@ -124,6 +133,7 @@ export class Browsers extends Context.Service<
     Browsers,
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
+      const grants = yield* Grants;
 
       const activation = Effect.map(
         sql`SELECT recovery_hash AS recoveryHash, recovery_salt AS recoverySalt,
@@ -136,10 +146,20 @@ export class Browsers extends Context.Service<
           (rows) => rows.length > 0
         );
 
+      const wasEnded = (browser: string) =>
+        Effect.map(
+          sql`SELECT 1 FROM ended_browsers WHERE id = ${browser}`,
+          (rows) => rows.length > 0
+        );
+
       const trust = Effect.fnUntraced(function* (
         browser: string,
         { name, system }: BrowserDescription
       ) {
+        if (isRestricted(browser)) {
+          // Refused long before this. An email PIN never gets here.
+          return yield* Effect.die("A Restricted Session cannot be trusted");
+        }
         const now = yield* Clock.currentTimeMillis;
         yield* sql`INSERT OR REPLACE INTO trusted_browsers
           (id, trusted_at, name, system, last_used_at)
@@ -147,24 +167,34 @@ export class Browsers extends Context.Service<
         yield* sql`DELETE FROM ended_browsers WHERE id = ${browser}`;
       });
 
-      /** Leaves this browser alone. Returns everyone who lost something. */
-      const endAllExcept = Effect.fnUntraced(function* (browser: string) {
+      /** Remembers who has to hear that their access was ended. */
+      const recordEnd = Effect.fnUntraced(function* (ids: readonly string[]) {
         const now = yield* Clock.currentTimeMillis;
-        const ended = decodeIds(
-          yield* sql`DELETE FROM trusted_browsers WHERE id <> ${browser}
-            RETURNING id`
-        );
-        for (const { id } of ended) {
+        for (const id of ids) {
           yield* sql`INSERT OR REPLACE INTO ended_browsers (id, ended_at)
             VALUES (${id}, ${now})`;
         }
+      });
+
+      /** Leaves this browser alone. Returns everyone who lost something. */
+      const endAllExcept = Effect.fnUntraced(function* (browser: string) {
+        const now = yield* Clock.currentTimeMillis;
+        const trusted = decodeIds(
+          yield* sql`DELETE FROM trusted_browsers WHERE id <> ${browser}
+            RETURNING id`
+        );
+        const ended = [
+          ...trusted.map(({ id }) => id),
+          ...(yield* grants.endAll),
+        ];
+        yield* recordEnd(ended);
         // Refused, not removed, or each would ask again by itself.
         const refused = decodeIds(
           yield* sql`UPDATE access_requests SET refused_at = ${now}
             WHERE browser <> ${browser} AND refused_at IS NULL
             RETURNING browser AS id`
         );
-        return [...ended, ...refused].map(({ id }) => id);
+        return [...ended, ...refused.map(({ id }) => id)];
       });
 
       /** Counts a try before the slow check, so that many at once count too. */
@@ -242,16 +272,14 @@ export class Browsers extends Context.Service<
         end: Effect.fn("Browsers.end")(
           function* (by, browser) {
             yield* requireTrusted(by);
-            const ended = decodeIds(
-              yield* sql`DELETE FROM trusted_browsers
-                WHERE id = ${browser} AND id <> ${by} RETURNING id`
-            );
-            const now = yield* Clock.currentTimeMillis;
-            for (const { id } of ended) {
-              yield* sql`INSERT OR REPLACE INTO ended_browsers (id, ended_at)
-                VALUES (${id}, ${now})`;
-            }
-            return ended.map(({ id }) => id);
+            const trusted = yield* sql`DELETE FROM trusted_browsers
+              WHERE id = ${browser} AND id <> ${by} RETURNING 1`;
+            const ended =
+              trusted.length > 0 || (yield* grants.end(browser))
+                ? [browser]
+                : [];
+            yield* recordEnd(ended);
+            return ended;
           },
           sql.withTransaction,
           Effect.catchTag("SqlError", Effect.die)
@@ -271,14 +299,33 @@ export class Browsers extends Context.Service<
         list: Effect.fn("Browsers.list")(
           function* (by) {
             yield* requireTrusted(by);
-            return decodeBrowsers(
+            const trusted = decodeBrowsers(
               yield* sql`SELECT id, name, system, last_used_at AS lastUsedAt
-                FROM trusted_browsers ORDER BY last_used_at DESC, id`
+                FROM trusted_browsers`
             ).map(({ id, lastUsedAt, name, system }) => ({
+              access: { _tag: "Personal" as const },
               browser: { name, system },
               id,
               lastUsedAt,
             }));
+            const restricted = (yield* grants.active).map(
+              ({
+                collections,
+                expiresAt,
+                lastUsedAt,
+                name,
+                session,
+                system,
+              }) => ({
+                access: { _tag: "Restricted" as const, collections, expiresAt },
+                browser: { name, system },
+                id: session,
+                lastUsedAt,
+              })
+            );
+            return [...trusted, ...restricted].sort(
+              (a, b) => b.lastUsedAt - a.lastUsedAt || a.id.localeCompare(b.id)
+            );
           },
           Effect.catchTag("SqlError", Effect.die)
         ),
@@ -319,9 +366,28 @@ export class Browsers extends Context.Service<
         requireTrusted: (browser) =>
           requireTrusted(browser).pipe(Effect.catchTag("SqlError", Effect.die)),
 
+        restrict: Effect.fn("Browsers.restrict")(function* (
+          session,
+          description,
+          access
+        ) {
+          yield* grants.give(session, description, access);
+          yield* sql`DELETE FROM ended_browsers WHERE id = ${session}`;
+        }, Effect.orDie),
+
         status: Effect.fn("Browsers.status")(function* (
           browser
         ): Effect.fn.Return<BrowserStatus, SqlError.SqlError> {
+          if (isRestricted(browser)) {
+            const grant = yield* grants.of(browser);
+            if (grant) {
+              return { _tag: "Restricted", expiresAt: grant.expiresAt };
+            }
+            if ((yield* grants.expired).includes(browser)) {
+              return { _tag: "AccessExpired" };
+            }
+            return { _tag: (yield* wasEnded(browser)) ? "Ended" : "NotAsked" };
+          }
           const past = yield* activation;
           if (!past) {
             return { _tag: "AwaitingActivation" };
@@ -332,15 +398,14 @@ export class Browsers extends Context.Service<
               recoveryCodeStored: past.recoveryStoredAt !== null,
             };
           }
-          const ended =
-            yield* sql`SELECT 1 FROM ended_browsers WHERE id = ${browser}`;
-          return { _tag: ended.length > 0 ? "Ended" : "NotAsked" };
+          return { _tag: (yield* wasEnded(browser)) ? "Ended" : "NotAsked" };
         }, Effect.orDie),
 
         trust: (browser, description) =>
           Effect.orDie(trust(browser, description)),
 
         used: Effect.fn("Browsers.used")(function* (browser, description) {
+          yield* grants.used(browser, description);
           const now = yield* Clock.currentTimeMillis;
           yield* sql`UPDATE trusted_browsers SET last_used_at = ${now}
             WHERE id = ${browser}`;

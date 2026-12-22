@@ -5,13 +5,20 @@ import { HttpApiBuilder } from "effect/http-api";
 import { Access } from "./access.ts";
 import { AccessRequests } from "./access-requests.ts";
 import { Browsers } from "./browsers.ts";
+import { Collections } from "./collections.ts";
 import {
   currentConnection,
   currentDescription,
   currentSession,
+  personalSession,
 } from "./current-session.ts";
-import { announceRequests, Deadlines } from "./deadlines.ts";
+import {
+  announceCollections,
+  announceRequests,
+  Deadlines,
+} from "./deadlines.ts";
 import { LiveSockets } from "./live-sockets.ts";
+import { isRestricted } from "./session.ts";
 
 /** What this browser is to its owner, and how it gets in. */
 export const BrowserHandlers = (owner: string) =>
@@ -33,7 +40,7 @@ export const BrowserHandlers = (owner: string) =>
         activate: Effect.fn(function* () {
           return {
             recoveryCode: yield* browsers.activate(
-              yield* currentSession,
+              yield* personalSession,
               yield* currentDescription
             ),
           };
@@ -52,7 +59,7 @@ export const BrowserHandlers = (owner: string) =>
           return yield* requests.status(browser);
         }),
         confirmRecoveryCode: ({ payload }) =>
-          Effect.flatMap(currentSession, (browser) =>
+          Effect.flatMap(personalSession, (browser) =>
             browsers.confirmRecoveryCode(browser, payload.recoveryCode)
           ),
         current: Effect.fn(function* () {
@@ -65,10 +72,15 @@ export const BrowserHandlers = (owner: string) =>
                 Effect.succeed({ personal: false })
               )
             );
-          return { owner, personal, status: yield* requests.status(session) };
+          return {
+            owner,
+            personal,
+            restricted: isRestricted(session),
+            status: yield* requests.status(session),
+          };
         }),
         recover: Effect.fn(function* ({ payload }) {
-          const browser = yield* currentSession;
+          const browser = yield* personalSession;
           const { code, ended } = yield* browsers.recover(
             browser,
             yield* currentDescription,
@@ -89,27 +101,39 @@ export const BrowsersHandlers = HttpApiBuilder.group(
     const browsers = yield* Browsers;
     const live = yield* LiveSockets;
     const requests = yield* AccessRequests;
+    const collections = yield* Collections;
+    const deadlines = yield* Deadlines;
     const announce = announceRequests.pipe(
       Effect.provideService(LiveSockets, live),
       Effect.provideService(AccessRequests, requests)
     );
+    /** Closes the connections of whoever gained or lost access. */
+    const settle = Effect.fnUntraced(function* (sessions: readonly string[]) {
+      yield* live.close(sessions);
+      if (sessions.some(isRestricted)) {
+        yield* announceCollections.pipe(
+          Effect.provideService(LiveSockets, live),
+          Effect.provideService(Collections, collections)
+        );
+      }
+    });
 
     return handlers.handleAll({
-      approve: Effect.fn(function* ({ params }) {
+      approve: Effect.fn(function* ({ params, payload }) {
         const browser = yield* requests.approve(
           yield* currentSession,
-          params.id
+          params.id,
+          payload.access
         );
-        yield* live.close([browser]);
+        yield* deadlines.schedule;
+        yield* settle([browser]);
         yield* announce;
       }),
       end: Effect.fn(function* ({ params }) {
-        yield* live.close(
-          yield* browsers.end(yield* currentSession, params.id)
-        );
+        yield* settle(yield* browsers.end(yield* currentSession, params.id));
       }),
       endOthers: Effect.fn(function* () {
-        yield* live.close(yield* browsers.endOthers(yield* currentSession));
+        yield* settle(yield* browsers.endOthers(yield* currentSession));
         yield* announce;
       }),
       list: Effect.fn(function* () {
@@ -118,7 +142,6 @@ export const BrowsersHandlers = HttpApiBuilder.group(
         const connected = yield* live.connected;
         return list.map((approved) => ({
           ...approved,
-          access: { _tag: "Personal" as const },
           connected: connected.has(approved.id),
           current: approved.id === session,
         }));

@@ -120,6 +120,7 @@ it("lets a browser in once a trusted one approves its live request", async () =>
     id: expect.any(String),
     number,
     requestedAt: expect.any(Number),
+    restricted: false,
   });
   // Asking twice, as a second window would, keeps the same request.
   expect(numberIn(await run(laptop.api.browser.ask()))).toBe(number);

@@ -1,9 +1,10 @@
 import { Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import {
+  AccessChoice,
+  AccessNotAllowed,
   AlreadyActivated,
   ApprovedBrowser,
-  BrowserAccess,
   BrowserStatus,
   CurrentBrowser,
   RecoveryCode,
@@ -14,6 +15,7 @@ import {
   Unapproved,
   Unauthenticated,
 } from "./browser.ts";
+import { CollectionId, NewCollection } from "./collections.ts";
 import { NoteId, NoteReceipt, NoteWrite, WriteRefused } from "./notes.ts";
 
 /** The HTTP contract. The web app derives its client from it. */
@@ -31,6 +33,19 @@ export const PingoApi = HttpApi.make("pingo")
       .prefix("/api")
   )
   .add(
+    HttpApiGroup.make("collections")
+      .add(
+        /** Repeating it changes nothing. Only for a trusted browser. */
+        HttpApiEndpoint.put("create", "/:id", {
+          error: [Unauthenticated, Unapproved],
+          params: { id: CollectionId },
+          payload: NewCollection,
+          success: Schema.Void,
+        })
+      )
+      .prefix("/api/collections")
+  )
+  .add(
     HttpApiGroup.make("browser")
       .add(
         HttpApiEndpoint.get("current", "/", {
@@ -44,7 +59,7 @@ export const PingoApi = HttpApi.make("pingo")
          * stored, the same browser may ask again and gets another one.
          */
         HttpApiEndpoint.post("activate", "/activation", {
-          error: [Unauthenticated, AlreadyActivated],
+          error: [Unauthenticated, Unapproved, AlreadyActivated],
           success: RecoveryCode,
         })
       )
@@ -71,7 +86,12 @@ export const PingoApi = HttpApi.make("pingo")
          * the next code. The one that was used stops working.
          */
         HttpApiEndpoint.post("recover", "/recovery", {
-          error: [Unauthenticated, RecoveryCodeRefused, TooManyAttempts],
+          error: [
+            Unauthenticated,
+            Unapproved,
+            RecoveryCodeRefused,
+            TooManyAttempts,
+          ],
           payload: RecoveryCode,
           success: RecoveryCode,
         })
@@ -104,9 +124,9 @@ export const PingoApi = HttpApi.make("pingo")
       )
       .add(
         HttpApiEndpoint.post("approve", "/requests/:id/approval", {
-          error: [Unauthenticated, Unapproved, RequestGone],
+          error: [Unauthenticated, Unapproved, RequestGone, AccessNotAllowed],
           params: { id: Schema.String },
-          payload: Schema.Struct({ access: BrowserAccess }),
+          payload: Schema.Struct({ access: AccessChoice }),
           success: Schema.Void,
         })
       )

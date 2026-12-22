@@ -70,5 +70,28 @@ export const migrations = SqliteMigrator.layer({
         ended_at INTEGER NOT NULL
       ) WITHOUT ROWID`;
     }),
+    "0005_collections": Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`CREATE TABLE collections (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        icon TEXT NOT NULL,
+        color TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      ) WITHOUT ROWID`;
+      // NULL is the Inbox, where every note from before this one is.
+      yield* sql`ALTER TABLE notes ADD COLUMN collection_id TEXT`;
+      // What each Restricted Session may see. `collections` is a JSON array, so
+      // that a grant is one row and removing it leaves nothing behind.
+      yield* sql`CREATE TABLE grants (
+        session TEXT PRIMARY KEY,
+        collections TEXT NOT NULL,
+        granted_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL,
+        name TEXT,
+        system TEXT,
+        last_used_at INTEGER NOT NULL
+      ) WITHOUT ROWID`;
+    }),
   }),
 });

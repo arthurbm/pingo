@@ -1,8 +1,10 @@
+import { Unapproved } from "@pingo/domain";
 import { Effect } from "effect";
 import { HttpServerRequest } from "effect/http";
 import { Access } from "./access.ts";
 import { describeBrowser } from "./browser-description.ts";
 import { LOGIN_EXPIRY_HEADER, SESSION_HEADER } from "./identity.ts";
+import { isRestricted } from "./session.ts";
 
 const headerOf = (name: string) =>
   Effect.flatMap(HttpServerRequest.HttpServerRequest, ({ headers }) => {
@@ -15,7 +17,14 @@ const headerOf = (name: string) =>
 /** The **Session** behind this request. */
 export const currentSession = headerOf(SESSION_HEADER);
 
-/** The same, with what a live connection must remember. */
+/** That **Session**, when Google vouched for the person. An email PIN is not enough. */
+export const personalSession = Effect.flatMap(currentSession, (session) =>
+  isRestricted(session)
+    ? Effect.fail(new Unapproved())
+    : Effect.succeed(session)
+);
+
+/** That **Session**, with what a live connection must remember. */
 export const currentConnection = Effect.all({
   loginExpiresAt: Effect.map(headerOf(LOGIN_EXPIRY_HEADER), Number),
   session: currentSession,

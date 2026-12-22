@@ -1,16 +1,34 @@
 import { env, waitUntil } from "cloudflare:workers";
 import { INVITATION_REQUIRED, SIGN_IN_PATH } from "@pingo/domain";
 import { betterAuth } from "better-auth";
+import { emailOTP } from "better-auth/plugins/email-otp";
 import { acceptInvitation } from "./invitation.ts";
+import { keyedHash } from "./keyed-hash.ts";
+import { acceptedLanguages, languageFrom } from "./language.ts";
+import { sendPinEmail } from "./pin-email.ts";
 
 const DAY = 60 * 60 * 24;
 
 /**
- * Better Auth, reduced to Google sign-in for invited people. It knows who
- * somebody is. What a browser may see is decided in the owner's object.
+ * Better Auth, reduced to Google sign-in for invited people and to an email PIN
+ * for work browsers of people who already have an account. It knows who somebody
+ * is and how they proved it. What a browser may see is decided in the owner's object.
  *
  * It has routes that must never be served, so only login-routes.ts calls it.
  */
+/** The two ways in. No other route of Better Auth may create a login. */
+const methodOf = (
+  context: {
+    readonly params?: Record<string, string | undefined> | undefined;
+    readonly path?: string;
+  } | null
+) => {
+  if (context?.path === "/callback/:id" && context.params?.id === "google") {
+    return "google";
+  }
+  return context?.path === "/sign-in/email-otp" ? "email-pin" : undefined;
+};
+
 const makeLogin = () =>
   betterAuth({
     account: {
@@ -51,15 +69,46 @@ const makeLogin = () =>
       },
       session: {
         create: {
-          // Nothing uses where a login came from, so it is not kept.
-          before: (session) =>
-            Promise.resolve({
-              data: { ...session, ipAddress: "", userAgent: "" },
-            }),
+          // Nothing uses where a login came from, so it is not kept. How it was
+          // made decides what it can be allowed. See `sessionOf`.
+          before: (session, context) => {
+            const signInMethod = methodOf(context);
+            return Promise.resolve(
+              signInMethod !== undefined && {
+                data: {
+                  ...session,
+                  ipAddress: "",
+                  signInMethod,
+                  userAgent: "",
+                },
+              }
+            );
+          },
         },
       },
     },
     onAPIError: { errorURL: SIGN_IN_PATH },
+    plugins: [
+      emailOTP({
+        allowedAttempts: 3,
+        disableSignUp: true,
+        expiresIn: 10 * 60,
+        otpLength: 6,
+        rateLimit: { max: 5, window: 60 },
+        sendVerificationOTP: ({ email, otp }, context) =>
+          sendPinEmail(
+            email,
+            otp,
+            languageFrom(
+              acceptedLanguages(
+                context?.headers?.get("accept-language") ?? null
+              )
+            )
+          ),
+        // The plugin's own hash has no key, and there are only a million PINs.
+        storeOTP: { hash: (pin) => keyedHash("pin", pin) },
+      }),
+    ],
     rateLimit: {
       customRules: { "/sign-in/social": { max: 20, window: 60 } },
       enabled: true,
@@ -69,6 +118,9 @@ const makeLogin = () =>
     },
     secret: env.BETTER_AUTH_SECRET,
     session: {
+      additionalFields: {
+        signInMethod: { input: false, required: true, type: "string" },
+      },
       cookieCache: { enabled: false },
       expiresIn: 30 * DAY,
       updateAge: DAY,

@@ -15,16 +15,27 @@ const refuse = (reason: RefusalReason) =>
 export class Notes extends Context.Service<
   Notes,
   {
+    /**
+     * Every **Note** the **Session** may see. All that lists, counts or
+     * searches starts here, so nothing else has to filter by permission.
+     */
     readonly list: (
       access: NoteAccess
     ) => Effect.Effect<readonly Note[], SqlError.SqlError>;
-    /** `written` is absent when the write is a repetition: nothing changed. */
+    /**
+     * `written` is absent when the write is a repetition: nothing changed.
+     * `before` is what it replaced, for whoever saw that and not this.
+     */
     readonly write: (
       access: NoteAccess,
       id: string,
       write: NoteWrite
     ) => Effect.Effect<
-      { readonly receipt: NoteReceipt; readonly written?: Note },
+      {
+        readonly before?: Note | undefined;
+        readonly receipt: NoteReceipt;
+        readonly written?: Note;
+      },
       WriteRefused | SqlError.SqlError
     >;
   }
@@ -34,8 +45,15 @@ export class Notes extends Context.Service<
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const columns = sql.literal(
-        "id, revision, title, body, edited_at AS editedAt"
+        `id, revision, title, body, collection_id AS collection,
+        edited_at AS editedAt`
       );
+      /** The **Inbox** for one that is gone: nobody else sees what is there. */
+      const existing = (collection: string | null) =>
+        Effect.map(
+          sql`SELECT 1 FROM collections WHERE id = ${collection}`,
+          (rows) => (rows.length > 0 ? collection : null)
+        );
       return {
         list: (access) =>
           Effect.map(sql`SELECT ${columns} FROM notes`, (rows) =>
@@ -44,7 +62,7 @@ export class Notes extends Context.Service<
         write: Effect.fn("Notes.write")(function* (
           access,
           id,
-          { baseRevision, body, operationId, title }
+          { baseRevision, body, collection: wanted, operationId, title }
         ) {
           const [saved] = decodeNotes(
             yield* sql`SELECT ${columns} FROM notes WHERE id = ${id}`
@@ -68,14 +86,22 @@ export class Notes extends Context.Service<
           if (saved && saved.revision !== baseRevision) {
             return yield* refuse({ _tag: "Stale", current: saved });
           }
+          const collection =
+            wanted === undefined
+              ? (saved?.collection ?? null)
+              : yield* existing(wanted);
+          const moved = saved?.body === body && saved.title === title;
           const receipt = {
-            editedAt: yield* Clock.currentTimeMillis,
+            editedAt: moved ? saved.editedAt : yield* Clock.currentTimeMillis,
             revision: baseRevision + 1,
           };
-          const written = { body, id, title, ...receipt };
-          yield* sql`INSERT INTO notes (id, revision, title, body, edited_at)
-            VALUES (${id}, ${receipt.revision}, ${title}, ${body}, ${receipt.editedAt})
+          const written = { body, collection, id, title, ...receipt };
+          yield* sql`INSERT INTO notes
+            (id, revision, title, body, collection_id, edited_at)
+            VALUES (${id}, ${receipt.revision}, ${title}, ${body}, ${collection},
+              ${receipt.editedAt})
             ON CONFLICT (id) DO UPDATE SET
+              collection_id = excluded.collection_id,
               revision = excluded.revision,
               title = excluded.title,
               body = excluded.body,
@@ -83,7 +109,7 @@ export class Notes extends Context.Service<
           yield* sql`INSERT INTO note_writes
             (note_id, operation_id, revision, edited_at)
             VALUES (${id}, ${operationId}, ${receipt.revision}, ${receipt.editedAt})`;
-          return { receipt, written };
+          return { before: saved, receipt, written };
         }, sql.withTransaction),
       };
     })

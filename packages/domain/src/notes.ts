@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import { CollectionId } from "./collections.ts";
 
 /** Chosen by the browser that first writes the **Note**. */
 export const NoteId = Schema.String.check(Schema.isUUID());
@@ -31,6 +32,8 @@ export const isBlank = ({ body, title }: NoteText): boolean =>
 /** A saved **Note**. */
 export const Note = Schema.Struct({
   ...noteText,
+  /** Where it is kept. `null` is the private **Inbox**. */
+  collection: Schema.NullOr(CollectionId),
   /** When its text was last changed, in milliseconds since 1970. */
   editedAt: Schema.Number,
   id: NoteId,
@@ -46,6 +49,12 @@ export const NoteWrite = Schema.Struct({
   ...noteText,
   /** The revision this text was based on. Zero creates the **Note**. */
   baseRevision: Revision,
+  /**
+   * Where the **Note** goes, with `null` for the **Inbox**. Without it, a new
+   * one goes to the **Inbox** and an existing one stays where it is: writes
+   * from before **Collections** existed say nothing about it.
+   */
+  collection: Schema.optionalKey(Schema.NullOr(CollectionId)),
   operationId: Schema.String.check(Schema.isUUID()),
 });
 export type NoteWrite = typeof NoteWrite.Type;

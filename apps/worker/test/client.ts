@@ -10,6 +10,7 @@ import type { EmulatedPerson } from "@pingo/emulated-google";
 import { Effect, Layer, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
+import { vi } from "vitest";
 import { INVITE } from "../src/invite.ts";
 
 export const ORIGIN = "https://pingo.test";
@@ -170,6 +171,43 @@ export const makeClient = (who?: string | { readonly userAgent: string }) => {
   };
 };
 
+const PIN = /\b\d{6}\b/u;
+
+/** The emails this test file sends. Nothing leaves the machine. */
+export const mailbox = () => {
+  const send = vi.spyOn(env.EMAIL, "send");
+  let read = 0;
+  return {
+    empty: () => {
+      send.mockClear();
+      read = 0;
+    },
+    failNext: (code: string) =>
+      send.mockRejectedValueOnce(
+        Object.assign(new Error("Not delivered to someone@example.com"), {
+          code,
+        })
+      ),
+    /** The next email that was not read yet, and the PIN in it. */
+    next: async () => {
+      const call = await vi.waitFor(() => {
+        const found = send.mock.calls[read];
+        if (!found) {
+          throw new Error("No email arrived");
+        }
+        return found;
+      });
+      read += 1;
+      const message = call[0] as {
+        readonly subject: string;
+        readonly text: string;
+      };
+      return { message, pin: PIN.exec(message.text)?.[0] ?? "" };
+    },
+    sent: () => send.mock.calls.length,
+  };
+};
+
 /** Invites an address, as the operator's command does. */
 export const invite = (email: string) =>
   env.IDENTITY.prepare(INVITE).bind(email).run();
@@ -182,10 +220,13 @@ export const hibernate = (owner: string) =>
 export const ring = (owner: string) =>
   runDurableObjectAlarm(exports.OwnerObject.getByName(owner));
 
-/** Takes an owner's database back to migration 3, as deployed before #7. */
+/** Takes an owner's database back to migration 3, to apply the later ones. */
 export const rewind = async (owner: string) => {
   await runInDurableObject(exports.OwnerObject.getByName(owner), (_, state) => {
     for (const statement of [
+      "DROP TABLE collections",
+      "DROP TABLE grants",
+      "ALTER TABLE notes DROP COLUMN collection_id",
       "DROP TABLE access_requests",
       "DROP TABLE ended_browsers",
       "ALTER TABLE activation DROP COLUMN recovery_tries",
@@ -193,7 +234,7 @@ export const rewind = async (owner: string) => {
       "ALTER TABLE trusted_browsers DROP COLUMN name",
       "ALTER TABLE trusted_browsers DROP COLUMN system",
       "ALTER TABLE trusted_browsers DROP COLUMN last_used_at",
-      "DELETE FROM effect_sql_migrations WHERE migration_id = 4",
+      "DELETE FROM effect_sql_migrations WHERE migration_id > 3",
     ]) {
       state.storage.sql.exec(statement);
     }

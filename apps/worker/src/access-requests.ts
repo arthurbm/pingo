@@ -1,13 +1,17 @@
 import type {
+  AccessChoice,
   AccessRequest,
   BrowserDescription,
   BrowserStatus,
   Unapproved,
 } from "@pingo/domain";
-import { RequestGone } from "@pingo/domain";
+import { AccessNotAllowed, RequestGone } from "@pingo/domain";
 import { Clock, Context, Effect, Layer, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { Browsers } from "./browsers.ts";
+import { Collections } from "./collections.ts";
+import { Grants } from "./grants.ts";
+import { isRestricted } from "./session.ts";
 
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
@@ -48,11 +52,15 @@ const newNumber = (taken: ReadonlySet<string>) => {
 export class AccessRequests extends Context.Service<
   AccessRequests,
   {
-    /** Gives the waiting browser access. Returns which one that was. */
+    /**
+     * Gives the waiting browser this access. Returns which one that was. With a
+     * choice that is not allowed, the request goes on waiting.
+     */
     readonly approve: (
       by: string,
-      id: string
-    ) => Effect.Effect<string, RequestGone | Unapproved>;
+      id: string,
+      choice: AccessChoice
+    ) => Effect.Effect<string, AccessNotAllowed | RequestGone | Unapproved>;
     /**
      * Returns the browsers whose requests gave way to this one, or `undefined`
      * when it needs no new request.
@@ -82,6 +90,8 @@ export class AccessRequests extends Context.Service<
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const browsers = yield* Browsers;
+      const collections = yield* Collections;
+      const grants = yield* Grants;
       const columns = sql.literal(
         `browser, id, number, name, system, requested_at AS requestedAt,
         expires_at AS expiresAt, refused_at AS refusedAt`
@@ -98,7 +108,7 @@ export class AccessRequests extends Context.Service<
 
       return {
         approve: Effect.fn("AccessRequests.approve")(
-          function* (by, id) {
+          function* (by, id, choice) {
             yield* browsers.requireTrusted(by);
             const now = yield* Clock.currentTimeMillis;
             const [request] = decodeRows(
@@ -109,8 +119,20 @@ export class AccessRequests extends Context.Service<
             if (!request) {
               return yield* new RequestGone();
             }
-            yield* browsers.trust(request.browser, request);
-            return request.browser;
+            const { browser } = request;
+            const wanted = choice._tag === "Restricted";
+            if (isRestricted(browser) !== wanted) {
+              return yield* new AccessNotAllowed();
+            }
+            if (choice._tag === "Personal") {
+              yield* browsers.trust(browser, request);
+              return browser;
+            }
+            if (!(yield* collections.exist(choice.collections))) {
+              return yield* new AccessNotAllowed();
+            }
+            yield* browsers.restrict(browser, request, choice);
+            return browser;
           },
           sql.withTransaction,
           Effect.catchTag("SqlError", Effect.die)
@@ -122,11 +144,14 @@ export class AccessRequests extends Context.Service<
             const requests = yield* waiting;
             if (
               _tag === "Trusted" ||
+              _tag === "Restricted" ||
               _tag === "AwaitingActivation" ||
               requests.some((request) => request.browser === browser)
             ) {
               return;
             }
+            // What is left of an expired one gives way to the new request.
+            yield* grants.end(browser);
             const now = yield* Clock.currentTimeMillis;
             const givenWay = requests
               .slice(0, Math.max(0, requests.length - MOST_WAITING + 1))
@@ -169,12 +194,15 @@ export class AccessRequests extends Context.Service<
 
         pending: waiting.pipe(
           Effect.map((requests) =>
-            requests.map(({ id, name, number, requestedAt, system }) => ({
-              browser: { name, system },
-              id,
-              number,
-              requestedAt,
-            }))
+            requests.map(
+              ({ browser, id, name, number, requestedAt, system }) => ({
+                browser: { name, system },
+                id,
+                number,
+                requestedAt,
+                restricted: isRestricted(browser),
+              })
+            )
           ),
           Effect.orDie
         ),

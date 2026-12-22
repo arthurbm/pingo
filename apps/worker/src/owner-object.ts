@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { CloudflareTracer } from "@effect/platform-cloudflare";
 import { SqliteClient } from "@effect/sql-sqlite-do";
-import { LIVE_PATH, PingoApi } from "@pingo/domain";
+import { LIVE_PATH, PingoApi, Unapproved } from "@pingo/domain";
 import { Effect, Layer, ManagedRuntime } from "effect";
 import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
@@ -13,8 +13,14 @@ import {
   WaitingRoute,
 } from "./browser-handlers.ts";
 import { Browsers } from "./browsers.ts";
+import { Collections } from "./collections.ts";
 import { currentAccess, currentConnection } from "./current-session.ts";
-import { announceRequests, Deadlines } from "./deadlines.ts";
+import {
+  announceCollections,
+  announceRequests,
+  Deadlines,
+} from "./deadlines.ts";
+import { Grants } from "./grants.ts";
 import { connectionOf, LiveSockets } from "./live-sockets.ts";
 import { migrations } from "./migrations.ts";
 import { Notes } from "./notes.ts";
@@ -29,18 +35,50 @@ const NoteHandlers = HttpApiBuilder.group(
     return handlers.handleAll({
       write: Effect.fn(
         function* ({ params, payload }) {
-          const { receipt, written } = yield* notes.write(
+          const { before, receipt, written } = yield* notes.write(
             yield* currentAccess,
             params.id,
             payload
           );
           if (written) {
-            yield* live.broadcast(
-              { _tag: "NoteWritten", note: written },
-              (reader) => reader.mayRead(written)
-            );
+            yield* live.broadcast((reader) => {
+              if (reader.mayRead(written)) {
+                return { _tag: "NoteWritten", note: written };
+              }
+              return before && reader.mayRead(before)
+                ? { _tag: "NoteRemoved", id: written.id }
+                : undefined;
+            });
           }
           return receipt;
+        },
+        Effect.catchTag("SqlError", Effect.die),
+        Effect.provideService(Access, access)
+      ),
+    });
+  })
+);
+
+const CollectionHandlers = HttpApiBuilder.group(
+  PingoApi,
+  "collections",
+  Effect.fn(function* (handlers) {
+    const access = yield* Access;
+    const collections = yield* Collections;
+    const live = yield* LiveSockets;
+    return handlers.handleAll({
+      create: Effect.fn(
+        function* ({ params, payload }) {
+          const { personal } = yield* currentAccess;
+          if (!personal) {
+            return yield* new Unapproved();
+          }
+          if (yield* collections.create(params.id, payload)) {
+            yield* announceCollections.pipe(
+              Effect.provideService(Collections, collections),
+              Effect.provideService(LiveSockets, live)
+            );
+          }
         },
         Effect.catchTag("SqlError", Effect.die),
         Effect.provideService(Access, access)
@@ -54,6 +92,7 @@ const LiveRoute = HttpRouter.add(
   LIVE_PATH,
   Effect.gen(function* () {
     const access = yield* currentAccess;
+    const collections = yield* Collections;
     const connection = yield* currentConnection;
     const deadlines = yield* Deadlines;
     const live = yield* LiveSockets;
@@ -63,6 +102,7 @@ const LiveRoute = HttpRouter.add(
     // would miss what happens meanwhile.
     const response = yield* live.accept(connection, {
       _tag: "Snapshot",
+      collections: (yield* Effect.orDie(collections.seenBy))(access),
       notes: yield* Effect.orDie(notes.list(access)),
       requests: access.personal ? yield* requests.pending : [],
     });
@@ -78,7 +118,12 @@ const LiveRoute = HttpRouter.add(
 const routes = (owner: string) =>
   Layer.mergeAll(
     HttpApiBuilder.layer(PingoApi).pipe(
-      Layer.provide([BrowserHandlers(owner), BrowsersHandlers, NoteHandlers])
+      Layer.provide([
+        BrowserHandlers(owner),
+        BrowsersHandlers,
+        CollectionHandlers,
+        NoteHandlers,
+      ])
     ),
     LiveRoute,
     WaitingRoute
@@ -89,7 +134,8 @@ const services = (state: DurableObjectState) =>
   Layer.merge(Notes.layer, Deadlines.layer(state)).pipe(
     Layer.provideMerge(LiveSockets.layer(state)),
     Layer.provideMerge(Layer.merge(Access.layer, AccessRequests.layer)),
-    Layer.provideMerge(Browsers.layer),
+    Layer.provideMerge(Layer.merge(Browsers.layer, Collections.layer)),
+    Layer.provideMerge(Grants.layer),
     Layer.provide(migrations),
     Layer.provide(SqliteClient.layer({ storage: state.storage })),
     Layer.provideMerge(CloudflareTracer.layer)

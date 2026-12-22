@@ -31,7 +31,7 @@ it("shows a note and its later edits on the owner's other browser", async () => 
   expect(created.revision).toBe(1);
   expect(await live.next()).toEqual({
     _tag: "NoteWritten",
-    note: { body: "Comprar", id, title: "", ...created },
+    note: { body: "Comprar", collection: null, id, title: "", ...created },
   });
 
   const edited = await run(
@@ -48,7 +48,13 @@ it("shows a note and its later edits on the owner's other browser", async () => 
   expect(edited.revision).toBe(2);
   expect(await live.next()).toEqual({
     _tag: "NoteWritten",
-    note: { body: "Comprar terra", id, title: "Jardim", ...edited },
+    note: {
+      body: "Comprar terra",
+      collection: null,
+      id,
+      title: "Jardim",
+      ...edited,
+    },
   });
 });
 

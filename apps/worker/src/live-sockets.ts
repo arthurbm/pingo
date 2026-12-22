@@ -55,12 +55,11 @@ export class LiveSockets extends Context.Service<
       first?: LiveEvent
     ) => Effect.Effect<HttpServerResponse.HttpServerResponse>;
     /**
-     * Sends an event to every open connection whose **Session** may see it,
-     * once pending writes commit.
+     * Tells every open connection what its **Session** may see of something, if
+     * anything, once pending writes commit.
      */
     readonly broadcast: (
-      event: LiveEvent,
-      maySee: (access: NoteAccess) => boolean
+      eventFor: (access: NoteAccess) => LiveEvent | undefined
     ) => Effect.Effect<void>;
     /**
      * Ends every connection of these **Sessions**, hibernating ones included.
@@ -97,23 +96,20 @@ export class LiveSockets extends Context.Service<
                 new Response(null, { status: 101, webSocket: browser })
               );
             }),
-          broadcast: Effect.fn("LiveSockets.broadcast")(
-            function* (event, maySee) {
-              const frame = encodeFrame(event);
-              const now = yield* Clock.currentTimeMillis;
-              for (const socket of yield* open) {
-                const { loginExpiresAt, session } = connectionOf(socket);
-                const seen = yield* access.of(session).pipe(
-                  Effect.map(maySee),
-                  Effect.catchTag("Unapproved", () => Effect.succeed(false))
-                );
-                // The alarm that closes an expired one may be late.
-                if (seen && loginExpiresAt > now) {
-                  socket.send(frame);
-                }
+          broadcast: Effect.fn("LiveSockets.broadcast")(function* (eventFor) {
+            const now = yield* Clock.currentTimeMillis;
+            for (const socket of yield* open) {
+              const { loginExpiresAt, session } = connectionOf(socket);
+              const event = yield* access.of(session).pipe(
+                Effect.map(eventFor),
+                Effect.catchTag("Unapproved", () => Effect.undefined)
+              );
+              // The alarm that closes an expired one may be late.
+              if (event && loginExpiresAt > now) {
+                socket.send(encodeFrame(event));
               }
             }
-          ),
+          }),
           close: (sessions) =>
             Effect.sync(() =>
               closeEach(state, ({ session }) => sessions.includes(session))

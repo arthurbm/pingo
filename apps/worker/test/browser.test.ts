@@ -116,6 +116,7 @@ it("keeps a later browser waiting without any data", async () => {
   expect(await run(laptop.api.browser.current())).toEqual({
     owner: expect.any(String),
     personal: false,
+    restricted: false,
     status: { _tag: "NotAsked" },
   });
   expect(await run(Effect.flip(laptop.api.browser.activate()))).toMatchObject({
