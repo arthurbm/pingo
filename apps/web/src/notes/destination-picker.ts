@@ -4,6 +4,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Mount, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
+import { collectionFailure } from "#failure";
 import { Icon } from "#icons";
 import { calm, curveOf, millisOf } from "#motion";
 import { sheet } from "#sheet";
@@ -18,7 +19,7 @@ import {
 } from "./destination.ts";
 import { NoteHold } from "./hold-left.ts";
 import { bookOf, LiveNotes } from "./live-notes.ts";
-import { NoteSync } from "./note-sync.ts";
+import { CollectionFailure, NoteSync } from "./note-sync.ts";
 import { NoteReveal } from "./reveal.ts";
 import { visibilityOf, visibilityWords } from "./visibility.ts";
 import { Whereabouts } from "./whereabouts.ts";
@@ -28,7 +29,7 @@ const PickerMessage = UiSchema.TaggedEnum({
   ClickedChoose: { collection: Schema.NullOr(Schema.String) },
   ClickedNew: {},
   ClickedOpen: {},
-  FailedCreate: { reason: Schema.Literals(["Failed", "Full"]) },
+  FailedCreate: { reason: CollectionFailure },
   RequestedClose: {},
   SubmittedNew: { name: Schema.String },
 });
@@ -116,7 +117,7 @@ const labels = <M>(h: Html.H<M>, { name, shared, visibility }: Destination) =>
 export const DestinationPicker = Html.component({
   message: PickerMessage,
   model: Schema.Struct({
-    failed: Schema.NullOr(Schema.Literals(["Failed", "Full"])),
+    failed: Schema.NullOr(CollectionFailure),
     naming: Schema.Boolean,
     open: Schema.Boolean,
   }),
@@ -277,9 +278,7 @@ export const DestinationPicker = Html.component({
                     h.p
                       .attr("role", "alert")
                       .class("mt-3 text-[0.9375rem] text-notice leading-5.5")
-                      .children(
-                        failed === "Full" ? text.collectionsFull : text.failed
-                      ),
+                      .children(collectionFailure[failed]),
                 ])
               ),
         })

@@ -53,8 +53,10 @@ let erased = false;
 /** Whether this window may keep nothing more. See `forgetAllNotes`. */
 export const isErased = () => erased;
 
+/** Removes what `goes`, of everyone or of one owner only. */
 const forget = async (
-  goes: (kept: NoteDatabase["notes"]["value"]) => boolean
+  goes: (kept: NoteDatabase["notes"]["value"]) => boolean,
+  only?: string
 ) => {
   const databases = await indexedDB.databases();
   if (!databases.some(({ name }) => name === NAME)) {
@@ -63,10 +65,13 @@ const forget = async (
   const database = await openDatabase(() => undefined);
   const change = database.transaction(["notes", "places"], "readwrite");
   const notes = change.objectStore("notes");
-  const kept = await notes.getAll();
+  const places = change.objectStore("places");
+  const kept = await (only === undefined
+    ? notes.getAll()
+    : notes.index("owner").getAll(only));
   await Promise.all([
     ...kept.filter(goes).map(({ id, owner }) => notes.delete([owner, id])),
-    change.objectStore("places").clear(),
+    only === undefined ? places.clear() : places.delete(only),
     change.done,
   ]);
   database.close();
@@ -74,9 +79,14 @@ const forget = async (
 
 /**
  * Removes what a browser may not hold once it stops being personal. Text the
- * server never got stays, unread, because this is its only copy.
+ * server never got stays, unread, because this is its only copy. With an owner,
+ * only what is theirs goes.
  */
-export const forgetSentNotes = () => forget(({ record }) => !isUnsent(record));
+export const forgetSentNotes = (owner?: string) =>
+  forget(({ record }) => !isUnsent(record), owner);
+
+/** Removes everything of an owner from a browser that somebody else uses now. */
+export const forgetNotesOf = (owner: string) => forget(() => true, owner);
 
 /**
  * Removes everything of an owner who ended this browser's access, and keeps

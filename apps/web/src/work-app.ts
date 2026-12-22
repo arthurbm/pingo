@@ -34,7 +34,7 @@ const follow = (route: typeof AppRoute.Type) =>
     ? [FocusReader.make({ id: route.params.id }).pipe(Command.asNoop)]
     : [];
 
-const services = LiveNotes.layer.pipe(
+const services = Layer.merge(LiveNotes.layer, SignOutNow.layer).pipe(
   Layer.provideMerge(NoteSync.layer),
   Layer.provideMerge(Server.layer)
 );
@@ -163,6 +163,4 @@ export const WorkApp = Html.component({
       );
     },
   })
-  .pipe(
-    Component.provide([CopyNotice, Search, Toast, services, SignOutNow.layer])
-  );
+  .pipe(Component.provide([CopyNotice, Search, Toast, services]));

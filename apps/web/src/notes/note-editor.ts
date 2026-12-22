@@ -2,11 +2,12 @@ import { Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Component, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
+import { LIMIT_SECONDS } from "#failure";
 import { Icon } from "#icons";
 import { PingoFlight } from "#mascot/scene";
 import { PingoMenu } from "#pingo-menu";
 import { AppRoute } from "#routes";
-import { text } from "#text";
+import { text, waitOf } from "#text";
 import { DeviceNotice, OfflineNotice } from "./device-notice.ts";
 import { Keeping } from "./keeping.ts";
 import { NoteDock, noteDockEvents } from "./note-dock.ts";
@@ -20,6 +21,7 @@ import { WaitingNotes } from "./waiting-notes.ts";
 const words: Record<SaveStatus, string | undefined> = {
   blank: undefined,
   Full: text.notSaved,
+  limited: text.pendingLimited(waitOf(LIMIT_SECONDS)),
   NotFound: text.notSaved,
   offline: text.pendingOffline,
   Paused: text.notSaved,

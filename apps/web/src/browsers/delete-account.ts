@@ -14,7 +14,7 @@ const DeleteAccountMessage = UiSchema.TaggedEnum({
   ClickedSure: {},
   /** The sheet is gone. */
   Closed: {},
-  FailedDelete: {},
+  FailedDelete: { problem: Schema.String },
   /** The browser is already on its way to the first screen. */
   Leaving: {},
   RequestedClose: {},
@@ -32,15 +32,16 @@ export const DeleteAccount = Html.component({
   model: Schema.Struct({
     /** What was not sent yet. `null` until it is known. */
     check: Schema.NullOr(SignOutCheck),
-    failed: Schema.Boolean,
     open: Schema.Boolean,
+    /** Why the last try did not work. */
+    problem: Schema.NullOr(Schema.String),
     sure: Schema.Boolean,
   }),
   name: "DeleteAccount",
 })
   .make({
     init: ($) =>
-      $.set({ check: null, failed: false, open: true, sure: false }).run(
+      $.set({ check: null, open: true, problem: null, sure: false }).run(
         CheckSignOut.make().pipe(
           Command.map((check) => DeleteAccountMessage.Checked({ check }))
         )
@@ -48,22 +49,22 @@ export const DeleteAccount = Html.component({
     update: {
       Checked: ($, { check }) => $.evolve({ check }),
       ClickedDelete: ($) =>
-        $.evolve({ failed: false }).run(
+        $.evolve({ problem: null }).run(
           DeleteAccountNow.make().pipe(
-            Command.map((outcome) =>
-              outcome === "leaving"
+            Command.map((problem) =>
+              problem === null
                 ? DeleteAccountMessage.Leaving()
-                : DeleteAccountMessage.FailedDelete()
+                : DeleteAccountMessage.FailedDelete({ problem })
             )
           )
         ),
       ClickedSure: ($) => $.evolve({ sure: (sure) => !sure }),
       Closed: ($) => $.emit(DeleteAccountEvents.Closed()),
-      FailedDelete: ($) => $.evolve({ failed: true }),
+      FailedDelete: ($, { problem }) => $.evolve({ problem }),
       Leaving: ($) => $.model,
       RequestedClose: ($) => $.evolve({ open: false }),
     },
-    view: (h, { check, failed, open, sure }) =>
+    view: (h, { check, open, problem, sure }) =>
       AlertDialog(h, {
         onEmit: {
           RequestedClose: () => DeleteAccountMessage.RequestedClose(),
@@ -110,11 +111,11 @@ export const DeleteAccount = Html.component({
                     .children(sure && Icon(h, "check")),
                   text.deleteAccountSure
                 ),
-              failed &&
+              problem !== null &&
                 h.p
                   .attr("role", "alert")
                   .class("mb-3 text-[0.9375rem] text-notice leading-5.5")
-                  .children(text.deleteAccountFailed),
+                  .children(problem),
               h.div.class("flex gap-2.5").children(
                 dialog
                   .close(dialog.initialFocus(h.button.class(sheetAnswer.plain)))

@@ -30,7 +30,7 @@ const en: Catalog = {
       {
         heading: "Write it down and move on",
         paragraphs: [
-          "Pingo opens on an empty page. What you write saves itself and shows up on your phone and your computer within moments, ready to copy exactly as you typed it.",
+          "Pingo opens ready to write on a phone and shows your notes on a computer. What you write saves itself and shows up on your phone and your computer within moments, ready to copy exactly as you typed it.",
         ],
       },
       {
@@ -140,7 +140,7 @@ const ptBR: Catalog = {
       {
         heading: "Anote e siga em frente",
         paragraphs: [
-          "O Pingo abre em uma página vazia. O que você escreve se salva sozinho e aparece no celular e no computador em instantes, pronto para copiar exatamente como você digitou.",
+          "No celular, o Pingo abre pronto para escrever. No computador, abre nas suas notas. O que você escreve se salva sozinho e aparece no celular e no computador em instantes, pronto para copiar exatamente como você digitou.",
         ],
       },
       {

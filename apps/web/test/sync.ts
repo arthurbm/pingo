@@ -1,5 +1,5 @@
 import type { Collection, Note, NoteWrite, RefusalReason } from "@pingo/domain";
-import { WriteRefused } from "@pingo/domain";
+import { TooManyAttempts, WriteRefused } from "@pingo/domain";
 import { Effect, Layer, Queue, Stream } from "effect";
 import { TestClock } from "effect/testing";
 import type { NoteRecord } from "#notes/note-record";
@@ -30,9 +30,10 @@ export const collections = [
 
 /**
  * With `deaf`, writes arrive and nobody hears the answers. With `slow`, each
- * answer takes five seconds. With `full`, the owner is at a limit.
+ * answer takes five seconds. With `full`, the owner is at a limit. With
+ * `limited`, too many requests came in the last minute.
  */
-type Network = "deaf" | "full" | "off" | "on" | "slow";
+type Network = "deaf" | "full" | "limited" | "off" | "on" | "slow";
 
 /** A server with one owner, that keeps every write it hears. */
 export const makeServer = () => {
@@ -76,6 +77,9 @@ export const makeServer = () => {
         return yield* Effect.fail("offline" as const);
       }
       heard.push(payload);
+      if (network === "limited") {
+        return yield* new TooManyAttempts({ seconds: 60 });
+      }
       const current = notes.get(id);
       let receipt = receipts.get(payload.operationId);
       if (!receipt) {
@@ -127,6 +131,7 @@ export const makeServer = () => {
             }) => write(params.id, payload),
           },
         } as never,
+        login: {} as never,
         live: () =>
           Stream.suspend(() =>
             Stream.concat(

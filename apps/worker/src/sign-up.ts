@@ -4,7 +4,7 @@ import {
   EMAIL_NOT_VERIFIED,
   TOO_MANY_ACCOUNTS,
 } from "@pingo/domain";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { countAttempt } from "./attempts.ts";
 
 /**
@@ -45,14 +45,19 @@ const isFull = async () => {
   return (count ?? 0) >= Number(env.MAX_ACCOUNTS);
 };
 
+/** Google saw that whoever has the account also has the address. */
+const isVerified = Schema.is(
+  Schema.Struct({ email_verified: Schema.Literal(true) })
+);
+
 /** Why somebody new gets no account, if that is so. */
 export const refusalOf = async (
   /** What Google says of them. */
-  claims: Record<string, unknown>,
+  claims: unknown,
   /** Where from. See `networkOf`. */
   network: string
 ) => {
-  if (claims.email_verified !== true) {
+  if (!isVerified(claims)) {
     return { error: EMAIL_NOT_VERIFIED };
   }
   if (await isFull()) {

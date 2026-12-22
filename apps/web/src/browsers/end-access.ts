@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect";
 import { Command } from "effect/ui";
 import type { Html } from "effect/ui/html";
+import { whyNot } from "#failure";
 import { Server } from "#server";
 import { text } from "#text";
 import { BrowsersTag } from "./list-browsers.ts";
@@ -11,7 +12,8 @@ export class EndAccess extends Command.Service<EndAccess>()(
   {
     args: { id: Schema.NullOr(Schema.String) },
     invalidates: () => [BrowsersTag],
-    success: Schema.Literals(["ended", "failed"]),
+    /** What went wrong, in words. `null` once it ended. */
+    success: Schema.NullOr(Schema.String),
   }
 ) {
   static readonly layer = this.toLayer(
@@ -25,8 +27,8 @@ export class EndAccess extends Command.Service<EndAccess>()(
           ).pipe(
             Effect.timeout("15 seconds"),
             Effect.match({
-              onFailure: () => "failed" as const,
-              onSuccess: () => "ended" as const,
+              onFailure: whyNot,
+              onSuccess: () => null,
             })
           )
     )

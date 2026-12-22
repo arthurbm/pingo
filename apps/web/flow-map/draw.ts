@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { devices } from "@playwright/test";
 import { CHROME, expect, PHONE, test } from "../e2e/browsers.ts";
 import { away } from "../e2e/device.ts";
-import { pickAccount, seed } from "../e2e/people.ts";
+import { asPage, pickAccount, seed } from "../e2e/people.ts";
 import { atRest } from "../e2e/sheet.ts";
 import type { ScreenId } from "./map.ts";
 import { PHOTOS } from "./map.ts";
@@ -121,7 +121,7 @@ test("draw the map", async ({ openBrowser }) => {
   const collection = crypto.randomUUID();
   const made = await phone.request.put(`/api/collections/${collection}`, {
     data: { color: "blue", icon: "briefcase", name: "Trabalho" },
-    headers: { origin: test.info().project.use.baseURL ?? "" },
+    headers: await asPage(phone.request),
   });
   expect(made.ok()).toBe(true);
   await seed(phone.context(), FOR_WORK, { collection, hold: 0 });

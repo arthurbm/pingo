@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
-import { TooManyAttempts } from "./browser.ts";
+import { TooManyAttempts, Unauthenticated } from "./browser.ts";
 import { WorkRequestId } from "./work.ts";
 
 /** Where Google sends a browser that could not sign in, with `?error=`. */
@@ -37,7 +37,9 @@ export const LoginApi = HttpApi.make("login").add(
       })
     )
     .add(
+      /** Refused for a page of another person than the one signed in. */
       HttpApiEndpoint.post("end", "/sign-out", {
+        error: [Unauthenticated, TooManyAttempts],
         success: Schema.Struct({ success: Schema.Boolean }),
       })
     )

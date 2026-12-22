@@ -14,6 +14,7 @@ import { credentialFor, DROP_CREDENTIAL } from "./credential.ts";
 import type { Identify } from "./identity.ts";
 import {
   CURRENT,
+  ENTRY,
   LOGIN_EXPIRY_HEADER,
   LOGIN_START_HEADER,
   routeOf,
@@ -46,16 +47,36 @@ const APP = new URL(env.APP_ORIGIN);
 const needsOrigin = (request: Request) =>
   !SAFE_METHODS.has(request.method) || request.headers.has("upgrade");
 
-/** The owner the sender believes is signed in, if it says so. */
-const expectedOwner = (request: Request) =>
-  request.headers.get(OWNER_HEADER) ??
-  new URL(request.url).searchParams.get(OWNER_PARAMETER);
+/**
+ * What may come without saying whose page sent it. The first two are how a page
+ * learns it. Apps from before ADR 0010 sign out without it, which at worst makes
+ * somebody else sign in again. See ADR 0007.
+ */
+const MAY_BE_UNNAMED = new Set([CURRENT, ENTRY, `POST ${SIGN_OUT_PATH}`]);
+
+/**
+ * Whether the page that sent this is of the owner signed in now. Another person
+ * may have signed in since it opened, from a second window, and nothing it asks
+ * may then touch their account. A route is refused until it is listed above.
+ */
+const isOfOwner = (request: Request, owner: string) => {
+  const named =
+    request.headers.get(OWNER_HEADER) ??
+    new URL(request.url).searchParams.get(OWNER_PARAMETER);
+  return named === null
+    ? MAY_BE_UNNAMED.has(routeOf(request))
+    : named === owner;
+};
 
 /** Refuses one request too many. Counting them writes nothing. */
-const allow = Effect.fnUntraced(function* (limiter: RateLimit, key: string) {
+const allow = Effect.fnUntraced(function* (
+  limiter: RateLimit,
+  key: string,
+  { period }: { readonly period: number }
+) {
   const { success } = yield* Effect.promise(() => limiter.limit({ key }));
   if (!success) {
-    return yield* new TooManyAttempts();
+    return yield* new TooManyAttempts({ seconds: period });
   }
 });
 
@@ -65,76 +86,83 @@ export const makeWorker = (identify: Identify) => {
    * Identifies the owner and hands the request to their Durable Object, which
    * serves the whole HTTP and WebSocket contract next to its data.
    */
-  const forward = Effect.fn("Worker.forward")(
-    function* (request: Request) {
-      const {
-        accountEnded,
-        cookies,
-        loginExpiresAt,
-        loginStartedAt,
-        owner,
-        session,
-      } = yield* identify(request);
-      if ((expectedOwner(request) ?? owner) !== owner) {
-        return yield* new Unauthenticated();
-      }
-      yield* allow(env.PERSON_REQUESTS, owner);
-      if (accountEnded) {
-        // Asking the object would only bring an empty one to life.
-        return routeOf(request) === CURRENT
-          ? Response.json(
-              encodeCurrent({
-                owner,
-                personal: false,
-                restricted: isRestricted(session),
-                status: { _tag: "Ended", accountDeleted: true },
-              }),
-              { headers: cookies.map((cookie) => ["set-cookie", cookie]) }
-            )
-          : yield* new Unauthenticated();
-      }
-      const forwarded = new Request(request);
-      // Credentials stop here. The object only needs to know the session and
-      // from when until when its login lasts.
-      forwarded.headers.delete("cookie");
-      forwarded.headers.set(SESSION_HEADER, session);
-      forwarded.headers.set(LOGIN_START_HEADER, String(loginStartedAt));
-      forwarded.headers.set(LOGIN_EXPIRY_HEADER, String(loginExpiresAt));
-      const answered = yield* Effect.promise(() =>
-        exports.OwnerObject.getByName(owner).fetch(forwarded)
-      );
-      if (answered.webSocket) {
-        return answered;
-      }
-      const response = new Response(answered.body, answered);
-      for (const cookie of cookies) {
-        response.headers.append("set-cookie", cookie);
-      }
-      return response;
-    },
-    Effect.catchTag("Unauthenticated", (error) =>
-      Effect.succeed(
-        Response.json(encodeUnauthenticated(error), { status: 401 })
-      )
-    )
-  );
+  const forward = Effect.fn("Worker.forward")(function* (request: Request) {
+    const {
+      accountEnded,
+      cookies,
+      loginExpiresAt,
+      loginStartedAt,
+      owner,
+      session,
+    } = yield* identify(request);
+    if (!isOfOwner(request, owner)) {
+      return yield* new Unauthenticated();
+    }
+    // Only a login proves that the person still wants this browser in. The
+    // others may have lost their access, which only the object knows, so what
+    // they ask is never at the person's expense.
+    const isPersonal = loginExpiresAt > 0 && !isRestricted(session);
+    yield* allow(
+      env.PERSON_REQUESTS,
+      isPersonal ? owner : session,
+      env.LIMITS.person.requests
+    );
+    if (accountEnded) {
+      // Asking the object would only bring an empty one to life.
+      return routeOf(request) === CURRENT
+        ? Response.json(
+            encodeCurrent({
+              owner,
+              personal: false,
+              restricted: isRestricted(session),
+              status: { _tag: "Ended", accountDeleted: true },
+            }),
+            { headers: cookies.map((cookie) => ["set-cookie", cookie]) }
+          )
+        : yield* new Unauthenticated();
+    }
+    const forwarded = new Request(request);
+    // Credentials stop here. The object only needs to know the session and
+    // from when until when its login lasts.
+    forwarded.headers.delete("cookie");
+    forwarded.headers.set(SESSION_HEADER, session);
+    forwarded.headers.set(LOGIN_START_HEADER, String(loginStartedAt));
+    forwarded.headers.set(LOGIN_EXPIRY_HEADER, String(loginExpiresAt));
+    const answered = yield* Effect.promise(() =>
+      exports.OwnerObject.getByName(owner).fetch(forwarded)
+    );
+    if (answered.webSocket) {
+      return answered;
+    }
+    const response = new Response(answered.body, answered);
+    for (const cookie of cookies) {
+      response.headers.append("set-cookie", cookie);
+    }
+    return response;
+  });
 
   /**
    * The browser gives its access up. Data stops flowing before the login goes,
    * in case only one of them works.
    */
-  const leave = Effect.fn("Worker.leave")(
-    function* (request: Request) {
-      const { accountEnded, owner, session } = yield* identify(request);
-      if (!accountEnded) {
-        yield* Effect.promise(() =>
-          exports.OwnerObject.getByName(owner).leave(session)
-        );
-      }
-      yield* forgetBrowser(session);
-    },
-    Effect.catchTag("Unauthenticated", () => Effect.void)
-  );
+  const leave = Effect.fn("Worker.leave")(function* (request: Request) {
+    const known = yield* identify(request).pipe(
+      Effect.catchTag("Unauthenticated", () => Effect.undefined)
+    );
+    if (!known) {
+      return;
+    }
+    const { accountEnded, owner, session } = known;
+    if (!isOfOwner(request, owner)) {
+      return yield* new Unauthenticated();
+    }
+    if (!accountEnded) {
+      yield* Effect.promise(() =>
+        exports.OwnerObject.getByName(owner).leave(session)
+      );
+    }
+    yield* forgetBrowser(session);
+  });
 
   const signOut = Effect.fn("Worker.signOut")(function* (request: Request) {
     yield* leave(request);
@@ -183,11 +211,17 @@ export const makeWorker = (identify: Identify) => {
     }
     const response = yield* allow(
       env.ADDRESS_REQUESTS,
-      networkOf(request)
+      networkOf(request),
+      env.LIMITS.address.requests
     ).pipe(
       Effect.andThen(answer(request, pathname)),
       Effect.catchTag("TooManyAttempts", (error) =>
         Effect.succeed(Response.json(encodeTooMany(error), { status: 429 }))
+      ),
+      Effect.catchTag("Unauthenticated", (error) =>
+        Effect.succeed(
+          Response.json(encodeUnauthenticated(error), { status: 401 })
+        )
       )
     );
     if (!response.webSocket) {

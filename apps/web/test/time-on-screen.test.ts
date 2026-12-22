@@ -2,6 +2,7 @@ import { Effect, Layer, Stream } from "effect";
 import { TestClock } from "effect/testing";
 import { Query } from "effect/ui";
 import { expect, it } from "vitest";
+import { missingFrom } from "#notes/absence";
 import { NoteHold } from "#notes/hold-left";
 import { NoteSync } from "#notes/note-sync";
 import { NoteSaveStatus } from "#notes/save-status";
@@ -101,6 +102,27 @@ it("says that a save got no answer and is being tried again", () => {
       server.turn("on");
       yield* pass(60_000);
       expect(statuses.at(-1)).toBe("saved");
+    })
+  );
+});
+
+it("says that a limit was reached, and sends the text once it is over", () => {
+  const server = makeServer();
+  return onScreen(server, (sync, { statuses }) =>
+    Effect.gen(function* () {
+      server.turn("limited");
+      sync.edit(ID, { body: "depressa demais" });
+      yield* pass(10_000);
+      expect(statuses.at(-1)).toBe("limited");
+      expect(missingFrom(sync.current())).toContain("Too many requests");
+      expect(missingFrom(sync.current())).not.toContain("Offline");
+      // It said a minute, so nothing asks before that.
+      expect(server.heard).toHaveLength(1);
+
+      server.turn("on");
+      yield* pass(55_000);
+      expect(statuses.at(-1)).toBe("saved");
+      expect(missingFrom(sync.current())).toBeUndefined();
     })
   );
 });

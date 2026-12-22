@@ -352,7 +352,7 @@ export const AllowWork = Html.component({
             return [words(text.connecting)];
           default:
             return [
-              words(text.failed),
+              words(step.words),
               h.button
                 .attr("type", "button")
                 .class("mt-5", look.plain)

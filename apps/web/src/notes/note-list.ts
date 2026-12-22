@@ -193,7 +193,8 @@ export const NoteList = Html.component({
               h.span
                 .class("ml-auto text-[0.8125rem] text-soft")
                 .children(
-                  connection === "lost" && text.reconnecting,
+                  connection === "lost" &&
+                    (book?.limited ? text.limitedBriefly : text.reconnecting),
                   connection === "connecting" && text.connecting,
                   connection === "live" &&
                     latest.length > 0 &&

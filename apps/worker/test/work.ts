@@ -99,6 +99,8 @@ export const letIn = async (
       payload: { collections, hours },
     })
   );
+  // Its page opens, and learns whose it is.
+  await run(work.api.browser.current());
   return work;
 };
 

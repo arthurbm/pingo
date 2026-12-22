@@ -9,6 +9,7 @@ import {
   enterAs,
   failure,
   HOUR,
+  letIn,
   ownerOf,
   pass,
   phoneOf,
@@ -143,6 +144,52 @@ it("limits the requests of an address and of a person, each on its own", async (
     fabio.fetch("/api/browser", from(address));
   expect((await answer("192.0.2.9")).status).toBe(429);
   expect((await answer("192.0.2.10")).status).toBe(200);
+});
+
+it("does not let a browser without access spend what its person may ask", async () => {
+  const { phone, work } = await phoneOf("lia@example.com");
+  const laptop = await letIn(phone, [work]);
+  const lost = await enterAs("lia@example.com");
+  await run(phone.api.browsers.endOthers());
+  const counts = new Map<string, number>();
+  env.PERSON_REQUESTS = {
+    limit: ({ key }) => {
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+      return Promise.resolve({ success: (counts.get(key) ?? 0) <= 5 });
+    },
+  };
+
+  const answers: number[] = [];
+  for (const client of [laptop, lost]) {
+    for (let count = 0; count < 6; count += 1) {
+      // biome-ignore lint/performance/noAwaitInLoops: the order decides which one is refused.
+      answers.push((await client.fetch("/api/browser")).status);
+    }
+  }
+
+  expect(answers).toEqual(
+    [200, 200, 200, 200, 200, 429].concat([200, 200, 200, 200, 200, 429])
+  );
+  await run(write(phone, { body: "do celular" }));
+});
+
+it("says how long a limit lasts", async () => {
+  const eva = await signedIn("eva@example.com");
+  env.PERSON_REQUESTS = used(await ownerOf(eva));
+  const wait = (effect: Effect.Effect<unknown, { readonly _tag: string }>) =>
+    run(Effect.flip(effect));
+  expect(await wait(write(eva, { body: "texto" }))).toMatchObject({
+    seconds: 60,
+  });
+
+  const fabio = makeClient();
+  await run(fabio.login.start({ payload: {} }));
+  await tried(perAddress.signIns.most);
+  pass(HOUR / 4);
+  expect(await wait(fabio.login.start({ payload: {} }))).toMatchObject({
+    _tag: "TooManyAttempts",
+    seconds: 45 * 60,
+  });
 });
 
 it("pauses the saves of a person who made too many in a day", async () => {

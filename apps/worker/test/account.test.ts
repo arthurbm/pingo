@@ -5,11 +5,13 @@ import { afterEach, expect, it, vi } from "vitest";
 import { hibernate, ring } from "./client.ts";
 import type { Client } from "./work.ts";
 import {
+  DAY,
   enterAs,
   failure,
   letIn,
   ownerOf,
   PRIVATE,
+  pass,
   phoneOf,
   put,
   raw,
@@ -212,4 +214,29 @@ it("lets a work browser of a deleted account ask somebody else", async () => {
 
   expect(await statusOf(laptop)).toMatchObject({ _tag: "Restricted" });
   expect(await ownerOf(laptop)).toBe(await ownerOf(other.phone));
+});
+
+it("tells every browser of a deleted account, whoever used it before", async () => {
+  const phone = await signedIn("joana@example.com");
+  // One login here is over, and the other was only replaced by the next one.
+  const tablet = await signedIn("karl@example.com");
+  pass(31 * DAY);
+  const laptop = await signedIn("lina@example.com");
+  for (const client of [phone, tablet, laptop]) {
+    // biome-ignore lint/performance/noAwaitInLoops: one browser after another.
+    await enterAs("joana@example.com", client);
+  }
+  // This one is somebody else's by now.
+  const shared = await enterAs("joana@example.com");
+  pass(1000);
+  await enterAs("mario@example.com", shared);
+
+  await deleteAccount(phone);
+
+  expect(await statusOf(tablet)).toEqual(DELETED);
+  expect(await statusOf(laptop)).toEqual(DELETED);
+  expect(await statusOf(shared)).toMatchObject({ _tag: "Trusted" });
+  await run(shared.api.browsers.list());
+  pass(31 * DAY);
+  expect(await failure(shared.api.browser.current())).toBe("Unauthenticated");
 });

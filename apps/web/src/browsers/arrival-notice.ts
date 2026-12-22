@@ -4,6 +4,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
+import { whyNot } from "#failure";
 import { Icon } from "#icons";
 import { Server } from "#server";
 import { sheet, sheetAnswer } from "#sheet";
@@ -20,7 +21,7 @@ const ArrivalNoticeMessage = UiSchema.TaggedEnum({
   ClickedMine: { until: Schema.Number },
   ClickedNotice: { arrival: Arrival },
   Ended: {},
-  Failed: {},
+  Failed: { problem: Schema.String },
   RequestedClose: {},
   Seen: {},
 });
@@ -38,7 +39,8 @@ class SeeArrivals extends Command.Service<SeeArrivals>()(
           api.browsers.seeArrivals({ payload: { until } }).pipe(
             Effect.timeout("15 seconds"),
             Effect.match({
-              onFailure: () => ArrivalNoticeMessage.Failed(),
+              onFailure: (error) =>
+                ArrivalNoticeMessage.Failed({ problem: whyNot(error) }),
               onSuccess: () => ArrivalNoticeMessage.Seen(),
             })
           )
@@ -58,8 +60,9 @@ export const ArrivalNotice = Html.component({
   model: Schema.Struct({
     /** The one in question. It stays while the sheet closes. */
     arrival: Schema.NullOr(Arrival),
-    failed: Schema.Boolean,
     open: Schema.Boolean,
+    /** Why the last try did not work. */
+    problem: Schema.NullOr(Schema.String),
   }),
   name: "ArrivalNotice",
   queries: {
@@ -74,7 +77,7 @@ export const ArrivalNotice = Html.component({
   },
 })
   .make({
-    init: () => ({ arrival: null, failed: false, open: false }),
+    init: () => ({ arrival: null, open: false, problem: null }),
     update: {
       ChangedArrivals: ($, { arrivals }) =>
         // Answered on another device, or its access is over.
@@ -82,32 +85,32 @@ export const ArrivalNotice = Html.component({
           ? $.evolve({ open: false })
           : $.model,
       ClickedEnd: ($, { id }) =>
-        $.evolve({ failed: false }).run(
+        $.evolve({ problem: null }).run(
           EndAccess.make({ id }).pipe(
-            Command.map((outcome) =>
-              outcome === "ended"
+            Command.map((problem) =>
+              problem === null
                 ? ArrivalNoticeMessage.Ended()
-                : ArrivalNoticeMessage.Failed()
+                : ArrivalNoticeMessage.Failed({ problem })
             )
           )
         ),
       ClickedMine: ($, { until }) =>
-        $.evolve({ failed: false }).run(SeeArrivals.make({ until })),
+        $.evolve({ problem: null }).run(SeeArrivals.make({ until })),
       ClickedNotice: (_, { arrival }) => ({
         arrival,
-        failed: false,
         open: true,
+        problem: null,
       }),
       Ended: ($) =>
         $.evolve({ open: false }).send(
           Toast,
           toast.Said({ mood: "serious", words: text.accessEnded })
         ),
-      Failed: ($) => $.evolve({ failed: true }),
+      Failed: ($, { problem }) => $.evolve({ problem }),
       RequestedClose: ($) => $.evolve({ open: false }),
       Seen: ($) => $.evolve({ open: false }),
     },
-    view: (h, { arrival, failed, open }) => {
+    view: (h, { arrival, open, problem }) => {
       // The oldest first, so that answering one leaves the others.
       const [next] = AsyncResult.getOrElse(h.queries.arrivals, () => []);
       const busy = h.isRunning(EndAccess) || h.isRunning(SeeArrivals);
@@ -185,11 +188,11 @@ export const ArrivalNotice = Html.component({
                           ),
                         googleHint(h, text.arrivalNotMine)
                       ),
-                    failed &&
+                    problem !== null &&
                       h.p
                         .attr("role", "alert")
                         .class("mb-3 text-[0.9375rem] text-notice leading-5.5")
-                        .children(text.failed),
+                        .children(problem),
                     h.div.class("flex gap-2.5").children(
                       h.button
                         .attr("type", "button")

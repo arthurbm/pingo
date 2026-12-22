@@ -45,7 +45,8 @@ const en = {
     "The answer decides what shows up here. Any Google account will do.",
   startTitle: "Whose device is this?",
   terms: "Terms",
-  tooMany: "Too many requests from this network. Try again in an hour.",
+  tooMany: (wait: string) =>
+    `Too many requests came from this network. Try again in ${wait}, or from another network, such as your phone's.`,
   tryAgain: "Try again",
   unreachableHint: "Check your connection and try again.",
   unreachableTitle: "Pingo could not be reached",
@@ -114,7 +115,8 @@ const ptBR: typeof en = {
     "A resposta decide o que aparece aqui. Qualquer conta Google serve.",
   startTitle: "De quem é este aparelho?",
   terms: "Termos",
-  tooMany: "Foram muitos pedidos desta rede. Tente de novo em uma hora.",
+  tooMany: (wait) =>
+    `Chegaram pedidos demais desta rede. Tente de novo em ${wait} ou por outra rede, como a do celular.`,
   tryAgain: "Tentar de novo",
   unreachableHint: "Confira sua conexão e tente de novo.",
   unreachableTitle: "Não foi possível falar com o Pingo",

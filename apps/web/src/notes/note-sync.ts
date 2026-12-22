@@ -76,9 +76,18 @@ export const NoteBook = Schema.Struct({
    * moment ago, so code that leaves the page asks `keepAll` first.
    */
   device: Schema.Literals(["kept", "failed", "unused"]),
+  /**
+   * Whether the server answered that too many requests came. It is there, and
+   * takes text again within `LIMIT_SECONDS`.
+   */
+  limited: Schema.Boolean,
   notes: Schema.ReadonlyMap(Schema.String, LocalNote),
 });
 export type NoteBook = typeof NoteBook.Type;
+
+/** Why there is no new **Collection**. */
+export const CollectionFailure = Schema.Literals(["Failed", "Full", "Limited"]);
+export type CollectionFailure = typeof CollectionFailure.Type;
 
 /** Whether any work browser sees what is in this **Collection**. */
 export const isVisibleAtWork = (
@@ -124,7 +133,7 @@ export class NoteSync extends Context.Service<
     /** Creates a **Collection** and returns its ID. It needs a connection. */
     readonly createCollection: (
       collection: NewCollection
-    ) => Effect.Effect<string, "Failed" | "Full">;
+    ) => Effect.Effect<string, CollectionFailure>;
     /** What `changes` last said. */
     readonly current: () => NoteBook;
     /** Gives up the text the server refused and shows the saved one. */
@@ -174,6 +183,7 @@ export class NoteSync extends Context.Service<
         complete: false,
         connection: "connecting",
         device: deviceState(),
+        limited: false,
         notes: new Map(),
       };
       let openId: string | undefined;
@@ -183,6 +193,12 @@ export class NoteSync extends Context.Service<
         book = next;
         for (const watcher of watchers) {
           watcher(book);
+        }
+      };
+
+      const setLimited = (limited: boolean) => {
+        if (book.limited !== limited) {
+          publish({ ...book, limited });
         }
       };
 
@@ -246,7 +262,10 @@ export class NoteSync extends Context.Service<
       const wait = (millis: number) =>
         Effect.raceFirst(Effect.sleep(millis), nudge.await);
 
-      /** One attempt. `undefined` means nobody knows whether it was applied. */
+      /**
+       * One attempt. A number is how many seconds to wait because of a limit, and
+       * `undefined` means that nobody knows whether it was applied.
+       */
       const attempt = (id: string, write: Sending) =>
         server.api.notes
           .write({
@@ -261,6 +280,9 @@ export class NoteSync extends Context.Service<
             Effect.catchTag("WriteRefused", ({ reason }) =>
               Effect.succeed((record: NoteRecord) => refused(record, reason))
             ),
+            Effect.catchTag("TooManyAttempts", ({ seconds }) =>
+              Effect.succeed(seconds)
+            ),
             Effect.catchCause(() => Effect.succeed(undefined))
           );
 
@@ -271,12 +293,17 @@ export class NoteSync extends Context.Service<
         let retryIn = FIRST_RETRY_MILLIS;
         while (true) {
           const settle = yield* attempt(id, write);
-          if (settle) {
+          setLimited(typeof settle === "number");
+          if (typeof settle === "function") {
             newerThanSnapshot.add(id);
             change(id, settle);
             return;
           }
           change(id, stalled);
+          if (settle !== undefined) {
+            yield* wait(settle * 1000);
+            continue;
+          }
           yield* wait(retryIn);
           retryIn = Math.min(retryIn * 2, LONGEST_RETRY_MILLIS);
         }
@@ -392,6 +419,7 @@ export class NoteSync extends Context.Service<
           ...book,
           complete: true,
           connection: "live",
+          limited: false,
           notes: everyNote(),
         });
         fork(nudge.release);
@@ -439,7 +467,8 @@ export class NoteSync extends Context.Service<
               location.replace("/");
               return;
             }
-            if (signIn !== "unknown") {
+            setLimited(signIn === "limited");
+            if (signIn !== "unknown" && signIn !== "limited") {
               publish({
                 ...book,
                 connection: signIn === "current" ? "lost" : "signedOut",
@@ -528,6 +557,7 @@ export class NoteSync extends Context.Service<
             () => {
               // An open socket can take minutes to notice.
               lost();
+              setLimited(false);
               Queue.offerUnsafe(restarts, undefined);
             },
             { signal }
@@ -576,9 +606,12 @@ export class NoteSync extends Context.Service<
             return id;
           },
           Effect.timeout("15 seconds"),
-          Effect.mapError(({ _tag }) =>
-            _tag === "CollectionsFull" ? ("Full" as const) : ("Failed" as const)
-          )
+          Effect.mapError(({ _tag }): CollectionFailure => {
+            if (_tag === "TooManyAttempts") {
+              return "Limited";
+            }
+            return _tag === "CollectionsFull" ? "Full" : "Failed";
+          })
         ),
         current: () => book,
         discard: (id) => {

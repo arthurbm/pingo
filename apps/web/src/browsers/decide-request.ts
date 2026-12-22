@@ -2,6 +2,7 @@
 import { AccessHours, WorkAccess, WorkRequest } from "@pingo/domain";
 import { Effect, Schema } from "effect";
 import { Command, UiSchema } from "effect/ui";
+import { collectionFailure, whyNot } from "#failure";
 import { newCollection } from "#notes/destination";
 import { NoteSync } from "#notes/note-sync";
 import { Server } from "#server";
@@ -14,12 +15,13 @@ export const Step = UiSchema.TaggedEnum({
   /** For whoever could not scan the QR code. */
   Code: {},
   Deciding: { request: WorkRequest },
+  /** Nobody knows about the request yet. It can be asked for again. */
+  Failed: { words: Schema.String },
   Gone: {},
   Looking: {},
   Refused: {},
   /** The login expired. The request may still wait. */
   SignedOut: {},
-  Unreachable: {},
 });
 
 export const AllowMessage = UiSchema.TaggedEnum({
@@ -63,13 +65,13 @@ export class FindRequest extends Command.Service<FindRequest>()(
           AllowMessage.Answered({ step: Step.Deciding({ request }) })
         ),
         Effect.catchTag("Unauthenticated", () => answer(Step.SignedOut())),
-        Effect.catchTag("TooManyAttempts", () => fail(text.requestTooMany)),
         Effect.catchTag(["RequestGone", "SchemaError"], () =>
           by === "id" ? answer(Step.Gone()) : fail(text.requestNotFound)
         ),
-        Effect.catch(() =>
-          by === "id" ? answer(Step.Unreachable()) : fail(text.failed)
-        )
+        Effect.catch((error) => {
+          const words = whyNot(error);
+          return by === "id" ? answer(Step.Failed({ words })) : fail(words);
+        })
       );
     })
   );
@@ -97,8 +99,8 @@ export class Decide extends Command.Service<Decide>()("browsers/Decide", {
         Effect.catchTag("RequestGone", () =>
           Effect.succeed(AllowMessage.Answered({ step: Step.Gone() }))
         ),
-        Effect.catch(() =>
-          Effect.succeed(AllowMessage.Failed({ words: text.failed }))
+        Effect.catch((error) =>
+          Effect.succeed(AllowMessage.Failed({ words: whyNot(error) }))
         )
       );
     })
@@ -119,9 +121,7 @@ export class CreateFirst extends Command.Service<CreateFirst>()(
         Effect.as(AllowMessage.Created()),
         Effect.catch((reason) =>
           Effect.succeed(
-            AllowMessage.Failed({
-              words: reason === "Full" ? text.collectionsFull : text.failed,
-            })
+            AllowMessage.Failed({ words: collectionFailure[reason] })
           )
         )
       );
