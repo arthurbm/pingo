@@ -58,7 +58,7 @@ export const roles: Readonly<Record<string, Role>> = {
   kept: { holds: "writing" },
   lost: { holds: "look" },
   maker: { looks: ".maker a" },
-  name: { loops: 1, plays: "done", seconds: 1.5 },
+  name: { calls: 0.84, loops: 1, plays: "done", seconds: 1.1, stays: 0.65 },
   nap: { holds: "nap", stays: 0.4 },
   off: { holds: "nap", loops: 1, stays: 0.42 },
   pile: { looks: ".slips", stays: 0.45 },
@@ -258,7 +258,7 @@ export const readSpots = (
 
 /** The words come back slowly at first, and time is left to see them whole. */
 export const echoPart = (index: number, count: number) =>
-  0.02 + (0.76 * index) / Math.max(1, count - 1);
+  0.03 + (0.76 * (index - 1)) / Math.max(1, count - 2);
 
 export const spotAt = (spots: readonly Spot[], scroll: number) =>
   spots.findLast(({ from }) => from <= scroll) ?? spots[0];

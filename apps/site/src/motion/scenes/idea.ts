@@ -42,7 +42,11 @@ export const idea = ({ page }: Crew): Act => {
       );
     }
   }
-  fall.to(all(scene, ".loose-dot"), { opacity: 0.16, y: "46vw" }, 0);
+  // Only a word with a second "i" has it.
+  const loose = all(scene, ".loose-dot");
+  if (loose.length > 0) {
+    fall.to(loose, { opacity: 0.16, y: "46vw" }, 0);
+  }
 
   for (const [step, thought] of all(scene, "[data-thought]").entries()) {
     const words = all(thought, ".bit")

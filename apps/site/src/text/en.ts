@@ -248,8 +248,8 @@ old oven, 10 more minutes`,
     echo: [
       ["ıdea", "offlıne"],
       ["thıs", "thıs", "pıle"],
-      ["ınvısıble", "dıtched"],
-      ["ınsıst"],
+      ["ınvısıble"],
+      ["dıtched", "ınsıst"],
     ],
     lines: {
       day: "Kept it!",

@@ -70,6 +70,8 @@ export const makeFace = (host: HTMLElement, secret: HTMLElement | null) => {
     keepSecret: (isOn: boolean) => {
       secret?.toggleAttribute("data-on", isOn);
     },
+    /** Keeps the last look on his face, for a device that is out of breath. */
+    freeze: (isStill: boolean) => face.change({ shown: !isStill }),
     /** Looks again at the same thing, because one of them moved. */
     look,
     lookAt: (what: (() => DOMRect | undefined) | undefined) => {

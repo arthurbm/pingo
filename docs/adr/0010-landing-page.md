@@ -1,6 +1,6 @@
 # The landing page is its own app, in Astro, with GSAP for movement
 
-Pingo's page lives in `apps/site` and deploys as its own Worker on `pingonotes.com` and `www`. The app stays on `app.pingonotes.com`. The two share only [`packages/theme`](../../packages/theme/README.md): colors, font and curves.
+Pingo's page lives in `apps/site` and deploys as its own Worker on `pingonotes.com` and `www`. The app stays on `app.pingonotes.com`. The two share only [`packages/theme`](../../packages/theme/README.md), with colors, font and curves, and [`packages/mascot`](../../packages/mascot/README.md), with Pingo's living face.
 
 The page tells a story, so it must be complete as text before anything moves. [Astro](https://docs.astro.build/en/concepts/why-astro/) builds each language into one HTML file with its styles inside, and sends only the scripts we write. [GSAP](https://gsap.com/docs/v3/) then moves what is already there. A phone without scripts, a reader who asks for less motion and a search engine all get the whole story.
 
@@ -18,4 +18,6 @@ The page tells a story, so it must be complete as text before anything moves. [A
 - The page has no analytics, no cookies and no requests to anyone else. A content security policy built with each page enforces it.
 - `astro build` makes the pages, and a second build packs them with the Worker for each deployment. `cf build` alone would pack old pages, so use the scripts of `apps/site`.
 - The app has its own Worker, so `/privacy` and `/terms` on the main address redirect to the app, where Google's consent screen already points.
+- One Pingo moves over the still page. Each place where he can be is a `data-spot` in the HTML, and `src/motion/places.ts` says from what scroll on he belongs there. Nothing else decides it, so a jump, a resize and a slow scroll end in the same place. A new scene needs its spot, a role in that file and, if its own things move, a file in `src/motion/scenes`.
+- What moves is loaded after the text. Without it, with less motion or after a pause, the page is the still one. The pause is remembered in local storage, as the language is.
 - One setting, `PINGO_IS_OPEN` in `apps/site/src/settings.ts`, decides whether the main button opens Pingo or shows its code.

@@ -17,6 +17,11 @@ const WING = { room: 84, x: 25, y: 47.5 };
 const FOLD_SECONDS = 0.5;
 const UNFOLD_MILLIS = 420;
 const LONGEST = 22;
+/** A frame that took longer than this was late. */
+const SLOW_SECONDS = 1 / 38;
+const TOO_LATE = 7;
+/** As wide as his face is painted for the trip, in points of the screen. */
+const FINE_PIXELS = 300;
 const LOOSE_END = /[\s\p{P}]+$/u;
 
 interface Box extends Point {
@@ -107,8 +112,42 @@ const shortly = (text: string, fits: (line: string) => boolean) => {
 const turnOf = (from: number, to: number) =>
   ((((to - from) % 360) + 540) % 360) - 180;
 
+/** Turns the plane a little more to where it goes. */
+const steer = (angle: number, speed: Point, gone: number) => {
+  if (Math.hypot(speed.x, speed.y) <= 0.6) {
+    return angle;
+  }
+  // Never on its back: the words have to be read as they pass.
+  const nose = (Math.atan2(speed.y, speed.x) * 180) / Math.PI - NOSE;
+  const isBack = Math.abs(turnOf(0, nose)) > 115;
+  const heading = isBack ? -12 : clamp(turnOf(0, nose), -44, 30);
+  // It leaves flat and arrives flat, and in between it follows its nose.
+  const free = smooth(gone / 0.1) * smooth((1 - gone) / 0.14);
+  const turned = angle + (heading - angle) * 0.1 * free;
+  return turned - turned * 0.14 * (1 - free);
+};
+
+/** Where his feet are, in a plane of this size and at this angle. */
+const seatOf = (
+  { size, x, y }: Point & { readonly size: number },
+  angle: number
+): Point => {
+  const turn = (angle * Math.PI) / 180;
+  return {
+    x: x + size * (SEAT.x * Math.cos(turn) - SEAT.y * Math.sin(turn)),
+    y: y + size * (SEAT.x * Math.sin(turn) + SEAT.y * Math.cos(turn)),
+  };
+};
+
 /** Folds a sheet into a plane, and Pingo flies it to the other device. */
-export const makeCourier = ({ actor, height, page, part, scroll }: Crew) => {
+export const makeCourier = ({
+  actor,
+  face,
+  height,
+  page,
+  part,
+  scroll,
+}: Crew) => {
   const all = part("courier");
   const sheet = part("sheet");
   const glider = part("glider");
@@ -154,6 +193,7 @@ export const makeCourier = ({ actor, height, page, part, scroll }: Crew) => {
       }
     }
     all.hidden = true;
+    face.freeze(false);
     finish?.();
     finish = undefined;
   };
@@ -166,6 +206,7 @@ export const makeCourier = ({ actor, height, page, part, scroll }: Crew) => {
     }
     trip.kill();
     trip = undefined;
+    face.freeze(false);
     const end = finish;
     finish = undefined;
     end?.();
@@ -225,7 +266,11 @@ export const makeCourier = ({ actor, height, page, part, scroll }: Crew) => {
       from: Math.min(start.width * 0.8, largest * 0.55),
       to: Math.min(boxOf(to.paper).width * 0.62, largest * 0.5),
     };
-    actor.prepare(largest * SEAT.size);
+    // He is painted again at every frame, and he passes by fast. A slower phone
+    // paints fewer points and shows them larger.
+    actor.prepare(
+      Math.max(FINE_PIXELS / devicePixelRatio, (largest * SEAT.size) / 1.9)
+    );
     glider.style.width = `${largest}px`;
     glider.style.opacity = "0";
     wing.removeAttribute("transform");
@@ -278,6 +323,7 @@ export const makeCourier = ({ actor, height, page, part, scroll }: Crew) => {
     let last = { x: start.x, y: start.y - 26 };
     let angle = 0;
     let hasLeft = false;
+    let late = 0;
     const clock = { time: 0 };
     const total = FOLD_SECONDS + flight;
 
@@ -286,6 +332,7 @@ export const makeCourier = ({ actor, height, page, part, scroll }: Crew) => {
       const flat = (small.to * BOX.height) / BOX.width;
       sheet.style.opacity = "";
       glider.style.opacity = "0";
+      face.freeze(false);
       onArrive();
       const opening = sheet.animate(
         [
@@ -317,6 +364,10 @@ export const makeCourier = ({ actor, height, page, part, scroll }: Crew) => {
     /** The plane and its pilot, at a moment of the trip. */
     const fly = () => {
       const seconds = gsap.ticker.deltaRatio(60) / 60;
+      late += seconds > SLOW_SECONDS ? 1 : 0;
+      if (late === TOO_LATE) {
+        face.freeze(true);
+      }
       const gone = clamp((clock.time - FOLD_SECONDS) / flight);
       const end = boxOf(to.paper);
       const top = scroll();
@@ -341,31 +392,14 @@ export const makeCourier = ({ actor, height, page, part, scroll }: Crew) => {
       ];
       const now = routeAt(stops, gone);
       const speed = { x: now.x - last.x, y: now.y - last.y };
-      if (Math.hypot(speed.x, speed.y) > 0.6) {
-        // Never on its back: the words have to be read as they pass.
-        const nose = (Math.atan2(speed.y, speed.x) * 180) / Math.PI - NOSE;
-        const isBack = Math.abs(turnOf(0, nose)) > 115;
-        const heading = isBack ? -12 : clamp(turnOf(0, nose), -44, 30);
-        // It leaves flat and arrives flat, and in between it follows its nose.
-        const free = smooth(gone / 0.1) * smooth((1 - gone) / 0.14);
-        angle += (heading - angle) * 0.1 * free;
-        angle -= angle * 0.14 * (1 - free);
-      }
+      angle = steer(angle, speed, gone);
       last = { x: now.x, y: now.y };
       const scale = now.size / largest;
       const half = (largest * BOX.height) / BOX.width / 2;
       glider.style.transform = `translate(${now.x - largest / 2}px, ${now.y - half}px) rotate(${angle}deg) scale(${scale})`;
       // He jumps aboard while the sheet folds.
       const aboard = smooth(clock.time / (FOLD_SECONDS + 0.12));
-      const turn = (angle * Math.PI) / 180;
-      const seat = {
-        x:
-          now.x +
-          now.size * (SEAT.x * Math.cos(turn) - SEAT.y * Math.sin(turn)),
-        y:
-          now.y +
-          now.size * (SEAT.x * Math.sin(turn) + SEAT.y * Math.cos(turn)),
-      };
+      const seat = seatOf(now, angle);
       const jump = Math.sin(Math.PI * aboard) * 90;
       actor.pilot(
         {

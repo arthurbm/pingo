@@ -93,6 +93,15 @@ html[lang="en"] .dropped-word .line + .line {
 html[lang="en"] .fallen li:nth-child(6) h3 .spot {
   bottom: calc(100% - 0.1em);
 }
+/* In English its first line is the long one, and he stands on that. */
+@media not ((min-width: 48em) and (min-aspect-ratio: 1 / 1)) {
+  html[lang="en"] .fallen li:nth-child(1) .last {
+    position: static;
+  }
+  html[lang="en"] .fallen li:nth-child(1) h3 .spot {
+    bottom: calc(100% - 0.27em);
+  }
+}
 .fallen .speech {
   right: 108%;
   left: auto;
