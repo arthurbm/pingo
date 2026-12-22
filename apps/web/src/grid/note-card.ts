@@ -3,6 +3,7 @@ import type { Html } from "effect/ui/html";
 import type { IconName } from "#icons";
 import { Icon } from "#icons";
 import { CopyButton } from "#notes/copy-button";
+import { freshBadge } from "#notes/fresh-badge";
 import type { MenuFor } from "#notes/note-menu";
 import { moreButton } from "#notes/note-menu";
 import type { LocalNote } from "#notes/note-record";
@@ -68,6 +69,8 @@ const actions = <M>(
       h.div
         .class(
           "flex h-4.25 items-center pointer-fine:absolute pointer-fine:right-full bg-panel pointer-fine:pl-2 pointer-fine:opacity-0 pointer-fine:group-focus-within:opacity-100 pointer-fine:group-hover:opacity-100",
+          // At once for the keyboard, which is already there.
+          "transition-opacity duration-hint ease-out group-focus-within:duration-0 motion-reduce:duration-0",
           menuOpen && "pointer-fine:opacity-100"
         )
         .children(
@@ -109,6 +112,8 @@ export const noteCard = <M>(
   column: number,
   /** Of all the notes, drawn or not. */
   count: number,
+  /** Whether it just came from another device. */
+  fresh: boolean,
   atWork: boolean,
   pending: boolean,
   /** Its **Collection**. Nothing for the **Inbox**. */
@@ -135,6 +140,7 @@ export const noteCard = <M>(
     .attrs({
       "aria-posinset": `${card.index + 1}`,
       "aria-setsize": `${count}`,
+      "data-item": note.id,
     })
     .class(
       "group @container contain-strict absolute scroll-my-4 overflow-hidden rounded-xl border border-line/70 bg-panel px-4 pt-[0.8125rem] hover:border-control has-[>a:focus-visible]:outline-2 has-[>a:focus-visible]:outline-accent has-[>a:focus-visible]:-outline-offset-2",
@@ -193,6 +199,7 @@ export const noteCard = <M>(
               .id(meta)
               .class("min-w-0 truncate")
               .children(
+                fresh && freshBadge(h),
                 status
                   ? h.b.class("font-semibold text-notice").children(status)
                   : name,

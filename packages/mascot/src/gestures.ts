@@ -23,6 +23,8 @@ export const gestures = {
   done: { calm: 0.7, lasts: 2.1, still: 2.1 },
   /** One circuit on his plane. */
   flight: { calm: 0, lasts: 2.1, still: 2.1 },
+  /** Looks at something that moved on the page, and back. */
+  glance: { calm: 0, lasts: 1.1, still: 1.1 },
   /** Blinks, looks around and, once, leans in. */
   idle: { calm: 0, still: Number.POSITIVE_INFINITY },
   /** Waits, or found nothing: one sigh. */

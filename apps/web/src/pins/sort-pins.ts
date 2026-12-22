@@ -5,16 +5,17 @@ import type { SortableGroupAnnouncement } from "effect/ui/kit";
 import { SortableGroup } from "effect/ui/kit";
 import { Icon } from "#icons";
 import { text } from "#text";
+import { PartsPins } from "./part-pins.ts";
 import { inRows, placeAt, positionOf } from "./pin-order.ts";
 
 /**
- * How a pinned one follows the finger, and where it would go. #21 adds the rest
- * of the movement: `data-dragging` is on the one that moves,
- * `data-drop-position` on the one beside its new place, and both leave when it
- * is let go. Nothing here animates `translate`, or it would lag behind.
+ * How a pinned one follows the finger, and where it would go: `data-dragging` is
+ * on the one that moves, `data-drop-position` on the one beside its new place,
+ * and both leave when it is let go. Nothing animates `translate`, or it would
+ * lag behind. `PartsPins` moves the others.
  */
 export const movingLook = {
-  any: "data-moving:border-accent data-dragging:z-3 data-dragging:shadow-[0_14px_36px_var(--shadow)] data-dragging:[translate:var(--sortable-drag-x)_var(--sortable-drag-y)] data-drop-position:before:absolute data-drop-position:before:z-2 data-drop-position:before:bg-accent",
+  any: "data-moving:border-accent motion-safe:transition-[scale] duration-press ease-out motion-safe:data-dragging:scale-102 data-dragging:z-3 data-dragging:shadow-[0_14px_36px_var(--shadow)] data-dragging:[translate:var(--sortable-drag-x)_var(--sortable-drag-y)] data-drop-position:before:absolute data-drop-position:before:z-2 data-drop-position:before:bg-accent",
   horizontal:
     "data-drop-position:before:inset-y-0 data-drop-position:before:w-1 data-[drop-position=after]:before:right-0 data-[drop-position=before]:before:left-0",
   vertical:
@@ -90,7 +91,7 @@ export const sortPins = <M, R = never>(
       const at = moving
         ? positionOf(moving.from, moving.to, across)
         : ids.indexOf(announcement?.id ?? "");
-      return h.div.children(
+      return h.div.onMount(PartsPins()).children(
         view(sortable, {
           grip: (id, look) =>
             !disabled &&

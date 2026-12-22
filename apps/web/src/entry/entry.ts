@@ -19,6 +19,7 @@ import { AskForWork, AwaitAnswer } from "./ask-for-work.ts";
 import { reopen, SignIn } from "./ask-server.ts";
 import { EntryMessage } from "./entry-message.ts";
 import { entryText as text } from "./entry-text.ts";
+import { letIn } from "./let-in.ts";
 import { QrCode } from "./qr-code.ts";
 
 /** What the person sees between opening Pingo and reaching their notes. */
@@ -127,6 +128,7 @@ const SERIOUS: ReadonlySet<Screen["_tag"]> = new Set([
 ]);
 
 const Reopen = Command.make("Reopen", {}, () => reopen);
+const LetIn = Command.make("LetIn", {}, () => letIn);
 
 const look = {
   main: "press mt-3 flex min-h-12 w-full items-center justify-center rounded-xl bg-solid px-4 font-semibold text-on disabled:opacity-70",
@@ -236,12 +238,13 @@ export const Entry = Html.component({
         switch (status._tag) {
           case "Waiting":
             return $.evolve({ screen: Screen.Work(), waiting: status });
+          // The code stays, faded: nobody should still try to scan it.
           case "Refused":
-            return $.evolve({ screen: Screen.WorkRefused(), waiting: null });
+            return $.evolve({ screen: Screen.WorkRefused() });
           case "Approved":
-            return $.run(Reopen.make());
+            return $.run(LetIn.make());
           default:
-            return $.evolve({ screen: Screen.WorkUnanswered(), waiting: null });
+            return $.evolve({ screen: Screen.WorkUnanswered() });
         }
       },
       Leaving: ($) => $.model,
@@ -264,6 +267,43 @@ export const Entry = Html.component({
       const signIn = (style: keyof typeof look, label = text.signIn) =>
         action(style, label, EntryMessage.ClickedSignIn());
 
+      const dead = screen._tag !== "Work";
+      const steps = (request: NonNullable<typeof waiting>) =>
+        h.ol
+          .class(
+            "grid content-start gap-4 text-pretty text-[0.9375rem] leading-5.5"
+          )
+          .children(
+            h.li.children(
+              h.b
+                .class("block font-semibold text-base text-fg")
+                .children(text.workScan),
+              text.workScanHint
+            ),
+            h.li.children(
+              h.b
+                .class("block font-semibold text-base text-fg")
+                .children(text.workCheck),
+              h.span
+                .attr("aria-label", `${text.number} ${request.number}`)
+                .class(
+                  "mt-1 block font-bold text-[2.5rem] text-fg tabular-nums leading-none tracking-wider"
+                )
+                .children(request.number)
+            ),
+            h.li.children(
+              h.b
+                .class("block font-semibold text-base text-fg")
+                .children(text.workNoCamera),
+              `${text.workNoCameraHint} `,
+              h.span
+                .attr("aria-label", `${text.code} ${request.code}`)
+                .class(
+                  "whitespace-nowrap font-bold text-fg text-lg tabular-nums tracking-wide"
+                )
+                .children(spaced(request.code))
+            )
+          );
       const code = () =>
         waiting === null
           ? notice !== "" &&
@@ -279,44 +319,23 @@ export const Entry = Html.component({
                     QrCode(
                       h,
                       `${location.origin}${ALLOW_PATH}/${waiting.id}`,
-                      text.qrCode
+                      text.qrCode,
+                      dead
                     )
                   ),
-                h.ol
-                  .class(
-                    "grid content-start gap-4 text-pretty text-[0.9375rem] leading-5.5"
-                  )
-                  .children(
-                    h.li.children(
-                      h.b
-                        .class("block font-semibold text-base text-fg")
-                        .children(text.workScan),
-                      text.workScanHint
-                    ),
-                    h.li.children(
-                      h.b
-                        .class("block font-semibold text-base text-fg")
-                        .children(text.workCheck),
-                      h.span
-                        .attr("aria-label", `${text.number} ${waiting.number}`)
-                        .class(
-                          "mt-1 block font-bold text-[2.5rem] text-fg tabular-nums leading-none tracking-wider"
+                dead
+                  ? h.div
+                      .class(
+                        "content-center transition-opacity duration-swap ease-out starting:opacity-0"
+                      )
+                      .children(
+                        action(
+                          "main",
+                          text.askAgain,
+                          EntryMessage.ClickedAskAgain()
                         )
-                        .children(waiting.number)
-                    ),
-                    h.li.children(
-                      h.b
-                        .class("block font-semibold text-base text-fg")
-                        .children(text.workNoCamera),
-                      `${text.workNoCameraHint} `,
-                      h.span
-                        .attr("aria-label", `${text.code} ${waiting.code}`)
-                        .class(
-                          "whitespace-nowrap font-bold text-fg text-lg tabular-nums tracking-wide"
-                        )
-                        .children(spaced(waiting.code))
-                    )
-                  )
+                      )
+                  : steps(waiting)
               );
 
       const actions = () => {
@@ -347,7 +366,9 @@ export const Entry = Html.component({
           case "WorkRefused":
           case "WorkUnanswered":
             return [
-              action("main", text.askAgain, EntryMessage.ClickedAskAgain()),
+              waiting === null
+                ? action("main", text.askAgain, EntryMessage.ClickedAskAgain())
+                : code(),
               link("quiet", text.back, "/"),
             ];
           case "Allowing":
@@ -375,16 +396,18 @@ export const Entry = Html.component({
       };
 
       const { hint, title } = heading[screen._tag];
+      // With a code it is one screen, whatever became of the request.
+      const kindOf = waiting === null ? screen._tag : "Work";
       return h.main
         .class(
           "flex min-h-dvh flex-col items-center px-6 pt-6 pb-[max(1rem,env(safe-area-inset-bottom))]"
         )
         .children(
           h.section
-            .key(screen._tag)
+            .key(kindOf)
             .class(
               "my-auto w-full py-6",
-              WIDE.has(screen._tag) ? "max-w-95 md:max-w-170" : "max-w-95"
+              WIDE.has(kindOf) ? "max-w-95 md:max-w-170" : "max-w-95"
             )
             .children(
               h.div.class("-ml-2 mb-3 size-18").children(

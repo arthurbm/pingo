@@ -5,6 +5,7 @@ import { ArchiveScreen } from "./archive/archive-screen.ts";
 import { AllowWork } from "./browsers/allow-work.ts";
 import { ArrivalNotice } from "./browsers/arrival-notice.ts";
 import { BrowserList } from "./browsers/browser-list.ts";
+import { Celebration } from "./celebration.ts";
 import { CollectionsScreen } from "./collections/collections-screen.ts";
 import { SignInNotice } from "./entry/sign-in-notice.ts";
 import { Focus } from "./focus/focus.ts";
@@ -683,6 +684,15 @@ export const App = Html.component({
                 )
               ),
           SearchView(h, { props: { atWork: false } }),
+          Celebration(h, {
+            props: {
+              connected: false,
+              personal: true,
+              quiet:
+                !h.reads.search.open &&
+                (onPhone ? listing : overOn(route) === null),
+            },
+          }),
           ToastView(h, {}),
           PaperPlane(h, {})
         );

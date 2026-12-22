@@ -228,8 +228,10 @@ export const NoteMenu = Html.component({
               .children(
                 menu
                   .popup(
+                    // It goes at once: the card it belongs to may be gone already,
+                    // and it would fade in a corner of the page.
                     h.div.class(
-                      "max-h-(--available-height) w-64 max-w-[calc(100vw-1rem)] origin-(--transform-origin) overflow-y-auto rounded-xl border border-line bg-panel p-1 text-base text-text shadow-[0_14px_36px_var(--shadow)] outline-none transition duration-swap ease-out data-ending-style:scale-97 data-starting-style:scale-97 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none"
+                      "max-h-(--available-height) w-64 max-w-[calc(100vw-1rem)] origin-(--transform-origin) overflow-y-auto rounded-xl border border-line bg-panel p-1 text-base text-text shadow-[0_14px_36px_var(--shadow)] outline-none transition duration-swap ease-out data-starting-style:scale-97 data-starting-style:opacity-0 motion-reduce:transition-none"
                     )
                   )
                   .children(

@@ -4,6 +4,7 @@ import { Context, Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { appearance } from "#appearance/appearance";
+import { firstDelivery } from "#notes/first-delivery";
 import { knownCollections } from "#notes/known-collections";
 import {
   forgetAllNotes,
@@ -148,6 +149,7 @@ const forgetEverything = async (owner: string, user?: string) => {
   marker.set(undefined);
   knownCollections.forget();
   appearance.forget();
+  firstDelivery.forget();
   await Promise.allSettled([removeOfflineShell(), forgetAllNotes(owner)]);
 };
 
@@ -169,6 +171,7 @@ const settle = (
   if (current.restricted) {
     // Signing out of a personal browser keeps its colors for the way back in.
     appearance.forget();
+    firstDelivery.forget();
   }
   if (!(current.personal && isReady(current))) {
     return Effect.promise(stopKeeping);

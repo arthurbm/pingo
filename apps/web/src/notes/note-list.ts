@@ -9,13 +9,13 @@ import { Focus } from "#focus/focus";
 import { nothingInFocus } from "#focus/nothing-in-focus";
 import { onScreen, orderToHold, shownNotes } from "#grid/shown-notes";
 import { Icon } from "#icons";
-import { Plane } from "#pingo";
+import { MovesItems } from "#moves/move-items";
+import { Moves } from "#moves/moves";
 import { Pin } from "#pins/change-pins";
 import { FocusGrip } from "#pins/focus-grip";
 import { movingLook, sortPins } from "#pins/sort-pins";
 import { AppRoute } from "#routes";
 import { SearchButton } from "#search/search-button";
-import { Settles } from "#settle";
 import { dayOf, text, timeOf } from "#text";
 import { whenDrawn } from "#when-drawn";
 import { missingFrom } from "./absence.ts";
@@ -23,6 +23,7 @@ import { Arrivals } from "./arrivals.ts";
 import { besideIn } from "./beside.ts";
 import { CopyButton } from "./copy-button.ts";
 import { RetryButton } from "./device-notice.ts";
+import { FRESH_FOR, freshBadge } from "./fresh-badge.ts";
 import { bookOf, LiveNotes } from "./live-notes.ts";
 import { isMenuOpen, MenuFor, moreButton, NoteMenu } from "./note-menu.ts";
 import type { LocalNote } from "./note-record.ts";
@@ -58,9 +59,8 @@ const FocusRow = Command.make(
 const askedMenu = (menu: NonNullable<MenuFor>) =>
   NoteListMessage.AskedMenu({ menu });
 
-/** Long enough to look for the word after the movement caught the eye. */
 const Meet = Command.make("MeetNotes", { mode: "switch" }, () =>
-  Effect.as(Effect.sleep("6 seconds"), NoteListMessage.Met())
+  Effect.as(Effect.sleep(FRESH_FOR), NoteListMessage.Met())
 );
 
 const Top = Html.ref("NoteListTop", "div");
@@ -131,17 +131,7 @@ const noteRow = <M>(
                 h.b
                   .class("mr-2 font-semibold text-notice")
                   .children(text.notSaved),
-              fresh &&
-                h.b
-                  .class(
-                    "mr-2 inline-flex items-center gap-1.25 align-bottom font-semibold text-accent"
-                  )
-                  .children(
-                    h.span
-                      .class("lands h-3.25 w-5 flex-none")
-                      .children(Plane(h)),
-                    text.fresh
-                  ),
+              fresh && freshBadge(h),
               pending &&
                 h.b
                   .class(
@@ -177,6 +167,7 @@ export const NoteList = Html.component({
     /** The order on screen while scrolled. `null` follows the notes. */
     held: Schema.NullOr(Schema.Array(Schema.String)),
     menu: MenuFor,
+    moves: Schema.instanceOf(Moves),
   }),
   name: "NoteList",
   queries: {
@@ -195,7 +186,7 @@ export const NoteList = Html.component({
   },
 })
   .make({
-    init: () => ({ fresh: [], held: null, menu: null }),
+    init: () => ({ fresh: [], held: null, menu: null, moves: new Moves() }),
     update: {
       AskedMenu: ($, { menu }) => $.evolve({ menu }),
       ClosedMenu: ($) =>
@@ -224,10 +215,11 @@ export const NoteList = Html.component({
           : $.run(FocusRow.make({ id: next }).pipe(Command.asNoop));
       },
     },
-    view: (h, { fresh, held, menu }) => {
+    view: (h, { fresh, held, menu, moves }) => {
       const book = bookOf(h.queries.book);
       const { focus } = h.reads;
-      const { arrived, notes: shown, pinned } = shownNotes(book, held, focus);
+      const showing = shownNotes(book, held, focus);
+      const { arrived, notes: shown, pinned } = showing;
       const total = shown.length + pinned.length + arrived;
       const connection = book?.connection ?? "connecting";
       const missing = book && missingFrom(book);
@@ -279,7 +271,7 @@ export const NoteList = Html.component({
             // Another focus starts at the top, and is no movement of its rows.
             .key(focus ? `only-${Object.values(focus)}` : "everything")
             .class(
-              "min-h-0 flex-1 overflow-y-auto pb-6 [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] md:px-2.5"
+              "relative min-h-0 flex-1 overflow-y-auto pb-6 [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] md:px-2.5"
             )
             .on("scroll", ({ top }) => {
               if (top > 0 && held === null) {
@@ -291,9 +283,13 @@ export const NoteList = Html.component({
                 return NoteListMessage.ReachedTop();
               }
             })
-            .onMount(Settles())
             .children(
-              h.div.ref(Top),
+              h.div.ref(Top).onMount(
+                MovesItems({
+                  moves,
+                  turn: moves.show({ book, focus, room: null, shown: showing }),
+                })
+              ),
               missing !== undefined &&
                 h.div
                   .class(

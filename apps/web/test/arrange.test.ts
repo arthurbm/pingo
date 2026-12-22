@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import type { Place, Shape } from "#grid/arrange";
-import { arrange, FRAME_LINES, WIDEST } from "#grid/arrange";
+import { arrange, FRAME_LINES, group, placesIn, WIDEST } from "#grid/arrange";
+import { regroup } from "#grid/regroup";
 
 /** A text of this many columns times lines, with full lines. */
 const text = (area: number): Shape => ({
@@ -75,6 +76,35 @@ it("moves only the cards near one that arrives", () => {
   });
   expect(moved.length).toBeLessThan(40);
 });
+
+it.each([4, 7, 12, 16, 22])(
+  "closes a gap in %i columns with the cards around it",
+  (columns) => {
+    const shapes = mixed(60);
+    const before = { groups: group(shapes, columns, false), shapes };
+    for (let index = 0; index < shapes.length; index += 1) {
+      const fewer = shapes.toSpliced(index, 1);
+      const groups = regroup(before, fewer, columns, false);
+      const after = placesIn(groups);
+      const cells = after.flatMap(cellsOf);
+      expect(new Set(cells).size).toBe(cells.length);
+      expect(cells).toHaveLength(
+        columns * groups.reduce((sum, { height }) => sum + height, 0)
+      );
+
+      // Everyone else is at most higher or lower than before.
+      const was = placesIn(before.groups).toSpliced(index, 1);
+      const changed = after.filter(({ column, lines, span }, at) => {
+        const old = was[at];
+        return (
+          column !== old?.column || span !== old.span || lines !== old.lines
+        );
+      });
+      // Wider blocks hold more cards.
+      expect(changed.length).toBeLessThan(Math.max(18, 1.5 * columns));
+    }
+  }
+);
 
 it("stacks the cards where there is no room for two", () => {
   expect(arrange([text(2), text(9)], 3).map(({ column }) => column)).toEqual([

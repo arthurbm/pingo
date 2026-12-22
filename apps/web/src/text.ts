@@ -209,6 +209,8 @@ const en = {
   arrivalTitle: "A new device signed in",
   arrivalTitleAsk: "Is this device yours?",
   browsers: "Devices with access",
+  /** On a computer that a phone just let in. */
+  connectedHere: "Access allowed",
   continueOn: "Continue",
   createCollection: (name: string) => `Create the Collection ${name}`,
   createdCollections:
@@ -330,6 +332,8 @@ const en = {
   endOthersTitle: "End access for all the others?",
   flyPingo: "Take Pingo for a ride",
   failed: "That did not work. Check your connection and try again.",
+  /** Once in each browser. */
+  firstDelivery: "Your first note from another device",
   fresh: "New",
   fullAccess: "Full access",
   keptHere: "What you wrote is kept on this device.",
@@ -616,6 +620,7 @@ const ptBR: Catalog = {
   arrivalTitle: "Um novo aparelho entrou",
   arrivalTitleAsk: "Este aparelho é seu?",
   browsers: "Aparelhos com acesso",
+  connectedHere: "Acesso permitido",
   continueOn: "Continuar",
   createCollection: (name) => `Criar a coleção ${name}`,
   createdCollections: "Ele só vê coleções, e você ainda não tem nenhuma.",
@@ -735,6 +740,7 @@ const ptBR: Catalog = {
   endOthersTitle: "Encerrar o acesso de todos os outros?",
   flyPingo: "Dar uma volta com o Pingo",
   failed: "Não deu certo. Confira sua conexão e tente de novo.",
+  firstDelivery: "A primeira nota de outro aparelho",
   fresh: "Nova",
   fullAccess: "Acesso completo",
   keptHere: "O que você escreveu está guardado neste aparelho.",

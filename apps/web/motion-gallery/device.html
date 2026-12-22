@@ -10,8 +10,15 @@
     // The moments find what to tap by its name in Portuguese.
     Object.defineProperty(navigator, "language", { value: "pt-BR" });
     Object.defineProperty(navigator, "languages", { value: ["pt-BR"] });
+    // A computer has a mouse, which would make every frame a computer.
+    const isPhone = !/computer|work/u.test(location.search);
+    const ask = matchMedia.bind(window);
+    window.matchMedia = (query) =>
+      query.includes("48rem")
+        ? Object.assign(new EventTarget(), { matches: isPhone, media: query })
+        : ask(query);
     </script>
-    <script src="./phone.ts" type="module"></script>
+    <script src="./device.ts" type="module"></script>
   </head>
   <body>
     <div id="app"></div>

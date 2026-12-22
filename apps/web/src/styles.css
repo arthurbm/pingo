@@ -39,6 +39,8 @@
   --transition-duration-press: 140ms;
   /* Icons, fades, exits and the toast. */
   --transition-duration-swap: 160ms;
+  /* What only shows under a mouse. */
+  --transition-duration-hint: 120ms;
   /* What travels: a pane, a row, a card. */
   --transition-duration-move: 240ms;
   /* A sheet from the bottom of the phone. */
@@ -172,6 +174,28 @@
   .lands {
     animation: land var(--transition-duration-flight) var(--ease-out) backwards;
   }
+}
+/* The drop that was just picked. */
+@media (prefers-reduced-motion: no-preference) {
+  .hops {
+    animation: hop var(--transition-duration-move) var(--ease-out);
+  }
+}
+@keyframes hop {
+  40% {
+    transform: translateY(-4px);
+  }
+}
+/* From one theme to the other. Clicks go through it. */
+/* biome-ignore lint/suspicious/useBaseline: without it the theme changes at once. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--transition-duration-swap);
+  animation-timing-function: var(--ease-out);
 }
 @keyframes land {
   from {
