@@ -137,8 +137,10 @@ test("signing out says what it would cost, and the same person gets back in", as
   await expect(
     otherWindow.getByRole("button", { name: "Entrar com o Google" })
   ).toBeVisible();
-  await app.getByRole("button", { name: "Entrar com o Google" }).click();
+  const again = app.getByRole("button", { name: "Entrar com o Google" });
+  await expect(again).toBeVisible();
   expect(await onDevice(app)).toBe("[]");
+  await again.click();
   await pickAccount(app, email);
   await app.getByRole("link", { name: "Notas" }).click();
   await expect(app.getByText("ainda aqui")).toBeVisible();

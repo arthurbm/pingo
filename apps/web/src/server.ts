@@ -11,6 +11,7 @@ import {
   Effect,
   Layer,
   Schedule,
+  Scheduler,
   Schema,
   Stream,
   SubscriptionRef,
@@ -73,7 +74,14 @@ export class Server extends Context.Service<
         }),
         live: ({ connecting, lost }) =>
           Stream.fromEffectDrain(connecting).pipe(
-            Stream.concat(Socket.toStream(socket)),
+            Stream.concat(
+              // A socket opens and starts listening in several steps. If a slow
+              // page took a break between them, it would miss that the
+              // connection opened or failed, and wait ten seconds for nothing.
+              Socket.toStream(socket).pipe(
+                Stream.provideService(Scheduler.PreventSchedulerYield, true)
+              )
+            ),
             Stream.decodeText,
             Stream.mapEffect((frame) => decodeFrame(frame)),
             Stream.tap((event) =>
