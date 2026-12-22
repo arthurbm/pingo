@@ -45,7 +45,7 @@
   --solid: #ff9857;
   --on: #1b1715;
   --accent: color-mix(in oklab, var(--solid) 84%, var(--text));
-  /* Pingo himself and the paper plane, from the tones in pingo-motion.js. */
+  /* Pingo himself and the paper plane, as `orange` in packages/mascot. */
   --drop: #ff8b40;
   --drop-top: #ffae57;
   --drop-shade: #f36b2c;
@@ -55,6 +55,31 @@
   --drop-shine: #ffcf8e;
   --drop-edge: #c75821;
   --drop-glint: #ffd28c;
+  --drop-mitten: #ff9a49;
+}
+
+/*
+ * Every movement of the interface uses one of these. Use as utilities, such as
+ * `duration-swap ease-out`, and from code through motion.ts. Pingo's gestures
+ * keep their own times in packages/mascot.
+ */
+@theme static {
+  --ease-*: initial;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  /* A button under the finger. */
+  --transition-duration-press: 140ms;
+  /* Icons, fades, exits and the toast. */
+  --transition-duration-swap: 160ms;
+  /* What travels: a pane, a row, a card. */
+  --transition-duration-move: 240ms;
+  /* A sheet from the bottom of the phone. */
+  --transition-duration-sheet: 260ms;
+  /* The icon of a destination, once a note is there. */
+  --transition-duration-nudge: 340ms;
+  /* Every small paper plane. */
+  --transition-duration-flight: 420ms;
 }
 
 /* Use as utilities: bg-panel, text-soft, border-line, bg-solid text-on. */
@@ -80,6 +105,12 @@
 }
 
 @layer base {
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      /* What is left is a short fade. */
+      --transition-duration-swap: 120ms;
+    }
+  }
   html {
     color: var(--text);
     background: var(--bg);
@@ -99,6 +130,20 @@
     -webkit-user-select: none;
     /* biome-ignore lint/suspicious/useBaseline: only stops a long press from selecting a label. */
     user-select: none;
+  }
+  /*
+   * A press is felt at once. Rows and cards stay in place, so they opt out with
+   * `active:scale-100`. A link that looks like a button opts in with `press`.
+   */
+  @media (prefers-reduced-motion: no-preference) {
+    button,
+    .press {
+      transition: scale var(--transition-duration-press) var(--ease-out);
+    }
+    button:active:enabled,
+    .press:active {
+      scale: 0.97;
+    }
   }
   :focus-visible {
     outline: 2px solid var(--accent);
@@ -129,13 +174,29 @@
 @media (prefers-reduced-motion: no-preference) {
   .leaving {
     pointer-events: none;
-    animation: leave 160ms cubic-bezier(0.23, 1, 0.32, 1);
+    animation: leave var(--transition-duration-swap) var(--ease-out);
   }
   .leaving textarea {
-    animation: lift 160ms cubic-bezier(0.23, 1, 0.32, 1);
+    animation: lift var(--transition-duration-swap) var(--ease-out);
   }
   .arriving textarea {
-    animation: arrive 180ms ease 80ms backwards;
+    animation: arrive var(--transition-duration-swap) var(--ease-out) 80ms
+      backwards;
+  }
+}
+/* A small paper plane that brings a note. */
+@media (prefers-reduced-motion: no-preference) {
+  .lands {
+    animation: land var(--transition-duration-flight) var(--ease-out) backwards;
+  }
+}
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: translate(-34px, -16px) rotate(18deg);
+  }
+  30% {
+    opacity: 1;
   }
 }
 @keyframes leave {

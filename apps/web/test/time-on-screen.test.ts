@@ -63,7 +63,11 @@ it("counts down until a note shows at work, and stops a little before", () =>
       sync.edit(ID, { body: "ata" });
       yield* pass(4400);
       expect(holds.slice(1)).toEqual(
-        [5, 4, 3, 2, 1].map((seconds) => ({ first: true, seconds }))
+        [5, 4, 3, 2, 1].map((seconds) => ({
+          first: true,
+          seconds,
+          until: sync.get(ID)?.held?.until,
+        }))
       );
       yield* pass(150);
       expect(holds.at(-1)).toBeNull();

@@ -2,7 +2,7 @@ import { INVITATION_REQUIRED } from "@pingo/domain";
 import { Effect, Schema } from "effect";
 import { Command, Component, Head, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { PingoFace } from "#pingo";
+import { MovingPingo } from "#mascot/face";
 import { TakeCursor } from "#take-cursor";
 import type { Closed } from "#this-browser";
 import { AskServer, reopen, Step } from "./ask-server.ts";
@@ -71,6 +71,18 @@ export const screenFor = (closed: Closed): Screen =>
     ? Screen.Approval({ number: closed.number })
     : screens[closed._tag];
 
+/** Nothing to smile at: a wait, or an end. */
+const SERIOUS: ReadonlySet<Screen["_tag"]> = new Set([
+  "AccessExpired",
+  "Approval",
+  "Ended",
+  "Expired",
+  "NotInvited",
+  "Refused",
+  "SignInFailed",
+  "Unreachable",
+]);
+
 const ACCOUNT_SCREENS: ReadonlySet<Screen["_tag"]> = new Set([
   "AccessExpired",
   "Activation",
@@ -99,9 +111,9 @@ const CopyCode = Command.make(
 const Reopen = Command.make("Reopen", {}, () => reopen);
 
 const look = {
-  main: "mt-3 flex min-h-12 w-full items-center justify-center rounded-xl bg-solid px-4 font-semibold text-on disabled:opacity-60",
+  main: "press mt-3 flex min-h-12 w-full items-center justify-center rounded-xl bg-solid px-4 font-semibold text-on disabled:opacity-60",
   plain:
-    "mt-3 flex min-h-12 w-full items-center justify-center rounded-xl bg-control px-4 font-semibold text-fg disabled:opacity-60",
+    "press mt-3 flex min-h-12 w-full items-center justify-center rounded-xl bg-control px-4 font-semibold text-fg disabled:opacity-60",
   quiet:
     "mt-1.5 min-h-11 text-[0.9375rem] text-soft underline-offset-4 hover:underline",
 };
@@ -385,9 +397,14 @@ export const Entry = Html.component({
             .key(screen._tag)
             .class("my-auto w-full max-w-95 py-6")
             .children(
-              h.div
-                .class("-ml-2 mb-3 size-18")
-                .children(PingoFace(h, h.id("entry"))),
+              h.div.class("-ml-2 mb-3 size-18").children(
+                MovingPingo(h, h.id("entry"), {
+                  holds: SERIOUS.has(screen._tag) ? "look" : null,
+                  part: "entry",
+                  // Only a wait gets the sigh.
+                  quietly: screen._tag !== "Approval",
+                })
+              ),
               h.h1
                 .class(
                   "mb-1.5 text-balance font-bold text-2xl text-fg leading-tight tracking-tight"

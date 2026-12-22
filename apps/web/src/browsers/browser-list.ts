@@ -156,7 +156,7 @@ export const BrowserList = Html.component({
       Ended: ($) =>
         $.evolve({ open: false }).send(
           Toast,
-          toast.Said({ words: text.accessEnded })
+          toast.Said({ mood: "serious", words: text.accessEnded })
         ),
       FailedEnd: ($) => $.evolve({ failed: true }),
       RequestedClose: ($) => $.evolve({ open: false }),
@@ -188,7 +188,7 @@ export const BrowserList = Html.component({
                   href: AppRoute.Capture.href(),
                 })
                 .class(
-                  "ml-auto grid size-11.5 place-items-center rounded-xl text-text"
+                  "press ml-auto grid size-11.5 place-items-center rounded-xl text-text"
                 )
                 .children(Icon(h, "close"))
             ),

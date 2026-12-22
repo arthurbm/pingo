@@ -4,6 +4,7 @@
   "include": [
     "e2e",
     "flow-map",
+    "motion-gallery/vite.config.ts",
     "scripts",
     "playwright.config.ts",
     "playwright.flow-map.config.ts",

@@ -75,10 +75,13 @@ const en = {
   endOthersHint:
     "Only this browser keeps access. Your notes leave the others as soon as they have a connection, and anything written there and not sent yet is erased too.",
   endOthersTitle: "End access for all the others?",
+  flyPingo: "Take Pingo for a ride",
   failed: "That did not work. Check your connection and try again.",
+  fresh: "New",
   fullAccess: "Full access",
   keptHere: "What you wrote is kept on this device.",
-  keptNote: "Note kept",
+  keptNotes: (count: number) =>
+    count === 1 ? "Note kept" : `${count} notes kept`,
   lastBrowser:
     "This is your only browser with access. It keeps that access, so come back through it. If its data is erased, only your recovery code brings your notes back.",
   lastBrowserUnknown:
@@ -235,10 +238,13 @@ const ptBR: Catalog = {
   endOthersHint:
     "Só este navegador continua com acesso. Suas notas saem dos outros assim que eles tiverem conexão, e o que foi escrito neles e ainda não foi enviado também é apagado.",
   endOthersTitle: "Encerrar o acesso de todos os outros?",
+  flyPingo: "Dar uma volta com o Pingo",
   failed: "Não deu certo. Confira sua conexão e tente de novo.",
+  fresh: "Nova",
   fullAccess: "Acesso completo",
   keptHere: "O que você escreveu está guardado neste aparelho.",
-  keptNote: "Nota guardada",
+  keptNotes: (count) =>
+    count === 1 ? "Nota guardada" : `${count} notas guardadas`,
   lastBrowser:
     "Este é seu único navegador com acesso. Ele mantém o acesso, então volte por ele. Se os dados dele forem apagados, só o código de recuperação devolve suas notas.",
   lastBrowserUnknown:

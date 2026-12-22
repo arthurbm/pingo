@@ -1,10 +1,11 @@
 import type { Collection } from "@pingo/domain";
-import { Effect, Schema } from "effect";
+import { Effect, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, UiSchema } from "effect/ui";
+import { Command, Component, Mount, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
 import { Icon } from "#icons";
+import { calm, curveOf, millisOf } from "#motion";
 import { sheet } from "#sheet";
 import { TakeCursor } from "#take-cursor";
 import { text } from "#text";
@@ -18,6 +19,7 @@ import {
 import { NoteHold } from "./hold-left.ts";
 import { bookOf, LiveNotes } from "./live-notes.ts";
 import { NoteSync } from "./note-sync.ts";
+import { NoteReveal } from "./reveal.ts";
 import type { Visibility } from "./visibility.ts";
 import { visibilityOf } from "./visibility.ts";
 import { Whereabouts } from "./whereabouts.ts";
@@ -69,6 +71,31 @@ class Choose extends Command.Service<Choose>()("notes/Choose", {
   );
 }
 
+/** The icon answers when the server shows the **Note** there. */
+const Nudges = Mount.make(
+  "DestinationNudges",
+  { args: { turn: Schema.Number } },
+  (icon: HTMLElement, { turn }, changes) =>
+    changes.pipe(
+      Stream.filter((next) => next.turn > turn),
+      Stream.runForEach(() =>
+        Effect.sync(() => {
+          if (!calm.matches) {
+            icon.animate(
+              [
+                { transform: "translate(-4px, 4px)" },
+                { transform: "translate(2px, -2px)" },
+                { transform: "none" },
+              ],
+              { duration: millisOf("nudge"), easing: curveOf("out") }
+            );
+          }
+        })
+      ),
+      Effect.as(Component.noop)
+    )
+);
+
 /** What to say instead of who sees the destination, until it is so. */
 const unsettled: Partial<Record<Visibility, string>> = {
   arriving: text.willShow,
@@ -77,7 +104,7 @@ const unsettled: Partial<Record<Visibility, string>> = {
 };
 
 const optionLook =
-  "flex min-h-14 w-full items-center gap-3.5 rounded-xl px-2.5 text-left text-fg hover:bg-tint";
+  "flex min-h-14 w-full items-center gap-3.5 rounded-xl px-2.5 text-left text-fg hover:bg-tint active:scale-100";
 
 const labels = <M>(h: Html.H<M>, { name, shared, visibility }: Destination) =>
   h.span.class("min-w-0 flex-1 leading-5").children(
@@ -104,6 +131,7 @@ export const DestinationPicker = Html.component({
   queries: {
     book: { args: () => ({}), query: LiveNotes },
     hold: { args: ({ props }) => ({ id: props.id }), query: NoteHold },
+    reveal: { args: ({ props }) => ({ id: props.id }), query: NoteReveal },
   },
 })
   .make({
@@ -129,7 +157,16 @@ export const DestinationPicker = Html.component({
       const note = book?.notes.get(h.props.id);
       const chosen = destinationOf(collections, note?.collection ?? null);
       const hold = AsyncResult.getOrElse(h.queries.hold, () => null);
-      const visibility = book && note && visibilityOf(book, note, hold);
+      const reveal = AsyncResult.getOrElse(h.queries.reveal, () => ({
+        turn: 0,
+        waiting: false,
+      }));
+      const known = book && note && visibilityOf(book, note, hold);
+      // Undo ends a moment before the server shows it.
+      const visibility = known === "visible" && reveal.waiting ? "held" : known;
+      const atWork = visibility
+        ? visibility === "visible" || visibility === "leaving"
+        : chosen.shared;
       const here = {
         ...chosen,
         shared: chosen.shared || visibility === "leaving",
@@ -189,8 +226,8 @@ export const DestinationPicker = Html.component({
             type: "button",
           })
           .class(
-            "flex h-12.5 w-full items-center gap-2.75 rounded-xl px-3 text-left text-fg md:min-w-56",
-            here.shared
+            "flex h-12.5 w-full items-center gap-2.75 rounded-xl px-3 text-left text-fg transition-[background-color,box-shadow,scale] duration-swap ease-out md:min-w-56",
+            atWork
               ? "bg-[color-mix(in_srgb,var(--notice)_13%,var(--tools))] shadow-[inset_0_0_0_1.5px_var(--notice)]"
               : "bg-control"
           )
@@ -198,7 +235,10 @@ export const DestinationPicker = Html.component({
           .on("pointerdown", () => undefined, { preventDefault: "always" })
           .on("click", PickerMessage.ClickedOpen())
           .children(
-            h.span.class(here.color).children(Icon(h, here.icon)),
+            h.span
+              .class(here.color)
+              .onMount(Nudges({ turn: reveal.turn }))
+              .children(Icon(h, here.icon)),
             labels(h, here),
             h.span.class("text-soft [&_svg]:size-3.5").children(Icon(h, "down"))
           ),
@@ -249,4 +289,11 @@ export const DestinationPicker = Html.component({
       );
     },
   })
-  .pipe(Component.provide([Choose.layer, LiveNotes.layer, NoteHold.layer]));
+  .pipe(
+    Component.provide([
+      Choose.layer,
+      LiveNotes.layer,
+      NoteHold.layer,
+      NoteReveal.layer,
+    ])
+  );

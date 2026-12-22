@@ -1,5 +1,7 @@
+import { isBlank } from "@pingo/domain";
 import { Effect, Schema, Stream } from "effect";
 import { Mount } from "effect/ui";
+import { pingo } from "#mascot/pingo";
 import { LateText } from "./late-text.ts";
 import { NoteSync } from "./note-sync.ts";
 import { moveOffset } from "./text-change.ts";
@@ -63,6 +65,9 @@ export const NoteField = Mount.makeStream(
           }
           whereabouts.wrote();
           sync.edit(id, { [field]: node.value });
+          pingo.typed({
+            blank: isBlank(sync.get(id) ?? { body: "", title: "" }),
+          });
         };
         const onCompositionEnd = ({ data }: CompositionEvent) => {
           // Only a word this note really kept can be a repetition elsewhere.
@@ -145,6 +150,9 @@ export const NoteField = Mount.makeStream(
               sync.flush(id);
             })
         );
+
+        // The text area works now. Nothing else had to wait for his face.
+        pingo.startMotion();
 
         yield* sync.changes.pipe(
           // Reads the latest text: this element may predate the last keystroke.

@@ -114,7 +114,7 @@ const workChoices = (
           .key(id)
           .attrs({ "aria-pressed": on ? "true" : "false", type: "button" })
           .class(
-            "flex min-h-12 w-full items-center gap-3.5 rounded-xl px-2.5 text-left font-semibold text-fg hover:bg-tint"
+            "flex min-h-12 w-full items-center gap-3.5 rounded-xl px-2.5 text-left font-semibold text-fg hover:bg-tint active:scale-100"
           )
           .on("click", RequestNoticeMessage.ClickedToggle({ collection: id }))
           .children(
@@ -198,7 +198,7 @@ export const RequestNotice = Html.component({
         !requests.some(({ id }) => id === $.model.request?.id)
           ? $.evolve({ open: false }).send(
               Toast,
-              toast.Said({ words: text.requestGone })
+              toast.Said({ mood: "serious", words: text.requestGone })
             )
           : $.model,
       ClickedDecide: ($, { access, id }) =>
@@ -225,13 +225,14 @@ export const RequestNotice = Html.component({
         $.evolve({ deciding: false, open: false }).send(
           Toast,
           toast.Said({
+            mood: approved ? "glad" : "serious",
             words: approved ? text.accessAllowed : text.accessRefused,
           })
         ),
       DecidedElsewhere: ($) =>
         $.evolve({ deciding: false, open: false }).send(
           Toast,
-          toast.Said({ words: text.requestGone })
+          toast.Said({ mood: "serious", words: text.requestGone })
         ),
       FailedDecide: ($) => $.evolve({ deciding: false, failed: true }),
       RequestedClose: ($) => $.evolve({ open: false }),
@@ -255,7 +256,7 @@ export const RequestNotice = Html.component({
               .key(latest.id)
               .attr("type", "button")
               .class(
-                "flex items-center gap-3 rounded-2xl bg-control text-left text-fg starting:opacity-0 transition-opacity duration-200 ease-out motion-reduce:transition-none",
+                "flex items-center gap-3 rounded-2xl bg-control text-left text-fg starting:opacity-0 transition duration-move ease-out active:scale-100 motion-safe:starting:-translate-y-2.5 motion-reduce:duration-swap",
                 "max-md:mx-3.5 max-md:mt-2.5 max-md:w-[calc(100%-1.75rem)] max-md:p-3 max-md:pl-3.5",
                 "md:-translate-x-1/2 md:absolute md:top-2.5 md:left-1/2 md:h-10 md:rounded-xl md:px-3.5"
               )

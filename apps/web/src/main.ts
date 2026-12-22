@@ -11,6 +11,7 @@ import {
 } from "./entry/entry.ts";
 import { findEmail } from "./entry/find-email.ts";
 import { followKeyboard } from "./keyboard-inset.ts";
+import { pingo } from "./mascot/pingo.ts";
 import { FirstScreen } from "./notes/first-screen.ts";
 import { NoteStore } from "./notes/note-store.ts";
 import { AppRoute } from "./routes.ts";
@@ -35,8 +36,9 @@ const props = Effect.gen(function* () {
 });
 
 /** What a **Restricted Session** opens. It has no editor to come back to. */
-const workApp = (browser: ThisBrowser["Service"]) =>
-  BrowserHost.mount(WorkApp, Router.props(AppRoute), root).pipe(
+const workApp = (browser: ThisBrowser["Service"]) => {
+  pingo.startMotion();
+  return BrowserHost.mount(WorkApp, Router.props(AppRoute), root).pipe(
     Layer.provide(
       BrowserRouter.layer({
         focus: false,
@@ -48,6 +50,7 @@ const workApp = (browser: ThisBrowser["Service"]) =>
     Layer.provideMerge(NoteStore.layer),
     Layer.provide(Layer.succeed(ThisBrowser, browser))
   );
+};
 
 const app = (browser: ThisBrowser["Service"]) =>
   BrowserHost.mount(App, props, root).pipe(
@@ -78,6 +81,7 @@ const closed = Effect.fnUntraced(function* (
   screen: ReturnType<typeof screenFor>,
   restricted = false
 ) {
+  pingo.startMotion();
   const email = namesAccount(screen) ? yield* findEmail : null;
   return BrowserHost.mount(Entry, { email, restricted, screen }, root);
 });
