@@ -14,7 +14,7 @@
     },
     "test:e2e": {
       "cache": false,
-      "passThroughEnv": ["PINGO_E2E_PORT"]
+      "passThroughEnv": ["CI", "PINGO_E2E_PORT", "PLAYWRIGHT_BROWSERS_PATH"]
     },
     "typecheck": {
       "dependsOn": ["@pingo/web#typegen", "^typecheck"]
