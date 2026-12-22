@@ -1,5 +1,6 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./browsers.ts";
+import { startNote } from "./computer.ts";
 import { keptOnDevice } from "./device.ts";
 
 const WRITES = "**/api/notes/*";
@@ -491,11 +492,14 @@ test("Ctrl+Enter starts a private note from one being edited", async ({
   const computer = await desktop.newPage();
   await computer.clock.install();
   await computer.goto("/");
-  const body = computer.getByRole("textbox", { name: "Note text" });
-  await expect(body).toBeFocused();
+  const body = await startNote(computer);
   await computer.keyboard.type("antiga");
+  await computer.getByRole("link", { name: "Done" }).click();
   await computer.getByRole("link", { name: "antiga" }).click();
-  await computer.getByRole("link", { name: "Edit" }).click();
+  await computer
+    .getByRole("article")
+    .getByRole("link", { name: "Edit" })
+    .click();
   await expect(body).toBeFocused();
   await computer.keyboard.press("Home");
   await computer.keyboard.type("mais ");
@@ -508,6 +512,7 @@ test("Ctrl+Enter starts a private note from one being edited", async ({
   await expect(body).toBeFocused();
   await expect(computer.getByText("Note kept")).toBeVisible();
   await computer.keyboard.type("nova");
+  await computer.getByRole("link", { name: "Done" }).click();
   await expect(computer.getByRole("listitem")).toHaveCount(2);
   await expect(
     computer.getByRole("listitem").filter({ hasText: "mais antiga" })

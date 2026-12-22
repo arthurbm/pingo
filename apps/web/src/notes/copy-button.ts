@@ -17,6 +17,7 @@ const CopyButtonMessage = UiSchema.TaggedEnum({
 const Navigation = Router.navigable(AppRoute);
 
 const looks = {
+  card: "grid size-9 place-items-center rounded-lg text-text hover:bg-tint hover:text-fg",
   icon: "grid h-7 w-9 place-items-center rounded-lg text-soft hover:bg-tint hover:text-fg max-md:size-11.5 max-md:text-text",
   main: "flex min-h-10 items-center justify-center gap-2 rounded-xl bg-solid px-4 font-semibold text-on max-md:min-h-12.5 max-md:flex-1",
   plain:
@@ -34,7 +35,7 @@ export const CopyButton = Html.component({
   props: Schema.Struct({
     id: Schema.String,
     label: Schema.optional(Schema.String),
-    look: Schema.Literals(["icon", "main", "plain"]),
+    look: Schema.Literals(["card", "icon", "main", "plain"]),
   }),
 })
   .make({
@@ -66,15 +67,16 @@ export const CopyButton = Html.component({
     },
     view: (h) => {
       const { label = text.copyText, look } = h.props;
+      const bare = look === "card" || look === "icon";
       return h.button
         .attrs({
-          "aria-label": look === "icon" ? label : undefined,
-          title: look === "icon" ? label : undefined,
+          "aria-label": bare ? label : undefined,
+          title: bare ? label : undefined,
           type: "button",
         })
         .class(looks[look])
         .on("click", CopyButtonMessage.Clicked())
-        .children(Icon(h, "copy"), look !== "icon" && label);
+        .children(Icon(h, "copy"), !bare && label);
     },
   })
   .pipe(Component.provide(CopyBody.layer));

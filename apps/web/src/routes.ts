@@ -8,10 +8,10 @@ import { Route } from "effect/ui";
 export const AppRoute = Route.union({
   /** Who has access to the notes. */
   Browsers: Route.make("/browsers"),
-  /** The editor for a new **Note**. */
+  /** The editor for a new **Note** on a phone. A computer shows the grid. */
   Capture: Route.make("/"),
   EditNote: Route.make("/notes/:id/edit", { params: { id: Schema.String } }),
-  /** The list. A computer shows it on every page. */
+  /** Every **Note**: a list on a phone, and the grid on a computer. */
   Notes: Route.make("/notes"),
   NotFound: Route.make("/*"),
   ReadNote: Route.make("/notes/:id", { params: { id: Schema.String } }),

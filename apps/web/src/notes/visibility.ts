@@ -1,4 +1,5 @@
 import { isBlank, NOT_COUNTING } from "@pingo/domain";
+import { text } from "#text";
 import type { LocalNote } from "./note-record.ts";
 import type { NoteBook } from "./note-sync.ts";
 import { isVisibleAtWork } from "./note-sync.ts";
@@ -10,6 +11,15 @@ import { isVisibleAtWork } from "./note-sync.ts";
  */
 export type Visibility =
   "arriving" | "held" | "leaving" | "personal" | "visible";
+
+/** What to say when it is not simply where the **Note** is. */
+export const visibilityWords: Record<Visibility, string | undefined> = {
+  arriving: text.willShow,
+  held: text.stillPersonal,
+  leaving: text.leavingWork,
+  personal: undefined,
+  visible: text.visibleAtWork,
+};
 
 export const visibilityOf = (
   book: NoteBook,

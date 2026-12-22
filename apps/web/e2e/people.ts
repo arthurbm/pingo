@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
+import { inTheApp } from "./computer.ts";
 import { atRest } from "./sheet.ts";
 
 const PORT = process.env.PINGO_E2E_PORT ?? "5199";
@@ -43,9 +44,7 @@ export const activate = async (page: Page, email: string) => {
   await page.getByRole("button", { name: "Ativar este navegador" }).click();
   const code = await page.getByLabel("Código de recuperação").innerText();
   await page.getByRole("button", { name: "Já guardei o código" }).click();
-  await expect(
-    page.getByRole("textbox", { name: "Texto da nota" })
-  ).toBeFocused();
+  await inTheApp(page);
   return code;
 };
 
@@ -58,9 +57,7 @@ export const letIn = async (trusted: Page, page: Page, email: string) => {
     .click();
   await atRest(trusted.getByRole("dialog"));
   await trusted.getByRole("button", { name: "Permitir acesso" }).click();
-  await expect(
-    page.getByRole("textbox", { name: "Texto da nota" })
-  ).toBeFocused();
+  await inTheApp(page);
 };
 
 const EMAILS = ".cloudflare/tmp/email";

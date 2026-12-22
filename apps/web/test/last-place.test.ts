@@ -51,6 +51,13 @@ it("opens where the person was", () => {
   expect(openingOf(undefined, "/notes", after(0)).path).toBe("/notes");
 });
 
+it("opens a computer on every note, unless the address says otherwise", () => {
+  for (const kind of ["capture", "edit", "read"] as const) {
+    expect(openingOf(place(kind), "/", after(1, false)).path).toBe("/");
+    expect(openingOf(place(kind), READ, after(1, false)).path).toBe(READ);
+  }
+});
+
 it("opens in a new note after 15 minutes, except what was being read", () => {
   for (const kind of ["capture", "edit"] as const) {
     const { captureId, path } = openingOf(place(kind), EDIT, after(15));

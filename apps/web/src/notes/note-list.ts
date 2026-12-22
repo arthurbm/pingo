@@ -5,12 +5,12 @@ import { Icon } from "#icons";
 import { AppRoute } from "#routes";
 import { SearchButton } from "#search/search-button";
 import { dayOf, text, timeOf } from "#text";
+import { missingFrom } from "./absence.ts";
 import { CopyButton } from "./copy-button.ts";
 import { RetryButton } from "./device-notice.ts";
 import { bookOf, LiveNotes } from "./live-notes.ts";
 import { newestFirst } from "./newest-first.ts";
 import type { LocalNote } from "./note-record.ts";
-import type { NoteBook } from "./note-sync.ts";
 import { isPending } from "./note-sync.ts";
 
 const NoteListMessage = UiSchema.TaggedEnum({
@@ -26,12 +26,7 @@ const WHITESPACE = /\s+/gu;
 const preview = (body: string) =>
   body.slice(0, 400).replace(WHITESPACE, " ").trim();
 
-const noteRow = <M>(
-  h: Html.H<M>,
-  note: LocalNote,
-  open: boolean,
-  pending: boolean
-) => {
+const noteRow = <M>(h: Html.H<M>, note: LocalNote, pending: boolean) => {
   const start = preview(note.body);
   const titled = note.title.trim() !== "";
   return h.li
@@ -40,15 +35,11 @@ const noteRow = <M>(
       // The browser skips rows out of sight. With thousands of them, whatever
       // restyles the page, such as opening a dialog, would take most of a second.
       "[contain-intrinsic-block-size:auto_5.5rem] [content-visibility:auto] md:[contain-intrinsic-block-size:auto_3.625rem]",
-      "group relative flex items-center rounded-lg max-md:rounded-none max-md:pr-2 max-md:not-first:before:absolute max-md:not-first:before:inset-x-5.5 max-md:not-first:before:top-0 max-md:not-first:before:h-px max-md:not-first:before:bg-line/65",
-      open ? "md:bg-tint" : "md:hover:bg-panel"
+      "group relative flex items-center pr-2 not-first:before:absolute not-first:before:inset-x-5.5 not-first:before:top-0 not-first:before:h-px not-first:before:bg-line/65"
     )
     .children(
       h.a
-        .attrs({
-          "aria-current": open ? "page" : undefined,
-          href: AppRoute.ReadNote.href({ params: { id: note.id } }),
-        })
+        .attr("href", AppRoute.ReadNote.href({ params: { id: note.id } }))
         .class(
           "-outline-offset-2 grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-x-3 rounded-lg px-2.5 py-2.25 max-md:py-3 max-md:pr-1 max-md:pl-5.5"
         )
@@ -95,34 +86,6 @@ const noteRow = <M>(
     );
 };
 
-const where = {
-  failed: text.onlyHere,
-  kept: text.keptHere,
-  unused: text.onlyHere,
-};
-
-/** What is missing here while the server is out of reach, or `undefined`. */
-const absence = (book: NoteBook): string | undefined => {
-  const waiting = Array.from(book.notes.values()).some((note) =>
-    isPending(book, note)
-  );
-  const signedOut = book.connection === "signedOut";
-  if (
-    !(signedOut || book.connection === "lost") ||
-    (book.complete && !waiting)
-  ) {
-    return;
-  }
-  return [
-    // `SignInNotice` already asks for the login.
-    !signedOut && text.offline,
-    waiting && where[book.device],
-    !book.complete && (signedOut ? text.signedOutList : text.offlineList),
-  ]
-    .filter(Boolean)
-    .join(" ");
-};
-
 /**
  * Every **Note**, newest first. Once scrolled, it holds its order so nothing
  * moves under the reader, and counts what arrived instead.
@@ -134,11 +97,6 @@ export const NoteList = Html.component({
     held: Schema.NullOr(Schema.Array(Schema.String)),
   }),
   name: "NoteList",
-  props: Schema.Struct({
-    open: Schema.NullOr(Schema.String),
-    /** In a **Restricted Session**, which has no editor to go back to. */
-    readOnly: Schema.Boolean,
-  }),
   queries: { book: { args: () => ({}), query: LiveNotes } },
 })
   .make({
@@ -162,7 +120,7 @@ export const NoteList = Html.component({
         ? latest.filter(({ id }) => !kept.has(id)).length
         : 0;
       const connection = book?.connection ?? "connecting";
-      const missing = book && absence(book);
+      const missing = book && missingFrom(book);
 
       const days: { day: string; notes: LocalNote[] }[] = [];
       for (const note of shown) {
@@ -196,20 +154,14 @@ export const NoteList = Html.component({
                     latest.length > 0 &&
                     text.noteCount(latest.length)
                 ),
-              !h.props.readOnly &&
-                h.div
-                  .class("flex-none md:hidden")
-                  .children(SearchButton(h, {})),
-              !h.props.readOnly &&
-                h.a
-                  .attrs({
-                    "aria-label": text.close,
-                    href: AppRoute.Capture.href(),
-                  })
-                  .class(
-                    "grid size-11.5 place-items-center rounded-xl text-text md:hidden"
-                  )
-                  .children(Icon(h, "close"))
+              h.div.class("flex-none").children(SearchButton(h, {})),
+              h.a
+                .attrs({
+                  "aria-label": text.close,
+                  href: AppRoute.Capture.href(),
+                })
+                .class("grid size-11.5 place-items-center rounded-xl text-text")
+                .children(Icon(h, "close"))
             ),
           h.div
             .class(
@@ -242,8 +194,7 @@ export const NoteList = Html.component({
                   .class("px-5.5 py-6 md:px-2.5")
                   .children(
                     h.p.class("font-semibold text-fg").children(text.noNotes),
-                    !h.props.readOnly &&
-                      h.p.class("text-soft").children(text.emptyListHint)
+                    h.p.class("text-soft").children(text.emptyListHint)
                   ),
               days.map(({ day, notes }) =>
                 h.section
@@ -259,7 +210,6 @@ export const NoteList = Html.component({
                         h.lazy(
                           noteRow,
                           note,
-                          note.id === h.props.open,
                           book !== undefined && isPending(book, note)
                         )
                       )

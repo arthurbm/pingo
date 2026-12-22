@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, PHONE, test } from "./browsers.ts";
+import { startNote } from "./computer.ts";
 import { onDevice } from "./device.ts";
 import { activate, invite, letIn, newPerson, pickAccount } from "./people.ts";
 import { atRest } from "./sheet.ts";
@@ -27,7 +28,7 @@ test("ending a browser's access erases it, even text it never sent", async ({
   await letIn(app, other, email);
 
   await laptop.setOffline(true);
-  await bodyOf(other).fill("nunca enviada");
+  await (await startNote(other)).fill("nunca enviada");
   await expect.poll(() => onDevice(other)).toContain("nunca enviada");
 
   await menuItem(app, "Navegadores");
@@ -67,7 +68,7 @@ test("the recovery code brings the notes to a new browser and ends the old one",
   const email = await newPerson(lost);
   await invite(email);
   const code = await activate(lost, email);
-  await bodyOf(lost).fill("guardada antes");
+  await (await startNote(lost)).fill("guardada antes");
   await expect(lost.getByText("Salvo", { exact: true })).toBeVisible();
 
   const app = await (await openBrowser(undefined, PHONE)).newPage();

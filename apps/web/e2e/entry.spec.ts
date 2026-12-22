@@ -128,9 +128,6 @@ test("a trusted browser lets another one in, and none of the notes reach it befo
   await request.getByRole("button", { name: "Permitir acesso" }).click();
 
   await expect(
-    second.getByRole("textbox", { name: "Note text" })
-  ).toBeFocused();
-  await expect(
     second.getByRole("link", { name: "só no celular" })
   ).toBeVisible();
 });

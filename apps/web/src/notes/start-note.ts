@@ -5,7 +5,7 @@ import type { LocalNote } from "./note-record.ts";
 import { NoteSync } from "./note-sync.ts";
 
 /** An editor nothing was ever kept from. Leaving it would change nothing. */
-const isEmpty = (note: LocalNote | undefined) =>
+export const isEmpty = (note: LocalNote | undefined) =>
   !note || (note.draft && isBlank(note));
 
 /** One that a new **Note** can use: also still headed for the **Inbox**. */

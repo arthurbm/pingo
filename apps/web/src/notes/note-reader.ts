@@ -7,9 +7,11 @@ import { dayOf, text, timeOf } from "#text";
 import { absence } from "./absence.ts";
 import { CopyButton } from "./copy-button.ts";
 import { CopyNotice } from "./copy-notice.ts";
+import { destinationOf } from "./destination.ts";
 import { bookOf, LiveNotes } from "./live-notes.ts";
 import { ReadingText } from "./reading-text.ts";
 import { RefusedNote } from "./refused-note.ts";
+import { WhoSees } from "./who-sees.ts";
 
 /** One **Note** to read and copy. */
 export const NoteReader = Html.component({
@@ -47,16 +49,28 @@ export const NoteReader = Html.component({
             .children(Icon(h, "back")),
           h.span.class("text-sm text-soft").children(moment)
         );
+      const closing = h.a
+        .attrs({
+          "aria-label": text.backToNotes,
+          href: AppRoute.Notes.href(),
+          title: text.backToNotes,
+        })
+        .class(
+          "ml-1 grid size-10 flex-none place-items-center rounded-xl text-soft hover:bg-tint hover:text-fg max-md:hidden"
+        )
+        .children(Icon(h, "close"));
       if (!note) {
         return h.article
           .class("flex min-h-0 flex-1 flex-col")
           .children(
             back,
+            h.div.class("flex justify-end p-3 max-md:hidden").children(closing),
             h.p
-              .class("px-5.5 py-4 text-soft md:px-14")
+              .class("px-5.5 py-4 text-soft md:px-14 md:pt-0 md:pb-10")
               .children(absence(book, text.signedOut) ?? text.noteNotFound)
           );
       }
+      const place = destinationOf(book?.collections ?? [], note.collection);
       return h.article.class("flex min-h-0 flex-1 flex-col").children(
         back,
         h.div
@@ -64,9 +78,23 @@ export const NoteReader = Html.component({
             "flex flex-none items-center gap-2 max-md:order-last max-md:border-line max-md:border-t max-md:bg-tools max-md:px-3.5 max-md:pt-2.25 max-md:pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:mt-2 md:h-13 md:pr-4 md:pl-14"
           )
           .children(
-            h.span
-              .class("mr-auto text-sm text-soft max-md:hidden")
-              .children(moment),
+            h.div
+              .class(
+                "mr-auto min-w-0 text-[0.8125rem] text-soft leading-4.5 max-md:hidden"
+              )
+              .children(
+                h.p.children(moment),
+                place.id !== null &&
+                  h.p
+                    .class("flex flex-wrap gap-x-2")
+                    .children(
+                      place.name,
+                      !readOnly &&
+                        h.b
+                          .class("font-semibold text-notice")
+                          .children(WhoSees(h, { props: { id } }))
+                    )
+              ),
             !readOnly &&
               h.a
                 .attrs({
@@ -80,7 +108,8 @@ export const NoteReader = Html.component({
                   Icon(h, "pen"),
                   h.span.class("md:sr-only").children(text.edit)
                 ),
-            CopyButton(h, { props: { id, look: "main" } })
+            CopyButton(h, { props: { id, look: "main" } }),
+            closing
           ),
         byHand > 0 &&
           h.p

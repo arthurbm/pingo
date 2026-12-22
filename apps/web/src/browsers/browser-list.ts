@@ -138,6 +138,8 @@ export const BrowserList = Html.component({
     open: Schema.Boolean,
   }),
   name: "BrowserList",
+  /** Where its close button says it leads. */
+  props: Schema.Struct({ close: Schema.String }),
   queries: {
     book: { args: () => ({}), query: LiveNotes },
     browsers: { args: () => ({}), query: ListBrowsers },
@@ -184,7 +186,7 @@ export const BrowserList = Html.component({
                 .children(text.browsers),
               h.a
                 .attrs({
-                  "aria-label": text.close,
+                  "aria-label": h.props.close,
                   href: AppRoute.Capture.href(),
                 })
                 .class(

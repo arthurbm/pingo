@@ -43,7 +43,7 @@ export const NoteDock = Html.component({
       const paused = AsyncResult.getOrElse(h.queries.paused, () => false);
       return h.div
         .class(
-          "flex flex-none flex-wrap gap-2.5 border-line border-t bg-tools px-3.5 pt-2.25 pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:border-t-0 md:bg-transparent md:px-14 md:pt-1 md:pb-0"
+          "flex flex-none flex-wrap gap-2.5 border-line border-t bg-tools px-3.5 pt-2.25 pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:border-t-0 md:bg-transparent md:px-14 md:pt-1 md:pb-6"
         )
         .children(
           UndoMove(h, { props: { id } }),

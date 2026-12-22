@@ -64,6 +64,12 @@ const en = {
   done: "Done",
   edit: "Edit",
   emptyListHint: "What you write shows up here.",
+  emptyGrid: "Your notes show up here",
+  emptyGridHint: (address: string) =>
+    `Open ${address} on your phone, sign in with the same Google account and write the first one. It gets here by itself.`,
+  emptyGridHere: "To write on this computer:",
+  emptyGridWork: (names: string) =>
+    `What you keep in ${names} on your phone gets here by itself.`,
   emptyNote: "Empty note",
   endAccess: "End access",
   endAccessOf: (name: string) => `End access: ${name}`,
@@ -103,6 +109,7 @@ const en = {
   pendingSignIn: "Pending. Sign in again",
   pendingNotes: (count: number) =>
     count === 1 ? "1 pending note" : `${count} pending notes`,
+  reading: "Open note",
   reconnecting: "Reconnecting…",
   refuse: "Refuse",
   refusedNotFound:
@@ -156,6 +163,7 @@ const en = {
       ? "1 note was not sent yet and is only in this window. Signing out loses it."
       : `${count} notes were not sent yet and are only in this window. Signing out loses them.`,
   useSaved: "Discard mine and show the saved one",
+  writing: "Write note",
   yesterday: "Yesterday",
 };
 
@@ -224,6 +232,12 @@ const ptBR: Catalog = {
   done: "Concluir",
   edit: "Editar",
   emptyListHint: "O que você guardar aparece aqui.",
+  emptyGrid: "Suas notas aparecem aqui",
+  emptyGridHint: (address) =>
+    `Abra ${address} no celular, entre com a mesma conta Google e escreva a primeira. Ela chega aqui sozinha.`,
+  emptyGridHere: "Para escrever neste computador:",
+  emptyGridWork: (names) =>
+    `O que você guardar em ${names} no celular chega aqui sozinho.`,
   emptyNote: "Nota vazia",
   endAccess: "Encerrar acesso",
   endAccessOf: (name) => `Encerrar acesso: ${name}`,
@@ -262,6 +276,7 @@ const ptBR: Catalog = {
   pendingSignIn: "Pendente. Entre de novo",
   pendingNotes: (count) =>
     count === 1 ? "1 nota pendente" : `${count} notas pendentes`,
+  reading: "Nota aberta",
   reconnecting: "Reconectando…",
   refuse: "Recusar",
   refusedNotFound:
@@ -316,6 +331,7 @@ const ptBR: Catalog = {
       ? "1 nota ainda não foi enviada e está só nesta janela. Sair apaga essa nota."
       : `${count} notas ainda não foram enviadas e estão só nesta janela. Sair apaga essas notas.`,
   useSaved: "Descartar o meu e ver o salvo",
+  writing: "Escrever nota",
   yesterday: "Ontem",
 };
 
