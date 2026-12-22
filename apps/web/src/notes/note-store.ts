@@ -122,12 +122,15 @@ const openStore = async (owner: string): Promise<typeof NoteStore.Service> => {
   /** What the next write changes. `undefined` removes the record. */
   let waiting = new Map<string, NoteRecord | undefined>();
   let waitingPlace: LastPlace | undefined;
+  /** The last thing said about each record, on its way or not. */
+  const latest = new Map<string, NoteRecord | undefined>();
+  let latestPlace: LastPlace | undefined;
   /** What may be on the device, so only that is ever removed. */
   const stored = new Set<string>();
   let failed = false;
   let askedToPersist = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let writing: Promise<void> = Promise.resolve();
+  let writing: Promise<unknown> = Promise.resolve();
   let connection: Promise<IDBPDatabase<NoteDatabase>> | undefined;
 
   const connect = () => {
@@ -183,21 +186,32 @@ const openStore = async (owner: string): Promise<typeof NoteStore.Service> => {
       if (place) {
         work.push(change.objectStore("places").put({ owner, page, place }));
       }
+      // A page that is going away never hears that its requests are done, and
+      // its browser drops a change that nobody asked to finish.
+      change.commit();
       await Promise.all([...work, change.done]);
       settled(false);
     } catch {
-      // Newer text may be waiting already. What failed goes back under it.
-      waiting = new Map([...records, ...waiting]);
-      waitingPlace ??= place;
+      // A later write may already hold newer text. Only the newest goes back.
+      for (const [id, record] of records) {
+        if (latest.get(id) === record) {
+          waiting.set(id, record);
+        }
+      }
+      if (place === latestPlace) {
+        waitingPlace = place;
+      }
       settled(true);
     }
   };
 
-  const flush = () => {
+  // Never behind a write in progress, because this may be the last chance. The
+  // device applies the changes in the order they start.
+  const flush = async () => {
     clearTimeout(timer);
     timer = undefined;
-    writing = writing.then(write);
-    return writing;
+    writing = Promise.all([writing, write()]);
+    await writing;
   };
 
   // Not a pause after the last key: dictation may not pause for minutes.
@@ -248,15 +262,14 @@ const openStore = async (owner: string): Promise<typeof NoteStore.Service> => {
     failed: () => failed,
     flush,
     keep: (id, record) => {
-      if (record) {
+      if (record || stored.has(id) || waiting.has(id)) {
+        latest.set(id, record);
         waiting.set(id, record);
-        schedule();
-      } else if (stored.has(id) || waiting.has(id)) {
-        waiting.set(id, undefined);
         schedule();
       }
     },
     keepPlace: (place) => {
+      latestPlace = place;
       waitingPlace = place;
       schedule();
     },

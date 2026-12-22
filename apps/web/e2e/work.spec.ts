@@ -536,9 +536,8 @@ test("a note visible at work asks before it goes on after an absence", async ({
   await app.keyboard.press("Control+End");
   await app.keyboard.type(", e mais");
   await expect(bodyOf(app)).toHaveValue("para a reunião, e mais");
-  await expect(app.getByText("Salvo", { exact: true })).toBeVisible();
 
-  // The phone closed it.
+  // The phone closed it, before the last words left.
   await app.reload();
   await expect(question).toBeVisible();
   await expect(bodyOf(app)).not.toBeEditable();

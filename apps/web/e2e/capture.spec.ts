@@ -260,6 +260,52 @@ test("a killed app loses at most the last second and sends no duplicate", async 
   expect(await serverNotes(desktop)).toEqual(["ditado que continua"]);
 });
 
+test("a reload right after a word loses nothing, even behind a slow write", async ({
+  phone,
+}) => {
+  const app = await openPersonal(phone);
+  await app.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const opening = indexedDB.open("pingo");
+        opening.addEventListener("success", () => {
+          // A slow write: the ones after it wait until the page is leaving.
+          const slow = opening.result.transaction("notes", "readwrite");
+          let leaving = false;
+          const hold = () => {
+            slow
+              .objectStore("notes")
+              .count()
+              .addEventListener("success", () => {
+                resolve();
+                if (!leaving) {
+                  hold();
+                }
+              });
+          };
+          hold();
+          document.addEventListener("visibilitychange", () => {
+            leaving = true;
+            slow.abort();
+            // A page on its way out hears nothing more from its database.
+            const until = performance.now() + 300;
+            while (performance.now() < until) {
+              // Busy.
+            }
+          });
+        });
+      })
+  );
+  const sent = app.waitForRequest(WRITES);
+  await app.keyboard.type("uma palavra");
+  // It leaves without waiting longer for the device, where it is still in line.
+  await sent;
+  await app.keyboard.type(" e outra");
+  await app.reload();
+
+  await expect(bodyOf(app)).toHaveValue("uma palavra e outra");
+});
+
 test("pending text waits for the owner who wrote it", async ({
   desktop,
   openBrowser,
