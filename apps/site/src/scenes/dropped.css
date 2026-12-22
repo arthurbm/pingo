@@ -13,6 +13,7 @@
   margin-top: 3.5rem;
 }
 .fallen h3 {
+  position: relative;
   width: max-content;
   max-width: 100%;
   font-size: min(11.6vw, 6rem);
@@ -79,6 +80,19 @@ html[lang="en"] .dropped-word {
 }
 html[lang="en"] .dropped-word .line + .line {
   margin-top: -0.2em;
+}
+
+.fallen h3 .spot {
+  right: 0;
+  bottom: calc(100% - 0.27em);
+}
+.fallen li:nth-child(1) h3 .spot,
+html[lang="en"] .fallen li:nth-child(6) h3 .spot {
+  bottom: calc(100% - 0.1em);
+}
+.fallen .speech {
+  right: 108%;
+  left: auto;
 }
 
 @media (min-width: 48em) and (min-aspect-ratio: 1 / 1) {

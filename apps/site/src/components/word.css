@@ -25,6 +25,9 @@
   position: relative;
   display: inline-block;
 }
+.glyph {
+  display: inline-block;
+}
 .perch {
   position: absolute;
   bottom: 0.666em;
@@ -32,6 +35,13 @@
   width: var(--pingo);
   /* His base is at 92 of the 100 units of the drawing. */
   margin: 0 0 calc(var(--pingo) * -0.082) calc(var(--pingo) / -2);
+}
+/* What he only says while he moves. */
+:where(.perch > .speech) {
+  position: absolute;
+  top: 14%;
+  left: 108%;
+  font-size: clamp(1.25rem, 2.1vw, 3.6rem);
 }
 /* The dot of a common "i", where the page has to draw it. */
 .dot {
@@ -56,10 +66,10 @@
   pointer-events: none;
   background: radial-gradient(
     circle closest-side,
-    rgb(255 139 64 / 26%) 26.5%,
-    rgb(255 139 64 / 15%) 26.8% 45%,
-    rgb(255 139 64 / 7.5%) 45.3% 69%,
-    rgb(255 139 64 / 3%) 69.3% 99.6%,
+    color-mix(in srgb, var(--drop) 26%, transparent) 26.5%,
+    color-mix(in srgb, var(--drop) 15%, transparent) 26.8% 45%,
+    color-mix(in srgb, var(--drop) 7.5%, transparent) 45.3% 69%,
+    color-mix(in srgb, var(--drop) 3%, transparent) 69.3% 99.6%,
     transparent
   );
 }

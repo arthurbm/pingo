@@ -87,6 +87,8 @@ test("a keyboard reaches everything, in reading order @path", async ({
   page,
 }) => {
   await page.goto("/pt/");
+  // The one who moves only comes after the text.
+  await expect(page.getByLabel("Cutucar o Pingo")).toBeVisible();
   // Safari only stops at links with Option, unless the reader asks for them.
   const key = browserName === "webkit" ? "Alt+Tab" : "Tab";
   const seen: string[] = [];
@@ -98,11 +100,12 @@ test("a keyboard reaches everything, in reading order @path", async ({
       const name =
         node?.getAttribute("aria-label") ??
         (node as HTMLInputElement | null)?.labels?.[0]?.textContent ??
-        node?.textContent;
+        // biome-ignore lint/performance/useDomNodeTextContent: only what is seen.
+        (node as HTMLElement | null)?.innerText;
       return box && box.width > 0 ? (name?.trim() ?? "") : "nothing";
     });
   };
-  for (let step = 0; step < 18; step += 1) {
+  for (let step = 0; step < 19; step += 1) {
     // biome-ignore lint/performance/noAwaitInLoops: one key after the other.
     seen.push(await next());
   }
@@ -110,6 +113,7 @@ test("a keyboard reaches everything, in reading order @path", async ({
     "Ir para o texto",
     "Pingo",
     "English",
+    "Parar o movimento",
     "Ver o código",
     "Sua ideia",
     "Levar para o computador",
@@ -119,10 +123,11 @@ test("a keyboard reaches everything, in reading order @path", async ({
     "Por que Durable Objects",
     "Por que a busca roda na página",
     "Ver o código",
+    "Cutucar o Pingo",
     "Código aberto",
     "Privacidade",
     "Termos",
     "English",
-    ...seen.slice(16),
+    "Parar o movimento",
   ]);
 });

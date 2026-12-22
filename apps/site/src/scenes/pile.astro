@@ -1,5 +1,6 @@
 ---
 import Pingo from "../components/pingo.astro";
+import Spot from "../components/spot.astro";
 import Word from "../components/word.astro";
 import type { Story } from "../text/story.ts";
 import "./pile.css";
@@ -8,7 +9,7 @@ import "./pile.css";
 interface Props {
   story: Story;
 }
-const { note, pile } = Astro.props.story;
+const { note, pile, play } = Astro.props.story;
 const { find } = pile;
 const start = note.indexOf(find.typed);
 const end = start + find.typed.length;
@@ -20,10 +21,11 @@ const end = start + find.typed.length;
       <h2>{pile.say}</h2>
       <p>{pile.text}</p>
     </div>
-    <Word class="pile-word" word={pile.word}>
+    <Word class="pile-word" spot="pile" word={pile.word}>
       <span class="halo" data-halo></span>
       <Pingo gaze={[-1, 5]} mood="startled" />
     </Word>
+    <Spot says={play.lines.dig} spot="dig" />
     <ul aria-hidden="true" class="slips">
       {pile.notes.slice(0, 3).map((text) => <li>{text}</li>)}
       <li class="wanted">{note}</li>
@@ -46,8 +48,12 @@ const end = start + find.typed.length;
             stroke-width="2.2"
           />
         </svg>
-        <span>{find.typed}</span>
+        <span data-typed>{find.typed}</span>
       </p>
+      <ul class="others">
+        {pile.notes.slice(3, 9).map((text) => <li>{text}</li>)}
+      </ul>
+      <Spot says={play.lines.find} spot="find" />
       <p class="paper">
         {note.slice(0, start)}<mark>{note.slice(start, end)}</mark>{note.slice(
           end

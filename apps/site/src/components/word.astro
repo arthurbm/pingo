@@ -11,9 +11,11 @@ interface Props {
   class?: string;
   /** The one he stands on, among the letters without a dot. */
   perch?: number | "none";
+  /** What `src/motion` calls that place. */
+  spot?: string;
   word: Word;
 }
-const { class: name, perch = 0, word } = Astro.props;
+const { class: name, perch = 0, spot, word } = Astro.props;
 let at = -1;
 let dotless = -1;
 const lines = word.lines.map((line) =>
@@ -34,9 +36,9 @@ const lines = word.lines.map((line) =>
       <span class="line">
         {letters.map((item) => (
           <span class="letter" data-at={item.at} data-letter={item.letter}>
-            {item.letter}
+            <span class="glyph">{item.letter}</span>
             {item.isPerch && (
-              <span class="perch" data-perch>
+              <span class="perch" data-perch data-spot={spot}>
                 <slot />
               </span>
             )}

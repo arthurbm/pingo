@@ -36,6 +36,11 @@ html[lang="en"] .go-word {
   padding-top: 0.5em;
 }
 
+.go-word .speech {
+  right: 108%;
+  left: auto;
+}
+
 @media (min-width: 48em) and (min-aspect-ratio: 1 / 1) {
   .go .poster {
     padding-top: 5vw;

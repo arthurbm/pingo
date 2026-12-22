@@ -26,6 +26,8 @@
   padding-block: clamp(4rem, 14vw, 8rem) clamp(6rem, 24vw, 12rem);
 }
 .maker {
+  position: relative;
+  width: fit-content;
   max-width: 24em;
   font-size: var(--tell);
   font-weight: 600;
@@ -40,6 +42,7 @@
   margin-top: 1.5rem;
 }
 .made dl > div {
+  position: relative;
   display: grid;
   gap: 0.5rem;
   padding-block: 1.6rem;
@@ -59,6 +62,22 @@
   display: table;
   padding-block: 0.35rem;
   margin-top: 0.4rem;
+}
+
+.maker .spot {
+  right: 0;
+}
+.made dl .spot {
+  --spot: 3.25rem;
+  right: 0;
+  bottom: 0;
+}
+.made dl .speech {
+  display: none;
+}
+.name-word .speech {
+  top: 20%;
+  left: 110%;
 }
 
 @media (min-width: 48em) and (min-aspect-ratio: 1 / 1) {
@@ -99,5 +118,14 @@
   }
   .made dt {
     font-size: calc(var(--read) * 1.15);
+  }
+  .made dl .spot {
+    --spot: clamp(4rem, 5.6vw, 9rem);
+    right: auto;
+    left: 29.5vw;
+  }
+  .made dl .speech {
+    display: block;
+    font-size: clamp(1.1875rem, 1.5vw, 2.4rem);
   }
 }

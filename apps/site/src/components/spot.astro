@@ -1,0 +1,20 @@
+---
+import "./spot.css";
+
+/**
+ * A place where the moving Pingo can be, beside a text or on top of it. It
+ * draws nothing, and only `Pingo` himself is ever there.
+ */
+interface Props {
+  /** What he says there. Only the look of a voice: nobody needs it to follow. */
+  says?: string | undefined;
+  /** The side of him with room for his words. */
+  side?: "left" | "right";
+  spot: string;
+}
+const { says, side = "right", spot } = Astro.props;
+---
+
+<span aria-hidden="true" class="spot" data-side={side} data-spot={spot}>
+  {says && <span class="speech">{says}</span>}
+</span>

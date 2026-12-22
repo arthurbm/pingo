@@ -115,12 +115,48 @@ html[lang="en"] .idea-word .letter:nth-child(4) {
   margin-top: clamp(5rem, 18vw, 9rem);
 }
 .fading-text {
+  position: relative;
   max-width: 36rem;
   margin-top: 1.75rem;
 }
 
 html[lang="en"] .fading {
   padding-top: clamp(5rem, 16vw, 9rem);
+}
+
+.thought,
+.fading h2 {
+  position: relative;
+  width: fit-content;
+}
+.thought .spot {
+  right: -4.5rem;
+  bottom: calc(100% - 1.9rem);
+}
+.fading h2 .spot {
+  right: 0;
+}
+/* What he saved of it. It is only there while the page moves. */
+.kept {
+  display: none;
+}
+.moves .kept {
+  position: absolute;
+  top: calc(100% + 5.5rem);
+  right: 0;
+  display: block;
+  width: 12.5rem;
+}
+.kept .paper {
+  --fold: 1.1rem;
+  max-width: none;
+  padding: 0.8rem 1.5rem 0.9rem 1rem;
+  font-size: 1.0625rem;
+  line-height: 1.3;
+  rotate: -2deg;
+}
+.kept .spot {
+  left: 1.5rem;
 }
 
 @media (min-width: 48em) and (min-aspect-ratio: 1 / 1) {
@@ -217,6 +253,26 @@ html[lang="en"] .fading {
   }
   .fading li:nth-child(4) {
     margin-left: 48vw;
+  }
+  .thought .spot {
+    right: 0;
+    bottom: calc(100% - 0.35em);
+  }
+  .fading h2 .spot {
+    right: 0;
+  }
+  .moves .kept {
+    top: calc(100% + 1.4vw);
+    right: auto;
+    left: 0;
+    width: 21vw;
+  }
+  .fading-text .kept .paper {
+    padding: 1vw 2vw 1.1vw 1.2vw;
+    font-size: clamp(1.125rem, 1.35vw, 2rem);
+  }
+  .kept .spot {
+    left: 11vw;
   }
 }
 

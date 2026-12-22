@@ -1,5 +1,6 @@
 ---
 import Plane from "../components/plane.astro";
+import Spot from "../components/spot.astro";
 import Trail from "../components/trail.astro";
 import Word from "../components/word.astro";
 import type { Story } from "../text/story.ts";
@@ -12,12 +13,14 @@ import "./flight.css";
 interface Props {
   story: Story;
 }
-const { flight, note, pile } = Astro.props.story;
+const { flight, note, pile, play } = Astro.props.story;
 ---
 
 <section class="scene flight" data-scene="flight" id="flight">
   <div class="poster">
-    <Word class="here-word" perch="none" word={flight.word} />
+    <Word class="here-word" spot="here" word={flight.word}>
+      <span class="only-moves speech">{play.lines.here}</span>
+    </Word>
     <form class="phone" data-write>
       <div class="paper">
         <label class="sr-only" for="idea-field">{flight.field}</label>
@@ -49,7 +52,7 @@ const { flight, note, pile } = Astro.props.story;
       <p data-with-script hidden>{flight.privacy}</p>
     </div>
     <div class="there">
-      <Word class="there-word" word={flight.there}>
+      <Word class="there-word" spot="there" word={flight.there}>
         <span class="halo" data-halo></span>
         <Trail from="left" />
         <Plane />
@@ -72,6 +75,7 @@ const { flight, note, pile } = Astro.props.story;
     </div>
     <div class="sheets">
       {flight.identical.sheets.map((sheet) => <pre class="paper">{sheet}</pre>)}
+      <Spot says={play.lines.same} spot="same" />
     </div>
   </div>
 </section>

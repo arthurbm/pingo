@@ -12,7 +12,7 @@ interface Props {
   story: Story;
 }
 const { story } = Astro.props;
-const { go } = story;
+const { go, play } = story;
 ---
 
 <section class="scene go" data-scene="go" id="go">
@@ -22,10 +22,11 @@ const { go } = story;
       <p>{PINGO_IS_OPEN ? go.open.text : go.closed.text}</p>
       <MainButton story={story} />
     </div>
-    <Word class="go-word" word={go.word}>
+    <Word class="go-word" spot="go" word={go.word}>
       <span class="halo" data-halo></span>
       <Trail from="turn" />
       <Pingo gaze={[-3, -1.5]} />
+      <span class="only-moves speech">{play.lines.go}</span>
     </Word>
   </div>
 </section>

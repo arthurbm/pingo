@@ -93,9 +93,40 @@
   letter-spacing: -0.035em;
 }
 .no-signal {
+  position: relative;
+  width: fit-content;
   max-width: 34rem;
   margin-top: 4rem;
   color: #d8c6bb;
+}
+
+.day .on-the-line {
+  position: absolute;
+  top: 0.8rem;
+  bottom: 3.6rem;
+  left: calc(0.2rem + 2px);
+  max-width: none;
+}
+.on-the-line::before {
+  display: none;
+}
+.on-the-line .spot {
+  --spot: 2.9rem;
+  bottom: 100%;
+  left: -1.45rem;
+}
+.on-the-line [data-spot-end] {
+  bottom: 0;
+}
+.on-the-line .speech {
+  display: none;
+}
+.no-signal .spot {
+  right: 0;
+}
+.no-signal .speech {
+  right: 108%;
+  left: auto;
 }
 
 @media (min-width: 48em) and (min-aspect-ratio: 1 / 1) {
@@ -142,5 +173,30 @@
   }
   .no-signal {
     margin-top: 4.5vw;
+  }
+  .day .on-the-line {
+    top: calc(0.4rem + 2px);
+    right: calc((100% - 8vw) / 3 - 1rem);
+    bottom: auto;
+    left: 0.5rem;
+    height: 0;
+  }
+  .on-the-line .spot {
+    --spot: clamp(4.5rem, 6.8vw, 11rem);
+    left: 0;
+    margin-left: calc(var(--spot) / -2);
+  }
+  .on-the-line [data-spot-end] {
+    right: 0;
+    bottom: 100%;
+    left: auto;
+    margin-right: calc(var(--spot) / -2);
+  }
+  .on-the-line .speech {
+    display: block;
+  }
+  .no-signal .speech {
+    right: auto;
+    left: 108%;
   }
 }

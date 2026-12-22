@@ -1,5 +1,6 @@
 ---
 import Pingo from "../components/pingo.astro";
+import Spot from "../components/spot.astro";
 import Word from "../components/word.astro";
 import type { Story } from "../text/story.ts";
 import "./dropped.css";
@@ -8,15 +9,21 @@ import "./dropped.css";
 interface Props {
   story: Story;
 }
-const { dropped } = Astro.props.story;
+const { dropped, play } = Astro.props.story;
 ---
 
 <section class="scene dropped" data-scene="dropped" id="dropped">
   <h2>{dropped.say}</h2>
   <ul class="fallen">
-    {dropped.items.map(({ name, stayed, why }) => (
+    {dropped.items.map(({ name, stayed, why }, index) => (
       <li data-fallen>
-        <h3>{name}</h3>
+        <h3>
+          {name}
+          <Spot
+            says={index % 3 === 1 ? play.lines.dodge : undefined}
+            spot={`dropped-${index + 1}`}
+          />
+        </h3>
         <p>{why}</p>
         <p class="stayed">
           <strong>{dropped.stayed}:</strong> {stayed}
@@ -24,7 +31,7 @@ const { dropped } = Astro.props.story;
       </li>
     ))}
   </ul>
-  <Word class="dropped-word" word={dropped.word}>
+  <Word class="dropped-word" spot="dropped" word={dropped.word}>
     <span class="halo" data-halo></span>
     <Pingo gaze={[-3, -4]} mood="startled" />
   </Word>

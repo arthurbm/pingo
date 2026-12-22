@@ -1,5 +1,6 @@
 ---
 import Pingo from "../components/pingo.astro";
+import Spot from "../components/spot.astro";
 import Trail from "../components/trail.astro";
 import Word from "../components/word.astro";
 import type { Story } from "../text/story.ts";
@@ -13,7 +14,7 @@ import "./work.css";
 interface Props {
   story: Story;
 }
-const { note, tag, work } = Astro.props.story;
+const { note, play, tag, work } = Astro.props.story;
 const hidden = { lines: ["ın"], says: work.word.hidden };
 ---
 
@@ -32,18 +33,20 @@ const hidden = { lines: ["ın"], says: work.word.hidden };
     </fieldset>
 
     <div class="work-word">
-      <Word class="only-work" word={hidden}>
+      <Word class="only-work" spot="work" word={hidden}>
         <span class="halo" data-halo></span>
         <Trail from="right" />
         <Pingo gaze={[2.6, 2]} />
+        <span class="only-moves speech">{play.lines.work}</span>
       </Word>
       <div class="seen">
-        <Word word={work.word.seen}>
+        <Word spot="home" word={work.word.seen}>
           <span class="dot only-work"></span>
           <span class="only-home">
             <span class="halo"></span>
             <Pingo gaze={[0, 3]} mood="glad" />
           </span>
+          <span class="only-home only-moves speech">{play.lines.home}</span>
         </Word>
       </div>
     </div>
@@ -63,7 +66,10 @@ const hidden = { lines: ["ın"], says: work.word.hidden };
   </div>
 
   <div class="place">
-    <h3>{work.place.say}</h3>
+    <h3>
+      {work.place.say}
+      <Spot says={play.lines.place} spot="place" />
+    </h3>
     <div class="place-text">
       {work.place.text.map((text) => <p>{text}</p>)}
       <p class="honest">

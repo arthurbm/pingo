@@ -1,5 +1,6 @@
 ---
 import Pingo from "../components/pingo.astro";
+import Spot from "../components/spot.astro";
 import Trail from "../components/trail.astro";
 import Word from "../components/word.astro";
 import type { Story } from "../text/story.ts";
@@ -9,7 +10,7 @@ import "./idea.css";
 interface Props {
   story: Story;
 }
-const { idea } = Astro.props.story;
+const { idea, note, play } = Astro.props.story;
 /** In Portuguese the word has a second "i", and its dot falls too. */
 const hasLooseDot = idea.word.lines.join("").split("ı").length > 2;
 ---
@@ -20,7 +21,7 @@ const hasLooseDot = idea.word.lines.join("").split("ı").length > 2;
       <h1>{idea.say.map((sentence) => <span>{sentence} </span>)}</h1>
       <p>{idea.text}</p>
     </div>
-    <Word class="idea-word" word={idea.word}>
+    <Word class="idea-word" spot="idea" word={idea.word}>
       <span class="halo" data-halo></span>
       <Trail from="loop" />
       <Pingo gaze={[2.4, 1]} />
@@ -31,16 +32,26 @@ const hasLooseDot = idea.word.lines.join("").split("ı").length > 2;
 
   <div class="fading">
     <ol>
-      {idea.fading.steps.map(({ text, when }) => (
+      {idea.fading.steps.map(({ text, when }, index) => (
         <li>
           <span class="when">{when}</span>
-          <span class="thought">{text}</span>
+          <span class="thought" data-thought>
+            {text}
+            {index === 2 && <Spot spot="steps" />}
+          </span>
         </li>
       ))}
     </ol>
-    <h2>{idea.fading.say}</h2>
+    <h2>
+      {idea.fading.say}
+      <Spot says={play.lines.lost} side="left" spot="lost" />
+    </h2>
     <div class="fading-text">
       {idea.fading.text.map((text) => <p>{text}</p>)}
+      <div aria-hidden="true" class="kept">
+        <p class="paper">{note}</p>
+        <Spot says={play.lines.kept} spot="kept" />
+      </div>
     </div>
   </div>
 </section>

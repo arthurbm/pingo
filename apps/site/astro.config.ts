@@ -2,10 +2,10 @@ import { createHash } from "node:crypto";
 import { defineConfig, fontProviders } from "astro/config";
 import { previewImages } from "./scripts/preview-images-route.ts";
 import { KEEP_LANGUAGE } from "./src/language.ts";
+import { START_MOVING } from "./src/moves.ts";
 
-const languageHash = createHash("sha256")
-  .update(KEEP_LANGUAGE)
-  .digest("base64");
+const hashOf = (script: string) =>
+  `sha256-${createHash("sha256").update(script).digest("base64")}` as const;
 
 export default defineConfig({
   build: {
@@ -41,8 +41,10 @@ export default defineConfig({
         "form-action 'none'",
         "object-src 'none'",
       ],
-      // Astro allows its own scripts. This one runs before it, on purpose.
-      scriptDirective: { hashes: [`sha256-${languageHash}`] },
+      // Astro allows its own scripts. These run before it, on purpose.
+      scriptDirective: {
+        hashes: [hashOf(KEEP_LANGUAGE), hashOf(START_MOVING)],
+      },
     },
   },
   site: "https://pingonotes.com",

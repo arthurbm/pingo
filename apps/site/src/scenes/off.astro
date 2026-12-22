@@ -1,5 +1,6 @@
 ---
 import Pingo from "../components/pingo.astro";
+import Spot from "../components/spot.astro";
 import Trail from "../components/trail.astro";
 import Word from "../components/word.astro";
 import type { Story } from "../text/story.ts";
@@ -9,12 +10,12 @@ import "./off.css";
 interface Props {
   story: Story;
 }
-const { off } = Astro.props.story;
+const { off, play } = Astro.props.story;
 ---
 
 <section class="scene off" data-scene="off" id="off">
   <div class="poster">
-    <Word class="off-word" word={off.word}>
+    <Word class="off-word" spot="off" word={off.word}>
       <span class="halo" data-halo></span>
       <Trail from="left" />
       <Pingo mood="asleep" />
@@ -32,7 +33,14 @@ const { off } = Astro.props.story;
           <span>{text}</span>
         </li>
       ))}
+      <li aria-hidden="true" class="on-the-line">
+        <Spot says={play.lines.day} side="right" spot="day" />
+        <span class="spot" data-spot-end="day"></span>
+      </li>
     </ol>
-    <p class="no-signal">{off.noSignal}</p>
+    <p class="no-signal">
+      {off.noSignal}
+      <Spot says={play.lines.signal} spot="signal" />
+    </p>
   </div>
 </section>

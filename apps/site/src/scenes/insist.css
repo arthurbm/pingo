@@ -61,6 +61,7 @@ html[lang="en"] .insist-word {
   margin-top: 1.5rem;
 }
 .folders {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 0.1em 0.6em;
@@ -80,6 +81,19 @@ html[lang="en"] .insist-word {
 }
 .folders li:nth-child(5n + 2) {
   color: #755c4e;
+}
+
+.folders .pusher {
+  position: absolute;
+  inset: 0;
+}
+.pusher .spot {
+  top: 34%;
+  bottom: auto;
+  left: calc(var(--gutter) * -1 - 1rem);
+}
+.pusher [data-spot-end] {
+  left: 62%;
 }
 
 @media (min-width: 48em) and (min-aspect-ratio: 1 / 1) {
@@ -134,5 +148,13 @@ html[lang="en"] .insist-word {
   .folders {
     margin: 0;
     font-size: 4.7vw;
+  }
+  .pusher .spot {
+    --spot: 7.6vw;
+    top: 36%;
+    left: -8vw;
+  }
+  .pusher [data-spot-end] {
+    left: 70%;
   }
 }

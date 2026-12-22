@@ -1,0 +1,54 @@
+.motion-switch:not([hidden]) {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+  background: none;
+  border: 0;
+}
+.motion-switch svg {
+  flex: none;
+  width: 1.5rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.motion-switch .to-resume[d] {
+  fill: currentcolor;
+}
+html.moves .to-resume,
+html:not(.moves) .to-pause {
+  display: none;
+}
+.motion-switch:active {
+  scale: 0.96;
+}
+
+/* On a phone the top of the page has room for the sign, and for no words. */
+@media (max-width: 60em) {
+  .motion-switch.compact:not([hidden]) {
+    justify-content: center;
+  }
+  .motion-switch.compact span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .motion-switch:hover {
+    color: var(--drop-shine);
+  }
+}

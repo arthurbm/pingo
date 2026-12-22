@@ -13,6 +13,13 @@
 html[lang="en"] .here-word {
   --size: 50vw;
 }
+/* The word takes the whole line, so he speaks over it. */
+.here-word .speech {
+  top: auto;
+  right: 10%;
+  bottom: 104%;
+  left: auto;
+}
 .phone {
   position: relative;
 }
@@ -164,6 +171,7 @@ html[lang="en"] .here-word {
   margin-top: 1.5rem;
 }
 .sheets {
+  position: relative;
   display: grid;
   margin-top: 3rem;
 }
@@ -192,6 +200,10 @@ html[lang="en"] .here-word {
   rotate: -3deg;
 }
 
+.sheets .spot {
+  left: 8%;
+}
+
 @media (min-width: 48em) and (min-aspect-ratio: 1 / 1) {
   .flight .poster {
     grid-template-rows: auto 1fr;
@@ -208,6 +220,12 @@ html[lang="en"] .here-word {
   }
   html[lang="en"] .here-word {
     --size: 27vw;
+  }
+  .here-word .speech {
+    top: 14%;
+    right: auto;
+    bottom: auto;
+    left: 108%;
   }
   .phone {
     display: flex;
@@ -280,6 +298,7 @@ html[lang="en"] .here-word {
     position: absolute;
     top: 6%;
     right: 104%;
+    left: auto;
     display: block;
     font-size: clamp(1.4rem, 2.1vw, 3.6rem);
   }
@@ -337,6 +356,9 @@ html[lang="en"] .here-word {
   .sheets .paper:nth-child(3) {
     width: 47%;
     margin: -5.5vw 0 0 5%;
+  }
+  .sheets .spot {
+    left: 24%;
   }
 }
 

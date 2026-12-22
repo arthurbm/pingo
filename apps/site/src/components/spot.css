@@ -1,0 +1,59 @@
+/* As wide as he is there. His feet are on the top edge of what holds it. */
+/* Every scene moves these, and its styles may load before this one. */
+:where(.spot) {
+  position: absolute;
+  bottom: 100%;
+  width: var(--spot, clamp(4.25rem, 6.4vw, 10rem));
+  aspect-ratio: 1;
+  margin-bottom: calc(var(--spot, clamp(4.25rem, 6.4vw, 10rem)) * -0.08);
+  font-weight: 400;
+  letter-spacing: 0;
+  pointer-events: none;
+}
+html:not(.moves) .spot {
+  display: none;
+}
+
+:where(.spot .speech) {
+  position: absolute;
+  top: 16%;
+  left: 108%;
+  font-size: clamp(1.1875rem, 1.75vw, 2.75rem);
+}
+html:not(.moves) .only-moves {
+  display: none;
+}
+:where(.spot[data-side="left"] .speech) {
+  right: 108%;
+  left: auto;
+}
+
+/* While he moves, he only speaks where he is. */
+.moves .speech {
+  opacity: 0;
+  scale: 0.96;
+  translate: 0 0.35em;
+  transition:
+    opacity 160ms ease,
+    translate 160ms var(--ease-out),
+    scale 160ms var(--ease-out);
+}
+/* With large text there is no room beside him for words. */
+@media (max-width: 18em) {
+  .spot .speech {
+    display: none;
+  }
+}
+.moves [data-side="left"] .speech {
+  transform-origin: 100% 100%;
+}
+.moves [data-side="right"] .speech {
+  transform-origin: 0 100%;
+}
+.moves [data-here] > .speech {
+  opacity: 1;
+  scale: none;
+  translate: none;
+  transition-delay: 90ms;
+  transition-duration: 160ms, 420ms, 420ms;
+}

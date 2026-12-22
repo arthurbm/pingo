@@ -1,0 +1,88 @@
+.echo {
+  display: none;
+}
+.moves .echo {
+  display: block;
+  height: 330svh;
+}
+.echo-screen {
+  --word: min(12.4vw, 20svh);
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100svh;
+  font-size: var(--word);
+  font-weight: 800;
+  line-height: 1.18;
+  color: #6b5143;
+  letter-spacing: 0;
+  white-space: nowrap;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.echo-line {
+  display: flex;
+  gap: 0.36em;
+  text-wrap: nowrap;
+}
+.echo-line:nth-child(even) {
+  justify-content: flex-end;
+}
+.echo-line + .echo-line {
+  margin: 0;
+}
+.echo-word {
+  transition: color 420ms ease;
+}
+.echo-word[data-done] {
+  color: var(--fg);
+}
+.echo-i {
+  position: relative;
+  display: inline-block;
+}
+.echo-i .spot {
+  --spot: 0.5em;
+  bottom: 0.756em;
+  left: calc(0.149em - 0.25em);
+}
+.echo-dot {
+  position: absolute;
+  top: 0.142em;
+  left: 0.052em;
+  width: 0.19em;
+  aspect-ratio: 1;
+  background: var(--drop);
+  border-radius: 50%;
+  opacity: 0;
+  scale: 0.4;
+  transition:
+    opacity 120ms ease,
+    scale 420ms cubic-bezier(0.34, 1.7, 0.5, 1);
+}
+.echo-word[data-done] .echo-dot {
+  opacity: 1;
+  scale: none;
+}
+
+@media not ((min-width: 48em) and (min-aspect-ratio: 1 / 1)) {
+  .moves .echo {
+    height: 290svh;
+  }
+  .echo-screen {
+    --word: min(17.6vw, 10.4svh);
+    line-height: 1.16;
+  }
+  .echo-line,
+  .echo-line:nth-child(even) {
+    flex-direction: column;
+    gap: 0;
+    align-items: flex-start;
+  }
+  .echo-line:nth-child(even) .echo-word:nth-child(even),
+  .echo-line:nth-child(odd) .echo-word:nth-child(even) {
+    align-self: flex-end;
+  }
+}

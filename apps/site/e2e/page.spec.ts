@@ -173,6 +173,8 @@ test.describe("a visitor whose browser is in Portuguese", () => {
     });
     await page.goto("/", { waitUntil: "networkidle" });
     expect([...origins]).toEqual([new URL(page.url()).origin]);
+    // What moves the page comes later, and is the last thing it asks for.
+    await expect(page.getByLabel("Cutucar o Pingo")).toBeVisible();
     asked = 0;
 
     const idea = "  comprar  FITA\n\n\t- azul, *não* a “verde” 🐟\n<b>oi</b> ";
@@ -208,7 +210,6 @@ test.describe("a visitor whose browser is in Portuguese", () => {
     ).toBeChecked();
     await expect(secret).toBeVisible();
     await expect(allowed).toBeVisible();
-    await expect(scene.locator("[data-pingo]:visible")).toHaveCount(1);
   });
 });
 

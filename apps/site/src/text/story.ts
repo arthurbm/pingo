@@ -125,6 +125,35 @@ export interface Story {
     readonly text: string;
     readonly word: Word;
   };
+  /** The words of what only happens while the page moves. */
+  readonly play: {
+    /** Every giant word of the page, for Pingo to complete once more. */
+    readonly echo: readonly (readonly string[])[];
+    /** Short things he says. They decorate, and nobody has to read them. */
+    readonly lines: {
+      readonly day: string;
+      readonly dig: string;
+      readonly dodge: string;
+      readonly find: string;
+      readonly folders: string;
+      readonly go: string;
+      readonly here: string;
+      readonly home: string;
+      readonly inside: string;
+      readonly kept: string;
+      readonly lost: string;
+      readonly name: string;
+      readonly place: string;
+      readonly same: string;
+      readonly signal: string;
+      readonly work: string;
+    };
+    readonly pause: string;
+    readonly poke: string;
+    readonly resume: string;
+    /** On the wing of the plane that carries the text. */
+    readonly wing: string;
+  };
   readonly skip: string;
   readonly tag: "en" | "pt-BR";
   readonly work: {

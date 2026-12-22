@@ -1,5 +1,6 @@
 ---
 import Pingo from "../components/pingo.astro";
+import Spot from "../components/spot.astro";
 import Word from "../components/word.astro";
 import type { Story } from "../text/story.ts";
 import "./insist.css";
@@ -8,7 +9,7 @@ import "./insist.css";
 interface Props {
   story: Story;
 }
-const { insist } = Astro.props.story;
+const { insist, play } = Astro.props.story;
 const dots = [...insist.word.lines.join("")].filter((letter) => letter === "ı");
 ---
 
@@ -21,7 +22,7 @@ const dots = [...insist.word.lines.join("")].filter((letter) => letter === "ı")
     </div>
     <div aria-hidden="true" class="nap">
       {dots.map(() => <span class="fallen-dot" />)}
-      <span class="napping" data-perch>
+      <span class="napping" data-perch data-spot="nap">
         <span class="halo" data-halo></span>
         <Pingo mood="asleep" />
       </span>
@@ -35,6 +36,10 @@ const dots = [...insist.word.lines.join("")].filter((letter) => letter === "ı")
     </div>
     <ul aria-hidden="true" class="folders">
       {insist.tidying.folders.map((name) => <li>{name}</li>)}
+      <li class="pusher">
+        <Spot says={play.lines.folders} spot="folders" />
+        <span class="spot" data-spot-end="folders"></span>
+      </li>
     </ul>
   </div>
 </section>

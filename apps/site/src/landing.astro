@@ -1,7 +1,10 @@
 ---
 import MainButton from "./components/main-button.astro";
+import MotionSwitch from "./components/motion-switch.astro";
+import Stage from "./components/stage.astro";
 import "./landing.css";
 import { KEEP_LANGUAGE } from "./language.ts";
+import { START_MOVING } from "./moves.ts";
 import Page from "./page.astro";
 import Dropped from "./scenes/dropped.astro";
 import Flight from "./scenes/flight.astro";
@@ -34,6 +37,7 @@ const inApp = (page: string) => `${links.app}/${page}?lang=${story.tag}`;
 
 <Page story={story}>
   <script slot="head" is:inline set:html={KEEP_LANGUAGE}></script>
+  <script slot="head" is:inline set:html={START_MOVING}></script>
   <a class="skip" href="#idea">{story.skip}</a>
   <header class="top">
     <a aria-label="Pingo" class="brand" href={`/${story.folder}/`}>Pingo</a>
@@ -44,6 +48,7 @@ const inApp = (page: string) => `${links.app}/${page}?lang=${story.tag}`;
       lang={other.tag}
       >{otherName}</a
     >
+    <MotionSwitch class="compact" story={story} />
     {!PINGO_IS_OPEN && <span class="soon">{go.soon}</span>}
     <MainButton class="small" story={story} />
   </header>
@@ -57,7 +62,7 @@ const inApp = (page: string) => `${links.app}/${page}?lang=${story.tag}`;
     <Insist story={story} />
     <Name story={story} />
     <Go story={story} />
-    <div aria-hidden="true" class="stage" data-stage hidden></div>
+    <Stage story={story} />
   </main>
   <footer class="bottom">
     <a href={links.code}>{footer.code}</a>
@@ -70,9 +75,11 @@ const inApp = (page: string) => `${links.app}/${page}?lang=${story.tag}`;
       lang={other.tag}
       >{otherName}</a
     >
+    <MotionSwitch story={story} />
   </footer>
   <script>
     import "./carry.ts";
+    import "./start-motion.ts";
     import "./switch-language.ts";
   </script>
 </Page>

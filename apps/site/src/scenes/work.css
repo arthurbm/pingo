@@ -134,6 +134,8 @@
   padding-block: clamp(5rem, 18vw, 9rem) clamp(6rem, 24vw, 12rem);
 }
 .place h3 {
+  position: relative;
+  width: fit-content;
   font-size: var(--say);
 }
 .place-text {
@@ -148,6 +150,14 @@
   display: block;
   width: fit-content;
   padding-block: 0.2rem;
+}
+
+.place h3 .spot {
+  right: 0;
+}
+.place h3 .speech {
+  right: 108%;
+  left: auto;
 }
 
 @media (min-width: 48em) and (min-aspect-ratio: 1 / 1) {
@@ -212,6 +222,10 @@
   }
   .place-text {
     margin-top: 0.4rem;
+  }
+  .place h3 .speech {
+    right: auto;
+    left: 108%;
   }
 }
 
