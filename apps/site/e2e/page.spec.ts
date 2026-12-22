@@ -173,8 +173,10 @@ test.describe("a visitor whose browser is in Portuguese", () => {
     });
     await page.goto("/", { waitUntil: "networkidle" });
     expect([...origins]).toEqual([new URL(page.url()).origin]);
-    // What moves the page comes later, and is the last thing it asks for.
-    await expect(page.getByLabel("Cutucar o Pingo")).toBeVisible();
+    // What moves comes later, and his face is the last thing the page asks for.
+    await expect(
+      page.getByLabel("Cutucar o Pingo").locator("canvas")
+    ).toBeAttached();
     asked = 0;
 
     const idea = "  comprar  FITA\n\n\t- azul, *não* a “verde” 🐟\n<b>oi</b> ";

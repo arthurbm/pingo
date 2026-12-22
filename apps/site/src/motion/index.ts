@@ -44,6 +44,9 @@ const HOP = { rise: 0.45, seconds: 0.4 };
 /** The scroll has stopped when nothing came for this long. */
 const STILL_MILLIS = 140;
 
+/** Whether a pause put all of it to sleep. */
+let isAsleep = false;
+
 /**
  * Brings the page to life. Everything it does can be undone by calling what it
  * returns, and then the page is the still one again.
@@ -68,6 +71,11 @@ export const play = (stage: HTMLElement) => {
   };
 
   stage.hidden = false;
+  if (isAsleep) {
+    isAsleep = false;
+    ScrollTrigger.enable();
+  }
+  gsap.ticker.wake();
   let height = 0;
   let pageTop = 0;
   const scroll = () => scrollY - pageTop;
@@ -434,5 +442,9 @@ export const play = (stage: HTMLElement) => {
     }
     delete root.dataset.live;
     stage.hidden = true;
+    // Nothing moves anymore, so nothing asks for frames either.
+    ScrollTrigger.disable();
+    isAsleep = true;
+    gsap.ticker.sleep();
   };
 };
