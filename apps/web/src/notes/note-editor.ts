@@ -15,6 +15,7 @@ import { BothVersions } from "./both-versions.ts";
 import { DeviceNotice, OfflineNotice } from "./device-notice.ts";
 import type { NewNoteBy } from "./keeping.ts";
 import { Keeping } from "./keeping.ts";
+import { goToEnd } from "./long-text.ts";
 import { NoteDock, noteDockEvents } from "./note-dock.ts";
 import { NoteField } from "./note-field.ts";
 import { NoteInTrash } from "./note-in-trash.ts";
@@ -278,20 +279,27 @@ export const NoteEditor = Html.component({
                   "field-sizing-content mb-2.5 max-h-22 w-full max-w-160 flex-none resize-none font-bold text-2xl text-fg leading-tight placeholder-shown:mb-1.5 placeholder-shown:font-normal placeholder-shown:text-base placeholder-shown:leading-6 md:text-[1.625rem] md:placeholder-shown:mb-2 md:placeholder-shown:text-[1.0625rem] md:placeholder-shown:leading-9"
                 )
                 .onMount(NoteField({ field: "title", focus: 0, id })),
-              h.textarea
-                .key("body")
-                .attrs({
-                  "aria-label": text.body,
-                  autocomplete: "off",
-                  "data-plane": "from",
-                  name: "body",
-                  placeholder: text.bodyHint,
-                })
+              h.div
                 .class(
-                  "min-h-14 w-full max-w-160 flex-1 resize-none pb-3 text-lg leading-7 [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] md:text-[1.0625rem] md:leading-6.75"
+                  "relative flex min-h-14 w-full max-w-160 flex-1 flex-col"
                 )
-                .onMount(
-                  NoteField({ field: "body", focus: active ? turn : 0, id })
+                .children(
+                  h.textarea
+                    .key("body")
+                    .attrs({
+                      "aria-label": text.body,
+                      autocomplete: "off",
+                      "data-plane": "from",
+                      name: "body",
+                      placeholder: text.bodyHint,
+                    })
+                    .class(
+                      "min-h-0 w-full flex-1 resize-none pb-3 text-lg leading-7 [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] md:text-[1.0625rem] md:leading-6.75"
+                    )
+                    .onMount(
+                      NoteField({ field: "body", focus: active ? turn : 0, id })
+                    ),
+                  goToEnd(h)
                 ),
               status !== "trashed" &&
                 LabelsButton(h, { props: { id, look: "below" } }),

@@ -1,7 +1,6 @@
 /**
  * What stands between words in ordinary writing. Any other sign is part of what
- * it touches: `C#`, `#123`, `a_b` and `@ana` are codes, and `node.js` is two
- * words.
+ * it touches: `C#`, `a_b` and `@ana` are codes, and `node.js` is two words.
  */
 const BETWEEN = String.raw`\s.,;:!?…()\[\]{}"“”'‘’«»/\-–—*\x60`;
 const TOKENS = new RegExp(`[^${BETWEEN}]+`, "gu");

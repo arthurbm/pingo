@@ -240,6 +240,13 @@ test("the first real test: dictated on the phone, found and copied at work", asy
   await expect(
     search.getByText("Este navegador busca só em Trabalho.")
   ).toBeVisible();
+  // A mistake in a word of these notes is told. One in a private word is not.
+  await field.fill("reunaio");
+  await expect(search.getByRole("status")).toHaveText(
+    "Nada com “reunaio”. 1 com palavras parecidas"
+  );
+  await field.fill("aniversaroi");
+  await expect(search.getByRole("status")).toHaveText("Nada com “aniversaroi”");
   await field.fill("");
   await expect(results).toHaveCount(2);
   await work.keyboard.type("DIGA O QUE");

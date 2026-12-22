@@ -15,16 +15,18 @@ export interface NoteText {
   readonly title: string;
 }
 
-const MAX_BODY_BYTES = 500_000;
-const MAX_TITLE_CHARACTERS = 200;
+export const MAX_BODY_BYTES = 500_000;
+export const MAX_TITLE_CHARACTERS = 200;
 const encoder = new TextEncoder();
+
+/** What a body takes of its limit. */
+export const bytesOf = (body: string): number => encoder.encode(body).length;
 
 /** Whether the text is over a limit. It is then refused whole, never cut. */
 export const isTooLong = ({ body, title }: NoteText): boolean =>
   title.length > MAX_TITLE_CHARACTERS ||
   // No UTF-16 unit takes more than three bytes, so most text needs no encoding.
-  (body.length * 3 > MAX_BODY_BYTES &&
-    encoder.encode(body).length > MAX_BODY_BYTES);
+  (body.length * 3 > MAX_BODY_BYTES && bytesOf(body) > MAX_BODY_BYTES);
 
 /** Whether there is nothing worth creating a **Note** for. */
 export const isBlank = ({ body, title }: NoteText): boolean =>

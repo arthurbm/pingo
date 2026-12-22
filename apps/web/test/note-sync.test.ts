@@ -340,3 +340,23 @@ it("keeps text that did not fit, and sends it once there is room", () => {
     })
   );
 });
+
+it("takes in a new connection without touching the notes that did not change", () => {
+  const other = `${ID.slice(0, -1)}9`;
+  const server = shared();
+  server.elsewhere(other, { body: "outra" });
+  return onPhone(server, (sync) =>
+    Effect.gen(function* () {
+      const before = sync.current().notes;
+      server.elsewhere(other, { body: "outra, com mais" });
+      server.tell(server.snapshot());
+      yield* TestClock.adjust(0);
+
+      const { notes } = sync.current();
+      expect(notes).not.toBe(before);
+      expect(notes.get(other)?.body).toBe("outra, com mais");
+      // What was read and measured of a long text is kept with this object.
+      expect(notes.get(ID)).toBe(before.get(ID));
+    })
+  );
+});

@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { Component, UiSchema } from "effect/ui";
+import { Command, Component, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { BringBackButton } from "#archive/bring-back-button";
 import { Icon } from "#icons";
@@ -15,6 +15,7 @@ import { CopyButton } from "./copy-button.ts";
 import { CopyNotice } from "./copy-notice.ts";
 import { destinationOf } from "./destination.ts";
 import { bookOf, LiveNotes } from "./live-notes.ts";
+import { continueAtEnd, StartAtEnd } from "./long-text.ts";
 import { isMenuOpen, MenuFor, moreButton, NoteMenu } from "./note-menu.ts";
 import type { LocalNote } from "./note-record.ts";
 import { PutAwayButton } from "./put-away-button.ts";
@@ -22,9 +23,13 @@ import { ReadingText } from "./reading-text.ts";
 import { RefusedNote } from "./refused-note.ts";
 import { WhoSees } from "./who-sees.ts";
 
+const Navigation = Router.navigable(AppRoute);
+
 const NoteReaderMessage = UiSchema.TaggedEnum({
   AskedMenu: { menu: MenuFor },
   ClosedMenu: {},
+  /** The person goes on writing after the last word. */
+  ContinuedAtEnd: {},
   ThrewAway: {},
 });
 const NoteReaderEvents = UiSchema.TaggedEnum({
@@ -131,6 +136,13 @@ export const NoteReader = Html.component({
       AskedMenu: (_, { menu }) => ({ menu }),
       ClosedMenu: ($) =>
         $.evolve({ menu: (menu) => menu && { ...menu, open: false } }),
+      ContinuedAtEnd: ($) => {
+        const params = { id: $.props.id };
+        return $.run(
+          StartAtEnd.make(params),
+          Navigation.EditNote.push({ params }).pipe(Command.asNoop)
+        );
+      },
       ThrewAway: ($) => $.emit(NoteReaderEvents.ThrewAway()),
     },
     view: (h, { menu }) => {
@@ -227,28 +239,31 @@ export const NoteReader = Html.component({
             .attr("role", "alert")
             .class("flex-none px-5.5 pt-3 text-notice md:px-14")
             .children(text.copyFailed),
-        h.div
-          .attrs({ "data-scroller": id, tabindex: "0" })
-          .class(
-            // Over the grid the border of the panel shows the focus: a frame around
-            // the text would weigh more than the text.
-            "-outline-offset-2 min-h-0 flex-1 overflow-y-auto px-5.5 pt-1.5 pb-6 [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] md:pt-3.5 md:pr-10 md:pb-15 md:pl-14 md:outline-none"
-          )
-          .children(
-            note.title.trim() !== "" &&
-              h.h1
+        h.div.class("relative flex min-h-0 flex-1 flex-col").children(
+          h.div
+            .attrs({ "data-scroller": id, tabindex: "0" })
+            .class(
+              // Over the grid the border of the panel shows the focus: a frame around
+              // the text would weigh more than the text.
+              "-outline-offset-2 min-h-0 flex-1 overflow-y-auto px-5.5 pt-1.5 pb-18 [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] md:pt-3.5 md:pr-10 md:pb-15 md:pl-14 md:outline-none"
+            )
+            .children(
+              note.title.trim() !== "" &&
+                h.h1
+                  .class(
+                    "wrap-anywhere mb-3 max-w-160 font-bold text-2xl text-fg leading-tight md:text-[1.625rem]"
+                  )
+                  .children(note.title),
+              h.div
+                .key(id)
                 .class(
-                  "wrap-anywhere mb-3 max-w-160 font-bold text-2xl text-fg leading-tight md:text-[1.625rem]"
+                  "wrap-anywhere max-w-160 select-text whitespace-pre-wrap text-lg leading-7 md:text-[1.0625rem] md:leading-6.75"
                 )
-                .children(note.title),
-            h.div
-              .key(id)
-              .class(
-                "wrap-anywhere max-w-160 select-text whitespace-pre-wrap text-lg leading-7 md:text-[1.0625rem] md:leading-6.75"
-              )
-              .onMount(ReadingText({ body: note.body, selections: byHand })),
-            labelsUnder(h, note)
-          ),
+                .onMount(ReadingText({ body: note.body, selections: byHand })),
+              labelsUnder(h, note)
+            ),
+          !thrown && continueAtEnd(h, NoteReaderMessage.ContinuedAtEnd())
+        ),
         menu &&
           NoteMenu(h, {
             onEmit: {
@@ -265,4 +280,4 @@ export const NoteReader = Html.component({
       );
     },
   })
-  .pipe(Component.provide(LiveNotes.layer));
+  .pipe(Component.provide([LiveNotes.layer, StartAtEnd.layer]));

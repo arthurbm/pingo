@@ -12,6 +12,7 @@ import {
   Clock,
   Context,
   Effect,
+  Equal,
   FiberSet,
   Latch,
   Layer,
@@ -232,6 +233,12 @@ const organized = (
   };
 };
 
+/** Whether two views of a **Note** say the same. The long texts go first. */
+const isSame = (a: Local, b: Local) =>
+  a.body === b.body &&
+  a.title === b.title &&
+  Equal.equals({ ...a, body: "", title: "" }, { ...b, body: "", title: "" });
+
 /** Text that did not fit in its **Note** became one of its own. */
 export interface Split {
   readonly copy: string;
@@ -394,7 +401,9 @@ export class NoteSync extends Context.Service<
       const pinning: PinEdit[] = [];
 
       const publish = (next: NoteBook) => {
-        book = organized(next, book, overall, pinning);
+        // Each one is news. To find that out, the framework would read every
+        // letter of what changed, at each key typed in a long **Note**.
+        book = Equal.byReferenceUnsafe(organized(next, book, overall, pinning));
         for (const watcher of watchers) {
           watcher(book);
         }
@@ -822,14 +831,20 @@ export class NoteSync extends Context.Service<
         fork(nudge.release);
       };
 
-      /** Shows everything as it is now, after more than one note changed. */
+      /** Everything as it is now, after more than one note changed. */
       const everything = () => {
         const notes = new Map<string, Local>();
         const trash = new Map<string, Local>();
         for (const [id, record] of records) {
           const thrown = isInTrash(record);
           if (!(thrown && !browser.personal)) {
-            (thrown ? trash : notes).set(id, toLocalNote(record));
+            const before = (thrown ? book.trash : book.notes).get(id);
+            const note = toLocalNote(record);
+            // What was measured or read of the same one is still good.
+            (thrown ? trash : notes).set(
+              id,
+              before && isSame(before, note) ? before : note
+            );
           }
         }
         return { notes, trash };
