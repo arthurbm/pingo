@@ -1,0 +1,27 @@
+/** The zone in the operator's Cloudflare account. Deploy your own copy by changing it. */
+const DOMAIN = "pingonotes.com";
+
+/**
+ * The two deployments, by `cf` mode. Each is a separate Worker with its own
+ * domain, Durable Objects, identity database and secrets.
+ */
+export const deployments = {
+  development: {
+    app: `dev.${DOMAIN}`,
+    database: "pingo-identity-dev",
+    domains: [`dev.${DOMAIN}`],
+    name: "pingo-dev",
+  },
+  production: {
+    app: `app.${DOMAIN}`,
+    database: "pingo-identity",
+    // The root holds the public pages, which the same Worker serves.
+    domains: [`app.${DOMAIN}`, DOMAIN],
+    name: "pingo",
+  },
+};
+
+export type Deployment = keyof typeof deployments;
+
+export const isDeployment = (name: string | undefined): name is Deployment =>
+  name !== undefined && Object.hasOwn(deployments, name);

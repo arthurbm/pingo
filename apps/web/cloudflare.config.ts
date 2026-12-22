@@ -1,28 +1,6 @@
 import { bindings, defineConfig, exports } from "cf/config";
 import * as entrypoint from "../worker/src/index.ts" with { type: "cf-worker" };
-
-/** The zone in the operator's Cloudflare account. Deploy your own copy by changing it. */
-const DOMAIN = "pingonotes.com";
-
-/**
- * The two deployments. Each is a separate Worker with its own domain, Durable
- * Objects, identity database and secrets.
- */
-const deployments = {
-  development: {
-    app: `dev.${DOMAIN}`,
-    database: "pingo-identity-dev",
-    domains: [`dev.${DOMAIN}`],
-    name: "pingo-dev",
-  },
-  production: {
-    app: `app.${DOMAIN}`,
-    database: "pingo-identity",
-    // The root holds the public pages, which the same Worker serves.
-    domains: [`app.${DOMAIN}`, DOMAIN],
-    name: "pingo",
-  },
-};
+import { deployments } from "./deployments.ts";
 
 /**
  * A build without `--mode` uses `production`. The local server also starts from

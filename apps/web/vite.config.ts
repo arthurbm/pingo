@@ -27,7 +27,7 @@ const local = (deployed: CloudflareConfig): CloudflareConfig => {
       assets: {
         ...worker.assets,
         // Vite serves its own modules, so the Worker only gets what it answers.
-        runWorkerFirst: ["/api/*", "/privacy", "/terms"],
+        runWorkerFirst: ["/", "/api/*", "/privacy", "/terms"],
       },
       entrypoint: "../worker/src/dev/server.ts",
       env: {
@@ -63,7 +63,10 @@ export default defineConfig(({ command }) => ({
     emulatedGooglePlugin(origin),
     tailwindcss(),
     cloudflare({
-      ...(command === "serve" && { config: local }),
+      // `PINGO_PROVE_REFUSAL` lets dry-run.ts check that such a build fails.
+      ...((command === "serve" || process.env.PINGO_PROVE_REFUSAL) && {
+        config: local,
+      }),
       inspectorPort: false,
       persistState: { path: LOCAL_STATE },
     }),

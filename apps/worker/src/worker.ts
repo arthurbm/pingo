@@ -10,9 +10,21 @@ import {
   SIGN_OUT_PATH,
   serveLogin,
 } from "./login-routes.ts";
+import { sitePage } from "./site.ts";
 
 const encodeUnauthenticated = Schema.encodeSync(Unauthenticated);
 const SAFE_METHODS = new Set(["GET", "HEAD"]);
+
+const APP = new URL(env.APP_ORIGIN);
+
+/** What a page may load and do. Everything it needs comes from its own origin. */
+const PAGE_HEADERS = {
+  "content-security-policy":
+    "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; img-src 'self' data:; object-src 'none'; style-src 'self' 'unsafe-inline'",
+  "referrer-policy": "same-origin",
+  "strict-transport-security": "max-age=31536000",
+  "x-content-type-options": "nosniff",
+};
 
 /**
  * Whether a request may only come from the app itself. A page elsewhere,
@@ -81,11 +93,31 @@ export const makeWorker = (identify: Identify) => {
     return response;
   });
 
+  const servePage = async (request: Request, url: URL) => {
+    const page =
+      sitePage(request) ??
+      // Any other host is the public site, which has nothing else.
+      (url.hostname === APP.hostname
+        ? await env.ASSETS.fetch(request)
+        : new Response("Not found", { status: 404 }));
+    const response = new Response(page.body, page);
+    for (const [name, value] of Object.entries(PAGE_HEADERS)) {
+      response.headers.set(name, value);
+    }
+    return response;
+  };
+
   const handle = (request: Request) => {
-    const { pathname } = new URL(request.url);
-    return pathname.startsWith("/api/")
+    const url = new URL(request.url);
+    if (APP.protocol === "https:" && url.protocol === "http:") {
+      url.protocol = "https:";
+      return Effect.succeed(
+        new Response(null, { headers: { location: url.href }, status: 308 })
+      );
+    }
+    return url.hostname === APP.hostname && url.pathname.startsWith("/api/")
       ? serveApi(request)
-      : Effect.promise(() => env.ASSETS.fetch(request));
+      : Effect.promise(() => servePage(request, url));
   };
 
   return {

@@ -6,8 +6,10 @@
     "#*": "./src/*.ts"
   },
   "scripts": {
+    "deploy": "node scripts/deploy.ts",
     "deploy:dry-run": "node scripts/dry-run.ts",
-    "dev": "cf dev",
+    "dev": "node scripts/migrate-local.ts && cf dev",
+    "invite": "node scripts/invite.ts",
     "test:e2e": "playwright test",
     "typecheck": "tsc && tsc -p tsconfig.node.json",
     "typegen": "cf workers types --quiet"

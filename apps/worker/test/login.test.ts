@@ -116,7 +116,6 @@ it("sends the browser to Google with our callback and nothing else", async () =>
   expect(searchParams.get("scope")?.split(" ").toSorted()).toEqual([
     "email",
     "openid",
-    "profile",
   ]);
   expect(searchParams.has("hd")).toBe(false);
 });

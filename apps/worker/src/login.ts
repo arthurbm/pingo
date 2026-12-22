@@ -49,6 +49,15 @@ const makeLogin = () =>
             }),
         },
       },
+      session: {
+        create: {
+          // Nothing uses where a login came from, so it is not kept.
+          before: (session) =>
+            Promise.resolve({
+              data: { ...session, ipAddress: "", userAgent: "" },
+            }),
+        },
+      },
     },
     onAPIError: { errorURL: SIGN_IN_PATH },
     rateLimit: {
@@ -68,11 +77,13 @@ const makeLogin = () =>
       google: {
         clientId: env.GOOGLE_CLIENT_ID,
         clientSecret: env.GOOGLE_CLIENT_SECRET,
+        disableDefaultScope: true,
         disableIdTokenSignIn: true,
         includeGrantedScopes: false,
         // Pingo shows neither, so it does not keep them.
         mapProfileToUser: () => ({ image: "", name: "" }),
         prompt: "select_account",
+        scope: ["openid", "email"],
       },
     },
     telemetry: { enabled: false },

@@ -1,19 +1,24 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { build } from "./build.ts";
+import { WEB } from "./cf.ts";
 
-/** Names only the local development identity uses. See identity.ts. */
-const DEVELOPMENT_IDENTITY = "pingo-dev-owner";
-const BUNDLE = ".cloudflare/output/v1/workers/default/bundle/index.js";
+/** Builds and checks both deployments, without credentials or uploads. */
+build("development");
+build("production");
 
-/**
- * Builds and validates both deployments without credentials or uploads, and
- * refuses a Worker that could accept the development identity.
- */
-for (const mode of ["development", "production"]) {
-  execFileSync("cf", ["deploy", "--dry-run", "--mode", mode], {
-    stdio: "inherit",
+/** A build that reaches the local-only code must fail, or the check is blind. */
+let refused = false;
+try {
+  execFileSync("cf", ["build", "--mode", "production"], {
+    cwd: WEB,
+    env: { ...process.env, PINGO_PROVE_REFUSAL: "1" },
+    stdio: "pipe",
   });
-  if (readFileSync(BUNDLE, "utf8").includes(DEVELOPMENT_IDENTITY)) {
-    throw new Error(`The ${mode} Worker contains the development identity`);
-  }
+} catch (error) {
+  refused = String((error as { stderr: Buffer }).stderr).includes(
+    "Local-only module in a deployable build"
+  );
+}
+if (!refused) {
+  throw new Error("A build with the development identity was not refused");
 }
