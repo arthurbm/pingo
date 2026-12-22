@@ -65,7 +65,10 @@ export const LabelsButton = Html.component({
                 .children(some ? labels.join(", ") : text.labels)
           ),
         LabelPicker(h, {
-          onEmit: { Closed: () => ButtonMessage.Closed() },
+          onEmit: {
+            Closed: () => ButtonMessage.Closed(),
+            Left: () => undefined,
+          },
           props: { id, open },
         })
       );

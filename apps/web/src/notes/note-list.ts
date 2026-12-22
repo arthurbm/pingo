@@ -11,6 +11,7 @@ import { onScreen, orderToHold, shownNotes } from "#grid/shown-notes";
 import { Icon } from "#icons";
 import { Plane } from "#pingo";
 import { Pin } from "#pins/change-pins";
+import { FocusGrip } from "#pins/focus-grip";
 import { movingLook, sortPins } from "#pins/sort-pins";
 import { AppRoute } from "#routes";
 import { SearchButton } from "#search/search-button";
@@ -199,7 +200,11 @@ export const NoteList = Html.component({
       AskedMenu: ($, { menu }) => $.evolve({ menu }),
       ClosedMenu: ($) =>
         $.evolve({ menu: (menu) => menu && { ...menu, open: false } }),
-      MovedPin: ($, { id, place }) => $.run(Pin.make({ id, place })),
+      MovedPin: ($, { id, place }) =>
+        $.run(
+          Pin.make({ id, place }),
+          FocusGrip.make({ id }).pipe(Command.asNoop)
+        ),
       Arrived: ($, { ids }) =>
         $.evolve({ fresh: (fresh) => [...fresh, ...ids] }).run(Meet.make()),
       ClickedShowNew: ($) =>
@@ -376,7 +381,7 @@ export const NoteList = Html.component({
               Closed: () => NoteListMessage.ClosedMenu(),
               Leaves: ({ id }) => NoteListMessage.Leaves({ id }),
             },
-            props: { atWork: false, menu },
+            props: { atWork: false, menu, reading: false },
           })
         );
     },

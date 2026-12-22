@@ -14,11 +14,16 @@ import { ToggleLabel } from "./toggle-label.ts";
 const PickerMessage = UiSchema.TaggedEnum({
   Clicked: { name: Schema.String, on: Schema.Boolean },
   Closed: {},
+  Left: {},
   /** Enter, or the button of a phone's keyboard. */
   Submitted: {},
   Typed: { typed: Schema.String },
 });
-const PickerEvents = UiSchema.TaggedEnum({ Closed: {} });
+const PickerEvents = UiSchema.TaggedEnum({
+  Closed: {},
+  /** The sheet left the screen, for whoever knows better where the cursor goes. */
+  Left: {},
+});
 
 const FIELD = "data-label-field";
 /** The field is not controlled, as every one here. See `NoteField`. */
@@ -43,6 +48,8 @@ const matching = (names: readonly string[], typed: string) => {
       ];
 };
 
+/** How many show at a time. */
+const ROWS = 6;
 const rowLook =
   "flex min-h-12 w-full items-center gap-3 rounded-xl px-2.5 text-left text-fg hover:bg-tint active:scale-100 disabled:opacity-70";
 
@@ -73,6 +80,7 @@ export const LabelPicker = Html.component({
           : next.run(EmptyField.make().pipe(Command.asNoop));
       },
       Closed: ($) => $.set({ typed: "" }).emit(PickerEvents.Closed()),
+      Left: ($) => $.emit(PickerEvents.Left()),
       Submitted: ($) => {
         const typed = labelFrom($.model.typed);
         if (typed === undefined) {
@@ -118,7 +126,8 @@ export const LabelPicker = Html.component({
         onEmit: {
           RequestedClose: () => PickerMessage.Closed(),
           RequestedOpen: () => undefined,
-          Settled: () => undefined,
+          Settled: (settled) =>
+            settled.open ? undefined : PickerMessage.Left(),
         },
         props: { finalFocus: false, open },
         view: (dialog) =>
@@ -166,8 +175,10 @@ export const LabelPicker = Html.component({
                 h.div
                   .attrs({ "aria-label": text.labels, role: "group" })
                   .class(
-                    "-mx-2.5 mt-2 max-h-[min(20rem,40dvh)] overflow-y-auto overscroll-contain [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin]"
+                    "-mx-2.5 mt-2 max-h-[40dvh] overflow-y-auto overscroll-contain [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin]"
                   )
+                  // The same height whatever is typed, or the field would move.
+                  .style({ height: `${Math.min(all.length + 1, ROWS) * 3}rem` })
                   .children(
                     isNew &&
                       name !== undefined &&
@@ -212,7 +223,7 @@ export const LabelPicker = Html.component({
                     all.length === 0 &&
                       typed.trim() === "" &&
                       h.p
-                        .class("px-2.5 py-2 text-pretty text-soft")
+                        .class("px-2.5 pt-2 text-pretty text-soft")
                         .children(text.labelsNone)
                   ),
                 dialog

@@ -20,6 +20,7 @@ import { isPending, NoteSync } from "#notes/note-sync";
 import { isEmpty } from "#notes/start-note";
 import { visibilityOf, visibilityWords } from "#notes/visibility";
 import { Pin } from "#pins/change-pins";
+import { FocusGrip } from "#pins/focus-grip";
 import { AppRoute } from "#routes";
 import { text } from "#text";
 import { Toast, toast } from "#toast";
@@ -346,7 +347,11 @@ export const NoteGrid = Html.component({
       AskedMenu: ($, { menu }) => $.evolve({ menu }),
       ClosedMenu: ($) =>
         $.evolve({ menu: (menu) => menu && { ...menu, open: false } }),
-      MovedPin: ($, { id, place }) => $.run(Pin.make({ id, place })),
+      MovedPin: ($, { id, place }) =>
+        $.run(
+          Pin.make({ id, place }),
+          FocusGrip.make({ id }).pipe(Command.asNoop)
+        ),
       ArrangedRest: ($) => $.evolve({ rest: (rest) => rest + 1 }),
       BroughtUp: ($, { id, there: exists }) => {
         const note = exists ? bookOf($.queries.book)?.notes.get(id) : undefined;
@@ -755,7 +760,7 @@ export const NoteGrid = Html.component({
               Closed: () => NoteGridMessage.ClosedMenu(),
               Leaves: ({ id }) => NoteGridMessage.Leaves({ id }),
             },
-            props: { atWork, menu },
+            props: { atWork, menu, reading: false },
           }),
           h.div
             .attr("role", "status")

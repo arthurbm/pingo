@@ -196,13 +196,18 @@ export const FilterBar = Html.component({
               .on("click", FilterMessage.Chose({ focus: null }))
               .children(Icon(h, "close"), text.showEverything),
           ],
+          // First, or many places would push it out of a phone.
+          !focus &&
+            labels.length > 0 &&
+            opener(
+              "labels",
+              Icon(h, "label"),
+              h.span.class("max-md:sr-only").children(text.labels)
+            ),
           !focus && few.map((each) => place(each, false)),
           !(focus || alone) &&
             places.length > few.length &&
             opener("places", text.more),
-          !focus &&
-            labels.length > 0 &&
-            opener("labels", Icon(h, "label"), text.labels),
           Dialog(h, {
             onEmit: {
               RequestedClose: () => FilterMessage.ClosedMore(),

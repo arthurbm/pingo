@@ -14,7 +14,7 @@ import { inRows, placeAt, positionOf } from "./pin-order.ts";
  * is let go. Nothing here animates `translate`, or it would lag behind.
  */
 export const movingLook = {
-  any: "data-moving:border-accent data-dragging:z-3 data-moving:bg-marked data-dragging:[translate:var(--sortable-drag-x)_var(--sortable-drag-y)] data-drop-position:before:absolute data-drop-position:before:z-2 data-drop-position:before:bg-accent",
+  any: "data-moving:border-accent data-dragging:z-3 data-dragging:shadow-[0_14px_36px_var(--shadow)] data-dragging:[translate:var(--sortable-drag-x)_var(--sortable-drag-y)] data-drop-position:before:absolute data-drop-position:before:z-2 data-drop-position:before:bg-accent",
   horizontal:
     "data-drop-position:before:inset-y-0 data-drop-position:before:w-1 data-[drop-position=after]:before:right-0 data-[drop-position=before]:before:left-0",
   vertical:

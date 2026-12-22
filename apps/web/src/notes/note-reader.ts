@@ -246,7 +246,7 @@ export const NoteReader = Html.component({
             Closed: () => NoteReaderMessage.ClosedMenu(),
             Leaves: () => NoteReaderMessage.ThrewAway(),
           },
-          props: { atWork, menu },
+          props: { atWork, menu, reading: true },
         }),
         atWork
           ? Preserved(h, { props: { id } })

@@ -75,7 +75,7 @@ const actions = <M>(
           grip ||
             // Text that could not be saved has no place there.
             (note.state._tag !== "Refused" &&
-              h.div.class("hidden pointer-fine:@min-[15rem]:block").children(
+              h.div.class("hidden pointer-fine:@min-[12rem]:block").children(
                 PutAwayButton(h, {
                   key: `archive-${note.id}`,
                   onEmit: { Leaves: leaves },

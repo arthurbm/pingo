@@ -74,6 +74,8 @@ const FocusTrigger = Command.make(
 const MenuMessage = UiSchema.TaggedEnum({
   Closed: {},
   ClosedLabels: {},
+  /** Their sheet is gone. */
+  LeftLabels: {},
   Picked: { value: Schema.String },
 });
 const MenuEvents = UiSchema.TaggedEnum({
@@ -111,6 +113,8 @@ export const NoteMenu = Html.component({
     /** In a **Restricted Session**, which pins nothing. */
     atWork: Schema.Boolean,
     menu: MenuFor,
+    /** Whether the way to edit is already beside it. */
+    reading: Schema.Boolean,
   }),
   queries: { book: { args: () => ({}), query: LiveNotes } },
 })
@@ -118,15 +122,17 @@ export const NoteMenu = Html.component({
     init: () => ({ labelling: null }),
     update: {
       Closed: ($) => $.emit(MenuEvents.Closed()),
-      ClosedLabels: ($) => {
-        const { labelling } = $.model;
-        return labelling
-          ? $.evolve({ labelling: { ...labelling, open: false } }).run(
+      ClosedLabels: ($) =>
+        $.evolve({ labelling: (last) => last && { ...last, open: false } }),
+      LeftLabels: ($) =>
+        $.model.labelling
+          ? $.run(
               // What had the cursor before it was an item, which is gone.
-              FocusTrigger.make({ id: labelling.id }).pipe(Command.asNoop)
+              FocusTrigger.make({ id: $.model.labelling.id }).pipe(
+                Command.asNoop
+              )
             )
-          : $.model;
-      },
+          : $.model,
       Picked: ($, { value }) => {
         const id = $.props.menu?.id;
         if (id === undefined) {
@@ -159,13 +165,15 @@ export const NoteMenu = Html.component({
       },
     },
     view: (h, { labelling }) => {
-      const { atWork, menu: opened } = h.props;
+      const { atWork, menu: opened, reading } = h.props;
       const book = bookOf(h.queries.book);
       const id = opened?.id ?? "";
       const note = book?.notes.get(id);
       const pinned = book?.pins.includes(id);
       const items: readonly Item[] = [
-        { icon: "pen", label: text.edit, value: "edit" },
+        ...(reading
+          ? []
+          : [{ icon: "pen", label: text.edit, value: "edit" } as const]),
         ...(atWork || note?.archived
           ? []
           : [
@@ -236,7 +244,10 @@ export const NoteMenu = Html.component({
         }),
         labelling &&
           LabelPicker(h, {
-            onEmit: { Closed: () => MenuMessage.ClosedLabels() },
+            onEmit: {
+              Closed: () => MenuMessage.ClosedLabels(),
+              Left: () => MenuMessage.LeftLabels(),
+            },
             props: labelling,
           })
       );
