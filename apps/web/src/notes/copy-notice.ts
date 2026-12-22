@@ -4,7 +4,7 @@ import { Command, Component, UiSchema } from "effect/ui";
 const CopyNoticeMessage = UiSchema.TaggedEnum({
   Copied: {
     /** Of the **Note**, for the button beside it. */
-    id: Schema.optional(Schema.String),
+    id: Schema.String,
     /** By the keyboard, so the answer is there at once. */
     quick: Schema.optional(Schema.Boolean),
   },
@@ -41,13 +41,8 @@ export const CopyNotice = Component.define({
 }).make({
   init: () => ({ copied: null, failed: null }),
   update: {
-    Copied: ($, { id, quick = false }) => {
-      const next = $.evolve({
-        copied: id === undefined ? null : { id, quick },
-        failed: null,
-      });
-      return id === undefined ? next : next.run(Pass.make());
-    },
+    Copied: ($, { id, quick = false }) =>
+      $.evolve({ copied: { id, quick }, failed: null }).run(Pass.make()),
     FailedCopy: ($, { id }) =>
       $.evolve({
         copied: null,

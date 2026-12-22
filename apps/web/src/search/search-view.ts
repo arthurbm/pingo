@@ -15,7 +15,7 @@ import { SearchPanel } from "./search-panel.ts";
 
 const SearchViewMessage = UiSchema.TaggedEnum({
   Closed: {},
-  Copied: {},
+  Copied: { id: Schema.String },
   FailedCopy: { id: Schema.String },
   Opened: { id: Schema.String },
   PressedShortcut: {},
@@ -57,9 +57,10 @@ export const SearchView = Html.component({
   ],
   update: {
     Closed: ($) => $.send(Search, search.Closed()),
-    Copied: ($) =>
+    Copied: ($, { id }) =>
       $.send(Search, search.Closed())
-        .send(CopyNotice, copyNotice.Copied({}))
+        // The search closes at once, and the card behind it says the same.
+        .send(CopyNotice, copyNotice.Copied({ id, quick: true }))
         .send(Toast, toast.Said({ mood: "wink", words: text.copied })),
     FailedCopy: ($, { id }) =>
       $.send(Search, search.Closed())
@@ -121,7 +122,7 @@ export const SearchView = Html.component({
                         key: `${turn}`,
                         onEmit: {
                           Closed: () => SearchViewMessage.Closed(),
-                          Copied: () => SearchViewMessage.Copied(),
+                          Copied: ({ id }) => SearchViewMessage.Copied({ id }),
                           FailedCopy: ({ id }) =>
                             SearchViewMessage.FailedCopy({ id }),
                           Opened: ({ id }) => SearchViewMessage.Opened({ id }),

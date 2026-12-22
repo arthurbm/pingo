@@ -46,7 +46,7 @@ const SearchPanelMessage = UiSchema.TaggedEnum({
 });
 export const SearchPanelEvents = UiSchema.TaggedEnum({
   Closed: {},
-  Copied: {},
+  Copied: { id: Schema.String },
   /** The browser did not let Pingo copy this **Note**. */
   FailedCopy: { id: Schema.String },
   Opened: { id: Schema.String },
@@ -266,7 +266,7 @@ export const SearchPanel = Html.component({
         }
         return $.emit(
           outcome === "copied"
-            ? SearchPanelEvents.Copied()
+            ? SearchPanelEvents.Copied({ id })
             : SearchPanelEvents.FailedCopy({ id })
         );
       },
