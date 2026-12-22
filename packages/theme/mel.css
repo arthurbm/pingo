@@ -1,6 +1,7 @@
 /*
- * The Mel theme with the Laranja drop, for an element with `data-theme="mel"`.
- * `solid` is the action color of the chosen drop, and `on` is the text over it.
+ * The Mel theme with the orange drop. `data-theme="mel"` on an element is all
+ * the landing page needs. The app builds the other drops and Grafite on this
+ * file, in apps/web/src/appearance/themes.css.
  */
 [data-theme="mel"] {
   --bg: #231c19;
@@ -16,10 +17,19 @@
   --toast: #49352a;
   --toast-line: #7b5340;
   --toast-text: #fff2e1;
+  /* The action, in the color of the drop, and the text over it. */
   --solid: #ff9857;
   --on: #1b1715;
+}
+
+/* The focus, the choice made and the caret, in any theme. */
+[data-theme] {
   --accent: color-mix(in oklab, var(--solid) 84%, var(--text));
-  /* Pingo himself and the paper plane. */
+}
+
+/* Pingo himself and the paper plane, until an element names another drop. */
+[data-theme="mel"],
+[data-drop="orange"] {
   --drop: #ff8b40;
   --drop-top: #ffae57;
   --drop-shade: #f36b2c;

@@ -34,7 +34,7 @@ In the full editor, tap Pingo to change the palette, pick a drop color or try fo
 
 **Agreed.** Tap Pingo to preview Mel or Grafite and choose Laranja, Creme, Sol, Goiaba, Menta or Céu. Start with Mel and Laranja. The first switch to Grafite uses Creme. Remember the last [drop color](../../prototypes/pingo-motion.js) for each [theme](../../prototypes/palettes.css) in the current browser. Keep face B, proportions and gestures consistent. The plane, clouds, stars and trail always follow the selected drop color, including in illustration previews. Other palettes remain in the comparison tool.
 
-**Now in the app.** [`themes.css`](../../apps/web/src/appearance/themes.css) holds both themes and the six drops, and nothing else in the app names a color. [A test](../../apps/web/test/themes.test.ts) computes contrast for all twelve combinations and fails on a fixed color elsewhere. The app differs from the study in this:
+**Now in the app.** [`themes.css`](../../apps/web/src/appearance/themes.css) holds Grafite and the other five drops, on top of [Mel with Laranja](../../packages/theme/mel.css), which the landing page shares. Nothing else in the app names a color. [A test](../../apps/web/test/themes.test.ts) computes contrast for all twelve combinations and fails on a fixed color elsewhere. The app differs from the study in this:
 
 - The action of Céu is lighter and closer to cyan, because the study's blue was hard to tell from the **Collection** Trabalho.
 - Selected text takes the drop color instead of the browser's blue.

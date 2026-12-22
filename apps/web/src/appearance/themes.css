@@ -1,27 +1,14 @@
+/* Mel with the orange drop, which the landing page shows too. */
+@import "@pingo/theme/mel.css";
+
 /*
- * The two themes and the six drops. This file is all there is to them: it needs
- * no other, and `data-theme` and `data-drop` on one element color everything in
- * it. test/themes.test.ts reads it and checks every combination.
+ * With it, the two themes and the six drops: `data-theme` and `data-drop` on one
+ * element color everything in it. test/themes.test.ts reads both files and
+ * checks every combination.
  *
  * Nothing else in the app names a color. `styles.css` turns these into
  * utilities.
  */
-[data-theme="mel"] {
-  --bg: #231c19;
-  --fg: #fff4e6;
-  --text: #f4e6d9;
-  --soft: #bfaaa0;
-  --line: #483932;
-  --panel: #302520;
-  --tint: #3d302a;
-  --notice: #ffd094;
-  --tools: #30251f;
-  --control: #44352d;
-  --toast: #49352a;
-  --toast-line: #7b5340;
-  --toast-text: #fff2e1;
-  --on: #1b1715;
-}
 [data-theme="grafite"] {
   --bg: #161719;
   --fg: #f5f5f6;
@@ -41,8 +28,6 @@
 
 /* What follows from the others, and what is the same in both. */
 [data-theme] {
-  /* The focus, the choice made and the caret. */
-  --accent: color-mix(in oklab, var(--solid) 84%, var(--text));
   /* Behind what says that work can see a note. */
   --warned: color-mix(in srgb, var(--notice) 13%, var(--tools));
   /* Over text that is selected or matches a search. */
@@ -62,9 +47,6 @@
  * The action of each drop, tuned for the theme behind it. The plain color of
  * the drop would clash, and Guava would look like a warning.
  */
-[data-theme="mel"][data-drop="orange"] {
-  --solid: #ff9857;
-}
 [data-theme="mel"][data-drop="cream"] {
   --solid: #f8dca9;
 }
@@ -101,16 +83,8 @@
 
 /* Pingo and his props, as `drops` in packages/mascot. */
 [data-drop="orange"] {
-  --drop: #ff8b40;
-  --drop-blush: #ed5b30;
-  --drop-edge: #c75821;
-  --drop-gleam: #ffe7ba;
-  --drop-glint: #ffd28c;
-  --drop-ink: #49200f;
+  /* The landing page draws a still mitten in another tone, so it is only here. */
   --drop-mitten: #ff9a49;
-  --drop-shade: #f36b2c;
-  --drop-shine: #ffcf8e;
-  --drop-top: #ffae57;
 }
 [data-drop="cream"] {
   --drop: #ffe8bc;
