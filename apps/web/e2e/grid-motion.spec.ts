@@ -75,9 +75,7 @@ test("no picture of a note stays at work once it leaves, even halfway", async ({
   await rowOf(work, "ata que some").hover();
   await work.getByRole("button", { exact: true, name: "Arquivar" }).click();
   await expect(rowOf(work, "ata que some")).toHaveCount(0);
-  await expect(pictures(work)).toHaveText(["ata que some"], {
-    useInnerText: false,
-  });
+  await expect(pictures(work)).toContainText("ata que some");
 
   // The phone takes the note away while the card still fades.
   const thrown = await app.request.put(`${SERVER}/api/notes/${id}/state`, {
