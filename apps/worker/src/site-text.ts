@@ -65,8 +65,8 @@ const en: Catalog = {
         paragraphs: [
           "The notes you write, and when you wrote and changed them.",
           "Your email address and your Google account identifier, which Google sends when you sign in. Pingo uses them only to check your invitation and recognize you.",
-          "Which browsers you trust, as a random identifier for each one, and your recovery code in a form that cannot be read back.",
-          "The IP address of sign-in requests, only to limit repeated attempts.",
+          "Which browsers you trust, as a random identifier for each one, which Collections a work browser may see and until when, and your recovery code in a form that cannot be read back.",
+          "The IP address of sign-in requests, only to limit repeated attempts. PINs sent by email are kept only in a form that cannot be read back.",
         ],
       },
       {
@@ -78,7 +78,7 @@ const en: Catalog = {
       {
         heading: "Who else is involved",
         paragraphs: [
-          "Pingo runs on Cloudflare, which stores the data and keeps short-lived technical logs of requests. Google confirms who you are when you sign in and does not receive your notes.",
+          "Pingo runs on Cloudflare, which stores the data and keeps short-lived technical logs of requests. It also delivers the email with your PIN when you sign in at work. Google confirms who you are when you sign in and does not receive your notes.",
         ],
       },
       {
@@ -171,8 +171,8 @@ const ptBR: Catalog = {
         paragraphs: [
           "As notas que você escreve, e quando você escreveu e mudou cada uma.",
           "Seu e-mail e o identificador da sua conta Google, que o Google envia quando você entra. O Pingo usa os dois só para conferir seu convite e reconhecer você.",
-          "Em quais navegadores você confia, com um identificador aleatório para cada um, e seu código de recuperação em uma forma que não pode ser lida de volta.",
-          "O endereço IP dos pedidos de entrada, só para limitar tentativas repetidas.",
+          "Em quais navegadores você confia, com um identificador aleatório para cada um, quais Coleções um navegador do trabalho pode ver e até quando, e seu código de recuperação em uma forma que não pode ser lida de volta.",
+          "O endereço IP dos pedidos de entrada, só para limitar tentativas repetidas. Os PINs enviados por e-mail são guardados só em uma forma que não pode ser lida de volta.",
         ],
       },
       {
@@ -184,7 +184,7 @@ const ptBR: Catalog = {
       {
         heading: "Quem mais participa",
         paragraphs: [
-          "O Pingo roda na Cloudflare, que armazena os dados e mantém registros técnicos dos pedidos por pouco tempo. O Google confirma quem você é quando você entra e não recebe suas notas.",
+          "O Pingo roda na Cloudflare, que armazena os dados e mantém registros técnicos dos pedidos por pouco tempo. Ela também entrega o e-mail com seu PIN quando você entra no trabalho. O Google confirma quem você é quando você entra e não recebe suas notas.",
         ],
       },
       {

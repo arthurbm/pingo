@@ -3,6 +3,7 @@ import { Effect, Schema } from "effect";
 import { Command, Component, Head, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { PingoFace } from "#pingo";
+import { TakeCursor } from "#take-cursor";
 import type { Closed } from "#this-browser";
 import { AskServer, reopen, Step } from "./ask-server.ts";
 import { AwaitDecision } from "./await-decision.ts";
@@ -246,17 +247,16 @@ export const Entry = Html.component({
         attributes: Record<string, string>,
         style = ""
       ) =>
-        h.label
-          .class("mt-4 block text-sm text-soft")
-          .children(
-            label,
-            h.input
-              .attrs({ ...attributes, autofocus: "", required: "" })
-              .class(
-                "mt-1.75 h-12 w-full rounded-xl border border-line bg-panel px-3.5 text-[1.0625rem] text-fg",
-                style
-              )
-          );
+        h.label.class("mt-4 block text-sm text-soft").children(
+          label,
+          h.input
+            .attrs({ ...attributes, required: "" })
+            .onMount(TakeCursor())
+            .class(
+              "mt-1.75 h-12 w-full rounded-xl border border-line bg-panel px-3.5 text-[1.0625rem] text-fg",
+              style
+            )
+        );
       const submit = (label: string) =>
         h.button
           .attr("type", "submit")

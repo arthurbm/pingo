@@ -6,6 +6,7 @@ import { Html } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
 import { Icon } from "#icons";
 import { sheet } from "#sheet";
+import { TakeCursor } from "#take-cursor";
 import { text } from "#text";
 import type { Destination } from "./destination.ts";
 import {
@@ -113,8 +114,11 @@ export const DestinationPicker = Html.component({
         collections,
         book?.notes.get(h.props.id)?.collection ?? null
       );
-      const option = (place: Destination) =>
-        h.button
+      const option = (
+        place: Destination,
+        button: ReturnType<typeof h.button.key>
+      ) =>
+        button
           .key(place.id ?? "inbox")
           .attrs({
             "aria-pressed": place.id === here.id ? "true" : "false",
@@ -138,7 +142,6 @@ export const DestinationPicker = Html.component({
             .attrs({
               "aria-label": text.collectionName,
               autocomplete: "off",
-              autofocus: "",
               maxlength: "60",
               name: "name",
               placeholder: text.collectionName,
@@ -147,7 +150,8 @@ export const DestinationPicker = Html.component({
             })
             .class(
               "h-12.5 min-w-0 flex-1 rounded-xl border border-line bg-bg px-3.5 text-[1.0625rem] text-fg"
-            ),
+            )
+            .onMount(TakeCursor()),
           h.button
             .attr("type", "submit")
             .disabled(h.isRunning(Choose))
@@ -188,7 +192,14 @@ export const DestinationPicker = Html.component({
             h.div(
               sheet(h, dialog, text.keepIn, [
                 h.div.class("-mx-2.5 mt-2").children(
-                  destinationsFrom(collections).map(option),
+                  destinationsFrom(collections).map((place) =>
+                    option(
+                      place,
+                      place.id === here.id
+                        ? dialog.initialFocus(h.button)
+                        : h.button
+                    )
+                  ),
                   !naming &&
                     h.button
                       .key("new")

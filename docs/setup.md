@@ -74,7 +74,9 @@ The API refuses with code `10203` (`sending_disabled`) while the new domain is s
 - **Stay on the free plan.** The operator adds each invited address, and that person opens Cloudflare's confirmation link once. This suits a small pilot.
 - **Move to Workers Paid.** It sends to anyone and [includes 3,000 emails a month, then costs $0.35 per 1,000](https://developers.cloudflare.com/email-service/platform/pricing/). This is a purchase for the owner to decide.
 
-A PIN request must give the same answer whether or not delivery is possible. Log the refusal for the operator without the address or the PIN.
+A PIN request must give the same answer whether or not delivery is possible. The Worker logs each refusal as `pin_send_failed` with the code, without the address or the PIN. If an invited person receives nothing, look for that line in the Worker logs.
+
+Locally nothing is sent. `pnpm dev` writes each message to `apps/web/.cloudflare/tmp/email`.
 
 ## 3. Google Cloud projects
 

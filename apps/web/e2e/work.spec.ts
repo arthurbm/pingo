@@ -12,6 +12,7 @@ const computer = {
 };
 const SHARED = "Prompt para a reunião\n\n  com espaços  e emoji 🧡";
 const PRIVATE = "ideia privada";
+const NUMBER = /^Número \d\d$/u;
 const PRIVATE_PLACE = "Destino: Inbox. Só aparelhos pessoais";
 /** Google sends a personal browser back here. The work browser never goes. */
 const SERVER = `http://localhost:${process.env.PINGO_E2E_PORT ?? "5199"}`;
@@ -110,6 +111,7 @@ test("a work browser gets in by PIN and approval, and only reads what it may", a
   const since = Date.now() - 1000;
   await work.getByRole("button", { name: "Enviar código" }).click();
   const field = work.getByRole("textbox", { name: "Código de 6 números" });
+  await expect(field).toBeFocused();
   const pin = await readPin(since);
   await field.fill(pin === "000000" ? "111111" : "000000");
   await work.getByRole("button", { name: "Continuar" }).click();
@@ -117,7 +119,7 @@ test("a work browser gets in by PIN and approval, and only reads what it may", a
   await field.fill(pin);
   await work.getByRole("button", { name: "Continuar" }).click();
 
-  const number = await work.getByLabel("Número ").innerText();
+  const number = await work.getByLabel(NUMBER).innerText();
   await app.getByRole("button", { name: "Um navegador quer entrar" }).click();
   const sheet = app.getByRole("dialog", { name: "Novo navegador" });
   await expect(sheet).toContainText(number);

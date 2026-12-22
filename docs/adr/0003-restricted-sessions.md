@@ -4,6 +4,7 @@ A person wants to use a work browser across multiple days without exposing their
 
 ## Consequences
 
+- The way a browser signed in is part of its **Session** ID. A login by email PIN always gets a restricted ID, so trust given to a personal browser cannot reach it and approval cannot turn it into one. One module, `apps/worker/src/access.ts`, turns the ID into a permission each time a note is read, written or broadcast.
 - Each invited person owns separate data. The server derives the owner from verified identity and checks the **Session** before returning data or accepting a write.
 - A **Restricted Session** can search, read, copy, create and edit **Notes** within its approved **Collections**. It may move authorized **Notes** to **Trash**. Remove those notes from restricted results and live views. Only a trusted personal browser can restore or permanently delete notes, export data, manage **Collections** or change permissions. Enforce this on the server, including direct download requests. Apply the same boundary to counts, suggestions, live updates and reconnects. Never send a complete personal index to the work browser for filtering.
 - The owner explicitly chooses which **Collections** a restricted browser can see. Assigning a **Note** to an approved **Collection** makes its text and subsequent changes visible to that browser, even during dictation. Assigning a **Label**, accepting a related note or running a classifier cannot expand access. A **Label** spanning two **Collections** must never reveal the hidden collection's matches.
