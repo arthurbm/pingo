@@ -1,23 +1,46 @@
 import { SIGN_IN_PATH } from "@pingo/domain";
-import { Schema } from "effect";
-import { Component } from "effect/ui";
+import { Effect, Schema } from "effect";
+import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { bookOf, LiveNotes } from "../notes/live-notes.ts";
+import { NoteSync } from "../notes/note-sync.ts";
 import { entryText as text } from "./entry-text.ts";
+
+const SignInMessage = UiSchema.TaggedEnum({ Clicked: {} });
+
+/** Signs in here if the device has all the text, and in another window if not. */
+class SignInAgain extends Command.Service<SignInAgain>()(
+  "entry/SignInAgain",
+  {}
+) {
+  static readonly layer = this.toLayer(
+    Effect.map(
+      NoteSync,
+      (sync) => () =>
+        Effect.map(sync.keepAll, (kept) => {
+          if (kept) {
+            location.assign(SIGN_IN_PATH);
+          } else {
+            window.open(SIGN_IN_PATH, "_blank", "noopener");
+          }
+        })
+    )
+  );
+}
 
 /**
  * Asks for a new login while the notes stay on screen. When this window has the
  * only copy of some text, the login happens in another one, so nothing is lost.
  */
 export const SignInNotice = Html.component({
-  message: Schema.Never,
+  message: SignInMessage,
   model: Schema.Null,
   name: "SignInNotice",
   queries: { book: { args: () => ({}), query: LiveNotes } },
 })
   .make({
     init: () => null,
-    update: ($) => $.model,
+    update: { Clicked: ($) => $.run(SignInAgain.make()) },
     view: (h) => {
       const book = bookOf(h.queries.book);
       return h.div.attr("role", "status").children(
@@ -37,6 +60,15 @@ export const SignInNotice = Html.component({
                   rel: "external",
                   target: book.device === "kept" ? undefined : "_blank",
                 })
+                // `kept` may be about to change, so the click makes sure.
+                .on(
+                  "click",
+                  () =>
+                    book.device === "kept"
+                      ? SignInMessage.Clicked()
+                      : undefined,
+                  { preventDefault: true }
+                )
                 .class(
                   "flex min-h-11 flex-none items-center rounded-xl bg-control px-4 font-semibold text-fg"
                 )
@@ -45,4 +77,4 @@ export const SignInNotice = Html.component({
       );
     },
   })
-  .pipe(Component.provide(LiveNotes.layer));
+  .pipe(Component.provide([LiveNotes.layer, SignInAgain.layer]));

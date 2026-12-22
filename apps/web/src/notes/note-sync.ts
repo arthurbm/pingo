@@ -69,7 +69,8 @@ export const NoteBook = Schema.Struct({
   /**
    * Where unsent text is. `kept` survives closing the app. With `failed` and
    * `unused` it is only in this window, because the device refused or because
-   * this browser is not a personal one.
+   * this browser is not a personal one. `kept` cannot know about text typed a
+   * moment ago, so code that leaves the page asks `keepAll` first.
    */
   device: Schema.Literals(["kept", "failed", "unused"]),
   notes: Schema.ReadonlyMap(Schema.String, LocalNote),
@@ -136,6 +137,11 @@ export class NoteSync extends Context.Service<
      */
     readonly flush: (id?: string) => void;
     readonly get: (id: string) => Local | undefined;
+    /**
+     * Keeps everything on the device now. Only if it says `true` can the page
+     * be left without losing text.
+     */
+    readonly keepAll: Effect.Effect<boolean>;
     /** Keeps this **Note** on the device while it is the open one. */
     readonly keepOpen: (id: string) => void;
     /** Tries the device, the connection and every waiting write again now. */
@@ -275,6 +281,10 @@ export class NoteSync extends Context.Service<
 
       const keptOnDevice = Effect.promise(() => store.flush()).pipe(
         Effect.timeoutOption(STORE_MILLIS)
+      );
+      const keepAll = Effect.map(
+        keptOnDevice,
+        (answer) => answer._tag === "Some" && deviceState() === "kept"
       );
 
       /** Sends one note until nothing about it is left to send. */
@@ -419,9 +429,8 @@ export class NoteSync extends Context.Service<
           lost: Effect.gen(function* () {
             lost();
             const signIn = yield* browser.checkSignIn;
-            if (signIn === "left" && book.device === "kept") {
+            if (signIn === "left" && (yield* keepAll)) {
               // Nothing of the owner stays on screen, and nothing is lost.
-              yield* Effect.promise(store.flush);
               location.replace("/");
               return;
             }
@@ -560,6 +569,7 @@ export class NoteSync extends Context.Service<
         },
         flush,
         get: (id) => book.notes.get(id),
+        keepAll,
         keepOpen: (id) => {
           const before = openId;
           openId = id;

@@ -144,22 +144,24 @@ test("signing in again never costs text that only this window has", async ({
   await invite(email);
   await activate(page, email);
 
-  // The device refuses to keep anything, so leaving this window would lose it.
-  await browser.addInitScript(() => {
-    IDBObjectStore.prototype.put = () => {
-      throw new DOMException("full", "QuotaExceededError");
-    };
-  });
   await browser.clearCookies({ name: LOGIN_COOKIE });
   await page.reload();
   const body = page.getByRole("textbox", { name: "Texto da nota" });
-  await body.fill("escrita sem entrada");
   const notice = page.getByText("Sua entrada expirou.");
   await expect(notice).toBeVisible();
+  await body.focus();
 
+  // The device refuses the text, and the tap comes before anyone knows that.
+  // Leaving this window would lose it.
   const [again] = await Promise.all([
     browser.waitForEvent("page"),
-    page.getByRole("link", { name: "Entrar de novo" }).click(),
+    page.getByRole("link", { name: "Entrar de novo" }).evaluate((link) => {
+      IDBObjectStore.prototype.put = () => {
+        throw new DOMException("full", "QuotaExceededError");
+      };
+      document.execCommand("insertText", false, "escrita sem entrada");
+      (link as HTMLElement).click();
+    }),
   ]);
   await again.getByRole("button", { name: "Entrar com o Google" }).click();
   await pickAccount(again, email);
