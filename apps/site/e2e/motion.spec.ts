@@ -81,6 +81,15 @@ const showWord = (page: Page, scene: string) =>
       scrollBy(0, box.top - innerHeight * 0.4);
     });
 
+/**
+ * WebKit without a graphics card draws about four frames a second in CI, and a
+ * long flight then takes more than the usual five seconds.
+ */
+const arrives = (page: Page, scene: string) =>
+  expect
+    .poll(() => offTheLetter(page, scene), { timeout: 15_000 })
+    .toBe(ON_THE_LETTER);
+
 for (const [name, viewport] of Object.entries({
   desktop: DESKTOP,
   phone: PHONE,
@@ -90,20 +99,20 @@ for (const [name, viewport] of Object.entries({
   }) => {
     await page.setViewportSize(viewport);
     await open(page);
-    await expect.poll(() => offTheLetter(page, "idea")).toBe(ON_THE_LETTER);
+    await arrives(page, "idea");
 
     await page.keyboard.press("End");
-    await expect.poll(() => offTheLetter(page, "go")).toBe(ON_THE_LETTER);
+    await arrives(page, "go");
     expect(await pingosInView(page)).toBe(1);
 
     // Again before he had the time to arrive, and back.
     await showWord(page, "pile");
     await showWord(page, "off");
-    await expect.poll(() => offTheLetter(page, "off")).toBe(ON_THE_LETTER);
+    await arrives(page, "off");
     expect(await pingosInView(page)).toBe(1);
 
     await page.keyboard.press("Home");
-    await expect.poll(() => offTheLetter(page, "idea")).toBe(ON_THE_LETTER);
+    await arrives(page, "idea");
     expect(await pingosInView(page)).toBe(1);
   });
 }
