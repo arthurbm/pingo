@@ -31,10 +31,13 @@ const BrowserHandlers = (owner: string) =>
     Effect.fn(function* (handlers) {
       const access = yield* Access;
       return handlers.handleAll({
-        current: Effect.fn(function* () {
-          const session = yield* currentAccess;
-          return { owner, personal: session.access.personal };
-        }, Effect.provideService(Access, access)),
+        current: Effect.fn(
+          function* () {
+            const session = yield* currentAccess;
+            return { owner, personal: session.access.personal };
+          },
+          Effect.provideService(Access, access)
+        ),
       });
     })
   );
