@@ -52,7 +52,8 @@ After changing the word, the first sentence or Pingo's face, run `pnpm --filter 
 | `pnpm deploy:dry-run` | Builds and checks both deployments of the app and of the page, without credentials or uploads |
 | `pnpm flow-map` | Photographs the running app and draws every flow in one page, `apps/web/flow-map/output/pingo-flow-map.html` |
 | `pnpm invite <environment> <email>` | Invites someone to `local`, `development` or `production` |
-| `pnpm deploy:development <secrets file>` | Checks, migrates and deploys. `deploy:production` does the same there |
+| `pnpm deploy:development <secrets file>` | Checks, migrates and deploys the app. `deploy:production` does the same there |
+| `pnpm deploy:site <environment>` | Builds, checks and publishes the landing page to `development` or `production`, then checks it live |
 
 Turborepo runs these for the app and the page. To run one of them for one project, add `--filter=@pingo/site` or `--filter=@pingo/web`. With `--affected`, as in CI, only what changed since `main` runs. The dry run and the browser tests of the page write to the same folders, so do not start both at once.
 
@@ -73,7 +74,7 @@ Install the test browser once with `pnpm --filter @pingo/web exec playwright ins
 | Mode | Address | Worker | Identity database |
 | --- | --- | --- | --- |
 | `development` | `dev.pingonotes.com` | `pingo-dev` | `pingo-identity-dev` |
-| `production` | `app.pingonotes.com`, public pages on `pingonotes.com` | `pingo` | `pingo-identity` |
+| `production` | `app.pingonotes.com` | `pingo` | `pingo-identity` |
 
 The landing page has its own Workers, and stores nothing:
 
@@ -82,7 +83,7 @@ The landing page has its own Workers, and stores nothing:
 | `development` | `site-dev.pingonotes.com` | `pingo-site-dev` |
 | `production` | `pingonotes.com` and `www.pingonotes.com` | `pingo-site` |
 
-It is not published yet. Until then the app's Worker answers on `pingonotes.com`.
+A push to `main` publishes the page when something it uses changed. [Publish the landing page](docs/publish.md) covers that, publishing from a computer and going back.
 
 To create the accounts and credentials a deployment needs, deploy it and invite people, follow the [setup guide](docs/setup.md).
 

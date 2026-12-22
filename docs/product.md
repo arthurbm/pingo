@@ -4,7 +4,7 @@
 
 A private, real-time inbox for thoughts, prompts and snippets across your devices.
 
-**First stage live · 2026-12-22.** The [glossary](../GLOSSARY.md) defines terms. The [v0 spec](https://github.com/arthurbm/pingo/issues/1) holds the agreed behavior and delivery order. Its first stage, up to the first real use, is on `app.pingonotes.com`. Real use decides the next tickets and whether the frontend stays on Effect UI. `pnpm flow-map` draws every screen and how they connect.
+**First stage live · 2026-12-22.** The [glossary](../GLOSSARY.md) defines terms. The [v0 spec](https://github.com/arthurbm/pingo/issues/1) holds the agreed behavior and delivery order. Its first stage, up to the first real use, is on `app.pingonotes.com`. The [landing page](adr/0010-landing-page.md) is on `pingonotes.com`. Real use decides the next tickets and whether the frontend stays on Effect UI. `pnpm flow-map` draws every screen and how they connect.
 
 The phone is often the easiest place to dictate a thought. Its destination might be a closed laptop or a managed browser that cannot install software. Save quickly even when the next use is unknown, then retrieve exactly what is needed without exposing unrelated notes.
 

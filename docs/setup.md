@@ -140,6 +140,8 @@ Always pair each file with its own environment. Changing `BETTER_AUTH_SECRET` la
 
 ## 6. Deploy
 
+This is the app. The page at `pingonotes.com` has [its own guide](publish.md).
+
 Run every check first. Deploy development, look at it, then deploy production.
 
 ```sh
