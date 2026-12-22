@@ -83,7 +83,9 @@ export const readPin = async (since: number) => {
 /** Saves one note per text straight through the contract, in order. */
 export const seed = async (
   browser: BrowserContext,
-  texts: readonly string[]
+  texts: readonly string[],
+  /** The **Inbox** by default. */
+  collection: string | null = null
 ) => {
   // A write must come from the app, and a request from a test has no page.
   const headers = { origin: test.info().project.use.baseURL ?? "" };
@@ -95,6 +97,7 @@ export const seed = async (
         data: {
           baseRevision: 0,
           body,
+          collection,
           operationId: crypto.randomUUID(),
           title: "",
         },

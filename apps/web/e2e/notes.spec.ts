@@ -23,42 +23,6 @@ const saved = (page: Page) => page.getByText(SAVED);
 const numbered = (count: number, word: string) =>
   Array.from({ length: count }, (_, index) => `${word} ${index}`);
 
-test("a note written on the phone is read and copied on the computer", async ({
-  desktop,
-  phone,
-}) => {
-  await desktop.grantPermissions(["clipboard-read", "clipboard-write"]);
-  const computer = await desktop.newPage();
-  await computer.goto("/");
-  await expect(computer.getByText("No notes yet")).toBeVisible();
-
-  const app = await phone.newPage();
-  await app.goto("/");
-  const body = app.getByRole("textbox", { name: "Texto da nota" });
-  await expect(body).toBeFocused();
-  await app.keyboard.type("Revisar:  o fluxo");
-
-  const row = computer.getByRole("link", { name: "Revisar: o fluxo" });
-  await expect(row).toBeVisible();
-
-  await app.keyboard.type("\n\n\t#123 @você ");
-  await app.getByRole("textbox", { name: "Título opcional" }).fill("Captura");
-  await expect(app.getByText("Salvo", { exact: true })).toBeVisible();
-
-  await computer.getByRole("link", { name: "Captura" }).click();
-  await expect(
-    computer.getByRole("heading", { name: "Captura" })
-  ).toBeVisible();
-  await computer
-    .getByRole("article")
-    .getByRole("button", { name: "Copy text" })
-    .click();
-  await expect(computer.getByText("Text copied")).toBeVisible();
-  expect(await computer.evaluate(() => navigator.clipboard.readText())).toBe(
-    "Revisar:  o fluxo\n\n\t#123 @você "
-  );
-});
-
 test("typing keeps its text and caret while other windows save", async ({
   desktop,
   phone,

@@ -1,7 +1,13 @@
-import type { Page } from "@playwright/test";
+import type {
+  APIResponse,
+  BrowserContext,
+  Page,
+  Request,
+  Response,
+} from "@playwright/test";
 import { devices } from "@playwright/test";
 import { expect, test } from "./browsers.ts";
-import { activate, invite, newPerson, readPin } from "./people.ts";
+import { activate, invite, newPerson, readPin, seed } from "./people.ts";
 
 const { defaultBrowserType: _, ...phoneDevice } = devices["Pixel 7"];
 const phone = { ...phoneDevice, locale: "pt-BR" };
@@ -10,8 +16,17 @@ const computer = {
   permissions: ["clipboard-read", "clipboard-write"],
   viewport: { height: 800, width: 1280 },
 };
-const SHARED = "Prompt para a reunião\n\n  com espaços  e emoji 🧡";
-const PRIVATE = "ideia privada";
+const FIRST = "Prompt:  resuma\n\n\t#123 @você ";
+const REST = "e diga  o que falta 🧡";
+const SHARED = FIRST + REST;
+/** Also for work, and newer. */
+const OTHER = "Combinado com a equipe";
+const PRIVATE = ["surpresa ", "do aniversário ", "da Joana"];
+/** Longer than a note waits before a work browser first sees it. */
+const SHOWN_AT_WORK = { timeout: 15_000 };
+const NOTE_WRITE = /\/api\/notes\/(?<id>[\w-]+)$/u;
+/** A number of anything, in the answers of the API. */
+const COUNTS = /"(?:\w*[cC]ount|hidden|total)":/u;
 const NUMBER = /^Número \d\d$/u;
 const PRIVATE_PLACE = "Destino: Inbox. Só aparelhos pessoais";
 /** Google sends a personal browser back here. The work browser never goes. */
@@ -29,29 +44,74 @@ const destination = (page: Page) =>
 const saved = (page: Page) =>
   expect(page.getByText("Salvo", { exact: true })).toBeVisible();
 
-/** Everything this page receives from the server from now on. */
-const recordTraffic = (page: Page) => {
-  const received: string[] = [];
-  const reading: Promise<unknown>[] = [];
-  page.on("response", (response) => {
-    if (new URL(response.url()).pathname.startsWith("/api/")) {
-      reading.push(
-        response.text().then(
-          (body) => received.push(body),
-          () => undefined
-        )
-      );
+/** All that this browser and any server say to each other from now on. */
+const recordTraffic = async (context: BrowserContext, page: Page) => {
+  /** Addresses, headers and bodies, the app's own files included. */
+  const http: { api: boolean; text: string }[] = [];
+  const frames: string[] = [];
+  const record = async (request: Request, response: APIResponse | Response) => {
+    const body = await response.body();
+    http.push({
+      api: new URL(request.url()).pathname.startsWith("/api/"),
+      text: [
+        `${request.method()} ${request.url()}`,
+        JSON.stringify(request.headers()),
+        request.postData(),
+        JSON.stringify(await response.headersArray()),
+        body.toString(),
+      ].join("\n"),
+    });
+    return body;
+  };
+  // Every answer passes here whole. Read later, one can be gone with its page.
+  await context.route("**/*", async (route) => {
+    const request = route.request();
+    if (request.resourceType() === "document") {
+      // Chrome lets no page that a test answered connect to this machine.
+      await route.continue();
+      const response = await request.response();
+      expect(response).not.toBeNull();
+      await record(request, response as Response);
+      return;
     }
+    const response = await route.fetch({ maxRedirects: 0 });
+    await route.fulfill({ body: await record(request, response), response });
   });
   page.on("websocket", (socket) => {
-    socket.on("framereceived", ({ payload }) => {
-      received.push(String(payload));
-    });
+    frames.push(JSON.stringify({ opened: socket.url() }));
+    const hear = ({ payload }: { payload: string | Buffer }) => {
+      frames.push(String(payload));
+    };
+    socket.on("framereceived", hear);
+    socket.on("framesent", hear);
   });
-  return async () => {
-    await Promise.all(reading);
-    return received.join("\n");
+  const heard = () => [...http.map(({ text }) => text), ...frames];
+  return {
+    /** The API's part of it. */
+    api: () =>
+      [
+        ...http.filter(({ api }) => api).map(({ text }) => text),
+        ...frames,
+      ].join("\n"),
+    frames,
+    mentions: (text: string) => heard().some((part) => part.includes(text)),
   };
+};
+
+/** Speaks with the pauses of dictation, in pieces of any length. */
+const dictate = async (page: Page, pieces: readonly string[]) => {
+  const keyboard = await page.context().newCDPSession(page);
+  for (const text of pieces) {
+    const end = { selectionEnd: text.length, selectionStart: text.length };
+    // biome-ignore lint/performance/noAwaitInLoops: words come one after another.
+    await keyboard.send("Input.imeSetComposition", {
+      ...end,
+      text: text.slice(0, 4),
+    });
+    await keyboard.send("Input.imeSetComposition", { ...end, text });
+    await keyboard.send("Input.insertText", { text });
+  }
+  await keyboard.detach();
 };
 
 /** What the site left on the device. */
@@ -65,27 +125,46 @@ const leftOnDevice = (page: Page) =>
     workers: (await navigator.serviceWorker.getRegistrations()).length,
   }));
 
-test("a work browser gets in by PIN and approval, and only reads what it may", async ({
+test("the first real test: dictated on the phone, found and copied at work", async ({
   openBrowser,
 }) => {
-  const app = await (await openBrowser(undefined, phone)).newPage();
-  const work = await (await openBrowser(undefined, computer)).newPage();
-  const traffic = recordTraffic(work);
-  await app.goto(SERVER);
+  // Two people's worth of steps, and a wait before a note shows at work.
+  test.setTimeout(60_000);
+  const phoneContext = await openBrowser(undefined, phone);
+  const workContext = await openBrowser(undefined, computer);
+  const app = await phoneContext.newPage();
+  const work = await workContext.newPage();
+  const traffic = await recordTraffic(workContext, work);
+  /** Every note the phone writes, in order, and where the last write left it. */
+  const written = new Map<string, string | null>();
+  app.on("request", (request) => {
+    const id = NOTE_WRITE.exec(request.url())?.groups?.id;
+    if (id) {
+      written.set(id, request.postDataJSON().collection ?? null);
+    }
+  });
+
+  await app.goto("/");
   const email = await newPerson(app);
   await invite(email);
+  await app.goto(SERVER);
   await activate(app, email);
+  // From here on, the app as a phone has it: with its service worker.
+  await app.goto("/");
+  await app.evaluate(() => navigator.serviceWorker.ready);
 
-  // The destination is chosen without losing the place in the text.
-  await bodyOf(app).fill(SHARED);
+  // The destination is chosen in the middle of the text, which goes on.
+  await expect(bodyOf(app)).toBeFocused();
+  await dictate(app, [FIRST]);
+  await expect(destination(app)).toHaveAccessibleName(PRIVATE_PLACE);
   await bodyOf(app).evaluate((node: HTMLTextAreaElement) =>
     node.setSelectionRange(6, 6)
   );
-  await expect(destination(app)).toHaveAccessibleName(PRIVATE_PLACE);
   await destination(app).click();
   await app.keyboard.press("Escape");
   await expect(bodyOf(app)).toBeFocused();
   expect(await caretOf(app)).toEqual([6, 6]);
+  await bodyOf(app).press("Control+End");
   await destination(app).click();
   await app.getByRole("button", { name: "Nova coleção" }).click();
   await app.getByRole("textbox", { name: "Nome" }).fill("Trabalho");
@@ -94,14 +173,25 @@ test("a work browser gets in by PIN and approval, and only reads what it may", a
     "Destino: Trabalho. Só aparelhos pessoais"
   );
   await expect(bodyOf(app)).toBeFocused();
-  expect(await caretOf(app)).toEqual([6, 6]);
+  await dictate(app, [REST]);
+  await app
+    .getByRole("textbox", { name: "Título opcional" })
+    .fill("Reunião de sexta");
   await saved(app);
 
-  // The next note is private again.
+  // The next note is private again. The signal goes, and so does the app.
   await app.getByRole("button", { name: "Nova nota" }).click();
   await expect(destination(app)).toHaveAccessibleName(PRIVATE_PLACE);
-  await bodyOf(app).fill(PRIVATE);
+  await phoneContext.setOffline(true);
+  await dictate(app, PRIVATE);
+  await expect(app.getByText("Pendente")).toBeVisible();
+  await app.reload();
+  await expect(bodyOf(app)).toHaveValue(PRIVATE.join(""));
+  await phoneContext.setOffline(false);
   await saved(app);
+  expect(written.size).toBe(2);
+  const [sharedId = "", privateId = ""] = written.keys();
+  await seed(phoneContext, [OTHER], written.get(sharedId));
 
   await work.goto("/");
   await work
@@ -110,13 +200,13 @@ test("a work browser gets in by PIN and approval, and only reads what it may", a
   await work.getByRole("textbox", { name: "E-mail da sua conta" }).fill(email);
   const since = Date.now() - 1000;
   await work.getByRole("button", { name: "Enviar código" }).click();
-  const field = work.getByRole("textbox", { name: "Código de 6 números" });
-  await expect(field).toBeFocused();
+  const code = work.getByRole("textbox", { name: "Código de 6 números" });
+  await expect(code).toBeFocused();
   const pin = await readPin(since);
-  await field.fill(pin === "000000" ? "111111" : "000000");
+  await code.fill(pin === "000000" ? "111111" : "000000");
   await work.getByRole("button", { name: "Continuar" }).click();
   await expect(work.getByText("Este código não funcionou.")).toBeVisible();
-  await field.fill(pin);
+  await code.fill(pin);
   await work.getByRole("button", { name: "Continuar" }).click();
 
   const number = await work.getByLabel(NUMBER).innerText();
@@ -130,39 +220,98 @@ test("a work browser gets in by PIN and approval, and only reads what it may", a
   const allow = sheet.getByRole("button", { name: "Permitir acesso" });
   await expect(allow).toBeDisabled();
   await sheet.getByRole("button", { name: "Trabalho" }).click();
-  await expect(sheet).toContainText("1 nota de Trabalho e as próximas");
-  expect(await traffic()).not.toContain("Trabalho");
+  await expect(sheet).toContainText("2 notas de Trabalho e as próximas");
+  expect(traffic.api()).not.toContain("Trabalho");
   await allow.click();
 
   await expect(work.getByText("Vê só Trabalho, até ")).toBeVisible();
   const notes = work.getByRole("navigation", { name: "Notas" });
-  await expect(notes.getByRole("listitem")).toHaveCount(1);
-  await notes.getByRole("link").click();
-  await expect(work.getByRole("link", { name: "Editar" })).toHaveCount(0);
-  await work
-    .getByRole("article")
-    .getByRole("button", { name: "Copiar texto" })
-    .click();
+  await expect(notes.getByRole("listitem")).toHaveCount(2, SHOWN_AT_WORK);
+
+  // Found by a passage half remembered, copied without touching the mouse.
+  const search = work.getByRole("dialog", { name: "Buscar notas" });
+  const field = work.getByRole("combobox", { name: "Buscar notas" });
+  const results = work.getByRole("option");
+  await work.keyboard.press("Control+k");
+  await expect(field).toBeFocused();
+  await work.keyboard.type("aniversario");
+  await expect(search.getByRole("status")).toHaveText("Nada com “aniversario”");
+  await expect(
+    search.getByText("Este navegador busca só em Trabalho.")
+  ).toBeVisible();
+  await field.fill("");
+  await expect(results).toHaveCount(2);
+  await work.keyboard.type("DIGA O QUE");
+  await expect(search.getByRole("status")).toHaveText("1 resultado");
+  await expect(results.locator("mark")).toHaveText("diga o que");
+  await work.keyboard.press("Enter");
+  await expect(search).toBeHidden();
   await expect(work.getByText("Texto copiado")).toBeVisible();
   expect(await work.evaluate(() => navigator.clipboard.readText())).toBe(
     SHARED
   );
 
-  // Moved out while it is open there, it leaves the screen at once.
+  // Read there too, but not edited.
+  await notes.getByRole("link", { name: "Reunião de sexta" }).click();
+  await expect(
+    work.getByRole("heading", { name: "Reunião de sexta" })
+  ).toBeVisible();
+  await expect(work.getByRole("link", { name: "Editar" })).toHaveCount(0);
+  await work.evaluate(() => navigator.clipboard.writeText("de antes"));
+  await work
+    .getByRole("article")
+    .getByRole("button", { name: "Copiar texto" })
+    .click();
+  await expect
+    .poll(() => work.evaluate(() => navigator.clipboard.readText()))
+    .toBe(SHARED);
+
+  // Moved out while it is highlighted, it is gone before it can be copied, and
+  // the highlight does not pass to a note nobody chose.
+  await work.evaluate(() => navigator.clipboard.writeText("de antes"));
+  await work.keyboard.press("Control+k");
+  await expect(results).toHaveCount(2);
+  await work.keyboard.press("ArrowDown");
+  await expect(work.getByRole("option", { selected: true })).toContainText(
+    "Reunião de sexta"
+  );
   await app.getByRole("link", { name: "Notas" }).click();
-  await app.getByRole("link", { name: "Prompt para a reunião" }).click();
+  await app.getByRole("link", { name: "Reunião de sexta" }).click();
   await app.getByRole("link", { name: "Editar" }).click();
   await expect(destination(app)).toHaveAccessibleName(
     "Destino: Trabalho. Visível no trabalho"
   );
   await destination(app).click();
   await app.getByRole("button", { name: "Inbox", exact: false }).last().click();
+  await expect(results).toHaveCount(1);
+  await expect(work.getByRole("option", { selected: true })).toHaveCount(0);
+  await work.keyboard.press("Enter");
+  await expect(search).toBeVisible();
+  await work.keyboard.press("Escape");
   await expect(work.getByText("Esta nota não está aqui.")).toBeVisible();
-  await expect(notes.getByRole("listitem")).toHaveCount(0);
+  await expect(notes.getByRole("listitem")).toHaveCount(1);
+  expect(await work.evaluate(() => navigator.clipboard.readText())).toBe(
+    "de antes"
+  );
 
   await work.reload();
-  await expect(work.getByText("Nenhuma nota aqui")).toBeVisible();
-  expect(await traffic()).not.toContain(PRIVATE);
+  await expect(notes.getByRole("listitem")).toHaveCount(1);
+  // The recording is of the real thing: the shared note is in it.
+  for (const shown of [sharedId, "e diga  o que falta"]) {
+    expect(traffic.mentions(shown), shown).toBe(true);
+  }
+  for (const hidden of [privateId, ...PRIVATE.map((piece) => piece.trim())]) {
+    expect(traffic.mentions(hidden), hidden).toBe(false);
+  }
+  // Neither does anything count what is hidden, nor say what was searched.
+  expect(traffic.mentions("aniversario")).toBe(false);
+  const events = traffic.frames.map((frame) => JSON.parse(frame));
+  expect(events.length).toBeGreaterThan(1);
+  for (const { notes: listed = [], requests = [] } of events) {
+    expect(listed.length).toBeLessThanOrEqual(2);
+    expect(requests).toEqual([]);
+  }
+  expect(traffic.api()).not.toMatch(COUNTS);
   expect(await leftOnDevice(work)).toEqual({
     caches: [],
     databases: 0,
