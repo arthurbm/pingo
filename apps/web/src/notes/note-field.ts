@@ -52,6 +52,16 @@ export const NoteField = Mount.makeStream(
             adopt(node, text);
           }
         };
+        const onMoved = () => {
+          if (document.activeElement === node) {
+            whereabouts.moveCaret(id, {
+              end: node.selectionEnd,
+              field,
+              scroll: node.scrollTop,
+              start: node.selectionStart,
+            });
+          }
+        };
         const onInput = (event: Event) => {
           if (whereabouts.isPaused(id)) {
             // Read-only already stops the keyboard. This stops anything else.
@@ -65,6 +75,8 @@ export const NoteField = Mount.makeStream(
           }
           whereabouts.wrote();
           sync.edit(id, { [field]: node.value });
+          // The browser tells of the caret later, and this editor may close first.
+          onMoved();
           pingo.typed({
             blank: isBlank(sync.get(id) ?? { body: "", title: "" }),
           });
@@ -73,16 +85,6 @@ export const NoteField = Mount.makeStream(
           // Only a word this note really kept can be a repetition elsewhere.
           if (data !== "" && node.value.includes(data)) {
             late.finished(data);
-          }
-        };
-        const onMoved = () => {
-          if (document.activeElement === node) {
-            whereabouts.moveCaret(id, {
-              end: node.selectionEnd,
-              field,
-              scroll: node.scrollTop,
-              start: node.selectionStart,
-            });
           }
         };
         /** The first focus gives back the caret of an editor that was closed. */

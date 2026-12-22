@@ -188,6 +188,12 @@ test("a phone turned on its side keeps open what it was writing", async ({
   phone,
 }) => {
   const page = await phone.newPage();
+  // A busy phone tells only later that the caret moved.
+  await page.addInitScript(() => {
+    addEventListener("selectionchange", (event) => event.stopPropagation(), {
+      capture: true,
+    });
+  });
   await page.goto("/");
   const body = page.getByRole("textbox", { name: "Texto da nota" });
   await expect(body).toBeFocused();
