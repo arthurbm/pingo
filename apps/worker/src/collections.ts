@@ -1,3 +1,4 @@
+import { env } from "cloudflare:workers";
 import type { NewCollection } from "@pingo/domain";
 import { Collection, CollectionsFull } from "@pingo/domain";
 import { Clock, Context, Effect, Layer, Schema } from "effect";
@@ -5,7 +6,6 @@ import type { SqlError } from "effect/sql";
 import { SqlClient } from "effect/sql";
 import type { NoteAccess } from "./access.ts";
 import { Grants } from "./grants.ts";
-import { PER_PERSON } from "./limits.ts";
 
 const { sharedUntil: _, ...stored } = Collection.fields;
 const decodeRows = Schema.decodeUnknownSync(
@@ -46,7 +46,7 @@ export class Collections extends Context.Service<
           if (known.some((collection) => collection.id === id)) {
             return false;
           }
-          if (known.length >= PER_PERSON.collections) {
+          if (known.length >= env.LIMITS.person.collections) {
             return yield* new CollectionsFull();
           }
           yield* sql`INSERT INTO collections (id, name, icon, color, created_at)

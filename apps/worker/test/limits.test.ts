@@ -2,7 +2,6 @@ import { runInDurableObject } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { Effect } from "effect";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { PER_ADDRESS, PER_PERSON } from "../src/limits.ts";
 import { hibernate, makeClient } from "./client.ts";
 import type { Client } from "./work.ts";
 import {
@@ -22,6 +21,7 @@ import {
 const NOON = Date.UTC(2027, 0, 15, 12);
 
 const deployed = { ...env };
+const { address: perAddress, person } = env.LIMITS;
 /** Cloudflare's own counter, once somebody made too many requests. */
 const used = (who: string): RateLimit => ({
   limit: ({ key }) => Promise.resolve({ success: key !== who }),
@@ -97,7 +97,7 @@ it("opens no more accounts than the operator allows", async () => {
 
 it("limits how often one address starts a sign-in", async () => {
   expect(await startSignIn("192.0.2.1")).toBe(200);
-  await tried(PER_ADDRESS.signIns.most);
+  await tried(perAddress.signIns.most);
 
   expect(await startSignIn("192.0.2.1")).toBe(429);
   expect(await startSignIn("192.0.2.2")).toBe(200);
@@ -107,7 +107,7 @@ it("limits how often one address starts a sign-in", async () => {
 
 it("counts everything of one IPv6 network together", async () => {
   expect(await startSignIn("2001:db8:1:2:a::1")).toBe(200);
-  await tried(PER_ADDRESS.signIns.most);
+  await tried(perAddress.signIns.most);
 
   expect(await startSignIn("2001:db8:1:2::ffff")).toBe(429);
   expect(await startSignIn("2001:db8:1:3::1")).toBe(200);
@@ -117,7 +117,7 @@ it("limits how many new people come from one address", async () => {
   const arrive = (name: string) =>
     makeClient(undefined, "192.0.2.7").signIn(`${name}@example.com`);
   expect(await arrive("caio")).toBe("/");
-  await tried(PER_ADDRESS.accounts.most);
+  await tried(perAddress.accounts.most);
   // Starting a sign-in has a count of its own.
   await env.IDENTITY.prepare("UPDATE attempt SET count = 1 WHERE until <= ?1")
     .bind(Date.now() + HOUR)
@@ -152,10 +152,7 @@ it("pauses the saves of a person who made too many in a day", async () => {
   const id = await run(
     write(phone, { body: "primeira", collection: work, operationId })
   );
-  await age(
-    owner,
-    `UPDATE notes SET day_saves = ${PER_PERSON.savesPerDay - 1}`
-  );
+  await age(owner, `UPDATE notes SET day_saves = ${person.savesPerDay - 1}`);
 
   // The last one, and its repetition after an answer that got lost.
   const last = { body: "última", operationId: crypto.randomUUID() };
@@ -180,7 +177,7 @@ it("limits how many notes a person has", async () => {
   await age(
     await ownerOf(hugo),
     `WITH RECURSIVE n(i) AS (SELECT 2 UNION ALL SELECT i + 1 FROM n
-        WHERE i < ${PER_PERSON.notes})
+        WHERE i < ${person.notes})
       INSERT INTO notes (id, revision, title, body, edited_at)
         SELECT ${ID}, 1, '', 'x', 1 FROM n`
   );
@@ -197,7 +194,7 @@ it("limits how much text a person has, and lets them make room", async () => {
     `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n
         WHERE i < 20)
       INSERT INTO notes (id, revision, title, body, edited_at)
-        SELECT ${ID}, 1, '', hex(zeroblob(${PER_PERSON.textBytes / 40})), 1
+        SELECT ${ID}, 1, '', hex(zeroblob(${person.textBytes / 40})), 1
         FROM n`,
     "UPDATE notes SET body = substr(body, 6) WHERE id LIKE '%-000000000001'"
   );
@@ -217,7 +214,7 @@ it("limits how many collections a person has", async () => {
   await age(
     await ownerOf(phone),
     `WITH RECURSIVE n(i) AS (SELECT 3 UNION ALL SELECT i + 1 FROM n
-        WHERE i < ${PER_PERSON.collections})
+        WHERE i < ${person.collections})
       INSERT INTO collections (id, name, icon, color, created_at)
         SELECT i, 'x', 'briefcase', 'blue', 1 FROM n`
   );

@@ -6,7 +6,6 @@ import {
 } from "@pingo/domain";
 import { Effect } from "effect";
 import { countAttempt } from "./attempts.ts";
-import { PER_ADDRESS } from "./limits.ts";
 
 /**
  * Who may open an account: anyone with a Google account. A person is the
@@ -60,7 +59,7 @@ export const refusalOf = async (
     return { error: ACCOUNTS_FULL };
   }
   return Effect.runPromise(
-    countAttempt("new-account", network, PER_ADDRESS.accounts).pipe(
+    countAttempt("new-account", network, env.LIMITS.address.accounts).pipe(
       Effect.as(undefined),
       Effect.catchTag("TooManyAttempts", () =>
         Effect.succeed({ error: TOO_MANY_ACCOUNTS })

@@ -1,8 +1,8 @@
+import { env } from "cloudflare:workers";
 import type { NoteText } from "@pingo/domain";
 import { WriteRefused } from "@pingo/domain";
 import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
-import { PER_PERSON } from "./limits.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 const encoder = new TextEncoder();
@@ -62,12 +62,12 @@ export const makeUsage = (sql: SqlClient.SqlClient) => {
         saves: known.saves + 1,
       };
       // Taking a note away from work never waits.
-      if (next.saves > PER_PERSON.savesPerDay && !sameText) {
+      if (next.saves > env.LIMITS.person.savesPerDay && !sameText) {
         return yield* refuse("Paused");
       }
       if (
-        (!before && next.notes > PER_PERSON.notes) ||
-        (grown > 0 && next.bytes > PER_PERSON.textBytes)
+        (!before && next.notes > env.LIMITS.person.notes) ||
+        (grown > 0 && next.bytes > env.LIMITS.person.textBytes)
       ) {
         return yield* refuse("Full");
       }

@@ -19,7 +19,6 @@ import {
   routeOf,
   SESSION_HEADER,
 } from "./identity.ts";
-import { networkOf, PER_ADDRESS } from "./limits.ts";
 import {
   isFromApp,
   LOGIN_PATH,
@@ -27,6 +26,7 @@ import {
   START_PATH,
   serveLogin,
 } from "./login-routes.ts";
+import { networkOf } from "./network.ts";
 import { isRestricted } from "./session.ts";
 import { sitePage } from "./site.ts";
 import { serveWork, WORK_PATH } from "./work-routes.ts";
@@ -158,7 +158,11 @@ export const makeWorker = (identify: Identify) => {
   const startLogin = Effect.fn("Worker.startLogin")(function* (
     request: Request
   ) {
-    yield* countAttempt("sign-in", networkOf(request), PER_ADDRESS.signIns);
+    yield* countAttempt(
+      "sign-in",
+      networkOf(request),
+      env.LIMITS.address.signIns
+    );
     const { cookie } = yield* credentialFor(request);
     const response = yield* Effect.promise(() => serveLogin(request));
     response.headers.append("set-cookie", cookie);

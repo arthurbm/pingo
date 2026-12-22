@@ -1,7 +1,7 @@
 import { env, waitUntil } from "cloudflare:workers";
 import { SIGN_IN_PATH } from "@pingo/domain";
 import { betterAuth } from "better-auth";
-import { networkOf } from "./limits.ts";
+import { networkOf } from "./network.ts";
 import { addressToKeep, refusalOf } from "./sign-up.ts";
 
 const DAY = 60 * 60 * 24;
@@ -77,7 +77,7 @@ const makeLogin = () =>
       },
     },
     onAPIError: { errorURL: SIGN_IN_PATH },
-    // Its own writes to D1 for every request. See limits.ts for ours.
+    // Its own writes to D1 for every request. See apps/web/limits.ts for ours.
     rateLimit: { enabled: false },
     secret: env.BETTER_AUTH_SECRET,
     session: {
@@ -150,6 +150,12 @@ export const removeLeftovers = () =>
     env.IDENTITY.prepare(
       "DELETE FROM browser_owner WHERE forget_at <= ?1"
     ).bind(Date.now()),
+    env.IDENTITY.prepare("DELETE FROM attempt WHERE until <= ?1").bind(
+      Date.now()
+    ),
+    env.IDENTITY.prepare(
+      "DELETE FROM work_request WHERE expires_at <= ?1"
+    ).bind(Date.now() - 24 * 60 * 60 * 1000),
     // Addresses that Better Auth counted here before ADR 0010.
     env.IDENTITY.prepare("DELETE FROM rateLimit"),
   ]);

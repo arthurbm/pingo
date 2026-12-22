@@ -2,7 +2,7 @@ import { WorkRequestStatus } from "@pingo/domain";
 import { Effect, Schema } from "effect";
 import { describeBrowser } from "./browser-description.ts";
 import { credentialFor, credentialOf } from "./credential.ts";
-import { networkOf } from "./limits.ts";
+import { networkOf } from "./network.ts";
 import { workSession } from "./session.ts";
 import { askForWork, workRequestOf } from "./work-requests.ts";
 

@@ -34,9 +34,9 @@ const en: Catalog = {
         ],
       },
       {
-        heading: "By invitation",
+        heading: "Open to anyone",
         paragraphs: [
-          "Pingo is small and personal. Only people its operator invited can use it.",
+          "All it takes is a Google account. Pingo is free and small, made by one person.",
         ],
       },
       {
@@ -63,16 +63,17 @@ const en: Catalog = {
       {
         heading: "What Pingo stores",
         paragraphs: [
-          "The notes you write, and when you wrote and changed them.",
-          "Your email address and your Google account identifier, which Google sends when you sign in. Pingo uses them only to check your invitation and recognize you.",
-          "Which browsers you trust, as a random identifier for each one, and which Collections a work browser may see and until when. A work computer that asks for access is kept for a few minutes, until you answer or its code expires.",
-          "The IP address of sign-in and access requests, only to limit repeated attempts.",
+          "The notes and Collections you write, and when you changed them.",
+          "Your email address and your Google account identifier, which Google sends when you sign in. Pingo uses them only to recognize you. Your name and your picture are not kept.",
+          "Each browser with access: a random identifier, a name such as Chrome on Windows and when it was last used. For a work computer, also which Collections it may see and until when. A work computer that asks for access is remembered for about a day.",
+          "How many attempts came from a network, to limit abuse. The IP address itself is not stored, only a code made from it with a secret, and the count is good for a day at most.",
+          "Your own devices keep a copy of notes that were not sent yet and of the last one you had open. A work computer keeps none.",
         ],
       },
       {
         heading: "Cookies",
         paragraphs: [
-          "Pingo uses cookies only to keep you signed in and to recognize a browser you trust. There are no analytics or advertising cookies.",
+          "Pingo uses cookies only to sign you in and to recognize a browser with access. There are no analytics or advertising cookies.",
         ],
       },
       {
@@ -82,10 +83,11 @@ const en: Catalog = {
         ],
       },
       {
-        heading: "Deleting your data",
+        heading: "Deleting your account",
         paragraphs: [
-          "Permanently deleted notes may remain recoverable in platform backups for up to 30 days.",
-          "To have your account and everything in it deleted, ask the person who invited you.",
+          "You can delete your account from any device of yours: open the menu on Pingo's face and choose “Delete account”. Your notes, your Collections, the access of every device and work computer, your email address and your Google account identifier are erased, and nothing brings them back.",
+          "A device that is offline erases its own copy when it connects again. To tell it so, Pingo keeps the random identifiers of those browsers, with nothing that says whose they were, for up to 400 days.",
+          "What was erased may remain recoverable by the operator in the platform's backups for up to 30 days.",
         ],
       },
     ],
@@ -99,14 +101,16 @@ const en: Catalog = {
       {
         heading: "Using Pingo",
         paragraphs: [
-          "Pingo is for people its operator invited. Your account is yours alone, so do not share it.",
+          "Anyone with a Google account can use Pingo, while there is room for new accounts. Your account is yours alone, so do not share it.",
           "Do not use Pingo to break the law, harm others or disturb the service.",
+          "There are limits on how much one person can store and send, far above what writing takes. If you reach one, Pingo says so and your text stays on your device.",
         ],
       },
       {
         heading: "Your notes are yours",
         paragraphs: [
-          "You keep every right over what you write. Pingo only stores it and shows it on your devices.",
+          "You keep every right over what you write. Pingo only stores it and shows it on your devices and on the work computers you let in.",
+          "You can delete your account, with everything in it, whenever you want.",
         ],
       },
       {
@@ -140,9 +144,9 @@ const ptBR: Catalog = {
         ],
       },
       {
-        heading: "Por convite",
+        heading: "Aberto a qualquer pessoa",
         paragraphs: [
-          "O Pingo é pequeno e pessoal. Só usa quem foi convidado por quem o opera.",
+          "Basta uma conta Google. O Pingo é gratuito e pequeno, feito por uma pessoa só.",
         ],
       },
       {
@@ -169,16 +173,17 @@ const ptBR: Catalog = {
       {
         heading: "O que o Pingo guarda",
         paragraphs: [
-          "As notas que você escreve, e quando você escreveu e mudou cada uma.",
-          "Seu e-mail e o identificador da sua conta Google, que o Google envia quando você entra. O Pingo usa os dois só para conferir seu convite e reconhecer você.",
-          "Em quais navegadores você confia, com um identificador aleatório para cada um, e quais Coleções um navegador do trabalho pode ver e até quando. O pedido de um computador do trabalho fica guardado por alguns minutos, até você responder ou o código dele vencer.",
-          "O endereço IP dos pedidos de entrada e de acesso, só para limitar tentativas repetidas.",
+          "As notas e coleções que você escreve, e quando você mudou cada nota.",
+          "Seu e-mail e o identificador da sua conta Google, que o Google envia quando você entra. O Pingo usa os dois só para reconhecer você. Seu nome e sua foto não ficam guardados.",
+          "Cada navegador com acesso: um identificador aleatório, um nome como Chrome no Windows e quando ele foi usado pela última vez. De um computador do trabalho, também quais coleções ele pode ver e até quando. O pedido de um computador do trabalho fica guardado por cerca de um dia.",
+          "Quantas tentativas vieram de uma rede, para limitar abusos. O endereço IP não é guardado, só um código feito a partir dele com um segredo, e a contagem vale por no máximo um dia.",
+          "Seus próprios aparelhos guardam uma cópia das notas que ainda não foram enviadas e da última que você abriu. Um computador do trabalho não guarda nenhuma.",
         ],
       },
       {
         heading: "Cookies",
         paragraphs: [
-          "O Pingo usa cookies só para manter você conectado e reconhecer um navegador em que você confia. Não há cookies de análise nem de publicidade.",
+          "O Pingo usa cookies só para você entrar e para reconhecer um navegador com acesso. Não há cookies de análise nem de publicidade.",
         ],
       },
       {
@@ -188,10 +193,11 @@ const ptBR: Catalog = {
         ],
       },
       {
-        heading: "Apagar seus dados",
+        heading: "Apagar sua conta",
         paragraphs: [
-          "Notas apagadas em definitivo podem continuar recuperáveis nas cópias de segurança da plataforma por até 30 dias.",
-          "Para apagar sua conta e tudo o que há nela, peça a quem convidou você.",
+          "Você pode apagar sua conta em qualquer aparelho seu: abra o menu no rosto do Pingo e escolha “Apagar conta”. Suas notas, suas coleções, o acesso de todos os aparelhos e computadores do trabalho, seu e-mail e o identificador da sua conta Google são apagados, e nada traz isso de volta.",
+          "Um aparelho sem conexão apaga a cópia dele quando se conectar de novo. Para avisar esse aparelho, o Pingo mantém os identificadores aleatórios desses navegadores, sem nada que diga de quem eram, por até 400 dias.",
+          "O que foi apagado pode continuar recuperável por quem opera o Pingo, nas cópias de segurança da plataforma, por até 30 dias.",
         ],
       },
     ],
@@ -205,14 +211,16 @@ const ptBR: Catalog = {
       {
         heading: "Usar o Pingo",
         paragraphs: [
-          "O Pingo é para quem foi convidado por quem o opera. Sua conta é só sua, então não a compartilhe.",
+          "Qualquer pessoa com uma conta Google pode usar o Pingo, enquanto houver lugar para contas novas. Sua conta é só sua, então não a compartilhe.",
           "Não use o Pingo para violar a lei, prejudicar outras pessoas ou atrapalhar o serviço.",
+          "Há limites para quanto uma pessoa pode guardar e enviar, muito acima do que escrever exige. Se você chegar a um deles, o Pingo avisa e seu texto fica no seu aparelho.",
         ],
       },
       {
         heading: "Suas notas são suas",
         paragraphs: [
-          "Você mantém todos os direitos sobre o que escreve. O Pingo só guarda e mostra nos seus aparelhos.",
+          "Você mantém todos os direitos sobre o que escreve. O Pingo só guarda e mostra nos seus aparelhos e nos computadores do trabalho que você liberar.",
+          "Você pode apagar sua conta, com tudo o que há nela, quando quiser.",
         ],
       },
       {

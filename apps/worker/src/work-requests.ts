@@ -4,7 +4,6 @@ import { RequestGone, WorkRequest } from "@pingo/domain";
 import { Clock, Effect, Schema } from "effect";
 import { countAttempt } from "./attempts.ts";
 import { leadToOwner } from "./browser-owners.ts";
-import { PER_ADDRESS, PER_PERSON } from "./limits.ts";
 import { Session } from "./session.ts";
 
 /**
@@ -99,7 +98,7 @@ export const askForWork = Effect.fn("askForWork")(function* (
   if (status._tag === "Waiting") {
     return status;
   }
-  yield* countAttempt("work-request", network, PER_ADDRESS.workRequests);
+  yield* countAttempt("work-request", network, env.LIMITS.address.workRequests);
   const now = yield* Clock.currentTimeMillis;
   yield* Effect.promise(() =>
     env.IDENTITY.batch([
@@ -143,7 +142,7 @@ export const findRequest = Effect.fn("findRequest")(function* (
   code: string,
   owner: string
 ) {
-  yield* countAttempt("work-code", owner, PER_PERSON.workCodes);
+  yield* countAttempt("work-code", owner, env.LIMITS.person.workCodes);
   const row = yield* first(
     `SELECT ${COLUMNS} FROM work_request WHERE code = ?3 AND ${OPEN}`,
     yield* Clock.currentTimeMillis,

@@ -47,7 +47,7 @@ export const findDatabase = (name: string): string | undefined =>
     (database) => database.name === name
   )?.uuid;
 
-/** Only for before the local server starts. See `askLocalDatabase`. */
+/** Only for before the local server starts. */
 export const migrateLocal = () => {
   execFileSync(
     "cf",

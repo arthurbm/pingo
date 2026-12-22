@@ -1,7 +1,7 @@
 import { bindings, defineConfig, exports } from "cf/config";
 import * as entrypoint from "../worker/src/index.ts" with { type: "cf-worker" };
-import { PER_ADDRESS, PER_PERSON } from "../worker/src/limits.ts";
 import { deployments } from "./deployments.ts";
+import { limits } from "./limits.ts";
 
 /**
  * A build without `--mode` uses `production`. The local server also starts from
@@ -23,7 +23,7 @@ export default defineConfig(({ mode }) => {
       env: {
         ADDRESS_REQUESTS: bindings.rateLimit({
           namespace: "1",
-          simple: PER_ADDRESS.requests,
+          simple: limits.address.requests,
         }),
         APP_ORIGIN: bindings.text(`https://${app}`),
         ASSETS: bindings.assets(),
@@ -31,11 +31,12 @@ export default defineConfig(({ mode }) => {
         GOOGLE_CLIENT_ID: bindings.secret(),
         GOOGLE_CLIENT_SECRET: bindings.secret(),
         IDENTITY: bindings.d1({ name: database }),
+        LIMITS: bindings.json(limits),
         // Empty for no limit.
         MAX_ACCOUNTS: bindings.text(maxAccounts?.toString() ?? ""),
         PERSON_REQUESTS: bindings.rateLimit({
           namespace: "2",
-          simple: PER_PERSON.requests,
+          simple: limits.person.requests,
         }),
       },
       exports: {
