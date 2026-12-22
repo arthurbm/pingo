@@ -3,8 +3,8 @@ import page from "../index.html?raw";
 import mel from "../public/manifest.webmanifest?raw";
 import grafite from "../public/manifest-grafite.webmanifest?raw";
 import { appearance } from "../src/appearance/appearance.ts";
-import themes from "../src/appearance/themes.css?raw";
 import { variablesOf } from "./colors.ts";
+import { themes } from "./themes.ts";
 
 const KEY = "pingo-appearance";
 

@@ -84,6 +84,9 @@ importers:
       '@pingo/mascot':
         specifier: workspace:*
         version: link:../../packages/mascot
+      '@pingo/theme':
+        specifier: workspace:*
+        version: link:../../packages/theme
       '@pingo/worker':
         specifier: workspace:*
         version: link:../worker
@@ -142,6 +145,9 @@ importers:
       '@pingo/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@pingo/theme':
+        specifier: workspace:*
+        version: link:../../packages/theme
       better-auth:
         specifier: 1.7.31
         version: 1.7.31(vitest@5.1.2(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))

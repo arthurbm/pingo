@@ -1,4 +1,5 @@
 import { readFile, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { flows, lanes, PAGE, PHOTOS, rows, screens } from "./map.ts";
 
 /** Puts the flows, the photographs and the font into one page. */
@@ -6,7 +7,9 @@ import { flows, lanes, PAGE, PHOTOS, rows, screens } from "./map.ts";
 const embed = async (type: string, path: string) =>
   `data:${type};base64,${await readFile(path, "base64")}`;
 
-const FONTS = "src/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2";
+const FONT = fileURLToPath(
+  import.meta.resolve("@pingo/theme/fonts/latin.woff2")
+);
 
 const photos = await Promise.all(
   Object.keys(screens).map(async (id) => [
@@ -22,7 +25,7 @@ const map = {
   screens,
 };
 const parts: Record<string, string> = {
-  FONT: await embed("font/woff2", FONTS),
+  FONT: await embed("font/woff2", FONT),
   // Nothing in the data may close the script that holds it.
   MAP: JSON.stringify(map).replaceAll("<", "\\u003c"),
   PINGO: await embed("image/png", "public/icons/pingo-192.png"),

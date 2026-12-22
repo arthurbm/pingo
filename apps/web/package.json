@@ -19,6 +19,7 @@
   "dependencies": {
     "@pingo/domain": "workspace:*",
     "@pingo/mascot": "workspace:*",
+    "@pingo/theme": "workspace:*",
     "@pingo/worker": "workspace:*",
     "effect": "catalog:",
     "idb": "8.0.4",
