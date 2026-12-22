@@ -108,7 +108,7 @@ test.each<[string, Answer, string]>([
   [
     "an earlier Worker with the same pages",
     internet({ ...built, commit: "0ld" }),
-    "/ in en is from another commit",
+    "/ in en is from 0ld, not a1b2c3",
   ],
   [
     "the page that the app had at the root",
@@ -164,10 +164,10 @@ test.each<[string, Answer, string]>([
     except(
       ({ hostname }) => hostname === "www.pingonotes.com",
       () => {
-        throw new TypeError("fetch failed");
+        throw new TypeError("fetch failed", { cause: { code: "ENOTFOUND" } });
       }
     ),
-    "www.pingonotes.com does not lead to pingonotes.com",
+    "www.pingonotes.com could not be reached (ENOTFOUND)",
   ],
   [
     "an app that is down",
@@ -179,6 +179,15 @@ test.each<[string, Answer, string]>([
   ],
 ])("%s is a problem", async (_, answer, problem) => {
   expect(await check(answer)).toContain(problem);
+});
+
+test("a site out of reach is one problem, not one for each page", async () => {
+  const answer = except(isRoot, () => {
+    throw new TypeError("fetch failed", { cause: { code: "ECONNRESET" } });
+  });
+  expect(await check(answer)).toEqual([
+    "pingonotes.com could not be reached (ECONNRESET)",
+  ]);
 });
 
 test("a button for the other setting is a problem, even in this build", async () => {

@@ -26,6 +26,15 @@ const attributeIn = (attribute: RegExp, html: string) =>
 
 type Fetch = (address: string, init: RequestInit) => Promise<Response>;
 
+/** No answer at all: no address, no certificate or no time left. */
+class Unreachable extends Error {
+  constructor(host: string, options: { readonly cause: unknown }) {
+    const { cause, name } = options.cause as Error;
+    const { code = name } = (cause ?? {}) as { readonly code?: string };
+    super(`${host} could not be reached (${code})`, options);
+  }
+}
+
 /** Everything that is wrong with what is online. Nothing means it is fine. */
 export const problemsOf = async (
   { commit, deployment, pages }: Published,
@@ -33,10 +42,10 @@ export const problemsOf = async (
 ): Promise<readonly string[]> => {
   const [host = "", ...others] = deployments[deployment].domains;
   const site = `https://${host}`;
-  const problems: string[] = [];
+  const problems = new Set<string>();
   const isRight = (condition: boolean, problem: string) => {
     if (!condition) {
-      problems.push(problem);
+      problems.add(problem);
     }
   };
 
@@ -49,8 +58,8 @@ export const problemsOf = async (
       });
       const { headers, status } = response;
       return { headers, status, text: await response.text() };
-    } catch {
-      return { headers: new Headers(), status: 0, text: "" };
+    } catch (error) {
+      throw new Unreachable(new URL(address).host, { cause: error });
     }
   };
 
@@ -78,10 +87,8 @@ export const problemsOf = async (
         true,
       `/ in ${tag} does not vary by language`
     );
-    isRight(
-      root.headers.get("x-pingo-commit") === commit,
-      `/ in ${tag} is from another commit`
-    );
+    const online = root.headers.get("x-pingo-commit");
+    isRight(online === commit, `/ in ${tag} is from ${online}, not ${commit}`);
     isRight(
       lost.status === 404 && attributeIn(LANG, lost.text) === tag,
       `A lost address in ${tag} answered ${lost.status} in ${attributeIn(LANG, lost.text)}`
@@ -137,7 +144,7 @@ export const problemsOf = async (
     isRight(status === 401, `The app answered ${status} instead of 401`);
   };
 
-  await Promise.all([
+  const checks = await Promise.allSettled([
     checkStory(pt),
     checkStory(en),
     ...["/privacy", "/terms"].flatMap((path) =>
@@ -146,7 +153,15 @@ export const problemsOf = async (
     ...others.map(checkOther),
     checkApp(),
   ]);
-  return problems;
+  for (const result of checks) {
+    if (result.status === "rejected") {
+      if (!(result.reason instanceof Unreachable)) {
+        throw result.reason;
+      }
+      problems.add(result.reason.message);
+    }
+  }
+  return [...problems];
 };
 
 /** A new version reaches every place in seconds, and a certificate takes longer. */
