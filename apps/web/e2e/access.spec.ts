@@ -145,11 +145,18 @@ test("signing out says what it would cost, and the same person gets back in", as
 
   await browser.setOffline(false);
   await expect(app.getByText("Salvo", { exact: true })).toBeVisible();
+  const otherWindow = await browser.newPage();
+  await otherWindow.goto("/");
+  await expect(bodyOf(otherWindow)).toBeVisible();
   await menuItem(app, "Sair");
   await expect(sheet).toContainText("Este é seu único navegador com acesso.");
   await expect(sheet).not.toContainText("ainda não foi enviada");
   await sheet.getByRole("button", { name: "Sair" }).click();
 
+  // No window of this browser goes on showing the notes.
+  await expect(
+    otherWindow.getByRole("button", { name: "Entrar com o Google" })
+  ).toBeVisible();
   await app.getByRole("button", { name: "Entrar com o Google" }).click();
   expect(await onDevice(app)).toBe("[]");
   await pickAccount(app, email);

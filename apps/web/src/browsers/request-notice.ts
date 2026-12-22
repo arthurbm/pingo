@@ -178,9 +178,12 @@ export const RequestNotice = Html.component({
                     .children(
                       `${nameOf(request.browser)}, ${timeOf(request.requestedAt)}`
                     ),
-                  h.div
+                  // Not a button: someone may be typing when the sheet opens.
+                  dialog
+                    .initialFocus(h.div)
+                    .attr("tabindex", "-1")
                     .class(
-                      "mt-3 flex items-center justify-between gap-4 rounded-xl bg-bg px-3.5 py-2.5"
+                      "mt-3 flex items-center justify-between gap-4 rounded-xl bg-bg px-3.5 py-2.5 outline-none"
                     )
                     .children(
                       h.span

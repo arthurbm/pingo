@@ -406,7 +406,9 @@ test("+ keeps the last keystroke and a double tap creates nothing", async ({
   await bodyOf(app).evaluate((node: HTMLTextAreaElement) => {
     node.setRangeText("o", node.value.length, node.value.length, "end");
     node.dispatchEvent(new InputEvent("input", { inputType: "insertText" }));
-    const button = node.closest("form")?.querySelector("button");
+    const button = node
+      .closest("form")
+      ?.querySelector<HTMLButtonElement>('button[aria-label="Nova nota"]');
     button?.click();
     button?.click();
   });

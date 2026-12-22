@@ -44,7 +44,7 @@ const en = {
   privacy: "Privacy",
   recover: "Recover access",
   recoveryHint:
-    "Use the code you stored when you activated your first browser. This becomes your only browser, and access from all the others ends.",
+    "Use the last recovery code you stored. This becomes your only browser, and access from all the others ends.",
   recoveryRefused: "That is not your current code. Check it and try again.",
   recoveryTitle: "Recover your access",
   recoveryTooMany: "Too many attempts. Wait 15 minutes and try again.",
@@ -109,7 +109,7 @@ const ptBR: typeof en = {
   privacy: "Privacidade",
   recover: "Recuperar acesso",
   recoveryHint:
-    "Use o código que você guardou ao ativar o primeiro navegador. Este passa a ser seu único navegador, e o acesso de todos os outros termina.",
+    "Use o último código de recuperação que você guardou. Este passa a ser seu único navegador, e o acesso de todos os outros termina.",
   recoveryRefused: "Este não é o seu código atual. Confira e tente de novo.",
   recoveryTitle: "Recupere seu acesso",
   recoveryTooMany:
