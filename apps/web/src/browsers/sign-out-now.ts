@@ -23,7 +23,8 @@ export class SignOutNow extends Command.Service<SignOutNow>()(
         baseUrl: location.origin,
       });
       return () =>
-        login.end().pipe(
+        sync.finishThrowing.pipe(
+          Effect.andThen(login.end()),
           Effect.timeout("15 seconds"),
           Effect.andThen(Effect.promise(store.flush)),
           Effect.andThen(forgetOwner),

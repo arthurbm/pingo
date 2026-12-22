@@ -189,10 +189,14 @@ it("waits to throw a note away while the person can undo it", () => {
   );
 });
 
-it("throws a note away when the page closes before the time to undo ends", () => {
+it("throws a note away when the person leaves before the time to undo ends", () => {
   const server = withNote();
+  server.elsewhere(NEW, { body: "outra", collection: WORK });
   return atWork(server, (sync) =>
     Effect.gen(function* () {
+      sync.throwAway(NEW);
+      yield* sync.finishThrowing;
+      expect(server.saved(NEW)?.eraseAt).toBeGreaterThan(0);
       sync.throwAway(ID);
       expect(warns()).toBe(false);
       yield* TestClock.adjust(0);
@@ -225,7 +229,43 @@ it("leaves only unsent text when its time ends during a write", () => {
         });
         expect(sync.current().notes.size).toBe(0);
         expect(warns()).toBe(true);
+
+        // With new access the text goes on from here by itself.
+        server.tell({ _tag: "SessionChanged" });
+        yield* TestClock.adjust(SETTLED);
+        server.turn("on");
+        standing = "current";
+        yield* TestClock.adjust("5 minutes");
+        expect(sync.current()).toMatchObject({ access: "open", left: [] });
+        expect(server.saved(ID)?.body).toBe("não chegou");
         expect(reload).not.toHaveBeenCalled();
+      }),
+    () => standing
+  );
+});
+
+it("keeps nothing once its owner ended the access", () => {
+  const server = withNote();
+  const reload = vi.fn();
+  Object.assign(location, { reload });
+  let standing: SignIn = "current";
+  return atWork(
+    server,
+    (sync) =>
+      Effect.gen(function* () {
+        server.turn("off");
+        sync.edit(ID, { body: "não chegou" });
+        yield* TestClock.adjust(SETTLED);
+        server.turn("refusing");
+        standing = "ended";
+        server.tell({ _tag: "SessionChanged" });
+        yield* TestClock.adjust(SETTLED);
+
+        expect(sync.current().notes.size).toBe(0);
+        expect(sync.current().left).toEqual([]);
+        // Asking would leave the choice to whoever holds the computer.
+        expect(warns()).toBe(false);
+        expect(reload).toHaveBeenCalled();
       }),
     () => standing
   );
@@ -248,7 +288,6 @@ it("hides everything until it knows why its access changed", () => {
 
         // It still has access, so the text goes on where it was.
         server.turn("on");
-        server.tell(server.snapshot());
         yield* TestClock.adjust("1 minute");
         expect(sync.current().access).toBe("open");
         expect(server.saved(ID)?.body).toBe("não chegou");

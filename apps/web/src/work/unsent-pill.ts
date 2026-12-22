@@ -41,7 +41,7 @@ export const UnsentPill = Html.component({
       ).filter(({ id }) => id !== h.props.noteId);
       const unsent = others.find((note) => note.draft && !isBlank(note));
       const next = unsent ?? others.find(({ preserved }) => preserved);
-      return h.div.class("flex-none md:relative md:h-0").children(
+      return h.div.class("flex-none md:relative md:z-2 md:h-0").children(
         h.div.attr("role", "status").children(
           next &&
             noticePill(h, {

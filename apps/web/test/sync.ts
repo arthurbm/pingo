@@ -329,9 +329,24 @@ export const makeServer = ({
               }),
           },
         } as never,
-        live: () =>
-          Stream.suspend(() =>
-            Stream.concat(Stream.make(snapshot()), Stream.fromQueue(events))
+        // As the real one: `SessionChanged` ends it, and it connects again.
+        live: ({ connecting, lost }) =>
+          Stream.fromEffectDrain(connecting).pipe(
+            Stream.concat(
+              Stream.suspend(() =>
+                network === "refusing" ? Stream.empty : Stream.make(snapshot())
+              )
+            ),
+            Stream.concat(
+              Stream.suspend(() =>
+                network === "refusing" ? Stream.empty : Stream.fromQueue(events)
+              )
+            ),
+            Stream.takeUntil(({ _tag }) => _tag === "SessionChanged"),
+            Stream.concat(
+              Stream.fromEffectDrain(Effect.andThen(lost, Effect.sleep(500)))
+            ),
+            Stream.forever
           ),
         arrivals: Stream.empty,
       })

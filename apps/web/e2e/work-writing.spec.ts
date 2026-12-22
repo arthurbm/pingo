@@ -85,6 +85,11 @@ test("text written at work waits for the server, and its end leaves only what wa
   );
   expect(await leftOnDevice(work)).toEqual(NOTHING);
   await stay(work);
+
+  // The clock of this computer was wrong, and the server still takes the text.
+  await work.context().setOffline(false);
+  await work.clock.fastForward(30_000);
+  await expect(cards(app).first()).toContainText("segunda, sem sinal");
 });
 
 test("a note at work goes where the person says, and ending access clears its text", async ({

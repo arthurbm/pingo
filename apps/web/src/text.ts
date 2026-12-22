@@ -121,7 +121,7 @@ const en = {
   leftTitle: (count: number) =>
     count === 1 ? "1 text was not sent" : `${count} texts were not sent`,
   nextNoteWaits: "The next note waits until this one is saved.",
-  notSentText: "You have text that was not saved",
+  notSentText: "Text not saved",
   openText: "Open the text",
   preserved: "Your text was kept",
   preservedHint:
@@ -399,7 +399,7 @@ const ptBR: Catalog = {
       ? "1 texto não foi enviado"
       : `${count} textos não foram enviados`,
   nextNoteWaits: "A próxima nota espera esta ser salva.",
-  notSentText: "Você tem um texto que não foi salvo",
+  notSentText: "Texto não salvo",
   openText: "Abrir o texto",
   preserved: "Seu texto foi guardado",
   preservedHint:

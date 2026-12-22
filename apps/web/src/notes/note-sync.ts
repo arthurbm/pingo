@@ -73,6 +73,8 @@ const STORE_MILLIS = 1000;
 
 /** A work browser says that its access is about to end this long before. */
 const WARNING_MILLIS = 10 * 60 * 1000;
+/** How long leaving waits for the last moves to **Trash**. */
+const FINISH_MILLIS = 4000;
 /** How often a work browser with text left asks whether it has access again. */
 const OVER_MILLIS = 5 * 60_000;
 /** How often to compare the time. A timer alone stops while a computer sleeps. */
@@ -197,6 +199,12 @@ export class NoteSync extends Context.Service<
      * `id` now. It changes the moment that text becomes a copy.
      */
     readonly follow: (id: string) => () => string;
+    /**
+     * What the person threw away and could still undo gets to **Trash** now. It
+     * waits for the server, for a while. Before access ends, which would leave
+     * those **Notes** where they were.
+     */
+    readonly finishThrowing: Effect.Effect<void>;
     /** One **Note**, even from **Trash**. */
     readonly get: (id: string) => Local | undefined;
     /**
@@ -815,15 +823,21 @@ export class NoteSync extends Context.Service<
       let abandoned = false;
       /** Asks before the page closes with text that is nowhere else. */
       const warn = (event: BeforeUnloadEvent) => {
-        for (const [id, record] of records) {
-          if (record.undoable) {
-            letGo(id);
-          }
-        }
+        letAllGo();
         const asks = !abandoned && book.access !== "checking";
         if (asks && Array.from(records.values()).some(isAtRisk)) {
           event.preventDefault();
         }
+      };
+      /** Returns which ones. */
+      const letAllGo = () => {
+        const thrown = Array.from(records.values()).filter(
+          ({ undoable }) => undoable
+        );
+        for (const { id } of thrown) {
+          letGo(id);
+        }
+        return thrown.map(({ id }) => id);
       };
       const letGo = (id: string) => {
         if (records.get(id)?.undoable) {
@@ -866,25 +880,27 @@ export class NoteSync extends Context.Service<
         (listening) => Effect.sync(() => listening.abort())
       );
 
+      const watch = Stream.callback<NoteBook>(
+        (queue) =>
+          Effect.acquireRelease(
+            Effect.sync(() => {
+              const watcher = (current: NoteBook) =>
+                Queue.offerUnsafe(queue, current);
+              watchers.add(watcher);
+              watcher(book);
+              return watcher;
+            }),
+            (watcher) => Effect.sync(() => watchers.delete(watcher))
+          ),
+        // Whoever falls behind only needs the latest.
+        { bufferSize: 1, strategy: "sliding" }
+      );
+
       return {
         abandon: () => {
           abandoned = true;
         },
-        changes: Stream.callback<NoteBook>(
-          (queue) =>
-            Effect.acquireRelease(
-              Effect.sync(() => {
-                const watcher = (current: NoteBook) =>
-                  Queue.offerUnsafe(queue, current);
-                watchers.add(watcher);
-                watcher(book);
-                return watcher;
-              }),
-              (watcher) => Effect.sync(() => watchers.delete(watcher))
-            ),
-          // Whoever falls behind only needs the latest.
-          { bufferSize: 1, strategy: "sliding" }
-        ),
+        changes: watch,
         createCollection: Effect.fn("NoteSync.createCollection")(
           function* (collection) {
             const same = book.collections.find(
@@ -952,6 +968,15 @@ export class NoteSync extends Context.Service<
             }
           }
           publish({ ...book, ...everything() });
+        }),
+        finishThrowing: Effect.suspend(() => {
+          const thrown = letAllGo();
+          return watch.pipe(
+            Stream.filter(() => !thrown.some((id) => records.has(id))),
+            Stream.runHead,
+            Effect.timeoutOption(FINISH_MILLIS),
+            Effect.asVoid
+          );
         }),
         flush,
         follow: (id) => {

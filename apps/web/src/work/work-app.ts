@@ -91,27 +91,25 @@ const services = Layer.mergeAll(
 );
 
 /** The time is over. Only what was not sent is still here. */
-const over = <M>(h: Html.H<M>) =>
-  h.main
-    .class("flex-1 overflow-y-auto p-6")
-    .children(
-      h.div
-        .class(
-          "mx-auto grid min-h-full max-w-160 content-center justify-items-center"
-        )
-        .children(
-          h.div
-            .attr("role", "alert")
-            .class("max-w-85")
-            .children(
-              h.h1
-                .class("mb-2 font-bold text-2xl text-fg leading-tight")
-                .children(text.accessOver),
-              h.p.class("text-soft").children(text.accessOverHint)
-            ),
-          LeftTexts(h, {})
-        )
-    );
+const over = <M>(h: Html.H<M>, hasText: boolean) =>
+  h.main.class("flex-1 overflow-y-auto p-6").children(
+    h.div
+      .class(
+        "mx-auto grid min-h-full max-w-160 content-center justify-items-center"
+      )
+      .children(
+        h.div
+          .attr("role", "alert")
+          .class(hasText ? "w-full" : "max-w-85")
+          .children(
+            h.h1
+              .class("mb-2 font-bold text-2xl text-fg leading-tight")
+              .children(text.accessOver),
+            h.p.class("text-soft").children(text.accessOverHint)
+          ),
+        LeftTexts(h, {})
+      )
+  );
 
 /** The access changed, and nobody knows yet how. */
 const checking = <M>(h: Html.H<M>) =>
@@ -244,8 +242,12 @@ export const WorkApp = Html.component({
           ]),
     ],
     update: {
-      AskedNewNote: ($, { by, leaving }) =>
-        $.evolve({ heldBack: leaving }).run(
+      AskedNewNote: ($, { by, leaving }) => {
+        if (!bookOf($.queries.book)?.complete) {
+          // Nobody knows yet where a note can go.
+          return $.model;
+        }
+        return $.evolve({ heldBack: leaving }).run(
           StartAtWork.make().pipe(
             Command.map((answer) =>
               answer._tag === "Started"
@@ -253,7 +255,8 @@ export const WorkApp = Html.component({
                 : WorkMessage.HeldBack({ id: answer.id })
             )
           )
-        ),
+        );
+      },
       ChangedRoute: ($, { route }) => {
         const [from, to] = [openOn($.model.route), openOn(route)];
         const same = from?.id === to?.id;
@@ -325,14 +328,14 @@ export const WorkApp = Html.component({
           },
         });
       return h.div.class("app-height flex flex-col overflow-hidden").children(
-        isOpen && UnsentPill(h, { props: { noteId: open?.id ?? null } }),
         topBar(
           h,
           book,
           writing && open ? open.id : null,
           h.isRunning(SignOutNow)
         ),
-        access === "over" && over(h),
+        isOpen && UnsentPill(h, { props: { noteId: open?.id ?? null } }),
+        access === "over" && over(h, (book?.left.length ?? 0) > 0),
         access === "checking" && checking(h),
         isOpen &&
           Desk(
