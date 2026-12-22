@@ -136,7 +136,7 @@ test("the offline copy opens only the app's own screens", async ({ phone }) => {
     const response = await app.goto(path);
     expect(response?.fromServiceWorker(), path).toBe(false);
   }
-  for (const path of ["/", "/notes", "/notes/some-note"]) {
+  for (const path of ["/", "/notes", "/notes/some-note", "/trash"]) {
     // biome-ignore lint/performance/noAwaitInLoops: One tab opens one page at a time.
     const response = await app.goto(path);
     expect(response?.fromServiceWorker(), path).toBe(true);

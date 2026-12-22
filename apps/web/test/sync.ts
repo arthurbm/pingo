@@ -191,6 +191,16 @@ export const makeServer = () => {
       return yield* answer(note);
     });
 
+  const snapshot = (): NoteEvent => ({
+    _tag: "Snapshot",
+    arrivals: [],
+    collections,
+    notes: [...notes.values()].filter((note) => lifecycleOf(note) === "active"),
+    trash: [...notes.values()].filter(
+      (note) => lifecycleOf(note) === "trashed"
+    ),
+  });
+
   return {
     /** What another browser does. This one only hears of it with `tell`. */
     elsewhere: (
@@ -265,20 +275,7 @@ export const makeServer = () => {
         } as never,
         live: () =>
           Stream.suspend(() =>
-            Stream.concat(
-              Stream.make({
-                _tag: "Snapshot" as const,
-                collections,
-                notes: [...notes.values()].filter(
-                  (note) => lifecycleOf(note) === "active"
-                ),
-                trash: [...notes.values()].filter(
-                  (note) => lifecycleOf(note) === "trashed"
-                ),
-                arrivals: [],
-              }),
-              Stream.fromQueue(events)
-            )
+            Stream.concat(Stream.make(snapshot()), Stream.fromQueue(events))
           ),
         arrivals: Stream.empty,
       })
@@ -289,6 +286,9 @@ export const makeServer = () => {
     saved: (id: string) => notes.get(id),
     /** Every note it has. */
     savedAll: () => [...notes.values()],
+    /** What a connection would start with now. */
+    snapshot,
+    tell,
     turn: (next: Network) => {
       network = next;
     },

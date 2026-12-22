@@ -76,10 +76,16 @@ test("a computer opens on the grid, where the keyboard finds, reads and copies",
   await expect(card).toHaveAttribute("aria-label", name);
   expect(await topOf(card)).toBe(top);
 
-  // Each card's Copy is the next stop, and needs no opening.
+  // Each card's actions are the next stops, and need no opening.
   await page.keyboard.press("Tab");
   await expect(
     page.getByRole("link", { name: "Edit" }).and(page.locator(":focus"))
+  ).toHaveCount(1);
+  await page.keyboard.press("Tab");
+  await expect(
+    page
+      .getByRole("button", { name: "Move to Trash" })
+      .and(page.locator(":focus"))
   ).toHaveCount(1);
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");

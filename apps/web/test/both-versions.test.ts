@@ -77,6 +77,26 @@ it("makes one copy although its answer is lost, with what was typed since", () =
   );
 });
 
+it("still says that it is a copy after a snapshot from before it", () => {
+  const server = withNote();
+  return onPhone(server, (sync) =>
+    Effect.gen(function* () {
+      const here = sync.follow(ID);
+      server.elsewhere(ID, { body: "do laptop" });
+      const before = server.snapshot();
+      sync.edit(ID, { body: "do celular" });
+      yield* TestClock.adjust(SETTLED);
+      server.tell(before);
+      yield* TestClock.adjust(0);
+
+      expect(sync.current().notes.get(here())).toMatchObject({
+        body: "do celular",
+        copyOf: ID,
+      });
+    })
+  );
+});
+
 it("makes no copy of the same text, or of a move", () => {
   const server = withNote(WORK);
   return onPhone(server, (sync) =>

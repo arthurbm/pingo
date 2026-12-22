@@ -37,7 +37,7 @@ const NoteGridMessage = UiSchema.TaggedEnum({
   BroughtUp: { id: Schema.String, there: Schema.Boolean },
   /** Something opened over the grid, or closed and showed it again. */
   ChangedCover: {
-    /** What closed, if the cursor comes back to the grid from there. */
+    /** What was open before, if anything. The cursor may come back from it. */
     left: Schema.NullOr(Schema.String),
   },
   ClickedShowNew: {},
@@ -208,7 +208,7 @@ export const NoteGrid = Html.component({
       over === before.over && searching === before.searching
         ? undefined
         : NoteGridMessage.ChangedCover({
-            left: over === null ? before.over : null,
+            left: before.over,
           }),
     update: {
       ArrangedRest: ($) => $.evolve({ rest: (rest) => rest + 1 }),
@@ -229,11 +229,16 @@ export const NoteGrid = Html.component({
       ChangedCover: ($, { left }) => {
         const { over, searching } = $.props;
         const { current, focused: here, held, layout, scrolled } = $.model;
-        const order = orderOf(bookOf($.queries.book), held);
-        if (over !== null || searching) {
-          return $.evolve({ held: order });
-        }
         const book = bookOf($.queries.book);
+        const order = orderOf(book, held);
+        if (over !== null || searching) {
+          // What was just written here is no news to announce later.
+          const written =
+            left !== null &&
+            book?.notes.get(left)?.draft === false &&
+            !order.includes(left);
+          return $.evolve({ held: written ? [left, ...order] : order });
+        }
         const { arrived, notes } = shownNotes(book, held);
         if (left !== null && order.includes(left) && !book?.notes.has(left)) {
           const { commands, model } = moveOn(book, order, left);

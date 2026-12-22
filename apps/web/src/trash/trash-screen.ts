@@ -66,12 +66,12 @@ const row = <M>(
   return h.li
     .key(note.id)
     .class(
-      "flex flex-wrap items-center gap-x-3 gap-y-2 border-line border-t py-3.5 first:border-t-0"
+      "flex flex-wrap items-center gap-x-2.5 gap-y-2 border-line border-t py-3 first:border-t-0"
     )
     .children(
       h.a
         .attr("href", AppRoute.ReadNote.href({ params: { id: note.id } }))
-        .class("min-w-52 flex-1 rounded-lg")
+        .class("min-w-40 flex-1 rounded-lg")
         .children(
           h.span
             .class("line-clamp-2 font-medium text-fg leading-5.5")
@@ -80,7 +80,7 @@ const row = <M>(
             .class("block text-sm text-soft leading-5")
             .children(erasureOf(note.eraseAt))
         ),
-      h.div.class("flex flex-none items-center gap-2").children(
+      h.div.class("-mr-2 flex flex-none items-center gap-0.5").children(
         RestoreButton(h, {
           key: note.id,
           props: {
@@ -99,7 +99,7 @@ const row = <M>(
             "grid size-11 place-items-center rounded-xl text-soft hover:bg-tint hover:text-fg"
           )
           .on("click", asked({ ids: [note.id], name }))
-          .children(Icon(h, "close"))
+          .children(Icon(h, "trash"))
       )
     );
 };

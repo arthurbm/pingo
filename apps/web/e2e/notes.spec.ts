@@ -62,11 +62,10 @@ test("typing keeps its text and caret while other windows save", async ({
   await expect(app.getByRole("listitem")).toHaveCount(2);
 });
 
-test("an edit from an old revision is refused and its text is kept", async ({
+test("both versions of a conflict are kept, and writing goes on in the copy", async ({
   desktop,
   phone,
 }) => {
-  await desktop.grantPermissions(["clipboard-read", "clipboard-write"]);
   await seed(phone, ["base"]);
   const [app, computer] = await Promise.all([
     open(phone, "/notes"),
@@ -78,7 +77,12 @@ test("an edit from an old revision is refused and its text is kept", async ({
     await page.getByRole("article").getByRole("link", { name: EDIT }).click();
   }
   await computer.route(WRITES, (route) => route.abort());
-  await bodyOf(computer).fill("do computador");
+  const mine = bodyOf(computer);
+  await mine.fill("do computador");
+  await mine.evaluate((node: HTMLTextAreaElement) => {
+    node.setSelectionRange(3, 3);
+    node.dataset.first = "";
+  });
   // "Salvo" is already on the screen for "base", so it cannot tell when the
   // phone's text arrived. Its own answer can.
   const [answer] = await Promise.all([
@@ -86,25 +90,27 @@ test("an edit from an old revision is refused and its text is kept", async ({
     bodyOf(app).fill("do celular"),
   ]);
   expect(answer.status()).toBe(200);
-  await expect(saved(app)).toBeVisible();
   await computer.unroute(WRITES);
 
   await expect(
-    computer.getByText("This note changed on another device.")
+    computer.getByText("Both versions were kept", { exact: true })
   ).toBeVisible();
-  await expect(bodyOf(computer)).toHaveValue("do computador");
-  await bodyOf(computer).pressSequentially(" ainda");
-  await computer.getByRole("button", { name: "Copy my text" }).click();
-  await expect(computer.getByText("Text copied")).toBeVisible();
-  expect(await computer.evaluate(() => navigator.clipboard.readText())).toBe(
-    "do computador ainda"
-  );
+  // The same field, with its caret, is now the one of the copy.
+  await expect(mine).toBeFocused();
+  await expect(mine).toHaveAttribute("data-first", "");
+  await computer.keyboard.type("meu ");
+  await expect(mine).toHaveValue("do meu computador");
+  await expect(saved(computer)).toBeVisible();
   await expect(bodyOf(app)).toHaveValue("do celular");
 
-  await computer.getByRole("button", { name: "Discard mine" }).click();
-  await expect(bodyOf(computer)).toHaveValue("do celular");
-  await bodyOf(computer).fill("de novo");
-  await expect(bodyOf(app)).toHaveValue("de novo");
+  await computer.getByRole("button", { name: "See the other version" }).click();
+  await expect(computer.getByRole("article")).toContainText("do celular");
+  await computer.keyboard.press("Escape");
+  await expect(computer.getByRole("listitem")).toHaveCount(2);
+  await expect(
+    computer.getByRole("link", { name: "do meu computador" })
+  ).toBeVisible();
+  await expect(computer.getByText("Both versions were kept")).toBeHidden();
 });
 
 test("reconnecting recovers missed notes and keeps unsent text", async ({

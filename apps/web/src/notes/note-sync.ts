@@ -346,6 +346,7 @@ export class NoteSync extends Context.Service<
               hear(split);
             }
           }
+          newerThanSnapshot.add(copy.id);
           send(copy.id);
         }
         const left = refused(record, reason, isPrivateNow);
