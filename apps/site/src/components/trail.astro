@@ -1,0 +1,35 @@
+---
+/**
+ * The dashed line of his flight, drawn from where he stands. Each way in
+ * leaves room for the text of its scene.
+ */
+interface Props {
+  from: "left" | "loop" | "right" | "turn";
+}
+const { from } = Astro.props;
+const ways = {
+  left: "M-500-236C-486-136-286-66-186-136S-116-206-196-186-136-16 0 0",
+  loop: "M202-362C232-202 72-142 62-222S202-262 172-142 72-52 0 0",
+  right: "M1104-216C1094-96 804-26 764-106S874-186 844-96 224 24 0 0",
+  turn: "M-206-250C-206-170-106-110-66-160S-126-230-146-160-106-20 0 0",
+};
+const top = { left: -236, loop: -362, right: -216, turn: -250 }[from];
+const id = `trail-${from}`;
+---
+
+<svg class="trail" data-trail viewBox="0 0 226 1">
+  <defs>
+    <linearGradient
+      gradientUnits="userSpaceOnUse"
+      id={id}
+      x1="0"
+      x2="0"
+      y1={top}
+      y2={top + 130}
+    >
+      <stop offset="0" stop-color="#e98a4e" stop-opacity="0" />
+      <stop offset="1" stop-color="#e98a4e" />
+    </linearGradient>
+  </defs>
+  <path d={ways[from]} stroke={`url(#${id})`} />
+</svg>

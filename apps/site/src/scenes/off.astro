@@ -1,0 +1,38 @@
+---
+import Pingo from "../components/pingo.astro";
+import Trail from "../components/trail.astro";
+import Word from "../components/word.astro";
+import type { Story } from "../text/story.ts";
+import "./off.css";
+
+/** Night at home: the computer sleeps, and Pingo waits with the text. */
+interface Props {
+  story: Story;
+}
+const { off } = Astro.props.story;
+---
+
+<section class="scene off" data-scene="off" id="off">
+  <div class="poster">
+    <Word class="off-word" word={off.word}>
+      <span class="halo" data-halo></span>
+      <Trail from="left" />
+      <Pingo mood="asleep" />
+    </Word>
+    <h2>{off.say}</h2>
+    <p class="off-text">{off.text}</p>
+  </div>
+
+  <div class="day">
+    <h3>{off.meet}</h3>
+    <ol aria-label={off.dayLabel}>
+      {off.day.map(({ at, text }) => (
+        <li>
+          {at && <strong>{at}</strong>}
+          <span>{text}</span>
+        </li>
+      ))}
+    </ol>
+    <p class="no-signal">{off.noSignal}</p>
+  </div>
+</section>

@@ -1,0 +1,32 @@
+/*
+ * The Mel theme with the Laranja drop, for an element with `data-theme="mel"`.
+ * `solid` is the action color of the chosen drop, and `on` is the text over it.
+ */
+[data-theme="mel"] {
+  --bg: #231c19;
+  --fg: #fff4e6;
+  --text: #f4e6d9;
+  --soft: #bfaaa0;
+  --line: #483932;
+  --panel: #302520;
+  --tint: #3d302a;
+  --notice: #ffd094;
+  --tools: #30251f;
+  --control: #44352d;
+  --toast: #49352a;
+  --toast-line: #7b5340;
+  --toast-text: #fff2e1;
+  --solid: #ff9857;
+  --on: #1b1715;
+  --accent: color-mix(in oklab, var(--solid) 84%, var(--text));
+  /* Pingo himself and the paper plane. */
+  --drop: #ff8b40;
+  --drop-top: #ffae57;
+  --drop-shade: #f36b2c;
+  --drop-ink: #49200f;
+  --drop-blush: #ed5b30;
+  --drop-gleam: #ffe7ba;
+  --drop-shine: #ffcf8e;
+  --drop-edge: #c75821;
+  --drop-glint: #ffd28c;
+}

@@ -1,0 +1,103 @@
+.name {
+  --from: #1c1411;
+  --to: #231c19;
+}
+.name .poster {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-block: 7rem 3rem;
+}
+.name-word {
+  --size: 59vw;
+  --pingo: 0.475em;
+  --halo: 2.3em;
+}
+.name-word .line + .line {
+  margin-top: -0.27em;
+}
+.name h2 {
+  margin-top: 2rem;
+  font-size: var(--tell);
+  line-height: 1.16;
+}
+
+.made {
+  padding-block: clamp(4rem, 14vw, 8rem) clamp(6rem, 24vw, 12rem);
+}
+.maker {
+  max-width: 24em;
+  font-size: var(--tell);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--fg);
+  letter-spacing: -0.02em;
+}
+.made h3 {
+  margin-top: clamp(4rem, 14vw, 7rem);
+}
+.made dl {
+  margin-top: 1.5rem;
+}
+.made dl > div {
+  display: grid;
+  gap: 0.5rem;
+  padding-block: 1.6rem;
+  border-top: 1px solid var(--line);
+}
+.made dt {
+  font-size: 1.3125rem;
+  font-weight: 680;
+  line-height: 1.25;
+  color: var(--fg);
+  letter-spacing: -0.015em;
+}
+.made dd {
+  max-width: 38rem;
+}
+.made dd a {
+  display: table;
+  padding-block: 0.35rem;
+  margin-top: 0.4rem;
+}
+
+@media (min-width: 48em) and (min-aspect-ratio: 1 / 1) {
+  .name .poster {
+    justify-content: space-between;
+    min-height: 100svh;
+    padding-block: 5.5vw 4vw;
+  }
+  .name-word {
+    --size: 34vw;
+    --pingo: 0.42em;
+    --halo: 2.6em;
+  }
+  .name-word .line + .line {
+    margin-top: 0;
+  }
+  .name h2 {
+    max-width: 27em;
+    margin-top: 4vw;
+  }
+  .made {
+    padding-block: 7vw 12vw;
+  }
+  .maker {
+    font-size: var(--say);
+    line-height: 1.14;
+  }
+  .made h3 {
+    margin-top: 8vw;
+  }
+  .made dl {
+    margin-top: 2.5vw;
+  }
+  .made dl > div {
+    grid-template-columns: 5fr 7fr;
+    gap: 4vw;
+    padding-block: 1.8rem;
+  }
+  .made dt {
+    font-size: calc(var(--read) * 1.15);
+  }
+}

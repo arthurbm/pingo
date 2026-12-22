@@ -1,0 +1,75 @@
+.go {
+  --from: #231c19;
+  --to: #74412a;
+}
+.go .poster {
+  display: flex;
+  flex-direction: column;
+  padding-top: clamp(4rem, 14vw, 7rem);
+}
+.go h2 {
+  max-width: 10em;
+  font-size: calc(var(--say) * 1.35);
+}
+.go-say p {
+  max-width: 28rem;
+  margin-block: 1.25rem 1.75rem;
+}
+.go-word {
+  --size: 64vw;
+  --pingo: 0.5em;
+  --halo: 2.2em;
+  padding-top: 0.25em;
+  margin-top: auto;
+  /* The day begins where the letters stand. */
+  margin-bottom: -0.166em;
+}
+.go-word .trail {
+  width: 60%;
+  stroke-width: 7;
+  stroke-dasharray: 0.1 19;
+}
+html[lang="en"] .go-word {
+  --size: 34vw;
+  --pingo: 0.75em;
+  --halo: 4em;
+  padding-top: 0.5em;
+}
+
+@media (min-width: 48em) and (min-aspect-ratio: 1 / 1) {
+  .go .poster {
+    padding-top: 5vw;
+  }
+  .go-say p {
+    max-width: 25em;
+  }
+  html[lang="en"] .go-say p {
+    max-width: 17em;
+  }
+  .go-word {
+    --size: min(61vw, 97svh);
+    --pingo: 0.341em;
+    --halo: 1.9em;
+    padding: 0;
+    margin-top: -0.24em;
+  }
+  .go-word .trail {
+    width: 100%;
+    stroke-width: 4.5;
+    stroke-dasharray: 0.1 13;
+  }
+  html[lang="en"] .go-word {
+    --size: min(34vw, 60svh);
+    --pingo: 0.52em;
+    --halo: 3.2em;
+    padding: 0;
+    margin-top: auto;
+  }
+}
+
+/* A phone on its side has no room for the way he came. */
+@media (max-height: 32em) {
+  .go-word .trail {
+    display: none;
+  }
+}

@@ -1,0 +1,362 @@
+.flight {
+  --from: #19120f;
+  --to: #231c19;
+}
+.flight .poster {
+  display: grid;
+  grid-template-columns: 1fr;
+  padding-block: 3rem 0;
+}
+.here-word {
+  --size: 34.5vw;
+}
+html[lang="en"] .here-word {
+  --size: 50vw;
+}
+.phone {
+  position: relative;
+}
+.phone .paper {
+  padding-bottom: 4.75rem;
+}
+.phone textarea {
+  display: block;
+  width: 100%;
+  min-height: 6.4em;
+  max-height: 60svh;
+  padding: 0;
+  font: inherit;
+  font-size: 1.375rem;
+  line-height: 1.36;
+  color: inherit;
+  overflow-wrap: anywhere;
+  caret-color: var(--drop-shade);
+  /* Room for all of it, also with larger text. */
+  field-sizing: content;
+  resize: none;
+  background: none;
+  border: 0;
+  border-radius: 2px;
+}
+.phone textarea:focus-visible {
+  outline: none;
+}
+.phone .paper:focus-within {
+  background: #fff1d2;
+}
+.phone-foot:not([hidden]) {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  left: 1.25rem;
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 1.0625rem;
+  font-weight: 550;
+  line-height: 1.25;
+  color: #6d3f22;
+  text-wrap: balance;
+}
+.phone button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.25rem;
+  padding: 0;
+  color: var(--on);
+  cursor: pointer;
+  background: var(--solid);
+  border: 0;
+  border-radius: 0.9rem;
+}
+.phone button svg {
+  width: 1.65rem;
+}
+.phone button:active {
+  scale: 0.95;
+}
+.phone button:focus-visible {
+  outline-color: var(--drop-ink);
+}
+.flight-say {
+  position: relative;
+  z-index: 1;
+  max-width: 54vw;
+  margin-top: 2.5rem;
+}
+.flight-say p {
+  max-width: 44vw;
+  margin-top: 0.9rem;
+  font-size: 1.0625rem;
+  line-height: 1.4;
+  color: #d8c6bb;
+}
+.there {
+  margin-top: -1.5rem;
+}
+.there-word {
+  --size: 46vw;
+  --pingo: 0.66em;
+  --halo: 2.7em;
+  display: flex;
+  justify-content: flex-end;
+  /* The letters stand on the screen. */
+  margin-bottom: -0.166em;
+}
+.there-word .speech {
+  display: none;
+}
+/* Shorter, so that it passes under no sentence. */
+.there-word .trail {
+  width: 42%;
+  stroke-width: 9;
+  stroke-dasharray: 0.1 24;
+}
+.computer {
+  padding-inline: min(1rem, 4vw);
+}
+.computer::after {
+  display: block;
+  height: 0.9rem;
+  margin-inline: calc(min(1rem, 4vw) * -1);
+  content: "";
+  background: #6b4a3a;
+  border-radius: 0 0 0.9rem 0.9rem;
+}
+.screen {
+  position: relative;
+  min-height: 13rem;
+  padding: min(0.9rem, 3.6vw);
+  background: var(--bg);
+  border: min(0.5rem, 2vw) solid #110c0a;
+  border-bottom: 0;
+  border-radius: 1.1rem 1.1rem 0 0;
+  box-shadow: 0 0 0 2px #6b4a3a;
+}
+.screen .paper {
+  --fold: min(1.3rem, 5.4vw);
+  font-size: 1.1875rem;
+}
+.screen [data-arrived] {
+  max-height: 14rem;
+  overflow-y: auto;
+  overscroll-behavior: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.other-note {
+  padding: 1rem min(1.25rem, 5vw) 0.5rem;
+  font-size: 1.0625rem;
+  color: var(--soft);
+}
+
+.identical {
+  padding-block: clamp(6rem, 24vw, 12rem);
+}
+.identical h3 {
+  font-size: var(--say);
+}
+.identical-say p {
+  max-width: 34rem;
+  margin-top: 1.5rem;
+}
+.sheets {
+  display: grid;
+  margin-top: 3rem;
+}
+.sheets .paper {
+  --fold: 1.5rem;
+  width: 88%;
+  font-size: 1.0625rem;
+  tab-size: 4;
+}
+.sheets .paper:nth-child(1) {
+  z-index: 0;
+  padding-bottom: 3.5rem;
+  background: #e9c795;
+  rotate: -2deg;
+}
+.sheets .paper:nth-child(2) {
+  justify-self: end;
+  width: 76%;
+  margin-top: -2rem;
+  background: #f5d8a9;
+  rotate: 2.5deg;
+}
+.sheets .paper:nth-child(3) {
+  width: 74%;
+  margin: -1rem 0 0 6%;
+  rotate: -3deg;
+}
+
+@media (min-width: 48em) and (min-aspect-ratio: 1 / 1) {
+  .flight .poster {
+    grid-template-rows: auto 1fr;
+    grid-template-columns: 24vw 23vw 1fr;
+    column-gap: 3vw;
+    padding-block: 3.5vw 0;
+  }
+  .here-word {
+    --size: 22.9vw;
+    grid-row: 1;
+    grid-column: 1 / -1;
+    /* Its line has room for ascenders above and nothing below. */
+    margin-top: -0.06em;
+  }
+  html[lang="en"] .here-word {
+    --size: 27vw;
+  }
+  .phone {
+    display: flex;
+    flex-direction: column;
+    grid-row: 2;
+    grid-column: 1;
+    justify-content: space-between;
+    min-height: 32vw;
+    padding: clamp(0.6rem, 1.35vw, 2rem);
+    margin-top: 2vw;
+    background: var(--bg);
+    border: clamp(0.4rem, 0.7vw, 1rem) solid #110c0a;
+    border-radius: clamp(1.6rem, 3vw, 4rem);
+    box-shadow: 0 0 0 2px #6b4a3a;
+  }
+  .phone .paper {
+    flex: 1;
+    padding-bottom: 1.5rem;
+    border-radius: clamp(0.8rem, 1.5vw, 2rem) 0 0 0;
+  }
+  .phone textarea {
+    height: 100%;
+    max-height: 26vw;
+    font-size: clamp(1.25rem, 1.65vw, 2.4rem);
+  }
+  .phone-foot:not([hidden]) {
+    position: static;
+    padding: clamp(0.6rem, 1.2vw, 1.6rem) 0 0 0.4rem;
+    color: var(--soft);
+  }
+  .phone button:focus-visible {
+    outline-color: var(--accent);
+  }
+  .flight-say {
+    grid-row: 2;
+    grid-column: 2;
+    align-self: center;
+    max-width: none;
+    margin-top: 2vw;
+  }
+  .flight-say p {
+    max-width: none;
+    font-size: var(--read);
+  }
+  .there {
+    grid-row: 1 / 3;
+    grid-column: 3;
+    align-self: end;
+    margin: 0;
+  }
+  .there-word {
+    --size: 22.9vw;
+    --pingo: 0.757em;
+    --halo: 3.6em;
+    justify-content: flex-start;
+    margin-left: 9vw;
+  }
+  html[lang="en"] .there-word {
+    --size: 18vw;
+    --pingo: 0.94em;
+    --halo: 4.4em;
+    margin-left: 3.5vw;
+  }
+  .there-word .trail {
+    width: 100%;
+    stroke-width: 4.5;
+    stroke-dasharray: 0.1 13;
+  }
+  .there-word .speech {
+    position: absolute;
+    top: 6%;
+    right: 104%;
+    display: block;
+    font-size: clamp(1.4rem, 2.1vw, 3.6rem);
+  }
+  .computer {
+    padding-inline: 3vw;
+  }
+  .computer::after {
+    height: 1.6vw;
+    margin-inline: -3vw;
+    border-radius: 0 0 1.3vw 1.3vw;
+  }
+  .screen {
+    min-height: 23vw;
+    padding: 1.5vw;
+    border-width: clamp(0.4rem, 0.7vw, 1rem);
+    border-bottom: 0;
+    border-radius: 1.4vw 1.4vw 0 0;
+  }
+  .screen .paper {
+    font-size: clamp(1.1875rem, 1.6vw, 2.3rem);
+  }
+  .screen [data-arrived] {
+    max-height: 20vw;
+  }
+  .other-note {
+    font-size: clamp(1.0625rem, 1.25vw, 1.8rem);
+  }
+  .identical {
+    display: grid;
+    grid-template-columns: 7fr 5fr;
+    gap: 7vw;
+    align-items: center;
+    padding-block: 15vw 13vw;
+  }
+  .identical-say {
+    grid-column: 2;
+  }
+  .sheets {
+    position: relative;
+    grid-row: 1;
+    grid-column: 1;
+    margin: 0;
+  }
+  .sheets .paper {
+    font-size: clamp(1.125rem, 1.45vw, 2.1rem);
+  }
+  .sheets .paper:nth-child(1) {
+    width: 72%;
+    padding-bottom: 6.5vw;
+  }
+  .sheets .paper:nth-child(2) {
+    width: 50%;
+    margin-top: -6vw;
+  }
+  .sheets .paper:nth-child(3) {
+    width: 47%;
+    margin: -5.5vw 0 0 5%;
+  }
+}
+
+@media (max-width: 18em) {
+  .phone .paper {
+    padding-bottom: 1.5rem;
+  }
+  .phone-foot:not([hidden]) {
+    position: static;
+    padding-top: 0.75rem;
+    color: var(--soft);
+  }
+  .flight-say,
+  .flight-say p {
+    max-width: none;
+  }
+  .there {
+    margin-top: 3.5rem;
+  }
+  .sheets .paper:nth-child(n) {
+    width: 94%;
+  }
+}

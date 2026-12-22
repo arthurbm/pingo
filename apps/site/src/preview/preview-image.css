@@ -1,0 +1,20 @@
+.preview {
+  position: relative;
+  width: 1200px;
+  height: 630px;
+  padding-left: 64px;
+  overflow: hidden;
+  background: linear-gradient(#231c19 40%, #4e2c1e);
+  isolation: isolate;
+}
+.preview .word {
+  --size: 396px;
+  --pingo: 0.45em;
+  --halo: 3em;
+  margin-top: 44px;
+}
+.preview h1 {
+  width: 1000px;
+  margin-top: 26px;
+  font-size: 47px;
+}

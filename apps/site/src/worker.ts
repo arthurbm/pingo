@@ -1,0 +1,62 @@
+const APP = "https://app.pingonotes.com";
+
+interface Files {
+  readonly fetch: (request: Request) => Promise<Response>;
+}
+
+/** Every language of the page, by the first folder of its address. */
+const TAGS = { en: "en", pt: "pt-BR" } as const;
+
+type Folder = keyof typeof TAGS;
+
+const SUPPORTED = /^(?:pt|en)\b/iu;
+
+/**
+ * The first language of the browser that the page has, or English. Without any
+ * preference it is Portuguese, the original: that is how the services that
+ * build link previews ask.
+ */
+const folderFor = (header: string | null): Folder => {
+  const tags = (header ?? "").split(",").map((tag) => tag.trim());
+  if (tags.every((tag) => tag === "" || tag.startsWith("*"))) {
+    return "pt";
+  }
+  const found = tags.find((tag) => SUPPORTED.test(tag)) ?? "en";
+  return found.toLowerCase().startsWith("pt") ? "pt" : "en";
+};
+
+const redirect = (location: string, status: 301 | 302) =>
+  new Response(null, { headers: { location }, status });
+
+/** Google's consent screen points here, and the app has the pages. */
+const IN_THE_APP = /^\/(?:privacy|terms)(?=\/?$)/u;
+
+const IN_A_LANGUAGE = /^\/(?:pt|en)(?:\/|$)/u;
+
+/** Chooses the page. Files under `/_astro/` never come through here. */
+export default {
+  async fetch(request: Request, env: { readonly ASSETS: Files }) {
+    const url = new URL(request.url);
+    if (url.hostname.startsWith("www.")) {
+      url.hostname = url.hostname.slice("www.".length);
+      return redirect(url.href, 301);
+    }
+    const [inTheApp] = IN_THE_APP.exec(url.pathname) ?? [];
+    if (inTheApp) {
+      return redirect(`${APP}${inTheApp}${url.search}`, 302);
+    }
+    if (IN_A_LANGUAGE.test(url.pathname)) {
+      return env.ASSETS.fetch(request);
+    }
+
+    // The root, and any lost address, answer in the visitor's language.
+    const folder = folderFor(request.headers.get("accept-language"));
+    const page = await env.ASSETS.fetch(
+      new Request(new URL(`/${folder}${url.pathname}`, url), request)
+    );
+    const response = new Response(page.body, page);
+    response.headers.set("content-language", TAGS[folder]);
+    response.headers.set("vary", "Accept-Language");
+    return response;
+  },
+};

@@ -1,0 +1,21 @@
+# The landing page is its own app, in Astro, with GSAP for movement
+
+Pingo's page lives in `apps/site` and deploys as its own Worker on `pingonotes.com` and `www`. The app stays on `app.pingonotes.com`. The two share only [`packages/theme`](../../packages/theme/README.md): colors, font and curves.
+
+The page tells a story, so it must be complete as text before anything moves. [Astro](https://docs.astro.build/en/concepts/why-astro/) builds each language into one HTML file with its styles inside, and sends only the scripts we write. [GSAP](https://gsap.com/docs/v3/) then moves what is already there. A phone without scripts, a reader who asks for less motion and a search engine all get the whole story.
+
+## Considered options
+
+- **A route of the app.** It would load the service worker, the identity bindings and Effect UI for people who only want to read. A mistake in the page could take the app down.
+- **Effect UI, as in the app.** It draws in the browser. The page would be empty until its script ran.
+- **CSS scroll animations instead of GSAP.** They cannot carry one Pingo between scenes, sizes and moods on every browser we support.
+- **The Astro adapter for Cloudflare.** The page has no server rendering. The Worker only chooses a language and redirects, which is one small file with fast tests.
+
+## Consequences
+
+- GSAP is free, commercial use included, but it is **not open source**. [Its license](https://gsap.com/community/standard-license/) forbids using it in visual animation builders that compete with Webflow. Keep its notices. Whoever forks Pingo receives it under those terms, not under Pingo's.
+- `/pt/` and `/en/` always show their own language. The root answers in the browser's language, without a redirect. The switch keeps the choice in the browser's local storage, with no cookie, so a small script in the head applies it at the root before the first paint. The server never learns the choice.
+- The page has no analytics, no cookies and no requests to anyone else. A content security policy built with each page enforces it.
+- `astro build` makes the pages, and a second build packs them with the Worker for each deployment. `cf build` alone would pack old pages, so use the scripts of `apps/site`.
+- The app has its own Worker, so `/privacy` and `/terms` on the main address redirect to the app, where Google's consent screen already points.
+- One setting, `PINGO_IS_OPEN` in `apps/site/src/settings.ts`, decides whether the main button opens Pingo or shows its code.

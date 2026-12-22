@@ -1,0 +1,75 @@
+---
+import Pingo from "../components/pingo.astro";
+import Trail from "../components/trail.astro";
+import Word from "../components/word.astro";
+import type { Story } from "../text/story.ts";
+import { links } from "../text/story.ts";
+import "./work.css";
+
+/**
+ * The same notes from home and from work. Two radio buttons and CSS do it, so
+ * it answers without a script too.
+ */
+interface Props {
+  story: Story;
+}
+const { note, tag, work } = Astro.props.story;
+const hidden = { lines: ["ın"], says: work.word.hidden };
+---
+
+<section class="scene work" data-scene="work" id="work">
+  <div class="poster">
+    <fieldset class="view">
+      <legend class="sr-only">{work.choice}</legend>
+      <label>
+        <input name="view" type="radio" value="home">
+        <span>{work.home.label}</span>
+      </label>
+      <label>
+        <input checked name="view" type="radio" value="work">
+        <span>{work.job.label}</span>
+      </label>
+    </fieldset>
+
+    <div class="work-word">
+      <Word class="only-work" word={hidden}>
+        <span class="halo" data-halo></span>
+        <Trail from="right" />
+        <Pingo gaze={[2.6, 2]} />
+      </Word>
+      <div class="seen">
+        <Word word={work.word.seen}>
+          <span class="dot only-work"></span>
+          <span class="only-home">
+            <span class="halo"></span>
+            <Pingo gaze={[0, 3]} mood="glad" />
+          </span>
+        </Word>
+      </div>
+    </div>
+
+    <h2>
+      <span class="only-work">{work.job.say}</span>
+      <span class="only-home">{work.home.say}</span>
+    </h2>
+    <ul class="notes">
+      {work.allowed.map((text) => <li class="paper">{text}</li>)}
+      {[note, work.privateNote].map((text) => (
+        <li class="private paper">
+          <span>{text}</span>
+        </li>
+      ))}
+    </ul>
+  </div>
+
+  <div class="place">
+    <h3>{work.place.say}</h3>
+    <div class="place-text">
+      {work.place.text.map((text) => <p>{text}</p>)}
+      <p class="honest">
+        {work.place.honest}
+        <a href={`${links.app}/privacy?lang=${tag}`}>{work.place.link}</a>
+      </p>
+    </div>
+  </div>
+</section>

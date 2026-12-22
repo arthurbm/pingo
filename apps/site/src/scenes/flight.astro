@@ -1,0 +1,77 @@
+---
+import Plane from "../components/plane.astro";
+import Trail from "../components/trail.astro";
+import Word from "../components/word.astro";
+import type { Story } from "../text/story.ts";
+import "./flight.css";
+
+/**
+ * From the phone to the computer. The example is already there, so nothing is
+ * missing without a script. With one, the visitor sends their own text.
+ */
+interface Props {
+  story: Story;
+}
+const { flight, note, pile } = Astro.props.story;
+---
+
+<section class="scene flight" data-scene="flight" id="flight">
+  <div class="poster">
+    <Word class="here-word" perch="none" word={flight.word} />
+    <form class="phone" data-write>
+      <div class="paper">
+        <label class="sr-only" for="idea-field">{flight.field}</label>
+        <textarea
+          autocomplete="off"
+          dir="auto"
+          enterkeyhint="enter"
+          id="idea-field"
+          readonly
+          rows="4"
+        >{note}</textarea>
+      </div>
+      <div class="phone-foot" data-with-script hidden>
+        <span>{flight.try}</span>
+        <button aria-label={flight.carry} type="submit">
+          <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
+            <path
+              d="M12 4v16M4 12h16"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-width="2.6"
+            />
+          </svg>
+        </button>
+      </div>
+    </form>
+    <div class="flight-say">
+      <h2>{flight.say}</h2>
+      <p data-with-script hidden>{flight.privacy}</p>
+    </div>
+    <div class="there">
+      <Word class="there-word" word={flight.there}>
+        <span class="halo" data-halo></span>
+        <Trail from="left" />
+        <Plane />
+        <span class="speech">{flight.delivered}</span>
+      </Word>
+      <p class="sr-only" data-status={flight.delivered} role="status"></p>
+      <div class="computer">
+        <div class="screen">
+          <div class="paper"><p data-arrived dir="auto">{note}</p></div>
+          <p class="other-note">{pile.notes[0]}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="identical">
+    <div class="identical-say">
+      <h3>{flight.identical.say}</h3>
+      <p>{flight.identical.text}</p>
+    </div>
+    <div class="sheets">
+      {flight.identical.sheets.map((sheet) => <pre class="paper">{sheet}</pre>)}
+    </div>
+  </div>
+</section>

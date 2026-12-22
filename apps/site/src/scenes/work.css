@@ -1,0 +1,225 @@
+.work {
+  --from: #1e1714;
+  --to: #231c19;
+}
+.work .poster {
+  display: flex;
+  flex-direction: column;
+  padding-block: 2.5rem 3rem;
+}
+.work:has([value="home"]:checked) .only-work,
+.work:has([value="work"]:checked) .only-home {
+  display: none;
+}
+
+.view {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  align-self: start;
+  width: 100%;
+  min-width: 0;
+  padding: 0.3rem;
+  margin: 0;
+  background: var(--control);
+  border: 0;
+  border-radius: 1.05rem;
+}
+.view label {
+  position: relative;
+  display: grid;
+  cursor: pointer;
+}
+.view input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: inherit;
+  opacity: 0;
+}
+.view span {
+  display: grid;
+  place-items: center;
+  min-height: 3rem;
+  padding: 0.35rem 0.75rem;
+  font-size: 1.0625rem;
+  font-weight: 620;
+  line-height: 1.2;
+  color: var(--text);
+  text-align: center;
+  -webkit-user-select: none;
+  user-select: none;
+  border-radius: 0.8rem;
+}
+.view :checked + span {
+  color: var(--on);
+  background: var(--solid);
+}
+.view :focus-visible + span {
+  outline: 3px solid var(--accent);
+  outline-offset: 5px;
+}
+
+.work-word {
+  --size: 47vw;
+  margin-top: 5.5rem;
+}
+.work-word .word {
+  --halo: 2.7em;
+}
+.work-word > .word {
+  --pingo: 0.56em;
+  color: var(--drop-top);
+}
+.seen .word {
+  --pingo: 0.42em;
+}
+.seen .line + .line,
+.work-word > .word + .seen {
+  margin-top: -0.235em;
+}
+.seen .perch > .only-work {
+  /* The common dot, drawn at the size of the letter. */
+  position: absolute;
+  top: auto;
+  bottom: 0.14em;
+  left: calc(50% - 0.095em);
+}
+
+.work h2 {
+  margin-top: 1.25rem;
+}
+.notes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem 0.9rem;
+  margin-top: 1.75rem;
+}
+.notes li {
+  --fold: 1.2rem;
+  min-height: 7.5rem;
+  padding: 0.85rem 1.4rem 1rem 0.9rem;
+  font-size: 1.125rem;
+  line-height: 1.28;
+}
+.notes li:nth-child(1) {
+  rotate: -1.5deg;
+}
+.notes li:nth-child(2) {
+  rotate: 1.2deg;
+}
+.notes li:nth-child(3) {
+  rotate: 1.8deg;
+}
+.notes li:nth-child(4) {
+  rotate: -2deg;
+}
+/* From work there is nothing to see: no text, no title, no count. */
+.work:has([value="work"]:checked) .private {
+  background: none;
+  border: 2px dashed #6f5648;
+  border-radius: 3px;
+  clip-path: none;
+}
+.work:has([value="work"]:checked) .private::after {
+  content: none;
+}
+.work:has([value="work"]:checked) .private > span {
+  visibility: hidden;
+}
+
+.place {
+  padding-block: clamp(5rem, 18vw, 9rem) clamp(6rem, 24vw, 12rem);
+}
+.place h3 {
+  font-size: var(--say);
+}
+.place-text {
+  max-width: 36rem;
+  margin-top: 1.5rem;
+}
+.place-text .honest {
+  margin-top: 2.25rem;
+  color: #d8c6bb;
+}
+.honest a {
+  display: block;
+  width: fit-content;
+  padding-block: 0.2rem;
+}
+
+@media (min-width: 48em) and (min-aspect-ratio: 1 / 1) {
+  .work .poster {
+    display: grid;
+    grid-template-columns: 27vw 1fr;
+    column-gap: 4vw;
+    align-content: space-between;
+    padding-block: 3vw 4vw;
+  }
+  .view {
+    grid-column: 1 / -1;
+    justify-self: start;
+    width: auto;
+    font-size: 1.125rem;
+  }
+  .view span {
+    padding-inline: 1.35rem;
+    font-size: 1.125rem;
+  }
+  .work-word {
+    --size: 22.3vw;
+    display: flex;
+    grid-column: 1 / -1;
+    margin-top: 10vw;
+  }
+  .work-word .word {
+    --halo: 4em;
+  }
+  .work-word > .word {
+    --pingo: 0.572em;
+  }
+  .seen .word {
+    --pingo: 0.5em;
+  }
+  .seen .line + .line,
+  .work-word > .word + .seen {
+    margin-top: 0;
+  }
+  .work h2 {
+    margin-top: 1vw;
+  }
+  .notes {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1.6vw;
+    margin-top: 1.4vw;
+  }
+  .notes li {
+    --fold: 1.7vw;
+    min-height: 11.5vw;
+    padding: 1.3vw 2vw 1.3vw 1.3vw;
+    font-size: clamp(1.0625rem, 1.5vw, 2.2rem);
+  }
+  .place {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6vw;
+    padding-block: 8vw 13vw;
+  }
+  .place h3 {
+    font-size: calc(var(--say) * 1.15);
+  }
+  .place-text {
+    margin-top: 0.4rem;
+  }
+}
+
+@media (max-width: 18em) {
+  .view {
+    grid-auto-flow: row;
+  }
+  .notes {
+    grid-template-columns: 1fr;
+  }
+}

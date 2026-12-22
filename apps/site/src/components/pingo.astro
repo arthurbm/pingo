@@ -1,0 +1,122 @@
+---
+import "./pingo.css";
+
+/**
+ * Pingo's still face. `packages/mascot` replaces what is inside: its living
+ * face mounts on the same square element.
+ */
+interface Props {
+  /** Where he looks, in units of a drawing of 100. */
+  gaze?: readonly [number, number];
+  mood?: "asleep" | "awake" | "glad" | "startled";
+  /** Degrees his face leans. */
+  tilt?: number;
+}
+const { gaze = [0, 0], mood = "awake", tilt = -3 } = Astro.props;
+const [x, y] = gaze;
+const drop = `drop-${Astro.props.mood ?? "awake"}-${x}-${y}`.replaceAll(
+  ".",
+  "_"
+);
+const isAsleep = mood === "asleep";
+---
+
+<span aria-hidden="true" class="pingo" data-mood={mood} data-pingo>
+  <svg fill="none" viewBox="0 0 100 100">
+    <defs>
+      <linearGradient id={drop} x1="0" x2="0" y1=".14" y2="1">
+        <stop offset="0" stop-color="var(--drop-top)" />
+        <stop offset=".72" stop-color="var(--drop)" />
+        <stop offset="1" stop-color="var(--drop-shade)" />
+      </linearGradient>
+    </defs>
+    <g transform={isAsleep ? "matrix(1.2 .02 -.12 .86 -3.4 12)" : undefined}>
+      <path
+        d="M54 8C56 24 89 32 89 57C89 79 72 92 50 92C27 92 11 78 11 57C11 35 34 25 48 9C50 7 52 7 54 8Z"
+        fill={`url(#${drop})`}
+      />
+      <path
+        d="M24 43Q26 39 31 35"
+        stroke="var(--drop-shine)"
+        stroke-linecap="round"
+        stroke-width="3.6"
+      />
+      <g transform={`translate(${49.13 + x} ${52.25 + y}) rotate(${tilt})`}>
+        <g fill="var(--drop-blush)">
+          <ellipse cx="-20.5" cy="8.5" rx="5.2" ry="2.55" />
+          <ellipse cx="20.5" cy="8.5" rx="5.2" ry="2.55" />
+        </g>
+        {(mood === "awake" || mood === "startled") && (
+          <>
+            <path
+              d={
+                mood === "startled"
+                  ? "M-13-5.6V3.6M13-5.6V3.6"
+                  : "M-13-4.2V2.4M13-4.2V2.4"
+              }
+              stroke="var(--drop-ink)"
+              stroke-linecap="round"
+              stroke-width={mood === "startled" ? 8.4 : 7.6}
+            />
+            <g
+              fill="var(--drop-gleam)"
+              transform={`translate(${x * 0.09} ${y * 0.09})`}
+            >
+              <circle cx="-13.4" cy="-3.85" r="1.7" />
+              <circle cx="12.6" cy="-3.85" r="1.7" />
+            </g>
+          </>
+        )}
+        {mood === "glad" && (
+          <path
+            d="M-17.4 1.6Q-13-6.2-8.6 1.6M8.6 1.6Q13-6.2 17.4 1.6"
+            stroke="var(--drop-ink)"
+            stroke-linecap="round"
+            stroke-width="3.6"
+          />
+        )}
+        {isAsleep && (
+          <path
+            d="M-17.6-.6Q-13 3.6-8.4-.6M8.4-.6Q13 3.6 17.6-.6"
+            stroke="var(--drop-ink)"
+            stroke-linecap="round"
+            stroke-width="3.2"
+          />
+        )}
+        {mood === "startled" && (
+          <ellipse cx="0" cy="13.4" fill="var(--drop-ink)" rx="3.5" ry="4.1" />
+        )}
+        {isAsleep && (
+          <path
+            d="M-3.4 10.6Q0 13.4 3.4 10.6"
+            stroke="var(--drop-ink)"
+            stroke-linecap="round"
+            stroke-width="2.9"
+          />
+        )}
+        {(mood === "awake" || mood === "glad") && (
+          <path
+            d="M-4.85 10.8C-2.62 15.7 2.62 15.7 4.85 10.8C2.62 15.7-2.62 15.7-4.85 10.8Z"
+            fill="var(--drop-ink)"
+            stroke="var(--drop-ink)"
+            stroke-linejoin="round"
+            stroke-width="3.25"
+            transform={
+              mood === "glad" ? "matrix(1.25 0 0 1.25 0 -2.6)" : undefined
+            }
+          />
+        )}
+      </g>
+    </g>
+    {isAsleep && (
+      <g
+        stroke="var(--drop-shine)"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M70 18H77.5L70 27H77.5" stroke-width="2.6" />
+        <path d="M82 2H91L82 13H91" stroke-width="2.8" />
+      </g>
+    )}
+  </svg>
+</span>

@@ -1,0 +1,59 @@
+---
+import Pingo from "../components/pingo.astro";
+import Word from "../components/word.astro";
+import type { Story } from "../text/story.ts";
+import "./pile.css";
+
+/** At the computer: the one idea is under all the others. */
+interface Props {
+  story: Story;
+}
+const { note, pile } = Astro.props.story;
+const { find } = pile;
+const start = note.indexOf(find.typed);
+const end = start + find.typed.length;
+---
+
+<section class="scene pile" data-scene="pile" id="pile">
+  <div class="poster">
+    <div class="pile-say">
+      <h2>{pile.say}</h2>
+      <p>{pile.text}</p>
+    </div>
+    <Word class="pile-word" word={pile.word}>
+      <span class="halo" data-halo></span>
+      <Pingo gaze={[-1, 5]} mood="startled" />
+    </Word>
+    <ul aria-hidden="true" class="slips">
+      {pile.notes.slice(0, 3).map((text) => <li>{text}</li>)}
+      <li class="wanted">{note}</li>
+      {pile.notes.slice(3).map((text) => <li>{text}</li>)}
+    </ul>
+  </div>
+
+  <div class="find">
+    <div class="find-say">
+      <h3>{find.say}</h3>
+      {find.text.map((text) => <p>{text}</p>)}
+    </div>
+    <div aria-hidden="true" class="found">
+      <p class="typed">
+        <svg fill="none" viewBox="0 0 24 24">
+          <path
+            d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM15.5 15.5 21 21"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-width="2.2"
+          />
+        </svg>
+        <span>{find.typed}</span>
+      </p>
+      <p class="paper">
+        {note.slice(0, start)}<mark>{note.slice(start, end)}</mark>{note.slice(
+          end
+        )}
+      </p>
+      <p class="copied"><kbd>{find.key}</kbd> {pile.copied}</p>
+    </div>
+  </div>
+</section>

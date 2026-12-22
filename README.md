@@ -23,27 +23,47 @@ pnpm invite local ana@example.com
 
 Neither the emulated Google nor that cookie exists in a deployed Worker. Their code is in `apps/worker/src/dev` and `packages/emulated-google`, only the local server and the tests start there, and a build that reaches it fails.
 
+### The landing page
+
+```sh
+pnpm dev:site
+```
+
+Open <http://localhost:4321/pt/> or <http://localhost:4321/en/>. The root address needs the Worker, which chooses the language. To see everything as deployed, build and serve it:
+
+```sh
+pnpm --filter @pingo/site build
+pnpm --filter @pingo/site exec vite preview -c vite.worker.config.ts
+```
+
+After changing the word, the first sentence or Pingo's face, run `pnpm --filter @pingo/site preview-images` to photograph the images that chats show for a link.
+
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `pnpm dev` | Starts the app and the Worker on port 5173 |
+| `pnpm dev:site` | Starts the landing page on port 4321 |
 | `pnpm check` | Runs everything below |
 | `pnpm lint` | Checks formatting and lint rules. `pnpm fix` applies the safe fixes |
 | `pnpm typecheck` | Generates the Worker types and checks every package |
-| `pnpm test` | Tests the Worker over HTTP and WebSocket in `workerd` |
-| `pnpm test:e2e` | Tests the running app in phone and desktop browsers |
-| `pnpm deploy:dry-run` | Builds and checks both deployments without credentials or uploads |
+| `pnpm test` | Tests the app's Worker over HTTP and WebSocket in `workerd`, and the page's Worker |
+| `pnpm test:e2e` | Tests the running app and the built landing page in phone and desktop browsers |
+| `pnpm deploy:dry-run` | Builds and checks both deployments of the app and of the page, without credentials or uploads |
 | `pnpm flow-map` | Photographs the running app and draws every flow in one page, `apps/web/flow-map/output/pingo-flow-map.html` |
 | `pnpm invite <environment> <email>` | Invites someone to `local`, `development` or `production` |
 | `pnpm deploy:development <secrets file>` | Checks, migrates and deploys. `deploy:production` does the same there |
 
-Install the test browser once with `pnpm --filter @pingo/web exec playwright install chromium`. The browser tests use ports 5199 and 5200. Set `PINGO_E2E_PORT` to change the first. The capture and work browser tests run on a build of the web app, because the development server has no service worker.
+Turborepo runs these for the app and the page. To run one of them for one project, add `--filter=@pingo/site` or `--filter=@pingo/web`. With `--affected`, as in CI, only what changed since `main` runs. The dry run and the browser tests of the page write to the same folders, so do not start both at once.
+
+Install the test browser once with `pnpm --filter @pingo/web exec playwright install chromium`. The page also needs `firefox webkit`. Its tests use ports 5210 and 5211, and `PINGO_SITE_PORT` changes the first. The app's use ports 5199 and 5200. Set `PINGO_E2E_PORT` to change the first. The capture and work browser tests run on a build of the web app, because the development server has no service worker.
 
 ## Layout
 
 - `apps/web` is the browser app and the deployable project. It holds `cloudflare.config.ts` and `vite.config.ts` because the Cloudflare Vite plugin reads its configuration from the folder that contains `index.html`. `src/notes/note-sync.ts` owns saving and the live connection. `src/this-browser.ts` decides whether this browser may keep anything on the device, and `src/notes/note-store.ts` keeps it. `src/entry` has the screens before the notes: sign-in, first activation and recovery code. `src/work-app.ts` is all that a work browser shows.
+- `apps/site` is the landing page, in Astro, with a Worker that chooses the language. `src/text` has every sentence in both languages, `src/scenes` one file per scene, and `src/settings.ts` what the main button does. It never imports from the app. [ADR 0010](docs/adr/0010-landing-page.md) says why it is separate.
 - `apps/worker` is the Worker and the Durable Object that holds each owner's data. `src/access.ts` alone decides what a session may read and write. `src/session.ts` marks a session that signed in with an email PIN, which can never become a trusted one. `src/login-routes.ts` lists the only Better Auth routes that are served. `src/site.ts` renders the public pages.
+- `packages/theme` has the colors, the font and the curves that the page uses and the app will.
 - `packages/domain` has the schemas, the HTTP contract and the live events both sides share.
 
 ## Environments
@@ -55,10 +75,19 @@ Install the test browser once with `pnpm --filter @pingo/web exec playwright ins
 | `development` | `dev.pingonotes.com` | `pingo-dev` | `pingo-identity-dev` |
 | `production` | `app.pingonotes.com`, public pages on `pingonotes.com` | `pingo` | `pingo-identity` |
 
+The landing page has its own Workers, and stores nothing:
+
+| Mode | Address | Worker |
+| --- | --- | --- |
+| `development` | `site-dev.pingonotes.com` | `pingo-site-dev` |
+| `production` | `pingonotes.com` and `www.pingonotes.com` | `pingo-site` |
+
+It is not published yet. Until then the app's Worker answers on `pingonotes.com`.
+
 To create the accounts and credentials a deployment needs, deploy it and invite people, follow the [setup guide](docs/setup.md).
 
 ## Dependencies
 
 Versions are exact. Update them on purpose, together with the lockfile. Keep `effect` and every `@effect/*` package on the same version. `effect/ui` is experimental and can change in a patch release.
 
-The interface font is [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next), served from this repository under the [SIL Open Font License](apps/web/src/fonts/LICENSE).
+The interface font is [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next), served from this repository under the [SIL Open Font License](packages/theme/fonts/LICENSE).

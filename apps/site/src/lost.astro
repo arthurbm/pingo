@@ -1,0 +1,27 @@
+---
+import Pingo from "./components/pingo.astro";
+import Word from "./components/word.astro";
+import "./lost.css";
+import Page from "./page.astro";
+import type { Story } from "./text/story.ts";
+
+/** An address that leads nowhere. */
+interface Props {
+  story: Story;
+}
+const { story } = Astro.props;
+const { lost } = story;
+---
+
+<Page isLost story={story}>
+  <main class="lost">
+    <div>
+      <h1>{lost.say}</h1>
+      <a class="button" href={`/${story.folder}/`}>{lost.back}</a>
+    </div>
+    <Word word={lost.word}>
+      <span class="halo"></span>
+      <Pingo gaze={[-4, -2]} mood="startled" />
+    </Word>
+  </main>
+</Page>

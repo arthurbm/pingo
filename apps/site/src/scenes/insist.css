@@ -1,0 +1,138 @@
+.insist {
+  --from: #17100d;
+  --to: #1c1411;
+}
+.insist .poster {
+  display: flex;
+  flex-direction: column;
+  padding-block: 4.5rem 3rem;
+}
+.insist-word {
+  --size: 39vw;
+}
+html[lang="en"] .insist-word {
+  --size: 33vw;
+}
+.insist-word .line + .line {
+  margin-top: -0.16em;
+}
+.insist-say {
+  margin-top: 1rem;
+}
+.insist-say p {
+  max-width: 34rem;
+  margin-top: 1.25rem;
+}
+.nap {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding-top: 5rem;
+  margin-top: auto;
+}
+.fallen-dot {
+  width: calc(39vw * 0.19);
+  aspect-ratio: 1;
+  background: var(--fg);
+  border-radius: 50%;
+}
+.napping {
+  --halo: 118vw;
+  position: relative;
+  order: 1;
+  width: 36vw;
+  margin-bottom: -2.9vw;
+}
+.fallen-dot:nth-child(3) {
+  order: 2;
+}
+
+.tidying {
+  padding-block: clamp(5rem, 18vw, 9rem) clamp(6rem, 24vw, 12rem);
+}
+.tidying h3 {
+  font-size: var(--say);
+}
+.tidying-say p {
+  max-width: 34rem;
+}
+.tidying h3 + p {
+  margin-top: 1.5rem;
+}
+.folders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1em 0.6em;
+  align-items: baseline;
+  margin-top: 3.5rem;
+  font-size: clamp(1.7rem, 8.5vw, 5rem);
+  font-weight: 750;
+  line-height: 1.12;
+  color: #8e7364;
+  letter-spacing: -0.035em;
+}
+.folders li:nth-child(3n + 1) {
+  color: #a98b7a;
+}
+.folders li:nth-child(4n) {
+  color: #d0b19d;
+}
+.folders li:nth-child(5n + 2) {
+  color: #755c4e;
+}
+
+@media (min-width: 48em) and (min-aspect-ratio: 1 / 1) {
+  .insist .poster {
+    display: grid;
+    grid-template-columns: 7fr 5fr;
+    column-gap: 4vw;
+    align-content: space-between;
+    padding-block: 2vw 4vw;
+  }
+  .insist-word {
+    --size: 26.6vw;
+    grid-column: 1 / -1;
+  }
+  html[lang="en"] .insist-word {
+    --size: 33.5vw;
+  }
+  .insist-word .line + .line {
+    margin-top: 0;
+  }
+  .insist-say {
+    align-self: end;
+    margin-top: 0;
+  }
+  .insist-say h2 {
+    font-size: calc(var(--say) * 1.15);
+  }
+  .insist-say p {
+    max-width: 29em;
+    font-size: calc(var(--read) * 1.12);
+  }
+  .nap {
+    gap: 0.6vw;
+    padding: 0;
+    margin: 0;
+  }
+  .fallen-dot {
+    width: calc(26.6vw * 0.19);
+  }
+  .napping {
+    --halo: 86vw;
+    width: 16vw;
+    margin-bottom: -1.3vw;
+  }
+  .tidying {
+    display: grid;
+    grid-template-columns: 5fr 7fr;
+    gap: 7vw;
+    align-items: center;
+    padding-block: 12vw 13vw;
+  }
+  .folders {
+    margin: 0;
+    font-size: 4.7vw;
+  }
+}

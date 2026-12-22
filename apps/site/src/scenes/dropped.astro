@@ -1,0 +1,31 @@
+---
+import Pingo from "../components/pingo.astro";
+import Word from "../components/word.astro";
+import type { Story } from "../text/story.ts";
+import "./dropped.css";
+
+/** What Pingo almost had. It all falls on the word, and he steps aside. */
+interface Props {
+  story: Story;
+}
+const { dropped } = Astro.props.story;
+---
+
+<section class="scene dropped" data-scene="dropped" id="dropped">
+  <h2>{dropped.say}</h2>
+  <ul class="fallen">
+    {dropped.items.map(({ name, stayed, why }) => (
+      <li data-fallen>
+        <h3>{name}</h3>
+        <p>{why}</p>
+        <p class="stayed">
+          <strong>{dropped.stayed}:</strong> {stayed}
+        </p>
+      </li>
+    ))}
+  </ul>
+  <Word class="dropped-word" word={dropped.word}>
+    <span class="halo" data-halo></span>
+    <Pingo gaze={[-3, -4]} mood="startled" />
+  </Word>
+</section>

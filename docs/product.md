@@ -29,7 +29,7 @@ Dictate a prompt while walking with the personal laptop off. Select Trabalho, co
 - **Export.** From a trusted personal browser, download a ZIP with one Markdown file per exported **Note** and a JSON file with metadata, **Collections** and **Labels**. Include archived notes. Leave **Trash** out unless the owner opts in. Defer Google Keep import beyond v0.
 - **Distribution.** Open source with an invite-only pilot on a [dedicated domain](research/hosting.md#custom-domain) and deployment in the operator's Cloudflare account. Start with a README covering use, setup, access, backup and restore. Leave the Docker experiment until after v0.
 
-Keep files, native audio capture, transcription, public sign-up, collaboration, billing, AI processing, native apps and external integrations outside the first release. After v0, revisit a landing page using the working product for examples. The README is sufficient for initial documentation.
+Keep files, native audio capture, transcription, public sign-up, collaboration, billing, AI processing, native apps and external integrations outside the first release. The [landing page](adr/0010-landing-page.md) is a separate app. The README is sufficient for initial documentation.
 
 ## Where to resume
 

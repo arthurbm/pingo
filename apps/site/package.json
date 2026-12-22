@@ -1,0 +1,29 @@
+{
+  "name": "@pingo/site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.ts production",
+    "deploy:dry-run": "node scripts/dry-run.ts",
+    "dev": "astro dev",
+    "preview-images": "node scripts/preview-images.ts",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "typecheck": "astro sync && tsc --runExternalCode && tsc -p tsconfig.node.json"
+  },
+  "dependencies": {
+    "@pingo/theme": "workspace:*",
+    "astro": "7.5.2"
+  },
+  "devDependencies": {
+    "@astrojs/ts-content-mapper": "0.2.1",
+    "@axe-core/playwright": "4.14.1",
+    "@cloudflare/vite-plugin": "2.2.0",
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
+    "cf": "1.2.0",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -1,0 +1,146 @@
+.off {
+  --from: #4e2c1e;
+  --to: #19120f;
+}
+.off::before {
+  background: linear-gradient(var(--from), #19120f 34rem);
+}
+.off .poster {
+  display: grid;
+  align-content: center;
+  padding-block: 9rem 3rem;
+}
+.off-word {
+  --size: 37.5vw;
+  --pingo: 0.64em;
+  --halo: 3.3em;
+}
+/* Only what is near him gets light. */
+.off-word .letter {
+  color: #57453a;
+}
+.off-word .letter[data-at="1"],
+.off-word .letter[data-at="7"] {
+  color: #6b5344;
+}
+.off-word .letter[data-at="2"],
+.off-word .letter[data-at="6"] {
+  color: #8d6e5c;
+}
+.off-word .letter[data-at="3"],
+.off-word .letter[data-at="5"] {
+  color: #c4a38d;
+}
+.off-word .letter[data-at="4"] {
+  color: #ffe9cf;
+}
+.off h2 {
+  margin-top: 1rem;
+}
+.off-text {
+  max-width: 34rem;
+  margin-top: 1.5rem;
+}
+
+.day {
+  padding-block: clamp(4rem, 12vw, 8rem) clamp(6rem, 24vw, 12rem);
+}
+.day ol {
+  position: relative;
+  display: grid;
+  gap: 3.5rem;
+  padding-left: 2.25rem;
+  margin-top: 3rem;
+}
+/* The wait, from one device to the other. */
+.day ol::before {
+  position: absolute;
+  top: 0.8rem;
+  bottom: 3.6rem;
+  left: 0.2rem;
+  width: 4px;
+  content: "";
+  background:
+    radial-gradient(circle, #e98a4e 1.8px, transparent 2.3px) 0 0 / 4px 13px;
+}
+.day li {
+  position: relative;
+  display: grid;
+  gap: 0.35rem;
+  align-content: start;
+  max-width: 22rem;
+  text-wrap: balance;
+}
+.day li::before {
+  position: absolute;
+  top: 0.55rem;
+  left: -2.6rem;
+  width: 1.1rem;
+  aspect-ratio: 1;
+  content: "";
+  background: var(--drop-gleam);
+  border-radius: 50%;
+}
+.day li:nth-child(2)::before {
+  background: var(--drop);
+}
+.day strong,
+.day li:nth-child(2) {
+  font-size: var(--say);
+  font-weight: 750;
+  line-height: 1;
+  color: var(--fg);
+  letter-spacing: -0.035em;
+}
+.no-signal {
+  max-width: 34rem;
+  margin-top: 4rem;
+  color: #d8c6bb;
+}
+
+@media (min-width: 48em) and (min-aspect-ratio: 1 / 1) {
+  .off .poster {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 6vw;
+    padding-block: 11vw 4vw;
+  }
+  .off-word {
+    --size: 19.4vw;
+    --pingo: 0.607em;
+    --halo: 4.2em;
+    grid-column: 1 / -1;
+  }
+  .off h2,
+  .off-text {
+    margin-top: 3.2vw;
+  }
+  .day {
+    padding-block: 5vw 13vw;
+  }
+  .day h3 {
+    max-width: 14em;
+    font-size: var(--say);
+  }
+  .day ol {
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 4vw;
+    padding: 3.4rem 0 0;
+    margin-top: 5vw;
+  }
+  .day ol::before {
+    top: 0.4rem;
+    right: calc((100% - 8vw) / 3 - 1rem);
+    bottom: auto;
+    left: 0.5rem;
+    width: auto;
+    height: 4px;
+    background-size: 13px 4px;
+  }
+  .day li::before {
+    top: -3.4rem;
+    left: 0;
+  }
+  .no-signal {
+    margin-top: 4.5vw;
+  }
+}

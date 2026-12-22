@@ -1,0 +1,245 @@
+.idea {
+  --from: #231c19;
+  --to: #4e2c1e;
+}
+.idea .poster {
+  display: flex;
+  flex-direction: column;
+  padding-top: 5.75rem;
+}
+/* On a narrow screen the word falls between the two texts. */
+.idea-say {
+  display: contents;
+}
+.idea-say p {
+  order: 1;
+  width: 50%;
+  /* The letters fall beside it, however few lines it has. */
+  min-height: 42vw;
+}
+
+.idea-word {
+  --size: 80vw;
+  --halo: 2.4em;
+  margin-top: max(3.5rem, calc(24svh - 7rem));
+}
+.idea-word .trail {
+  width: 56%;
+  stroke-width: 7;
+  stroke-dasharray: 0.1 20;
+}
+.idea-word .speech {
+  position: absolute;
+  top: 28%;
+  left: 112%;
+  font-size: clamp(min(1.35rem, 5.6vw), 0.075em, 3rem);
+}
+/* The rest of the word lets go, one letter after the other. */
+.idea-word .letter:nth-child(2) {
+  color: #eed8c5;
+  rotate: 6deg;
+  translate: -13% 5%;
+}
+.idea-word .letter:nth-child(3) {
+  color: #b9937c;
+  rotate: 22deg;
+  translate: -42% 36%;
+}
+.idea-word .letter:nth-child(4) {
+  color: #8f6b57;
+  rotate: -24deg;
+  translate: -196% 95%;
+}
+/* A shorter word lets go of its last letter further to the side. */
+html[lang="en"] .idea-word .letter:nth-child(4) {
+  translate: -138% 96%;
+}
+.idea-word .letter:nth-child(5) {
+  color: #6f4a38;
+  rotate: 40deg;
+  translate: -146% 150%;
+}
+.loose-dot {
+  position: absolute;
+  top: 47%;
+  right: 4vw;
+  z-index: -1;
+  width: 15.6vw;
+  aspect-ratio: 1;
+  background: #8f6b57;
+  border-radius: 50%;
+}
+
+.fading {
+  padding-block: clamp(8rem, 36vw, 20rem) clamp(6rem, 24vw, 12rem);
+}
+.fading ol {
+  display: grid;
+  gap: clamp(1.5rem, 6vw, 3rem);
+}
+.fading li {
+  display: grid;
+  gap: 0.2rem;
+}
+.when {
+  font-size: 1.0625rem;
+  line-height: 1.4;
+  color: #d8b7a2;
+}
+.thought {
+  font-size: var(--tell);
+  font-weight: 600;
+  line-height: 1.16;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.fading li:nth-child(-n + 2) {
+  max-width: 82vw;
+}
+.fading li:nth-child(1) {
+  max-width: 68vw;
+}
+.fading li:nth-child(1) .thought {
+  color: var(--fg);
+}
+.fading li:nth-child(2) .thought {
+  color: #dcbfaa;
+}
+.fading li:nth-child(3) .thought {
+  color: #bb947c;
+}
+.fading li:nth-child(4) .thought {
+  color: #a57c65;
+}
+.fading h2 {
+  margin-top: clamp(5rem, 18vw, 9rem);
+}
+.fading-text {
+  max-width: 36rem;
+  margin-top: 1.75rem;
+}
+
+html[lang="en"] .fading {
+  padding-top: clamp(5rem, 16vw, 9rem);
+}
+
+@media (min-width: 48em) and (min-aspect-ratio: 1 / 1) {
+  .idea .poster {
+    padding-top: 0;
+  }
+  .idea-say {
+    display: block;
+    padding-top: max(7.5rem, 16svh);
+    padding-right: 1vw;
+    margin-left: 28.7vw;
+  }
+  .idea-say p {
+    width: auto;
+    max-width: 29em;
+    min-height: 0;
+    margin-top: 1.1rem;
+    font-size: calc(var(--read) * 1.12);
+  }
+  .idea-word {
+    --size: min(41vw, 76svh);
+    --halo: 2.2em;
+    margin-bottom: -3.2vw;
+  }
+  .idea-word .letter:nth-child(2) {
+    rotate: 1.5deg;
+    translate: 1.5% 0.7%;
+  }
+  .idea-word .letter:nth-child(3) {
+    rotate: 7deg;
+    translate: -2% 5%;
+  }
+  .idea-word .letter:nth-child(4),
+  html[lang="en"] .idea-word .letter:nth-child(4) {
+    rotate: 19deg;
+    translate: 6% 16%;
+  }
+  .idea-word .letter:nth-child(5) {
+    rotate: 37deg;
+    translate: 6% 38%;
+  }
+  .loose-dot {
+    top: auto;
+    right: auto;
+    bottom: 38%;
+    left: 76.5vw;
+    width: calc(min(41vw, 76svh) * 0.19);
+  }
+  .idea-say span {
+    display: block;
+  }
+  .idea-word .trail {
+    width: 100%;
+    stroke-width: 4.5;
+    stroke-dasharray: 0.1 13;
+  }
+  .idea-word .speech {
+    top: 16%;
+    left: 108%;
+    font-size: clamp(1.4rem, 2.25vw, 4rem);
+  }
+  .fading,
+  html[lang="en"] .fading {
+    padding-block: 12vw 13vw;
+  }
+  .fading ol {
+    gap: 2.6vw;
+  }
+  .fading h2 {
+    margin-top: 11vw;
+  }
+  .fading-text {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6vw;
+    max-width: none;
+  }
+  .fading-text p {
+    max-width: 31em;
+    margin: 0;
+  }
+  .fading li:nth-child(1) {
+    max-width: 48vw;
+  }
+  .fading li:nth-child(2) {
+    max-width: 46vw;
+    margin-left: 13vw;
+  }
+  .fading li:nth-child(3) {
+    margin-left: 34vw;
+  }
+  .fading li:nth-child(4) {
+    margin-left: 48vw;
+  }
+}
+
+@media (max-width: 18em) {
+  .idea .poster {
+    padding-top: 1rem;
+  }
+  .idea-say p {
+    order: 0;
+    width: auto;
+    min-height: 0;
+    margin-top: 1.25rem;
+  }
+  .idea-word {
+    margin-top: 3rem;
+  }
+  .loose-dot {
+    display: none;
+  }
+  .fading li:nth-child(n) {
+    max-width: none;
+  }
+  .fading {
+    padding-top: 84vw;
+  }
+  html[lang="en"] .fading {
+    padding-top: 58vw;
+  }
+}
