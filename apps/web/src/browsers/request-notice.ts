@@ -242,6 +242,7 @@ export const RequestNotice = Html.component({
         onSuccess: ({ value }) => value,
       });
       const book = bookOf(h.queries.book);
+      const title = request?.restricted ? text.requestSome : text.requestAll;
       const access = accessOf(request, chosen, hours);
       // The person is most likely adding the browser that asked last.
       const latest = waiting.at(-1);
@@ -292,11 +293,14 @@ export const RequestNotice = Html.component({
           view: (dialog) =>
             h.div(
               request &&
-                sheet(h, dialog, text.newBrowser, [
+                sheet(h, dialog, title, [
                   h.p
                     .class("mt-1 text-[0.9375rem] text-soft leading-5.5")
                     .children(
-                      `${nameOf(request.browser)}, ${timeOf(request.requestedAt)}`
+                      text.newBrowser(
+                        nameOf(request.browser),
+                        timeOf(request.requestedAt)
+                      )
                     ),
                   // Not a button: someone may be typing when the sheet opens.
                   dialog

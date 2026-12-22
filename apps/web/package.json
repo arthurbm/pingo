@@ -9,6 +9,7 @@
     "deploy": "node scripts/deploy.ts",
     "deploy:dry-run": "node scripts/dry-run.ts",
     "dev": "node scripts/migrate-local.ts && cf dev",
+    "flow-map": "playwright test -c playwright.flow-map.config.ts && node flow-map/write-map.ts",
     "invite": "node scripts/invite.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",

@@ -39,6 +39,9 @@ test("an invited person activates the first browser and starts writing", async (
   await page.reload();
   await page.getByRole("button", { name: "Criar um código novo" }).click();
   await expect(code).toHaveText(CODE);
+  // Selected by hand, it is whole too, whatever the screen has room for.
+  await code.click();
+  expect(await page.evaluate(() => String(getSelection()))).toMatch(CODE);
   await page.getByRole("button", { name: "Copiar código" }).click();
   await expect(page.getByText("Código copiado")).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
@@ -102,7 +105,9 @@ test("a trusted browser lets another one in, and none of the notes reach it befo
 
   // Refused once: the waiting browser hears it by itself and may ask again.
   await first.getByRole("button", { name: `número ${number}` }).click();
-  const request = first.getByRole("dialog", { name: "Novo navegador" });
+  const request = first.getByRole("dialog", {
+    name: "Acesso a todas as suas notas",
+  });
   await expect(request).toContainText(number);
   await request.getByRole("button", { name: "Recusar" }).click();
   await expect(request).toBeHidden();

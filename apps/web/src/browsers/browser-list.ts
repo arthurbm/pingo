@@ -16,7 +16,13 @@ import { BrowsersTag, ListBrowsers, nameOf } from "./list-browsers.ts";
 
 /** Whose access is about to end. */
 const Ending = UiSchema.TaggedEnum({
-  One: { id: Schema.String, name: Schema.String },
+  One: {
+    /** What tells it apart from another browser of the same name. */
+    details: Schema.String,
+    id: Schema.String,
+    name: Schema.String,
+    personal: Schema.Boolean,
+  },
   Others: {},
 });
 
@@ -77,6 +83,9 @@ const row = <M>(
 ) => {
   const { access, browser, current, id } = approved;
   const name = nameOf(browser);
+  const personal = access._tag === "Personal";
+  const sees = accessWords(access, collections);
+  const used = lastUse(approved);
   return h.li
     .key(id)
     .class(
@@ -91,16 +100,30 @@ const row = <M>(
             .class("block font-semibold text-base text-fg leading-5.5")
             .children(current ? text.thisBrowser : name),
           current && h.span.class("block").children(name),
-          h.span.class("block").children(accessWords(access, collections)),
-          !current && h.span.class("block").children(lastUse(approved))
+          h.span.class("block").children(sees),
+          !current && h.span.class("block").children(used)
         ),
       !current &&
         h.button
-          .attrs({ "aria-label": text.endAccessOf(name), type: "button" })
+          .attrs({
+            "aria-label": text.endAccessOf(`${name}. ${sees}`),
+            type: "button",
+          })
           .class(
             "min-h-11 flex-none rounded-xl bg-control px-4 font-semibold text-[0.9375rem] text-fg"
           )
-          .on("click", end(Ending.One({ id, name })))
+          .on(
+            "click",
+            end(
+              Ending.One({
+                // The title says already that it sees everything.
+                details: personal ? `${used}.` : `${sees}. ${used}.`,
+                id,
+                name,
+                personal,
+              })
+            )
+          )
           .children(text.endAccess)
     );
 };
@@ -226,7 +249,7 @@ export const BrowserList = Html.component({
                     h,
                     dialog,
                     ending._tag === "One"
-                      ? text.endOneTitle(ending.name)
+                      ? text.endOneTitle(ending.name, ending.personal)
                       : text.endOthersTitle,
                     [
                       dialog
@@ -236,9 +259,13 @@ export const BrowserList = Html.component({
                           )
                         )
                         .children(
-                          ending._tag === "One"
-                            ? text.endOneHint
-                            : text.endOthersHint
+                          ending._tag === "One" && [
+                            h.span
+                              .class("mb-1.5 block text-fg")
+                              .children(ending.details),
+                            text.endOneHint,
+                          ],
+                          ending._tag === "Others" && text.endOthersHint
                         ),
                       failed &&
                         h.p

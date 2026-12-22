@@ -34,6 +34,7 @@ Neither the emulated Google nor that cookie exists in a deployed Worker. Their c
 | `pnpm test` | Tests the Worker over HTTP and WebSocket in `workerd` |
 | `pnpm test:e2e` | Tests the running app in phone and desktop browsers |
 | `pnpm deploy:dry-run` | Builds and checks both deployments without credentials or uploads |
+| `pnpm flow-map` | Photographs the running app and draws every flow in one page, `apps/web/flow-map/output/pingo-flow-map.html` |
 | `pnpm invite <environment> <email>` | Invites someone to `local`, `development` or `production` |
 | `pnpm deploy:development <secrets file>` | Checks, migrates and deploys. `deploy:production` does the same there |
 

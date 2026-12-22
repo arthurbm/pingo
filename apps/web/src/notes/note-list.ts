@@ -55,7 +55,7 @@ const noteRow = <M>(
         .children(
           h.span
             .class(
-              "col-span-2 text-[0.9375rem] text-fg leading-5 max-md:text-base max-md:leading-5.5 md:truncate",
+              "col-span-2 text-[0.9375rem] text-fg leading-5 max-md:text-base max-md:leading-5.5 md:mr-8.5 md:truncate",
               titled
                 ? "truncate font-bold md:font-medium"
                 : "font-medium max-md:line-clamp-2"
@@ -86,7 +86,8 @@ const noteRow = <M>(
         ),
       h.div
         .class(
-          "md:absolute md:top-1.5 md:right-1.5 md:rounded-lg md:bg-tint md:opacity-0 md:focus-within:opacity-100 md:group-hover:opacity-100"
+          // Beside the first line only, which leaves it room. The time is below.
+          "md:absolute md:top-1.25 md:right-1 md:opacity-0 md:focus-within:opacity-100 md:group-hover:opacity-100"
         )
         .children(
           CopyButton(h, { key: note.id, props: { id: note.id, look: "icon" } })

@@ -69,7 +69,8 @@ const en = {
   endAccessOf: (name: string) => `End access: ${name}`,
   endOneHint:
     "Your notes leave that browser as soon as it has a connection. Anything written there and not sent yet is erased too.",
-  endOneTitle: (name: string) => `End access for ${name}?`,
+  endOneTitle: (name: string, personal: boolean) =>
+    `End ${personal ? "full" : "work"} access for ${name}?`,
   endOthers: "End all the others",
   endOthersHint:
     "Only this browser keeps access. Your notes leave the others as soon as they have a connection, and anything written there and not sent yet is erased too.",
@@ -84,7 +85,7 @@ const en = {
     "Pingo could not check whether another browser has access. Have your recovery code at hand.",
   lastUsed: (day: string, hour: string) => `Last used: ${day}, ${hour}`,
   menu: "Pingo, menu",
-  newBrowser: "New browser",
+  newBrowser: (name: string, hour: string) => `New browser: ${name}, ${hour}`,
   newNote: "New note",
   newNotes: (count: number) =>
     count === 1 ? "1 new note" : `${count} new notes`,
@@ -110,10 +111,12 @@ const en = {
     "This note changed on another device. Your text was not saved and is only in this window.",
   refusedTooLong:
     "This text is over the limit of 500 KB, or 200 characters in the title. It is only in this window until you shorten it.",
+  requestAll: "Access to all your notes",
   requestEffect: "It will see all your notes and keep access until you end it.",
   requestFrom: (name: string, number: string) => `${name}, number ${number}`,
   requestGone: "That request is no longer open",
   requestNumber: "This number should be on the other browser's screen",
+  requestSome: "Access only to the Collections you choose",
   requestTitle: "A browser wants in",
   retrying: "Not saved yet. Trying again…",
   saved: "Saved",
@@ -226,7 +229,8 @@ const ptBR: Catalog = {
   endAccessOf: (name) => `Encerrar acesso: ${name}`,
   endOneHint:
     "Suas notas saem de lá assim que ele tiver conexão. O que foi escrito nele e ainda não foi enviado também é apagado.",
-  endOneTitle: (name) => `Encerrar o acesso de ${name}?`,
+  endOneTitle: (name, personal) =>
+    `Encerrar o acesso ${personal ? "completo" : "de trabalho"} de ${name}?`,
   endOthers: "Encerrar todos os outros",
   endOthersHint:
     "Só este navegador continua com acesso. Suas notas saem dos outros assim que eles tiverem conexão, e o que foi escrito neles e ainda não foi enviado também é apagado.",
@@ -241,7 +245,7 @@ const ptBR: Catalog = {
     "Não deu para conferir se outro navegador tem acesso. Tenha seu código de recuperação à mão.",
   lastUsed: (day, hour) => `Último uso: ${day}, ${hour}`,
   menu: "Pingo, menu",
-  newBrowser: "Novo navegador",
+  newBrowser: (name, hour) => `Novo navegador: ${name}, ${hour}`,
   newNote: "Nova nota",
   newNotes: (count) => (count === 1 ? "1 nota nova" : `${count} notas novas`),
   noNotes: "Nenhuma nota aqui",
@@ -266,11 +270,13 @@ const ptBR: Catalog = {
     "Esta nota mudou em outro aparelho. Seu texto não foi salvo e está só nesta janela.",
   refusedTooLong:
     "O texto passou do limite de 500 KB, ou de 200 caracteres no título. Ele fica só nesta janela até você encurtar.",
+  requestAll: "Acesso a todas as suas notas",
   requestEffect:
     "Ele vai ver todas as suas notas e manter o acesso até você encerrar.",
   requestFrom: (name, number) => `${name}, número ${number}`,
   requestGone: "Esse pedido não está mais aberto",
   requestNumber: "Este número deve aparecer na tela do outro navegador",
+  requestSome: "Acesso só às coleções que você escolher",
   requestTitle: "Um navegador quer entrar",
   retrying: "Ainda não salvo. Tentando de novo…",
   saved: "Salvo",

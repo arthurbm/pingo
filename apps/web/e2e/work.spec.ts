@@ -8,6 +8,7 @@ import type {
   Response,
 } from "@playwright/test";
 import { expect, PHONE, test } from "./browsers.ts";
+import { away } from "./device.ts";
 import { activate, invite, newPerson, readPin, seed } from "./people.ts";
 
 const computer = {
@@ -220,7 +221,9 @@ test("the first real test: dictated on the phone, found and copied at work", asy
 
   const number = await work.getByLabel(NUMBER).innerText();
   await app.getByRole("button", { name: "Um navegador quer entrar" }).click();
-  const sheet = app.getByRole("dialog", { name: "Novo navegador" });
+  const sheet = app.getByRole("dialog", {
+    name: "Acesso só às coleções que você escolher",
+  });
   await expect(sheet).toContainText(number);
   await expect(sheet.getByRole("button", { name: "30 dias" })).toHaveAttribute(
     "aria-pressed",
@@ -436,7 +439,9 @@ const openBoth = async (
   expect(signedIn.ok()).toBe(true);
   await work.goto("/");
   await app.getByRole("button", { name: "Um navegador quer entrar" }).click();
-  const sheet = app.getByRole("dialog", { name: "Novo navegador" });
+  const sheet = app.getByRole("dialog", {
+    name: "Acesso só às coleções que você escolher",
+  });
   await sheet.getByRole("button", { name: "Trabalho" }).click();
   await sheet.getByRole("button", { name: "8 horas" }).click();
   await sheet.getByRole("button", { name: "Permitir acesso" }).click();
@@ -507,21 +512,6 @@ test("a destination chosen by mistake can be undone before anyone sees it", asyn
   await expect(listed(work)).toHaveCount(1);
   await expect(listed(work)).toContainText("do túnel");
 });
-
-/** The app leaves the screen and comes back later. */
-const away = async (page: Page, millis: number) => {
-  const turn = (state: "hidden" | "visible") =>
-    page.evaluate((visibility) => {
-      Object.defineProperty(document, "visibilityState", {
-        configurable: true,
-        value: visibility,
-      });
-      document.dispatchEvent(new Event("visibilitychange"));
-    }, state);
-  await turn("hidden");
-  await page.clock.fastForward(millis);
-  await turn("visible");
-};
 
 test("a note visible at work asks before it goes on after an absence", async ({
   openBrowser,
@@ -615,10 +605,11 @@ test("work access warns, ends on time and ends from the phone", async ({
   await app.getByRole("button", { name: "Pingo, menu" }).click();
   await app.getByRole("menuitem", { name: "Navegadores" }).click();
   await app.getByRole("button", { name: "Encerrar acesso" }).click();
-  await app
-    .getByRole("alertdialog")
-    .getByRole("button", { name: "Encerrar acesso" })
-    .click();
+  const sure = app.getByRole("alertdialog", {
+    name: "Encerrar o acesso de trabalho",
+  });
+  await expect(sure).toContainText("Vê só Trabalho, até ");
+  await sure.getByRole("button", { name: "Encerrar acesso" }).click();
   await expect(
     work.getByRole("heading", { name: "O acesso deste navegador" })
   ).toBeVisible();

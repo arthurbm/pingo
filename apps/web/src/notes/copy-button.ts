@@ -17,7 +17,7 @@ const CopyButtonMessage = UiSchema.TaggedEnum({
 const Navigation = Router.navigable(AppRoute);
 
 const looks = {
-  icon: "grid size-10 place-items-center rounded-lg text-soft hover:bg-tint hover:text-fg max-md:size-11.5 max-md:text-text",
+  icon: "grid h-7 w-9 place-items-center rounded-lg text-soft hover:bg-tint hover:text-fg max-md:size-11.5 max-md:text-text",
   main: "flex min-h-10 items-center justify-center gap-2 rounded-xl bg-solid px-4 font-semibold text-on max-md:min-h-12.5 max-md:flex-1",
   plain:
     "flex min-h-11 items-center gap-2 rounded-xl bg-control px-4 font-semibold text-fg",
