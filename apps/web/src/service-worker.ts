@@ -35,18 +35,18 @@ const activate = async () => {
   );
 };
 
+/** The screens in `routes.ts`. The Worker answers every other address. */
+const isScreen = (pathname: string) =>
+  pathname === "/" || pathname === "/notes" || pathname.startsWith("/notes/");
+
 /** The kept file that answers a request, or `undefined` to leave it alone. */
 const shellFile = ({ method, mode, url }: Request): string | undefined => {
   const { origin, pathname } = new URL(url);
-  if (
-    method !== "GET" ||
-    origin !== worker.location.origin ||
-    pathname.startsWith("/api/")
-  ) {
+  if (method !== "GET" || origin !== worker.location.origin) {
     return;
   }
   if (mode === "navigate") {
-    return "/";
+    return isScreen(pathname) ? "/" : undefined;
   }
   return __SHELL_FILES__.includes(pathname) ? pathname : undefined;
 };

@@ -20,6 +20,9 @@ const plus = (page: Page) => page.getByRole("button", { name: "Nova nota" });
 const rows = (page: Page) => page.getByRole("listitem");
 const saved = (page: Page) =>
   page.getByRole("status").getByText("Salvo", { exact: true });
+/** By role, because the editor just left stays in place, hidden. */
+const statusWith = (page: Page, text: string) =>
+  page.getByRole("status").filter({ hasText: text });
 /** The mark on "Notas" says what became of the note just left. */
 const mark = (page: Page, outcome: "kept" | "pending") =>
   page.locator(`[data-mark=${outcome}]:visible`);
@@ -101,6 +104,21 @@ test("the offline copy holds no private response and leaves the API alone", asyn
   const callback = await app.goto("/api/browser");
   expect(callback?.fromServiceWorker()).toBe(false);
   expect(callback?.headers()["content-type"]).toContain("application/json");
+});
+
+test("the offline copy opens only the app's own screens", async ({ phone }) => {
+  const app = await openPersonal(phone);
+  // Pages the Worker writes, and where a sign-in ends.
+  for (const path of ["/privacy", "/terms", "/sign-in?error=denied"]) {
+    // biome-ignore lint/performance/noAwaitInLoops: One tab opens one page at a time.
+    const response = await app.goto(path);
+    expect(response?.fromServiceWorker(), path).toBe(false);
+  }
+  for (const path of ["/", "/notes", "/notes/some-note"]) {
+    // biome-ignore lint/performance/noAwaitInLoops: One tab opens one page at a time.
+    const response = await app.goto(path);
+    expect(response?.fromServiceWorker(), path).toBe(true);
+  }
 });
 
 test("a personal browser can install Pingo", async ({ phone }) => {
@@ -205,7 +223,7 @@ test("captures made offline survive a restart and arrive once", async ({
   await expect(bodyOf(app)).toHaveValue("");
   await expect(bodyOf(app)).toBeFocused();
   await app.keyboard.type("segunda ideia");
-  await expect(app.getByText("Pendente. Sem conexão")).toBeVisible();
+  await expect(statusWith(app, "Pendente. Sem conexão")).toBeVisible();
   await keptOnDevice(app);
 
   await killed(app);
@@ -267,7 +285,7 @@ test("pending text waits for the owner who wrote it", async ({
   // Someone else signs in on the same phone while the page is still open.
   await signInAs(phone, other);
   await phone.setOffline(false);
-  await expect(app.getByText("Pendente. Entre de novo")).toBeVisible();
+  await expect(statusWith(app, "Pendente. Entre de novo")).toBeVisible();
   const theirs = await phone.newPage();
   await theirs.goto("/");
   await expect(bodyOf(theirs)).toHaveValue("");
@@ -296,7 +314,7 @@ test("an expired login keeps capturing and sends once the owner is back", async 
   await app.goto("/");
   await expect(bodyOf(app)).toBeFocused();
   await app.keyboard.type("escrita sem login");
-  await expect(app.getByText("Pendente. Entre de novo")).toBeVisible();
+  await expect(statusWith(app, "Pendente. Entre de novo")).toBeVisible();
   await openList(app);
   await expect(app.getByText("É preciso entrar de novo.")).toBeVisible();
   await expect(rows(app).filter({ hasText: PENDING })).toHaveCount(1);
@@ -639,7 +657,7 @@ test("+ stays on screen on a small phone with large text", async ({
   await bodyOf(app).fill("texto longo ".repeat(300));
   await small.setOffline(true);
   await bodyOf(app).pressSequentially("fim");
-  await expect(app.getByText("Pendente. Sem conexão")).toBeVisible();
+  await expect(statusWith(app, "Pendente. Sem conexão")).toBeVisible();
 
   await expect(plus(app)).toBeInViewport({ ratio: 1 });
   // Text never runs under the button: a tap in its middle reaches it.
