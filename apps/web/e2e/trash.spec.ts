@@ -1,10 +1,11 @@
-import type { BrowserContext, Page } from "@playwright/test";
+import type { BrowserContext } from "@playwright/test";
 import { expect, test } from "./browsers.ts";
+import { pick, pickHere, rowOf } from "./card.ts";
 import { gridOf } from "./computer.ts";
 import { seed } from "./people.ts";
 import { atRest } from "./sheet.ts";
 
-const DELETE = { name: "Mover para a Lixeira" };
+const DELETE = "Mover para a Lixeira";
 const TEXT = { name: "Texto da nota" };
 
 const open = async (browser: BrowserContext, path: string) => {
@@ -12,22 +13,20 @@ const open = async (browser: BrowserContext, path: string) => {
   await page.goto(path);
   return page;
 };
-const row = (page: Page, text: string) =>
-  page.getByRole("listitem").filter({ hasText: text });
 
 test("a phone throws notes away from the list and from reading, and undoes it", async ({
   phone,
 }) => {
   await seed(phone, ["primeira", "segunda", "terceira"]);
   const page = await open(phone, "/notes");
-  await row(page, "segunda").getByRole("button", DELETE).tap();
-  await expect(row(page, "segunda")).toBeHidden();
+  await pick(page, "segunda", DELETE);
+  await expect(rowOf(page, "segunda")).toBeHidden();
   await page.getByRole("button", { name: "Desfazer" }).tap();
-  await expect(row(page, "segunda")).toBeVisible();
+  await expect(rowOf(page, "segunda")).toBeVisible();
   await expect(page.getByText("Nota de volta ao lugar")).toBeVisible();
 
   await page.getByRole("link", { name: "segunda" }).tap();
-  await page.getByRole("article").getByRole("button", DELETE).tap();
+  await pickHere(page, DELETE);
   await expect(page).toHaveURL("/notes");
   await expect(page.getByRole("listitem")).toHaveCount(2);
   await page.reload();
@@ -39,10 +38,11 @@ test("the opening editor starts over once its note is thrown away", async ({
 }) => {
   const page = await open(phone, "/");
   const body = page.getByRole("textbox", TEXT);
+  await expect(body).toBeFocused();
   await body.fill("engano");
   await page.getByRole("link", { name: "Notas" }).tap();
-  await row(page, "engano").getByRole("button", DELETE).tap();
-  await expect(row(page, "engano")).toBeHidden();
+  await pick(page, "engano", DELETE);
+  await expect(rowOf(page, "engano")).toBeHidden();
 
   await page.getByRole("link", { name: "Voltar ao texto" }).tap();
   await expect(body).toHaveValue("");
@@ -59,7 +59,12 @@ test("a computer throws a card away and undoes it by keyboard", async ({
   const page = await open(desktop, "/");
   const card = (name: string) => gridOf(page).getByRole("link", { name });
   await card("two").focus();
-  await row(page, "two").getByRole("button", { name: "Move to Trash" }).focus();
+  await rowOf(page, "two")
+    .getByRole("button", { name: "More actions" })
+    .focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Edit" })).toBeFocused();
+  await page.keyboard.press("End");
   await page.keyboard.press("Enter");
   await expect(card("two")).toBeHidden();
   // The cursor is on the card that took its place.
@@ -78,7 +83,7 @@ test("Trash says when, restores, and erases only after asking", async ({
   const page = await open(phone, "/notes");
   for (const text of ["um", "dois", "três"]) {
     // biome-ignore lint/performance/noAwaitInLoops: one tap after another.
-    await row(page, text).getByRole("button", DELETE).tap();
+    await pick(page, text, DELETE);
   }
   await page.getByRole("link", { name: "Voltar ao texto" }).tap();
   await page.getByRole("button", { name: "Pingo, menu" }).tap();

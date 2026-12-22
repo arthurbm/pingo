@@ -8,12 +8,15 @@ import type { FocusOn } from "./focus.ts";
 export const nothingInFocus = <M>(
   h: Html.H<M>,
   { collections }: NoteBook,
-  { collection }: NonNullable<FocusOn>
-) =>
-  h.p
-    .class("py-3 text-pretty text-soft")
-    .children(
-      collection === null
-        ? text.emptyInbox
-        : text.emptyCollection(destinationOf(collections, collection).name)
-    );
+  focus: NonNullable<FocusOn>
+) => {
+  const words = () => {
+    if ("label" in focus) {
+      return text.emptyLabel(focus.label);
+    }
+    return focus.collection === null
+      ? text.emptyInbox
+      : text.emptyCollection(destinationOf(collections, focus.collection).name);
+  };
+  return h.p.class("py-3 text-pretty text-soft").children(words());
+};

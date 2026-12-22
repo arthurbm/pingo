@@ -12,6 +12,7 @@ import { Context, Effect, Layer, ManagedRuntime, Schema } from "effect";
 import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { Access } from "./access.ts";
+import { announceChange, announceLabels, announcePins } from "./announce.ts";
 import { BrowserHandlers, BrowsersHandlers } from "./browser-handlers.ts";
 import { Browsers } from "./browsers.ts";
 import { CollectionHandlers } from "./collection-handlers.ts";
@@ -31,29 +32,14 @@ import {
 import { Departure } from "./departure.ts";
 import { Grants } from "./grants.ts";
 import { CURRENT, routeOf } from "./identity.ts";
+import { LabelHandlers } from "./label-handlers.ts";
 import { connectionOf, LiveSockets } from "./live-sockets.ts";
 import { migrations } from "./migrations.ts";
-import type { Change } from "./notes.ts";
-import { Notes } from "./notes.ts";
+import { Notes, pinsSeen } from "./notes.ts";
+import { isForThisObject, otherVersion, signed } from "./object-contract.ts";
 import type { Session } from "./session.ts";
 import { isRestricted } from "./session.ts";
 
-/** Tells each open browser what a change means for what it may see. */
-const announceChange = ({ after, before }: Change) =>
-  Effect.flatMap(LiveSockets, (live) =>
-    live.broadcast((reader) => {
-      const { id } = after.note;
-      if (reader.mayRead(after)) {
-        return { _tag: "NoteWritten", note: after.note };
-      }
-      if (reader.personal) {
-        return { _tag: "NoteRemoved", id, trashed: after.note };
-      }
-      return before && reader.mayRead(before)
-        ? { _tag: "NoteRemoved", id }
-        : undefined;
-    })
-  );
 const encodeUnauthenticated = Schema.encodeSync(Unauthenticated);
 
 const NoteHandlers = HttpApiBuilder.group(
@@ -61,23 +47,21 @@ const NoteHandlers = HttpApiBuilder.group(
   "notes",
   Effect.fn(function* (handlers) {
     const services = yield* Effect.context<
-      Access | Deadlines | LiveSockets | Notes
+      Access | Collections | Deadlines | LiveSockets | Notes
     >();
     const deadlines = Context.get(services, Deadlines);
     const notes = Context.get(services, Notes);
     return handlers.handleAll({
       changeState: Effect.fn(
         function* ({ params, payload }) {
-          const changed = yield* notes.changeState(
-            yield* currentAccess,
-            params.id,
-            payload
-          );
+          const access = yield* currentAccess;
+          const pins = yield* notes.pinned;
+          const changed = yield* notes.changeState(access, params.id, payload);
           if (!changed) {
             return yield* new WriteRefused({ reason: { _tag: "NotFound" } });
           }
           if (changed.change) {
-            yield* announceChange(changed.change);
+            yield* announceChange(changed.change, pins);
             yield* deadlines.schedule;
           }
           return changed.note;
@@ -96,15 +80,65 @@ const NoteHandlers = HttpApiBuilder.group(
         Effect.catchTag("SqlError", Effect.die),
         Effect.provide(services)
       ),
-      write: Effect.fn(
+      label: Effect.fn(
         function* ({ params, payload }) {
-          const outcome = yield* notes.write(
-            yield* currentAccess,
+          const access = yield* currentAccess;
+          const pins = yield* notes.pinned;
+          const labelled = yield* notes.changeLabels(
+            access,
             params.id,
             payload
           );
+          if (!labelled) {
+            return yield* new WriteRefused({ reason: { _tag: "NotFound" } });
+          }
+          yield* Effect.forEach(labelled.news, announceLabels);
+          if (labelled.change) {
+            yield* announceChange(labelled.change, pins);
+          }
+          return labelled.note;
+        },
+        Effect.catchTag("SqlError", Effect.die),
+        Effect.provide(services)
+      ),
+      pin: Effect.fn(
+        function* ({ params: { id }, payload }) {
+          const access = yield* currentAccess;
+          if (!access.personal) {
+            return yield* new Unapproved();
+          }
+          const before = yield* notes.pinned;
+          const after = yield* notes.pin(id, payload);
+          if (!after) {
+            return yield* new WriteRefused({ reason: { _tag: "NotFound" } });
+          }
+          yield* announcePins(before, after);
+          return pinsSeen(access, after);
+        },
+        Effect.catchTag("SqlError", Effect.die),
+        Effect.provide(services)
+      ),
+      unpin: Effect.fn(
+        function* ({ params: { id } }) {
+          const access = yield* currentAccess;
+          if (!access.personal) {
+            return yield* new Unapproved();
+          }
+          const before = yield* notes.pinned;
+          const after = yield* notes.unpin(id);
+          yield* announcePins(before, after);
+          return pinsSeen(access, after);
+        },
+        Effect.catchTag("SqlError", Effect.die),
+        Effect.provide(services)
+      ),
+      write: Effect.fn(
+        function* ({ params, payload }) {
+          const access = yield* currentAccess;
+          const pins = yield* notes.pinned;
+          const outcome = yield* notes.write(access, params.id, payload);
           if (outcome.change) {
-            yield* announceChange(outcome.change);
+            yield* announceChange(outcome.change, pins);
             if (outcome.change.after.hold) {
               yield* deadlines.schedule;
             }
@@ -172,6 +206,7 @@ const routes = (owner: string) =>
         BrowserHandlers(owner),
         BrowsersHandlers(owner),
         CollectionHandlers,
+        LabelHandlers,
         NoteHandlers,
       ])
     ),
@@ -223,6 +258,12 @@ export class OwnerObject extends DurableObject {
   }
 
   override async fetch(request: Request): Promise<Response> {
+    return isForThisObject(request)
+      ? signed(await this.#answer(request))
+      : otherVersion();
+  }
+
+  async #answer(request: Request): Promise<Response> {
     const stage = await this.#departure();
     // Until its sign is in D1, a browser still learns here that access ended.
     return stage === "staying" ||

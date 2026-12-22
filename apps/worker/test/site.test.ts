@@ -68,6 +68,8 @@ test("both say what the product does today, with an address for each language", 
   expect(pages[1]?.privacy).toContain("escolha “Apagar conta”");
   expect(pages[0]?.privacy).toContain("stays in Trash for 30 days");
   expect(pages[1]?.privacy).toContain("fica 30 dias na Lixeira");
+  expect(pages[0]?.privacy).toContain("Label that the note had stays");
+  expect(pages[1]?.privacy).toContain("etiqueta que a nota tinha continua");
   expect(pages[1]?.terms).toContain("Qualquer pessoa com uma conta Google");
 });
 

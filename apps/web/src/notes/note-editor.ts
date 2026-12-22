@@ -4,6 +4,7 @@ import { Component, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { LIMIT_SECONDS } from "#failure";
 import { Icon } from "#icons";
+import { LabelsButton } from "#labels/labels-button";
 import { PingoFlight } from "#mascot/scene";
 import { PingoMenu } from "#pingo-menu";
 import { AppRoute } from "#routes";
@@ -292,6 +293,8 @@ export const NoteEditor = Html.component({
                 .onMount(
                   NoteField({ field: "body", focus: active ? turn : 0, id })
                 ),
+              status !== "trashed" &&
+                LabelsButton(h, { props: { id, look: "below" } }),
               purpose === "capture" &&
                 blank &&
                 h.div

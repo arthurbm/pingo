@@ -35,6 +35,7 @@ export const limits = {
   /** Of one person, through all their browsers. */
   person: {
     collections: 500,
+    labels: 1000,
     notes: 10_000,
     /**
      * Counted by Cloudflare. The period is in seconds. Each work browser has as

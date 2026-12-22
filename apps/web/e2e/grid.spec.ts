@@ -79,12 +79,12 @@ test("a computer opens on the grid, where the keyboard finds, reads and copies",
   // Each card's actions are the next stops, and need no opening.
   await page.keyboard.press("Tab");
   await expect(
-    page.getByRole("link", { name: "Edit" }).and(page.locator(":focus"))
+    page.getByRole("button", { name: "Archive" }).and(page.locator(":focus"))
   ).toHaveCount(1);
   await page.keyboard.press("Tab");
   await expect(
     page
-      .getByRole("button", { name: "Move to Trash" })
+      .getByRole("button", { name: "More actions" })
       .and(page.locator(":focus"))
   ).toHaveCount(1);
   await page.keyboard.press("Tab");

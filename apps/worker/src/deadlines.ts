@@ -1,5 +1,6 @@
 import type { Collection } from "@pingo/domain";
 import { Context, Effect, Layer } from "effect";
+import { announceRevealed } from "./announce.ts";
 import { Browsers } from "./browsers.ts";
 import { Collections } from "./collections.ts";
 import { Grants } from "./grants.ts";
@@ -59,17 +60,14 @@ export class Deadlines extends Context.Service<
               yield* announceCollections();
             }
             for (const kept of yield* Effect.orDie(notes.takeRevealed)) {
-              yield* live.broadcast((access) =>
-                access.waitedFor(kept)
-                  ? { _tag: "NoteWritten", note: kept.note }
-                  : undefined
-              );
+              yield* announceRevealed(kept);
             }
             yield* announceErased(yield* Effect.orDie(notes.eraseExpired));
             yield* schedule;
           }).pipe(
             Effect.provideService(Collections, collections),
-            Effect.provideService(LiveSockets, live)
+            Effect.provideService(LiveSockets, live),
+            Effect.provideService(Notes, notes)
           ),
         };
       })

@@ -162,6 +162,16 @@ The last column goes from a quiet to a busier moment of the laptop. Without slow
 
 **Filter, 2026-12-22.** The grid and the phone's list start with a row of places: the **Inbox** and each **Collection**, the favorites first. Choosing one leaves only that one in the row, beside “Mostrar tudo”. Three rows were compared. One that always shows every place keeps the names of everything else in sight, and on a phone the chosen one can scroll out of view. A single button that opens a list hides what there is and takes two taps every time. With more than seven places, the last button opens a list of all.
 
+**Actions of a card, 2026-12-22.** With editing, pins, **Labels**, the archive and **Trash**, a card has five actions besides Copy. Three ways to show them were compared on the same cards.
+
+- **All as icons.** One click for each, but on a narrow card they cover the date and reach its middle, where people press to open it. Six icons in a row are also hard to tell apart.
+- **All in a menu.** The calmest, but putting a **Note** away takes two clicks, and that is what people do most after copying.
+- **The archive and a menu**, the one chosen. Copy always shows. A mouse or the keyboard on a card also shows the archive and “Mais ações”, which has the rest in words. A pinned card has the grip in place of the archive. A finger always sees the menu and the grip. So a card never has more than three buttons.
+
+**Pinned Notes, 2026-12-22.** They come first, in rows of equal cards with a heading of their own. In the blocks of the rest, a card would change its size and its neighbours at every move, and somebody who puts texts in order by hand looks for them by place. The grip moves one by mouse, finger or keyboard, and pressing the grip of another one drops it there.
+
+With the same 5,000 **Notes**, 1,000 of them labelled and ten pinned, the grid was measured beside the version before it. Frames while scrolling, the arrow keys, End and Home and opening a **Note** took about as long, also with the processor slowed four times.
+
 ### Keyboard acceptance checks
 
 Exercise the dialog with [inline Combobox navigation](https://github.com/Effect-TS/effect/blob/effect@4.2.1/packages/effect/src/ui/kit/internal/combobox.ts#L1645-L1652). Verify shortcuts in context before wiring selection to clipboard writes.

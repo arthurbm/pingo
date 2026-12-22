@@ -1,12 +1,14 @@
+import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import type { IconName } from "#icons";
 import { Icon } from "#icons";
 import { CopyButton } from "#notes/copy-button";
+import type { MenuFor } from "#notes/note-menu";
+import { moreButton } from "#notes/note-menu";
 import type { LocalNote } from "#notes/note-record";
 import { WhoSees } from "#notes/who-sees";
 import { AppRoute } from "#routes";
 import { text, whenOf } from "#text";
-import { TrashButton } from "#trash/trash-button";
 import { FRAME_LINES } from "./arrange.ts";
 import type { Card } from "./layout.ts";
 import type { Preview } from "./shape.ts";
@@ -17,6 +19,9 @@ const LARGE = 32;
 const LARGE_LINES = 4;
 /** What a screen reader calls a **Note** without a title. */
 const NAME = 120;
+
+/** What a screen reader calls the card of a **Note**. */
+export const cardName = (note: LocalNote) => nameOf(previewOf(note));
 
 const nameOf = ({ start, title }: Preview) => {
   if (title !== "") {
@@ -37,50 +42,60 @@ const bodyLook = ({ brief, start }: Preview, { lines }: Card) => {
     : "font-medium text-[1.1875rem] text-fg leading-6";
 };
 
+/** The button that moves a pinned card. The host gives it what it does. */
+export const gripLook =
+  "grid size-9 flex-none cursor-grab place-items-center rounded-lg text-soft hover:bg-tint hover:text-fg active:scale-100 data-moving:cursor-grabbing data-moving:text-accent";
+
 /**
- * The actions of a card. **Copy** always shows. Whatever else a card can do
- * goes before it, and shows once a mouse or the keyboard reaches the card. A
- * finger cannot point without pressing, so there it always shows.
+ * The actions of a card: three at most, so the narrowest one keeps its middle,
+ * where people press to open it. **Copy** always shows. Everything else is in
+ * the menu beside it. A pinned card has its grip as the third. Any other one
+ * offers the archive there, to a mouse and where there is room.
+ *
+ * All but **Copy** show once a mouse or the keyboard reaches the card. A finger
+ * cannot point without pressing, so there they always show.
  */
 const actions = <M>(
   h: Html.H<M>,
   note: LocalNote,
-  threwAway: (event: { readonly id: string }) => M
+  grip: View.Input<M>,
+  menuOpen: boolean,
+  { archived, asked }: CardEvents<M>
 ) =>
   h.div
     .class("relative z-1 ml-auto flex h-4.25 flex-none items-center")
     .children(
       h.div
         .class(
-          "flex h-4.25 items-center pointer-fine:absolute pointer-fine:right-full bg-panel pointer-fine:pl-2 pointer-fine:opacity-0 pointer-fine:group-focus-within:opacity-100 pointer-fine:group-hover:opacity-100"
+          "flex h-4.25 items-center pointer-fine:absolute pointer-fine:right-full bg-panel pointer-fine:pl-2 pointer-fine:opacity-0 pointer-fine:group-focus-within:opacity-100 pointer-fine:group-hover:opacity-100",
+          menuOpen && "pointer-fine:opacity-100"
         )
         .children(
-          h.a
-            .attrs({
-              "aria-label": text.edit,
-              href: AppRoute.EditNote.href({ params: { id: note.id } }),
-              title: text.edit,
-            })
-            .class(
-              // Where large text leaves little width, it would lie in the
-              // middle of the card, where people press to open it.
-              "grid size-9 @max-[15rem]:hidden place-items-center rounded-lg text-soft hover:bg-tint hover:text-fg"
-            )
-            .children(Icon(h, "pen")),
-          // Text that could not be saved has no place in Trash.
-          note.state._tag !== "Refused" &&
-            TrashButton(h, {
-              key: `trash-${note.id}`,
-              onEmit: { ThrewAway: threwAway },
-              props: {
-                collection: note.collection,
-                id: note.id,
-                look: "card",
-              },
-            })
+          grip ||
+            // Text that could not be saved has no place there.
+            (note.state._tag !== "Refused" &&
+              h.button
+                .attrs({
+                  "aria-label": text.archiveNote,
+                  title: text.archiveNote,
+                  type: "button",
+                })
+                .class(
+                  "hidden size-9 place-items-center rounded-lg text-soft hover:bg-tint hover:text-fg pointer-fine:@min-[12rem]:grid"
+                )
+                .on("click", archived(note.id))
+                .children(Icon(h, "archive"))),
+          moreButton(h, note.id, menuOpen, "card", asked)
         ),
       CopyButton(h, { key: note.id, props: { id: note.id, look: "card" } })
     );
+
+/** What a card tells its grid. */
+export interface CardEvents<M> {
+  readonly archived: (id: string) => M;
+  readonly asked: (menu: NonNullable<MenuFor>) => M;
+  readonly focused: (id: string) => M;
+}
 
 /**
  * One **Note** on the grid. It is placed by `left` and `top`, so `transform` is
@@ -102,8 +117,12 @@ export const noteCard = <M>(
   color: string,
   /** Who sees it there, when that is anyone else. */
   words: string | undefined,
-  focused: (id: string) => M,
-  threwAway: (event: { readonly id: string }) => M
+  /** Whether the menu is open for it. */
+  menuOpen: boolean,
+  events: CardEvents<M>,
+  /** Only a pinned one has it. See `gripLook`. */
+  grip?: View.Input<M>,
+  look?: string
 ) => {
   const preview = previewOf(note);
   const { lines, span, title } = card;
@@ -118,7 +137,8 @@ export const noteCard = <M>(
       "aria-setsize": `${count}`,
     })
     .class(
-      "group @container contain-strict absolute scroll-my-4 overflow-hidden rounded-xl border border-line/70 bg-panel px-4 pt-[0.8125rem] hover:border-control has-[>a:focus-visible]:outline-2 has-[>a:focus-visible]:outline-accent has-[>a:focus-visible]:-outline-offset-2"
+      "group @container contain-strict absolute scroll-my-4 overflow-hidden rounded-xl border border-line/70 bg-panel px-4 pt-[0.8125rem] hover:border-control has-[>a:focus-visible]:outline-2 has-[>a:focus-visible]:outline-accent has-[>a:focus-visible]:-outline-offset-2",
+      look
     )
     .style({
       height: `${(lines + FRAME_LINES) * LINE - GAP}rem`,
@@ -126,7 +146,7 @@ export const noteCard = <M>(
       top: `${card.top * LINE}rem`,
       width: `${span * column - GAP}rem`,
     })
-    .on("focusin", focused(note.id))
+    .on("focusin", events.focused(note.id))
     .children(
       h.a
         .attrs({
@@ -177,9 +197,10 @@ export const noteCard = <M>(
                   ? h.b.class("font-semibold text-notice").children(status)
                   : name,
                 (status || name !== undefined) && ", ",
-                whenOf(note.editedAt)
+                whenOf(note.editedAt),
+                note.labels.length > 0 && ` · ${note.labels.join(", ")}`
               ),
-            actions(h, note, threwAway)
+            actions(h, note, grip, menuOpen, events)
           ),
           // Who sees it has a line of its own, over the actions, so that none
           // of them ever cuts it.

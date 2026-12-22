@@ -173,7 +173,7 @@ it("waits to throw a note away while the person can undo it", () => {
       expect(sync.current().trash.size).toBe(0);
       yield* TestClock.adjust("1 minute");
       expect(server.moves).toEqual([]);
-      expect(sync.takeBack(ID, WORK)).toBe(WORK);
+      expect(sync.takeBack(ID, { collection: WORK })).toBe(WORK);
       expect(sync.get(ID)).toMatchObject({ body: "últimas palavras" });
 
       sync.throwAway(ID);
@@ -181,7 +181,7 @@ it("waits to throw a note away while the person can undo it", () => {
       yield* TestClock.adjust(SETTLED);
       expect(server.saved(ID)?.eraseAt).toBeGreaterThan(0);
       // Only a personal browser takes it out of there.
-      expect(sync.takeBack(ID, WORK)).toBeUndefined();
+      expect(sync.takeBack(ID, { collection: WORK })).toBeUndefined();
       yield* TestClock.adjust(SETTLED);
       expect(server.moves).toHaveLength(1);
       expect(isHere(sync)).toBe(false);

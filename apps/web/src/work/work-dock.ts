@@ -3,6 +3,7 @@ import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
 import { Icon } from "#icons";
+import { LabelsButton } from "#labels/labels-button";
 import type { Destination } from "#notes/destination";
 import { destinationOf } from "#notes/destination";
 import { NewNoteBy } from "#notes/keeping";
@@ -184,6 +185,7 @@ export const WorkDock = Html.component({
             ),
           UndoMove(h, { props: { id } }),
           h.div.class("min-w-0 flex-1 md:flex-none").children(destination()),
+          LabelsButton(h, { props: { id, look: "dock" } }),
           asks && DiscardButton(h, { props: { id } }),
           h.div
             .class("flex-none md:hidden")

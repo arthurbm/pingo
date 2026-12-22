@@ -1,3 +1,4 @@
+import { PinPlace } from "@pingo/domain";
 import { Effect, Schema, Stream } from "effect";
 import { Command, Component, Mount, Router, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
@@ -12,25 +13,33 @@ import { CopyNotice, copyNotice } from "#notes/copy-notice";
 import { destinationOf } from "#notes/destination";
 import { RetryButton } from "#notes/device-notice";
 import { bookOf, LiveNotes } from "#notes/live-notes";
+import { isMenuOpen, MenuFor, NoteMenu } from "#notes/note-menu";
 import type { LocalNote } from "#notes/note-record";
 import type { NoteBook } from "#notes/note-sync";
 import { isPending, NoteSync } from "#notes/note-sync";
+import { PutAway, putAwayToast } from "#notes/put-away";
 import { isEmpty } from "#notes/start-note";
 import { visibilityOf, visibilityWords } from "#notes/visibility";
+import { Pin } from "#pins/change-pins";
+import { FocusGrip } from "#pins/focus-grip";
 import { AppRoute } from "#routes";
 import { text } from "#text";
 import { Toast, toast } from "#toast";
 import { whenDrawn } from "#when-drawn";
 import { ArrangeRest } from "./arrange-rest.ts";
 import { EmptyGrid } from "./empty-grid.ts";
-import type { Card } from "./layout.ts";
+import type { Card, Room } from "./layout.ts";
 import { Layout } from "./layout.ts";
 import type { Measured } from "./measure-room.ts";
 import { MeasureRoom } from "./measure-room.ts";
-import { isMoveKey, MOVE_KEYS, neighbour } from "./neighbour.ts";
+import { isMoveKey, MOVE_KEYS, NEARBY, neighbour } from "./neighbour.ts";
+import type { CardEvents } from "./note-card.ts";
 import { noteCard } from "./note-card.ts";
+import { pinnedCards } from "./pinned-cards.ts";
+import { pinnedRows } from "./pinned-rows.ts";
 import { GAP, LINE } from "./shape.ts";
-import { shownNotes } from "./shown-notes.ts";
+import type { ShownNotes } from "./shown-notes.ts";
+import { onScreen, orderToHold, shownNotes } from "./shown-notes.ts";
 
 /** Scrolling this many lines draws the next cards. */
 const STEP = 12;
@@ -56,8 +65,13 @@ const NoteGridMessage = UiSchema.TaggedEnum({
   PressedCopy: {},
   PressedMove: { key: Schema.Literals(MOVE_KEYS) },
   Scrolled: { scrolled: Schema.Boolean, top: Schema.Number },
-  /** The **Note** goes to **Trash**, or just went there. */
-  ThrewAway: { id: Schema.String },
+  /** A **Note** goes to the archive or **Trash**. */
+  Leaves: { id: Schema.String },
+  /** The menu of a card opens, or closes. */
+  AskedMenu: { menu: MenuFor },
+  ClickedArchive: { id: Schema.String },
+  ClosedMenu: {},
+  MovedPin: { id: Schema.String, place: PinPlace },
 });
 
 const Navigation = Router.navigable(AppRoute);
@@ -131,7 +145,11 @@ const linesIn = ({ size }: Seen) => (size ? size.height / LINE : 0);
 const lastLine = (seen: Seen) => seen.top + STEP + 2 * linesIn(seen);
 
 /** The cards near what shows, and the one at `reach`. */
-const drawnFrom = (cards: readonly Card[], seen: Seen, reach = -1) => {
+const drawnFrom = <Placed extends Pick<Card, "index" | "lines" | "top">>(
+  cards: readonly Placed[],
+  seen: Seen,
+  reach = -1
+) => {
   const first = seen.top - linesIn(seen);
   const last = lastLine(seen);
   return cards.filter(
@@ -145,8 +163,51 @@ const orderOf = (
   book: NoteBook | undefined,
   held: readonly string[] | null,
   focus: FocusOn
-): readonly string[] =>
-  held ?? shownNotes(book, null, focus).notes.map(({ id }) => id);
+): readonly string[] => held ?? orderToHold(book, focus);
+
+/** The line of words above the pinned ones, and above the others. */
+const HEADING = 1.5;
+
+/** Where the pinned ones are, and at what line the others start below them. */
+const placesOf = ({ notes, pinned }: ShownNotes, room: Room) => {
+  const placed = pinnedRows(pinned, room);
+  const others = notes.length > 0 ? HEADING : 0;
+  return {
+    below: pinned.length > 0 ? HEADING + placed.lines + others : 0,
+    placed,
+  };
+};
+
+/** The cards around one, by its place among all, in the lines of the grid. */
+const cardsAround = (
+  at: number,
+  cards: readonly Card[],
+  { below, placed }: ReturnType<typeof placesOf>,
+  pinned: number
+): readonly Card[] => [
+  ...(at > pinned + NEARBY ? [] : placed.rows).flatMap((row) =>
+    row.cards.map((card) => ({ ...card, top: card.top + HEADING }))
+  ),
+  ...cards
+    .slice(Math.max(0, at - pinned - NEARBY), Math.max(0, at - pinned + NEARBY))
+    .map((card) => ({
+      ...card,
+      index: card.index + pinned,
+      top: card.top + below,
+    })),
+];
+
+/** Whether the card of this **Note** is in the document, or about to be. */
+const isDrawn = (
+  id: string,
+  cards: readonly Card[],
+  { below, placed }: ReturnType<typeof placesOf>,
+  seen: Seen
+) =>
+  placed.rows.some((row) => row.cards.some((card) => card.id === id)) ||
+  drawnFrom(cards, { ...seen, top: seen.top - below }).some(
+    (card) => card.id === id
+  );
 
 const isShown = (book: NoteBook | undefined, focus: FocusOn, id: string) => {
   const note = book?.notes.get(id);
@@ -157,10 +218,11 @@ const isShown = (book: NoteBook | undefined, focus: FocusOn, id: string) => {
 const freshIn = (book: NoteBook | undefined, over: string | null) =>
   over !== null && (book?.notes.get(over)?.draft ?? true) ? over : null;
 
-/** The cursor leaves a card that goes to **Trash** for the one beside it. */
+/** The cursor leaves a card that goes away for the one beside it. */
 const moveOn = (
   book: NoteBook | undefined,
-  order: readonly string[],
+  /** The order to hold, and the one on screen, which has the pins first. */
+  { held, order }: Record<"held" | "order", readonly string[]>,
   id: string,
   focus: FocusOn
 ) => {
@@ -171,8 +233,68 @@ const moveOn = (
         commands: [
           FocusCard.make({ id: next, whole: true }).pipe(Command.asNoop),
         ],
-        model: { current: next, focused: true, held: order, moving: true },
+        model: { current: next, focused: true, held, moving: true },
       };
+};
+
+/** `moveOn`, from a card that is still on the screen. */
+const passOn = (
+  book: NoteBook | undefined,
+  held: readonly string[] | null,
+  id: string,
+  focus: FocusOn
+) =>
+  moveOn(
+    book,
+    {
+      held: orderOf(book, held, focus),
+      order: onScreen(shownNotes(book, held, focus)).map((note) => note.id),
+    },
+    id,
+    focus
+  );
+
+/** How many **Notes** there are, or why nobody knows. */
+const standing = (book: NoteBook | undefined, count: number) => {
+  switch (book?.connection) {
+    case "live":
+      return count > 0 && text.noteCount(count);
+    case "lost":
+      return book.limited ? text.limitedBriefly : text.reconnecting;
+    case "signedOut":
+      return false;
+    default:
+      return text.connecting;
+  }
+};
+
+/** What a card says of the place of its **Note**. */
+const aboutPlace = (book: NoteBook, note: LocalNote, atWork: boolean) => {
+  const place = destinationOf(book.collections, note.collection);
+  return [
+    atWork,
+    isPending(book, note),
+    note.collection === null ? undefined : place.name,
+    place.icon,
+    place.color,
+    atWork ? undefined : visibilityWords[visibilityOf(book, note, null)],
+  ] as const;
+};
+
+/** What a key does on a card. */
+const pressed = (event: Html.KeyPayload) => {
+  const { alt, ctrl, key, meta, shift } = event;
+  if (
+    ctrl !== meta &&
+    !(alt || shift) &&
+    key.toLowerCase() === "c" &&
+    !hasSelection()
+  ) {
+    return NoteGridMessage.PressedCopy();
+  }
+  return isMoveKey(key) && !(alt || ctrl || meta || shift)
+    ? NoteGridMessage.PressedMove({ key })
+    : undefined;
 };
 
 /** Says where a **Note** is that the grid does not show now. */
@@ -183,12 +305,17 @@ const keptWords = (book: NoteBook | undefined, { collection }: LocalNote) =>
       : destinationOf(book?.collections ?? [], collection).name
   );
 
-const focused = (id: string) => NoteGridMessage.Focused({ id });
-const threwAway = ({ id }: { readonly id: string }) =>
-  NoteGridMessage.ThrewAway({ id });
+const cardEvents: CardEvents<typeof NoteGridMessage.Type> = {
+  asked: (menu) => NoteGridMessage.AskedMenu({ menu }),
+  focused: (id) => NoteGridMessage.Focused({ id }),
+  archived: (id) => NoteGridMessage.ClickedArchive({ id }),
+};
+
+const headingLook = "flex items-center text-[0.8125rem] text-soft";
 
 /**
- * Every **Note** as a card, newest first. Once someone scrolls, points the
+ * Every **Note** as a card: the pinned ones in the order set by hand, and then
+ * the others, newest first. Once someone scrolls, points the
  * keyboard at a card or has something open over it, the cards stay where they
  * are, and a counter offers what arrived.
  */
@@ -203,6 +330,7 @@ export const NoteGrid = Html.component({
     /** The order on screen while it may not change. */
     held: Schema.NullOr(Schema.Array(Schema.String)),
     layout: Schema.instanceOf(Layout),
+    menu: MenuFor,
     /** Whether the cursor is on its way to `current` from a card that goes. */
     moving: Schema.Boolean,
     /** Grows when the height of everything becomes known. */
@@ -236,6 +364,7 @@ export const NoteGrid = Html.component({
       fresh: null,
       held: null,
       layout: new Layout(),
+      menu: null,
       moving: false,
       rest: 0,
       scrolled: false,
@@ -249,6 +378,14 @@ export const NoteGrid = Html.component({
             left: before.over,
           }),
     update: {
+      AskedMenu: ($, { menu }) => $.evolve({ menu }),
+      ClosedMenu: ($) =>
+        $.evolve({ menu: (menu) => menu && { ...menu, open: false } }),
+      MovedPin: ($, { id, place }) =>
+        $.run(
+          Pin.make({ id, place }),
+          FocusGrip.make({ id }).pipe(Command.asNoop)
+        ),
       ArrangedRest: ($) => $.evolve({ rest: (rest) => rest + 1 }),
       BroughtUp: ($, { id, there: exists }) => {
         const note = exists ? bookOf($.queries.book)?.notes.get(id) : undefined;
@@ -294,11 +431,16 @@ export const NoteGrid = Html.component({
             held: written ? [left, ...order] : order,
           });
         }
-        const { arrived, notes } = shownNotes(book, held, focus);
+        const shown = shownNotes(book, held, focus);
         // Thrown away while it was open, or moved out of what is in focus.
         const leaves = left !== null && !isShown(book, focus, left);
         if (leaves && order.includes(left)) {
-          const { commands, model } = moveOn(book, order, left, focus);
+          const { commands, model } = moveOn(
+            book,
+            { held: order, order },
+            left,
+            focus
+          );
           return $.evolve(model).run(...commands);
         }
         if (left !== null && !order.includes(left)) {
@@ -310,18 +452,21 @@ export const NoteGrid = Html.component({
             )
           );
         }
-        const drawn = drawnFrom(layout.cards, $.model).some(
-          ({ id }) => id === left
-        );
+        const { size } = $.model;
+        const places = size && placesOf(shown, size.room);
+        const drawn =
+          places &&
+          left !== null &&
+          isDrawn(left, layout.cards, places, $.model);
         const back = drawn
           ? left
-          : (notes.find(({ id }) => id === current)?.id ?? null);
+          : (onScreen(shown).find(({ id }) => id === current)?.id ?? null);
         if (left !== null && back !== null) {
           return $.evolve({ current: back, focused: true }).run(
             FocusCard.make({ id: back, whole: false }).pipe(Command.asNoop)
           );
         }
-        return here || scrolled || arrived > 0
+        return here || scrolled || shown.arrived > 0
           ? $.model
           : $.evolve({ held: null });
       },
@@ -388,16 +533,19 @@ export const NoteGrid = Html.component({
       Measured: ($, { size }) => {
         const { held, layout, scrolled, size: before } = $.model;
         const next = $.evolve({ size });
-        const first = layout.cards.find(({ top }) => top >= $.model.top);
-        if (!(before && scrolled && first) || before.room === size.room) {
+        const shown = shownNotes(bookOf($.queries.book), held, $.reads.focus);
+        const { notes } = shown;
+        const top =
+          $.model.top - (before ? placesOf(shown, before.room).below : 0);
+        const first = layout.cards.find((card) => card.top >= top);
+        if (
+          !(before && scrolled && first) ||
+          top < 0 ||
+          before.room === size.room
+        ) {
           return next;
         }
         // Another width puts every card on another line.
-        const { notes } = shownNotes(
-          bookOf($.queries.book),
-          held,
-          $.reads.focus
-        );
         const { cards } = layout.arrange(notes, size.room, {
           reach: first.index,
           still: held !== null,
@@ -405,7 +553,9 @@ export const NoteGrid = Html.component({
         });
         return $.evolve({
           size,
-          top: stepOf(cards[first.index]?.top ?? 0),
+          top: stepOf(
+            (cards[first.index]?.top ?? 0) + placesOf(shown, size.room).below
+          ),
         }).run(ShowAgain.make({ id: first.id }).pipe(Command.asNoop));
       },
       PressedCopy: ($) => {
@@ -423,14 +573,19 @@ export const NoteGrid = Html.component({
             );
       },
       PressedMove: ($, { key }) => {
-        const { current, held, layout } = $.model;
-        const { notes } = shownNotes(
-          bookOf($.queries.book),
-          held,
-          $.reads.focus
-        );
+        const { current, held, layout, size } = $.model;
+        const shown = shownNotes(bookOf($.queries.book), held, $.reads.focus);
+        const notes = onScreen(shown);
         const from = notes.findIndex(({ id }) => id === current);
-        const to = notes[neighbour(layout.cards, from, key, notes.length)]?.id;
+        const cards = size
+          ? cardsAround(
+              from,
+              layout.cards,
+              placesOf(shown, size.room),
+              shown.pinned.length
+            )
+          : [];
+        const to = notes[neighbour(cards, from, key, notes.length)]?.id;
         return to === undefined
           ? $.model
           : $.evolve({ current: to }).run(
@@ -446,36 +601,51 @@ export const NoteGrid = Html.component({
           scrolled,
           top,
         }),
-      ThrewAway: ($, { id }) => {
+      ClickedArchive: ($, { id }) => {
         const book = bookOf($.queries.book);
-        const { focus } = $.reads;
-        const { commands, model } = moveOn(
+        const { commands, model } = passOn(
           book,
-          orderOf(book, $.model.held, focus),
+          $.model.held,
           id,
-          focus
+          $.reads.focus
+        );
+        return $.evolve(model)
+          .send(Toast, putAwayToast(book, id, "archived"))
+          .run(...commands, PutAway.make({ id, where: "archived" }));
+      },
+      Leaves: ($, { id }) => {
+        const { commands, model } = passOn(
+          bookOf($.queries.book),
+          $.model.held,
+          id,
+          $.reads.focus
         );
         return $.evolve(model).run(...commands);
       },
     },
     view: (h, model) => {
-      const { current, held, layout, size } = model;
+      const { current, held, layout, menu, size } = model;
       const { atWork, over } = h.props;
       const { focus } = h.reads;
       const book = bookOf(h.queries.book);
-      const { arrived, notes } = shownNotes(book, held, focus);
+      const shown = shownNotes(book, held, focus);
+      const { arrived, notes, pinned } = shown;
+      const total = notes.length + pinned.length;
       const connection = book?.connection ?? "connecting";
       const missing = book && missingFrom(book);
       const reach = current ? notes.findIndex(({ id }) => id === current) : -1;
+      const places = size && placesOf(shown, size.room);
+      /** The same view, in the lines of the ones that are not pinned. */
+      const lower = { ...model, top: model.top - (places?.below ?? 0) };
       const all =
         size &&
         layout.arrange(notes, size.room, {
           reach,
           still: held !== null,
-          until: lastLine(model),
+          until: lastLine(lower),
         });
       const cards = all
-        ? drawnFrom(all.cards, model, reach).flatMap((card) => {
+        ? drawnFrom(all.cards, lower, reach).flatMap((card) => {
             const note = notes[card.index];
             return note ? [{ card, note }] : [];
           })
@@ -496,14 +666,7 @@ export const NoteGrid = Html.component({
               h.h2.class("font-semibold text-fg text-lg").children(text.notes),
               h.span
                 .class("text-[0.8125rem] text-soft")
-                .children(
-                  connection === "lost" &&
-                    (book?.limited ? text.limitedBriefly : text.reconnecting),
-                  connection === "connecting" && text.connecting,
-                  connection === "live" &&
-                    notes.length > 0 &&
-                    text.noteCount(notes.length + arrived)
-                ),
+                .children(standing(book, total + arrived)),
               FilterBar(h, {})
             ),
           h.div
@@ -543,7 +706,7 @@ export const NoteGrid = Html.component({
                     connection !== "signedOut" && RetryButton(h, {})
                   ),
               book?.complete &&
-                notes.length === 0 &&
+                total === 0 &&
                 (focus === null
                   ? EmptyGrid(
                       h,
@@ -552,60 +715,93 @@ export const NoteGrid = Html.component({
                     )
                   : nothingInFocus(h, book, focus)),
               book &&
+                size &&
+                places &&
+                pinned.length > 0 && [
+                  h.h3
+                    .key("pinned")
+                    .class(headingLook)
+                    .style({ height: `${HEADING * LINE}rem` })
+                    .children(text.pinned),
+                  pinnedCards(
+                    h,
+                    {
+                      atWork,
+                      // The cursor may be on its way to one far above.
+                      isDrawn: (row) =>
+                        row.cards.some(({ id }) => id === current) ||
+                        drawnFrom(
+                          [{ ...row, index: -2, top: row.top + HEADING }],
+                          model
+                        ).length > 0,
+                      moved: (pin) => NoteGridMessage.MovedPin(pin),
+                      notes: pinned,
+                      placed: places.placed,
+                      pressed,
+                    },
+                    (note, card, grip, look) =>
+                      noteCard(
+                        h,
+                        note,
+                        card,
+                        size.room.column,
+                        pinned.length,
+                        ...aboutPlace(book, note, atWork),
+                        isMenuOpen(menu, note.id),
+                        cardEvents,
+                        grip,
+                        look
+                      )
+                  ),
+                  notes.length > 0 &&
+                    h.h3
+                      .key("others")
+                      .class(headingLook)
+                      .style({
+                        height: `${HEADING * LINE + GAP}rem`,
+                        paddingTop: `${GAP}rem`,
+                      })
+                      .children(text.otherNotes),
+                ],
+              book &&
                 all &&
                 notes.length > 0 &&
                 h.ul
+                  .attr(
+                    "aria-label",
+                    pinned.length > 0 ? text.otherNotes : undefined
+                  )
                   .class("relative")
                   .style({ height: `${all.lines * LINE - GAP}rem` })
-                  .on(
-                    "keydown",
-                    (event) => {
-                      const { alt, ctrl, key, meta, shift } = event;
-                      if (
-                        ctrl !== meta &&
-                        !(alt || shift) &&
-                        key.toLowerCase() === "c" &&
-                        !hasSelection()
-                      ) {
-                        return NoteGridMessage.PressedCopy();
-                      }
-                      return isMoveKey(key) && !(alt || ctrl || meta || shift)
-                        ? NoteGridMessage.PressedMove({ key })
-                        : undefined;
-                    },
-                    { preventDefault: true }
-                  )
+                  .on("keydown", pressed, { preventDefault: true })
                   .onMount(
                     ArrangeRest({ complete: all.complete, layout }).pipe(
                       Mount.map(() => NoteGridMessage.ArrangedRest())
                     )
                   )
                   .children(
-                    cards.map(({ card, note }) => {
-                      const place = destinationOf(
-                        book.collections,
-                        note.collection
-                      );
-                      return h.lazy(
+                    cards.map(({ card, note }) =>
+                      h.lazy(
                         noteCard<typeof NoteGridMessage.Type>,
                         note,
                         card,
                         size.room.column,
                         notes.length,
-                        atWork,
-                        isPending(book, note),
-                        note.collection === null ? undefined : place.name,
-                        place.icon,
-                        place.color,
-                        atWork
-                          ? undefined
-                          : visibilityWords[visibilityOf(book, note, null)],
-                        focused,
-                        threwAway
-                      );
-                    })
+                        ...aboutPlace(book, note, atWork),
+                        isMenuOpen(menu, note.id),
+                        cardEvents
+                      )
+                    )
                   )
             ),
+          menu &&
+            NoteMenu(h, {
+              onEmit: {
+                Closed: () => NoteGridMessage.ClosedMenu(),
+                Leaves: ({ id }) => NoteGridMessage.Leaves({ id }),
+              },
+              props: { atWork, menu, reading: false },
+            }),
           h.div
             .attr("role", "status")
             .class(
@@ -625,4 +821,12 @@ export const NoteGrid = Html.component({
         );
     },
   })
-  .pipe(Component.provide([BringUp.layer, CopyBody.layer, LiveNotes.layer]));
+  .pipe(
+    Component.provide([
+      BringUp.layer,
+      CopyBody.layer,
+      LiveNotes.layer,
+      Pin.layer,
+      PutAway.layer,
+    ])
+  );

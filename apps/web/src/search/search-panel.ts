@@ -57,7 +57,8 @@ const row = <M>(
   book: NoteBook,
   atWork: boolean
 ) => {
-  const { body, title } = readable(note);
+  const { body, labels, title } = readable(note);
+  const byLabel = passage(labels, query);
   const inBody = passage(body, query);
   const place = destinationOf(book.collections, note.collection);
   // An untitled note is its own first line, if that already shows the match.
@@ -90,9 +91,19 @@ const row = <M>(
                   h.span.class(place.color).children(Icon(h, place.icon)),
                   h.span.class("truncate").children(place.name)
                 ),
+            note.archived && text.archived,
             whenOf(note.editedAt)
           )
       ),
+    byLabel.match !== "" &&
+      h.span
+        .class(
+          "mt-0.5 flex items-center gap-1.5 text-[0.8125rem] text-soft leading-5 [&_svg]:size-3.5"
+        )
+        .children(
+          Icon(h, "label"),
+          h.span.class("truncate").children(marked(h, byLabel))
+        ),
     !whole &&
       active &&
       body !== "" &&

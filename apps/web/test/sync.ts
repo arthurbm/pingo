@@ -2,15 +2,21 @@ import type {
   Collection,
   LifecycleState,
   Note,
+  NoteLabelChange,
   NoteStateChange,
   NotesToErase,
   NoteWrite,
+  PinPlace,
+  Pins,
   RefusalReason,
 } from "@pingo/domain";
 import {
   copyIdOf,
   isBlank,
+  isTrashed,
+  labelKeyOf,
   lifecycleOf,
+  placePin,
   TooManyAttempts,
   TRASH_MILLIS,
   Unapproved,
@@ -73,6 +79,9 @@ export const makeServer = ({
   let existing: readonly Collection[] = collections;
   /** Changes of state that arrived. */
   const moves: NoteStateChange[] = [];
+  /** Changes of **Labels** that arrived. */
+  const labelled: NoteLabelChange[] = [];
+  let pins: Pins & { readonly revision: number } = { notes: [], revision: 0 };
 
   /** Tells the live connection, as the real one does before it answers. */
   const tell = (event: NoteEvent) => Queue.offerUnsafe(events, event);
@@ -83,8 +92,10 @@ export const makeServer = ({
     !sees || seen().some(({ id }) => id === where);
   /** What this browser hears of a note as it is now. */
   const newsOf = (note: Note): NoteEvent => {
-    if (lifecycleOf(note) === "active" && isShown(note)) {
-      return { _tag: "NoteWritten", note };
+    if (!isTrashed(note) && isShown(note)) {
+      return note.archived
+        ? { _tag: "NoteRemoved", archived: note, id: note.id }
+        : { _tag: "NoteWritten", note };
     }
     return sees
       ? { _tag: "NoteRemoved", id: note.id }
@@ -100,28 +111,55 @@ export const makeServer = ({
       sent.collection === undefined
         ? (saved?.collection ?? null)
         : sent.collection;
-    const note = {
+    const { eraseAt: _, ...rest } = saved ?? {};
+    const note: Note = {
+      ...rest,
       body: sent.body,
       // The Inbox, for one that is gone.
       collection: existing.some((known) => known.id === wanted) ? wanted : null,
       editedAt: 0,
       id,
-      revision: sent.baseRevision + 1,
+      revision: (saved?.revision ?? 0) + 1,
       title: sent.title,
     };
     notes.set(id, note);
     return note;
   };
 
-  const move = (id: string, state: LifecycleState, now = 0) => {
-    const { eraseAt: _, ...saved } = notes.get(id) as Note;
+  const setPins = (order: readonly string[]) => {
+    pins = { notes: order, revision: pins.revision + 1 };
+    tell({ _tag: "CollectionsChanged", collections: existing, pins });
+  };
+
+  const relabel = (id: string, add: readonly string[], remove = add) => {
+    const saved = notes.get(id) as Note;
+    const gone = [...add, ...remove].map(labelKeyOf);
+    const kept = (saved.labels ?? []).filter(
+      (name) => !gone.includes(labelKeyOf(name))
+    );
     const note = {
       ...saved,
-      collection: null,
+      labels: [...kept, ...add].sort((a, b) => a.localeCompare(b)),
       revision: saved.revision + 1,
+    };
+    notes.set(id, note);
+    return note;
+  };
+
+  const move = (id: string, state: LifecycleState, now = 0) => {
+    const { archived: _, eraseAt, ...saved } = notes.get(id) as Note;
+    const isTrash = state === "trashed" || eraseAt !== undefined;
+    const note: Note = {
+      ...saved,
+      collection: isTrash ? null : saved.collection,
+      revision: saved.revision + 1,
+      ...(state === "archived" ? { archived: true } : {}),
       ...(state === "trashed" ? { eraseAt: now + TRASH_MILLIS } : {}),
     };
     notes.set(id, note);
+    if (pins.notes.includes(id)) {
+      setPins(pins.notes.filter((other) => other !== id));
+    }
     return note;
   };
 
@@ -145,7 +183,7 @@ export const makeServer = ({
     }
     const before = notes.get(id);
     if (before) {
-      return { copy: lifecycleOf(before) === "active" ? before : null };
+      return { copy: isTrashed(before) ? null : before };
     }
     if (network === "full") {
       return;
@@ -193,7 +231,7 @@ export const makeServer = ({
     return (
       isShown({ collection: to === undefined ? at : to }) &&
       (current
-        ? lifecycleOf(current) === "active" && isShown(current)
+        ? !isTrashed(current) && isShown(current)
         : baseRevision === 0 && !erased.has(id))
     );
   };
@@ -239,7 +277,7 @@ export const makeServer = ({
       }
       const note = apply(id, payload);
       receipts.set(payload.operationId, note);
-      tell({ _tag: "NoteWritten", note });
+      tell(newsOf(note));
       return yield* answer(note);
     });
 
@@ -250,8 +288,11 @@ export const makeServer = ({
       yield* counted;
       const { operationId, state } = change;
       const saved = notes.get(id);
-      const hidden = saved && !(isShown(saved) && state === "trashed");
-      if (!saved || (sees && hidden)) {
+      const allowed =
+        saved &&
+        isShown(saved) &&
+        (state !== "active" || saved.archived === true);
+      if (!saved || (sees && !allowed)) {
         return yield* refuse({ _tag: "NotFound" });
       }
       if (receipts.has(operationId) || lifecycleOf(saved) === state) {
@@ -262,20 +303,57 @@ export const makeServer = ({
       return yield* answer(note);
     });
 
+  const label = (id: string, change: NoteLabelChange) =>
+    Effect.gen(function* () {
+      yield* reached;
+      labelled.push(change);
+      yield* counted;
+      const saved = notes.get(id);
+      if (!saved || isTrashed(saved)) {
+        return yield* refuse({ _tag: "NotFound" });
+      }
+      if (network === "full") {
+        return yield* refuse({ _tag: "LabelsFull" });
+      }
+      if (receipts.has(change.operationId)) {
+        return yield* answer(saved);
+      }
+      const note = relabel(id, change.add, change.remove);
+      receipts.set(change.operationId, note);
+      return yield* answer(note);
+    });
+
+  const pin = (id: string, place: PinPlace | null) =>
+    Effect.gen(function* () {
+      yield* reached;
+      yield* counted;
+      const saved = notes.get(id);
+      if (place && !(saved && lifecycleOf(saved) === "active")) {
+        return yield* refuse({ _tag: "NotFound" });
+      }
+      setPins(
+        place
+          ? placePin(pins.notes, id, place)
+          : pins.notes.filter((other) => other !== id)
+      );
+      return yield* answer(pins);
+    });
+
+  const inState = (state: LifecycleState) =>
+    [...notes.values()].filter(
+      (note) =>
+        lifecycleOf(note) === state && (state === "trashed" || isShown(note))
+    );
+  const isPinShown = (id: string) => isShown(notes.get(id) as Note);
+
   const snapshot = (): NoteEvent => ({
     _tag: "Snapshot",
+    archive: inState("archived"),
     arrivals: [],
     collections: seen(),
-    notes: [...notes.values()].filter(
-      (note) => lifecycleOf(note) === "active" && isShown(note)
-    ),
-    ...(sees
-      ? {}
-      : {
-          trash: [...notes.values()].filter(
-            (note) => lifecycleOf(note) === "trashed"
-          ),
-        }),
+    notes: inState("active"),
+    pins: sees ? { notes: pins.notes.filter(isPinShown) } : pins,
+    ...(sees ? {} : { labels: [], trash: inState("trashed") }),
   });
 
   return {
@@ -312,6 +390,12 @@ export const makeServer = ({
         tell(newsOf(note));
       }
     },
+    /** Another browser adds **Labels**. */
+    labelledElsewhere: (id: string, add: readonly string[]) => {
+      tell({ _tag: "NoteWritten", note: relabel(id, add) });
+    },
+    /** Another browser changes the order of the pins. */
+    pinnedElsewhere: setPins,
     /** Another browser deletes a **Collection**. */
     removedElsewhere: (id: string) => {
       const [had, inside] = [
@@ -351,6 +435,22 @@ export const makeServer = ({
               readonly params: { readonly id: string };
               readonly payload: NoteStateChange;
             }) => changeState(params.id, payload),
+            label: ({
+              params,
+              payload,
+            }: {
+              readonly params: { readonly id: string };
+              readonly payload: NoteLabelChange;
+            }) => label(params.id, payload),
+            pin: ({
+              params,
+              payload,
+            }: {
+              readonly params: { readonly id: string };
+              readonly payload: PinPlace;
+            }) => pin(params.id, payload),
+            unpin: ({ params }: { readonly params: { readonly id: string } }) =>
+              pin(params.id, null),
             erase: ({
               payload,
             }: {
@@ -391,7 +491,9 @@ export const makeServer = ({
     ),
     /** Every write that arrived, refused ones included. */
     heard,
+    labelled,
     moves,
+    pins: () => pins.notes,
     saved: (id: string) => notes.get(id),
     /** Every note it has. */
     savedAll: () => [...notes.values()],

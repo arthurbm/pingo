@@ -22,8 +22,9 @@ export const arrivals = (
         known = new Set([...book.notes.keys(), ...book.trash.keys()]);
         return Array.from(book.notes.values())
           .filter(
-            ({ copyOf, id, state }) =>
+            ({ archived, copyOf, id, state }) =>
               before &&
+              !archived &&
               !before.has(id) &&
               state._tag === "Confirmed" &&
               // This browser wrote it, and says so in its own words.

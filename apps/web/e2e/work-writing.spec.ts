@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { leftOnDevice, NOTHING, openBoth } from "./at-work.ts";
 import { expect, test } from "./browsers.ts";
+import { pick } from "./card.ts";
 import { gridOf, startNote } from "./computer.ts";
 import { atRest } from "./sheet.ts";
 
@@ -131,13 +132,11 @@ test("a note at work goes where the person says, and ending access clears its te
   await expect(place).toHaveAccessibleName(IN_IDEAS);
 
   await work.getByRole("link", { name: "Concluir" }).click();
-  await cards(work).hover();
-  await cards(work).getByRole("button", { name: "Mover para" }).click();
+  await pick(work, "rascunho", "Mover para a Lixeira");
   await expect(cards(work)).toHaveCount(0);
   await work.getByRole("button", { name: "Desfazer" }).click();
   await expect(cards(work)).toHaveCount(1);
-  await cards(work).hover();
-  await cards(work).getByRole("button", { name: "Mover para" }).click();
+  await pick(work, "rascunho", "Mover para a Lixeira");
   await work.clock.fastForward(8000);
   await app.getByRole("link", { exact: true, name: "Notas" }).click();
   await expect(app.getByText("Nenhuma nota aqui")).toBeVisible();

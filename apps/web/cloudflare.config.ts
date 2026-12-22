@@ -13,7 +13,9 @@ export default defineConfig(({ mode }) => {
   return {
     worker: {
       assets: {
-        notFoundHandling: "single-page-application",
+        // The Worker says which addresses open the app. A built file that this
+        // version does not have is missing, and must not be the page instead.
+        notFoundHandling: "none",
         // The Worker picks the page by host name. Built files need no choice.
         runWorkerFirst: ["/*", "!/assets/*"],
       },

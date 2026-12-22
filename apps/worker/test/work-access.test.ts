@@ -41,6 +41,7 @@ it("lets a work browser see one collection for as long as the phone says", async
   const live = await laptop.connect();
   expect(await live.next()).toEqual({
     _tag: "Snapshot",
+    archive: [],
     arrivals: [],
     collections: [
       {
@@ -52,6 +53,7 @@ it("lets a work browser see one collection for as long as the phone says", async
       },
     ],
     notes: [expect.objectContaining({ body: "ata da reunião", id: shared })],
+    pins: { notes: [] },
     requests: [],
   });
   expect(await run(laptop.api.browser.current())).toMatchObject({

@@ -15,12 +15,21 @@ import {
   NewCollection,
 } from "./collections.ts";
 import {
+  LabelGone,
+  LabelName,
+  LabelRename,
+  LabelTaken,
+  NoteLabelChange,
+} from "./labels.ts";
+import {
   Note,
   NoteId,
   NoteReceipt,
   NoteStateChange,
   NotesToErase,
   NoteWrite,
+  PinPlace,
+  Pins,
   WriteRefused,
 } from "./notes.ts";
 import {
@@ -57,6 +66,32 @@ export const PingoApi = HttpApi.make("pingo")
           params: { id: NoteId },
           payload: NoteStateChange,
           success: Note,
+        })
+      )
+      .add(
+        /** Answers with the **Note** as it is now. */
+        HttpApiEndpoint.put("label", "/notes/:id/labels", {
+          error: [...Refused, Unapproved, WriteRefused],
+          params: { id: NoteId },
+          payload: NoteLabelChange,
+          success: Note,
+        })
+      )
+      .add(
+        /** Pins a **Note**, or moves its pin. Only for a personal browser. */
+        HttpApiEndpoint.put("pin", "/pins/:id", {
+          error: [...Refused, Unapproved, WriteRefused],
+          params: { id: NoteId },
+          payload: PinPlace,
+          success: Pins,
+        })
+      )
+      .add(
+        /** Repeating it changes nothing. Only for a personal browser. */
+        HttpApiEndpoint.delete("unpin", "/pins/:id", {
+          error: [...Refused, Unapproved],
+          params: { id: NoteId },
+          success: Pins,
         })
       )
       .add(
@@ -102,6 +137,29 @@ export const PingoApi = HttpApi.make("pingo")
         })
       )
       .prefix("/api/collections")
+  )
+  .add(
+    /**
+     * Every **Label**, for a personal browser. Another one is refused before
+     * anybody looks whether the name exists.
+     */
+    HttpApiGroup.make("labels")
+      .add(
+        HttpApiEndpoint.post("rename", "/rename", {
+          error: [...Refused, Unapproved, LabelGone, LabelTaken],
+          payload: LabelRename,
+          success: Schema.Void,
+        })
+      )
+      .add(
+        /** Its **Notes** stay. Repeating it changes nothing. */
+        HttpApiEndpoint.post("remove", "/remove", {
+          error: [...Refused, Unapproved],
+          payload: Schema.Struct({ name: LabelName }),
+          success: Schema.Void,
+        })
+      )
+      .prefix("/api/labels")
   )
   .add(
     HttpApiGroup.make("browser")

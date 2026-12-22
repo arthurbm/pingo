@@ -11,7 +11,7 @@ export const LINE = 1.5;
 export const COLUMN = 7.25;
 export const GAP = 0.75;
 /** The room on each side of the text, with the border. */
-const EDGE = 1.0625;
+export const EDGE = 1.0625;
 const SIZE = 0.9375;
 const TITLE_SIZE = 1.0625;
 const BRIEF_SIZE = 1.1875;
@@ -104,35 +104,49 @@ const wrap = (lines: readonly Line[], width: number) => {
 export const columnsIn = (width: number) =>
   Math.max(1, Math.floor((width + GAP) / COLUMN));
 
+/** Its lines, ready to break at any width. */
+const measured = ({ brief, start, title }: Preview, widthOf: WidthOf) => {
+  const name = linesOf(title, TITLE_SIZE, 700, widthOf);
+  const text = brief
+    ? linesOf(start, BRIEF_SIZE, 500, widthOf)
+    : linesOf(start, SIZE, 400, widthOf);
+  return (width: number): Fill => {
+    const above = wrap(name, width);
+    const below = wrap(text, width);
+    const heading = Math.min(above.count, MOST_TITLE_LINES);
+    const lines = Math.max(1, heading + below.count);
+    return {
+      ink: Math.min(1, (above.written + below.written) / (lines * width)),
+      lines,
+      title: heading,
+    };
+  };
+};
+
+/** The text of a **Note** in a line of this width, in rem. */
+export const fillOf = (
+  preview: Preview,
+  width: number,
+  widthOf: WidthOf
+): Fill => measured(preview, widthOf)(width);
+
 /** The text of a **Note** at every width a card can have. */
 export const shapeOf = (
-  { brief, start, title }: Preview,
+  preview: Preview,
   /** Of one column with its gap, in rem. */
   column: number,
   /** Of the whole grid, where cards are stacked. */
   columns: number,
   widthOf: WidthOf
 ): Shape => {
-  const name = linesOf(title, TITLE_SIZE, 700, widthOf);
-  const text = brief
-    ? linesOf(start, BRIEF_SIZE, 500, widthOf)
-    : linesOf(start, SIZE, 400, widthOf);
+  const fill = measured(preview, widthOf);
   const at: Fill[] = [];
   const spans = Array.from(
     { length: WIDEST - NARROWEST + 1 },
     (_, index) => NARROWEST + index
   );
   for (const span of columns < 2 * NARROWEST ? [columns] : spans) {
-    const width = span * column - GAP - 2 * EDGE;
-    const above = wrap(name, width);
-    const below = wrap(text, width);
-    const heading = Math.min(above.count, MOST_TITLE_LINES);
-    const lines = Math.max(1, heading + below.count);
-    at[span] = {
-      ink: Math.min(1, (above.written + below.written) / (lines * width)),
-      lines,
-      title: heading,
-    };
+    at[span] = fill(span * column - GAP - 2 * EDGE);
   }
   return { at };
 };

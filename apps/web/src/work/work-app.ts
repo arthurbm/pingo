@@ -357,7 +357,7 @@ export const WorkApp = Html.component({
                 : NoteReader(h, {
                     key: `read-${open.id}`,
                     onEmit: { ThrewAway: () => WorkMessage.Closed() },
-                    props: { atWork: true, id: open.id },
+                    props: { atWork: true, fromArchive: false, id: open.id },
                   }))
           ),
         isOpen && SearchView(h, { props: { atWork: true } }),

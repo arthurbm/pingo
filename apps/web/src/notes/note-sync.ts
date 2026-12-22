@@ -1,9 +1,13 @@
 import type {
+  LabelNews,
   NewCollection,
+  NoteLabelChange,
   NoteStateChange,
+  PinPlace,
+  Pins,
   RefusalReason,
 } from "@pingo/domain";
-import { Collection, lifecycleOf } from "@pingo/domain";
+import { Collection, isTrashed, labelKeyOf, placePin } from "@pingo/domain";
 import {
   Clock,
   Context,
@@ -22,9 +26,11 @@ import { ThisBrowser } from "#this-browser";
 import { isShared } from "./destination.ts";
 import { knownCollections } from "./known-collections.ts";
 import type {
+  LabelEdit,
   LocalNote as Local,
   NoteChange,
   NoteRecord,
+  Origin,
   Sending,
 } from "./note-record.ts";
 import {
@@ -34,21 +40,26 @@ import {
   emptyRecord,
   gone,
   heard,
+  isArchived,
   isInTrash,
   isToTell,
   isUnsent,
   LocalNote,
+  labelChanged,
+  labelled,
+  labelsTold,
   moved,
   nextStep,
+  putAway,
   refused,
   resumed,
   splitOff,
   stalled,
+  startLabels,
   startMove,
   startWrite,
   takenBack,
   textOf,
-  thrownAway,
   toLocalNote,
   told,
   toWrite,
@@ -108,6 +119,13 @@ export const NoteBook = Schema.Struct({
   device: Schema.Literals(["kept", "failed", "unused"]),
   /** Whether there is an **Inbox** here. A work browser is told of none. */
   inbox: Schema.Boolean,
+  /**
+   * Every **Label** that a person can choose or filter by, sorted. A work
+   * browser has the ones of its **Notes** and is not told that there are more.
+   */
+  labels: Schema.Array(Schema.String),
+  /** The last change of **Labels** was refused: the owner is at the limit. */
+  labelsFull: Schema.Boolean,
   /** Text of a work browser that was not sent when its time ended. */
   left: Schema.Array(
     Schema.Struct({
@@ -121,8 +139,10 @@ export const NoteBook = Schema.Struct({
    * takes text again within `LIMIT_SECONDS`.
    */
   limited: Schema.Boolean,
-  /** What a person finds in lists and by searching. */
+  /** What a person finds in lists and by searching, the archive included. */
   notes: Schema.ReadonlyMap(Schema.String, LocalNote),
+  /** The pinned **Notes** in the order set by hand. All of them are active. */
+  pins: Schema.Array(Schema.String),
   /** What is in **Trash**. Always empty in a work browser. */
   trash: Schema.ReadonlyMap(Schema.String, LocalNote),
 });
@@ -131,6 +151,15 @@ export type NoteBook = typeof NoteBook.Type;
 /** Why there is no new **Collection**. */
 export const CollectionFailure = Schema.Literals(["Failed", "Full", "Limited"]);
 export type CollectionFailure = typeof CollectionFailure.Type;
+
+/** Why a **Label** was not changed. `Taken` is a name that another one has. */
+export const LabelFailure = Schema.Literals([
+  "Failed",
+  "Gone",
+  "Limited",
+  "Taken",
+]);
+export type LabelFailure = typeof LabelFailure.Type;
 
 /** Whether any work browser sees what is in this **Collection**. */
 export const isVisibleAtWork = (
@@ -163,6 +192,47 @@ export const isPending = ({ connection }: NoteBook, note: Local): boolean => {
   );
 };
 
+/** What the person did to a pin. `place` is `null` to take it off. */
+interface PinEdit {
+  readonly id: string;
+  readonly place: PinPlace | null;
+}
+
+const sameNames = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((name, index) => name === b[index]);
+
+/** Adds to the notes what follows from them: the **Labels** and the pins. */
+const organized = (
+  next: NoteBook,
+  before: NoteBook,
+  known: { readonly labels: readonly string[]; readonly pins: Pins },
+  pinning: readonly PinEdit[]
+): NoteBook => {
+  const names = new Map(known.labels.map((name) => [labelKeyOf(name), name]));
+  for (const note of next.notes.values()) {
+    for (const name of note.labels) {
+      const key = labelKeyOf(name);
+      if (!names.has(key)) {
+        names.set(key, name);
+      }
+    }
+  }
+  const labels = [...names.values()].sort((a, b) => a.localeCompare(b));
+  let order = known.pins.notes;
+  for (const { id, place } of pinning) {
+    order = place
+      ? placePin(order, id, place)
+      : order.filter((other) => other !== id);
+  }
+  const pins = order.filter((id) => next.notes.get(id)?.archived === false);
+  // The same list stays the same object, so that nothing is drawn for it.
+  return {
+    ...next,
+    labels: sameNames(labels, before.labels) ? before.labels : labels,
+    pins: sameNames(pins, before.pins) ? before.pins : pins,
+  };
+};
+
 /** Text that did not fit in its **Note** became one of its own. */
 export interface Split {
   readonly copy: string;
@@ -179,6 +249,8 @@ export class NoteSync extends Context.Service<
   {
     /** The person leaves and knows what is lost, so nothing asks again. */
     readonly abandon: () => void;
+    /** Moves a **Note** to the archive, where work sees it as before. */
+    readonly archive: (id: string) => void;
     /** The current notes, then again after every change. */
     readonly changes: Stream.Stream<NoteBook>;
     /** Creates a **Collection** and returns its ID. It needs a connection. */
@@ -228,12 +300,28 @@ export class NoteSync extends Context.Service<
     /** Keeps this **Note** on the device while it is the open one. */
     readonly keepOpen: (id: string) => void;
     /**
+     * Adds and takes away **Labels**, at once. A name that nobody used before
+     * is a new one. The **Note** keeps at most `MAX_LABELS`.
+     */
+    readonly label: (id: string, edit: LabelEdit) => void;
+    /**
      * The person can no longer undo throwing this **Note** away. See
      * `throwAway`.
      */
     readonly letGo: (id: string) => void;
     /** Hears each text that became a copy, at once. Returns how to stop. */
     readonly onSplit: (hear: (split: Split) => void) => () => void;
+    /**
+     * Pins a **Note** or moves its pin, at once. A work browser cannot. It is sent while this window is
+     * open, and not kept for the next one.
+     */
+    readonly pin: (id: string, place: PinPlace) => void;
+    /** Its **Notes** stay. It needs a connection, and so does `renameLabel`. */
+    readonly removeLabel: (name: string) => Effect.Effect<void, LabelFailure>;
+    readonly renameLabel: (
+      from: string,
+      to: string
+    ) => Effect.Effect<void, LabelFailure>;
     /** Tries the device, the connection and every waiting write again now. */
     readonly retry: () => void;
     /**
@@ -242,14 +330,15 @@ export class NoteSync extends Context.Service<
      */
     readonly start: (id: string) => void;
     /**
-     * Takes a **Note** out of **Trash**. `collection` is where an undo puts it
-     * back, unless someone else may see it there. Otherwise it goes to the
-     * **Inbox**. Returns where it goes, or `undefined` if it stays there: a work
-     * browser only stops what did not leave yet.
+     * Takes a **Note** out of **Trash** or the archive. `origin` is where an
+     * undo puts it back, unless someone else may see it there. From **Trash** it
+     * otherwise goes to the **Inbox**. Returns where it goes, or `undefined` if
+     * it stays there: of **Trash**, a work browser only stops what did not leave
+     * yet.
      */
     readonly takeBack: (
       id: string,
-      collection?: string | null
+      origin?: Partial<Origin>
     ) => string | null | undefined;
     /** The person knows that this **Note** is a copy, or that it has one. */
     readonly tell: (id: string) => void;
@@ -258,6 +347,7 @@ export class NoteSync extends Context.Service<
      * browser cannot take it out again, so there it only leaves with `letGo`.
      */
     readonly throwAway: (id: string) => void;
+    readonly unpin: (id: string) => void;
   }
 >()("pingo/NoteSync") {
   static readonly layer = Layer.effect(
@@ -284,16 +374,28 @@ export class NoteSync extends Context.Service<
         connection: "connecting",
         device: deviceState(),
         inbox: browser.personal,
+        labels: [],
+        labelsFull: false,
         left: [],
         limited: false,
         notes: new Map(),
+        pins: [],
         trash: new Map(),
       };
       let openId: string | undefined;
       const watchers = new Set<(current: NoteBook) => void>();
 
+      /** What the server says of all **Notes** together. */
+      let overall: { readonly labels: readonly string[]; readonly pins: Pins } =
+        {
+          labels: [],
+          pins: { notes: [] },
+        };
+      /** Pins that the person moved and the server has not, in order. */
+      const pinning: PinEdit[] = [];
+
       const publish = (next: NoteBook) => {
-        book = next;
+        book = organized(next, book, overall, pinning);
         for (const watcher of watchers) {
           watcher(book);
         }
@@ -317,6 +419,14 @@ export class NoteSync extends Context.Service<
         }
       };
 
+      /** An answer can arrive after the event of a later change. */
+      const learnPins = (pins: Pins) => {
+        const { revision = 0 } = overall.pins;
+        if (pins.revision === undefined || pins.revision >= revision) {
+          overall = { ...overall, pins };
+        }
+      };
+
       const isHidden = () =>
         book.access === "over" || book.access === "checking";
       /** Shows no **Note**, and only text that no server has. */
@@ -326,6 +436,8 @@ export class NoteSync extends Context.Service<
             records.delete(id);
           }
         }
+        overall = { labels: [], pins: { notes: [] } };
+        pinning.length = 0;
         publish({
           ...book,
           access,
@@ -504,7 +616,7 @@ export class NoteSync extends Context.Service<
         server.api.notes.changeState({ params: { id }, payload }).pipe(
           Effect.timeout("30 seconds"),
           Effect.map((note) => () => {
-            if (browser.personal) {
+            if (browser.personal || payload.state !== "trashed") {
               change(id, (record) => moved(record, note));
             } else {
               drop(id);
@@ -528,12 +640,42 @@ export class NoteSync extends Context.Service<
           Effect.catchCause(() => Effect.succeed(undefined))
         );
 
+      const attemptLabels = (
+        id: string,
+        payload: NoteLabelChange
+      ): Effect.Effect<Settle> =>
+        server.api.notes.label({ params: { id }, payload }).pipe(
+          Effect.timeout("30 seconds"),
+          Effect.map((note) => () => {
+            change(id, (record) => labelsTold(record, note));
+          }),
+          Effect.catchTag("WriteRefused", ({ reason }) =>
+            Effect.succeed(() => {
+              if (reason._tag === "LabelsFull") {
+                change(id, (record) => labelsTold(record, undefined));
+                publish({ ...book, labelsFull: true });
+              } else {
+                drop(id);
+                show(id);
+              }
+            })
+          ),
+          Effect.tapErrorTag("Unapproved", () => askStanding),
+          Effect.catchTag("TooManyAttempts", ({ seconds }) =>
+            Effect.succeed(seconds)
+          ),
+          Effect.catchCause(() => Effect.succeed(undefined))
+        );
+
       /** What is under way. The text first: nothing else leaves until then. */
-      const requestOf = ({ id, moving, sending }: NoteRecord) => {
+      const requestOf = ({ id, labelling, moving, sending }: NoteRecord) => {
         if (sending) {
           return () => attempt(id, sending);
         }
-        return moving && (() => attemptMove(id, moving));
+        if (moving) {
+          return () => attemptMove(id, moving);
+        }
+        return labelling && (() => attemptLabels(id, labelling));
       };
 
       /** Repeats the same request until the server answers it. */
@@ -601,7 +743,11 @@ export class NoteSync extends Context.Service<
             continue;
           }
           urgent.delete(id);
-          const start = step.what === "text" ? startWrite : startMove;
+          const start = {
+            labels: startLabels,
+            state: startMove,
+            text: startWrite,
+          }[step.what];
           change(id, (current) => start(current, crypto.randomUUID()));
         }
       });
@@ -610,6 +756,63 @@ export class NoteSync extends Context.Service<
         if (!senders.has(id)) {
           senders.add(id);
           fork(sendAll(id));
+        }
+      };
+
+      /** Whether what the server has of a **Note** is where the person put it. */
+      const isInPlace = (id: string) => {
+        const record = records.get(id);
+        return (
+          record === undefined ||
+          (record.saved !== undefined &&
+            (record.moving ?? record.wanted) === undefined)
+        );
+      };
+
+      const attemptPin = ({ id, place }: PinEdit) =>
+        (place
+          ? server.api.notes.pin({ params: { id }, payload: place })
+          : server.api.notes.unpin({ params: { id } })
+        ).pipe(
+          Effect.timeout("30 seconds"),
+          Effect.map(learnPins),
+          // It is not active any more, which took its pin.
+          Effect.catchTag("WriteRefused", () => Effect.void),
+          Effect.as(0),
+          Effect.catchTag("TooManyAttempts", ({ seconds }) =>
+            Effect.succeed(seconds * 1000)
+          ),
+          Effect.catchCause(() => Effect.succeed(undefined))
+        );
+
+      /** Sends the changes of pins one by one, as they were made. */
+      const sendPins = Effect.gen(function* () {
+        let retryIn = FIRST_RETRY_MILLIS;
+        while (true) {
+          const [edit] = pinning;
+          if (!edit) {
+            return;
+          }
+          // It may be on its way back from where an undo takes it.
+          const pause = isInPlace(edit.id)
+            ? yield* attemptPin(edit)
+            : undefined;
+          if (pause === 0) {
+            pinning.shift();
+            retryIn = FIRST_RETRY_MILLIS;
+            publish(book);
+            continue;
+          }
+          yield* wait(pause ?? retryIn);
+          retryIn = Math.min(retryIn * 2, LONGEST_RETRY_MILLIS);
+        }
+      });
+
+      const editPin = (edit: PinEdit) => {
+        pinning.push(edit);
+        publish(book);
+        if (pinning.length === 1) {
+          fork(sendPins);
         }
       };
 
@@ -653,6 +856,22 @@ export class NoteSync extends Context.Service<
         book = { ...book, ...everything() };
       };
 
+      /** Says it on every **Note** here, as the server did on its own. */
+      const relabelAll = ({ removed, renamed }: LabelNews = {}) => {
+        const from = renamed?.from ?? removed;
+        if (from === undefined) {
+          return;
+        }
+        for (const record of records.values()) {
+          const next = labelChanged(record, { from, to: renamed?.to });
+          if (next !== record) {
+            records.set(next.id, next);
+            persist(next);
+          }
+        }
+        book = { ...book, ...everything() };
+      };
+
       /** The server never heard of it, so not hearing of it says nothing. */
       const isNew = (id: string) => {
         const record = records.get(id);
@@ -667,9 +886,17 @@ export class NoteSync extends Context.Service<
           publish({ ...book, access: "open", left: [] });
           allowed.openUnsafe();
         }
+        overall = {
+          labels: event.labels ?? [],
+          pins: event.pins ?? { notes: [] },
+        };
         learn(event.collections);
         outOfReach.clear();
-        const all = [...event.notes, ...(event.trash ?? [])];
+        const all = [
+          ...event.notes,
+          ...(event.archive ?? []),
+          ...(event.trash ?? []),
+        ];
         const present = new Set(all.map(({ id }) => id));
         for (const id of [...records.keys()]) {
           if (!(present.has(id) || newerThanSnapshot.has(id) || isNew(id))) {
@@ -700,13 +927,22 @@ export class NoteSync extends Context.Service<
         }
         if (event._tag === "CollectionsChanged") {
           detachAll(event.removed);
+          relabelAll(event.labels);
+          overall = {
+            ...overall,
+            labels: event.labels?.all ?? overall.labels,
+          };
+          if (event.pins) {
+            learnPins(event.pins);
+          }
           learn(event.collections);
           return;
         }
         if (event._tag === "NoteRemoved") {
-          const { id, trashed } = event;
-          if (trashed) {
-            change(id, (record) => heard(record, trashed));
+          const { archived, id, trashed } = event;
+          const note = archived ?? trashed;
+          if (note) {
+            change(id, (record) => heard(record, note));
             // Text for it that waited has to find another place now.
             send(id);
           } else {
@@ -940,6 +1176,27 @@ export class NoteSync extends Context.Service<
         (listening) => Effect.sync(() => listening.abort())
       );
 
+      /** Runs a change of **Labels** themselves, which needs the server. */
+      const decide = <A>(
+        request: Effect.Effect<A, { readonly _tag: string }>
+      ): Effect.Effect<void, LabelFailure> =>
+        request.pipe(
+          Effect.timeout("15 seconds"),
+          Effect.asVoid,
+          Effect.mapError(({ _tag }): LabelFailure => {
+            switch (_tag) {
+              case "LabelGone":
+                return "Gone";
+              case "LabelTaken":
+                return "Taken";
+              case "TooManyAttempts":
+                return "Limited";
+              default:
+                return "Failed";
+            }
+          })
+        );
+
       const watch = Stream.callback<NoteBook>(
         (queue) =>
           Effect.acquireRelease(
@@ -959,6 +1216,10 @@ export class NoteSync extends Context.Service<
       return {
         abandon: () => {
           abandoned = true;
+        },
+        archive: (id) => {
+          change(id, (record) => putAway(record, "archived"));
+          send(id);
         },
         changes: watch,
         createCollection: Effect.fn("NoteSync.createCollection")(
@@ -1012,7 +1273,7 @@ export class NoteSync extends Context.Service<
         erase: Effect.fn("NoteSync.erase")(function* (ids) {
           const notes = ids.flatMap((id) => {
             const { saved } = records.get(id) ?? {};
-            return saved && lifecycleOf(saved) === "trashed"
+            return saved && isTrashed(saved)
               ? [{ id, revision: saved.revision }]
               : [];
           });
@@ -1066,11 +1327,28 @@ export class NoteSync extends Context.Service<
             }
           }
         },
+        label: (id, edit) => {
+          change(id, (record) => labelled(record, edit));
+          if (book.labelsFull) {
+            publish({ ...book, labelsFull: false });
+          }
+          send(id);
+        },
         letGo,
         onSplit: (hear) => {
           splitWatchers.add(hear);
           return () => splitWatchers.delete(hear);
         },
+        pin: (id, place) => {
+          // An undo at work asks for it too, and there nobody pins.
+          if (browser.personal) {
+            editPin({ id, place });
+          }
+        },
+        removeLabel: (name) =>
+          decide(server.api.labels.remove({ payload: { name } })),
+        renameLabel: (from, to) =>
+          decide(server.api.labels.rename({ payload: { from, to } })),
         retry,
         start: (id) => {
           const [only, ...others] = book.collections;
@@ -1079,12 +1357,17 @@ export class NoteSync extends Context.Service<
             type(id, { collection: only.id });
           }
         },
-        takeBack: (id, collection = null) => {
-          if (!(browser.personal || records.get(id)?.undoable)) {
+        takeBack: (id, { archived = false, collection = null } = {}) => {
+          const known = records.get(id);
+          const isShelved = known !== undefined && isArchived(known);
+          // Work takes nothing out of **Trash**.
+          if (!(browser.personal || known?.undoable || isShelved)) {
             return;
           }
           const back = isPrivateNow(collection) ? collection : null;
-          const record = change(id, (before) => takenBack(before, back, now()));
+          const record = change(id, (before) =>
+            takenBack(before, { archived, collection: back }, now())
+          );
           send(id);
           return toLocalNote(record).collection;
         },
@@ -1092,12 +1375,13 @@ export class NoteSync extends Context.Service<
           change(id, told);
         },
         throwAway: (id) => {
-          const thrown = change(id, thrownAway);
+          const thrown = change(id, (record) => putAway(record, "trashed"));
           if (!browser.personal && thrown.wanted) {
             change(id, (record) => ({ ...record, undoable: true }));
           }
           send(id);
         },
+        unpin: (id) => editPin({ id, place: null }),
       };
     })
   );
