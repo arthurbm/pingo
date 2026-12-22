@@ -78,6 +78,31 @@ test("a personal browser opens into the editor without a connection", async ({
   await expect(bodyOf(app)).toBeFocused();
 });
 
+test("the offline copy holds no private response and leaves the API alone", async ({
+  phone,
+}) => {
+  const app = await openPersonal(phone);
+  await app.keyboard.type("privado");
+  await expect(saved(app)).toBeVisible();
+  await app.reload();
+  await expect(bodyOf(app)).toHaveValue("privado");
+
+  const copied = await app.evaluate(async () => {
+    const names = await caches.keys();
+    const kept = await Promise.all(
+      names.map(async (name) => (await caches.open(name)).keys())
+    );
+    return kept.flat().map(({ url }) => new URL(url).pathname);
+  });
+  expect(copied).toContain("/");
+  expect(copied.filter((path) => path.startsWith("/api"))).toEqual([]);
+
+  // A sign-in callback is a navigation too, and must reach the Worker.
+  const callback = await app.goto("/api/browser");
+  expect(callback?.fromServiceWorker()).toBe(false);
+  expect(callback?.headers()["content-type"]).toContain("application/json");
+});
+
 test("a personal browser can install Pingo", async ({ phone }) => {
   const app = await openPersonal(phone);
   const devtools = await phone.newCDPSession(app);
@@ -105,7 +130,7 @@ const notPersonal = (browser: BrowserContext) =>
 const leftOnDevice = (page: Page) =>
   page.evaluate(async () => {
     const databases = await indexedDB.databases();
-    const rows = await Promise.all(
+    const counted = await Promise.all(
       databases.map(
         ({ name = "" }) =>
           new Promise<number>((resolve) => {
@@ -128,7 +153,7 @@ const leftOnDevice = (page: Page) =>
     return {
       caches: await caches.keys(),
       install: document.querySelector("link[rel=manifest]"),
-      rows,
+      rows: counted,
       storage: Object.keys(localStorage),
       workers: (await navigator.serviceWorker.getRegistrations()).length,
     };

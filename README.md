@@ -1,6 +1,6 @@
 # Pingo
 
-A private, real-time inbox for thoughts, prompts and snippets across your devices. Pingo is under construction: today you can write, read and copy **Notes**, and see them live in every open window. Sign-in and deployment do not exist yet. Read the [product brief](docs/product.md) for where it is going.
+A private, real-time inbox for thoughts, prompts and snippets across your devices. Pingo is under construction: today you can write, read and copy **Notes**, see them live in every open window, and keep capturing without a connection. Sign-in and deployment do not exist yet. Read the [product brief](docs/product.md) for where it is going.
 
 ## Run it locally
 
@@ -27,11 +27,11 @@ The local server signs you in as the owner `dev`. To act as someone else, set th
 | `pnpm test:e2e` | Tests the running app in phone and desktop browsers |
 | `pnpm deploy:dry-run` | Builds and validates both deployments without credentials or uploads |
 
-Install the test browser once with `pnpm --filter @pingo/web exec playwright install chromium`. The browser tests use port 5199. Set `PINGO_E2E_PORT` to change it.
+Install the test browser once with `pnpm --filter @pingo/web exec playwright install chromium`. The browser tests use ports 5199 and 5200. Set `PINGO_E2E_PORT` to change the first. The capture tests run on a build of the web app, because the development server has no service worker.
 
 ## Layout
 
-- `apps/web` is the browser app and the deployable project. It holds `cloudflare.config.ts` and `vite.config.ts` because the Cloudflare Vite plugin reads its configuration from the folder that contains `index.html`. `src/notes/note-sync.ts` owns saving and the live connection.
+- `apps/web` is the browser app and the deployable project. It holds `cloudflare.config.ts` and `vite.config.ts` because the Cloudflare Vite plugin reads its configuration from the folder that contains `index.html`. `src/notes/note-sync.ts` owns saving and the live connection. `src/this-browser.ts` decides whether this browser may keep anything on the device, and `src/notes/note-store.ts` keeps it.
 - `apps/worker` is the Worker and the Durable Object that holds each owner's data. `src/access.ts` alone decides what a session may read and write.
 - `packages/domain` has the schemas, the HTTP contract and the live events both sides share.
 
