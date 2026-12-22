@@ -23,6 +23,8 @@ export interface Crew {
   readonly page: HTMLElement;
   readonly part: (name: string) => HTMLElement;
   readonly reader: Reader;
+  /** Nothing carries him anymore: he goes where he belongs, from where he is. */
+  readonly resume: () => void;
   /** How far down the page the top of the screen is. */
   readonly scroll: () => number;
   /** Sends him to where he belongs now, because a scene changed its mind. */
@@ -38,6 +40,8 @@ export interface Act {
   readonly onLeave?: (from: Spot | undefined, to: Spot) => boolean;
   /** Boxes that it remembers are somewhere else now. */
   readonly onMeasure?: () => void;
+  /** The reader has stopped for a moment. */
+  readonly onRest?: () => void;
   readonly onScroll?: () => void;
   /** Something else that he does in a place, for as long as it is so. */
   readonly roleAt?: (spot: Spot) => Role | undefined;

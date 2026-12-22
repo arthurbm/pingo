@@ -108,7 +108,11 @@ export const makeHands = (
   // A finger may leave him before he is taken, and a window may take it away.
   // So the end of a touch is heard wherever it happens.
   const release = (event: PointerEvent) => {
-    if (event.pointerId === id) {
+    // What was touched is a part of him, and loses the finger to all of him.
+    const isStillHis =
+      event.type === "lostpointercapture" &&
+      target.hasPointerCapture(event.pointerId);
+    if (event.pointerId === id && !isStillHis) {
       drop(event.type === "pointerup" ? event.timeStamp : null);
     }
   };

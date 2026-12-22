@@ -89,7 +89,12 @@ export const play = (stage: HTMLElement) => {
   const ink = makeInk(page);
   const reader = makeReader(life, {
     height: () => height,
-    onRest: () => update(),
+    onRest: () => {
+      update();
+      for (const act of acts) {
+        act.onRest?.();
+      }
+    },
     scroll,
   });
 
@@ -133,6 +138,10 @@ export const play = (stage: HTMLElement) => {
     under: ink.under,
   });
   const itinerary = makeItinerary({
+    buttonEnd: () => {
+      const [button] = page.querySelectorAll("[data-main-button]");
+      return (button?.getBoundingClientRect().bottom ?? 0) + scroll();
+    },
     chosen: (wanted, among) => {
       for (const act of acts) {
         const spot = act.choose?.(wanted, among);
@@ -231,9 +240,8 @@ export const play = (stage: HTMLElement) => {
     }
   };
 
-  /** Sends him to where he belongs, if he is not going yet. */
-  const update = () => {
-    const next = itinerary.next(spots, {
+  const nextPlace = () =>
+    itinerary.next(spots, {
       arrives: actor.arrives,
       here,
       landed:
@@ -241,6 +249,17 @@ export const play = (stage: HTMLElement) => {
           ? undefined
           : (performance.now() - landedAt) / 1000,
     });
+  /** Also when it is the same place: on the way there he lost his ride. */
+  const resume = () => {
+    const next = nextPlace() ?? here;
+    if (next) {
+      depart(next);
+    }
+  };
+
+  /** Sends him to where he belongs, if he is not going yet. */
+  const update = () => {
+    const next = nextPlace();
     if (next && next.name !== here?.name) {
       depart(next);
     }
@@ -299,6 +318,7 @@ export const play = (stage: HTMLElement) => {
     page,
     part,
     reader,
+    resume,
     scroll,
     update,
   };

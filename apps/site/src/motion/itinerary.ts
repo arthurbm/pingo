@@ -17,6 +17,8 @@ const HURRY = 0.68;
 const GATHERS = 0.1;
 /** Quicker than this nobody sees him fly. */
 const SHORTEST = 0.36;
+/** A scroll is never even. Where he already goes may be this low, in screens. */
+const STILL_NEAR = 1.2;
 /** A loop takes at least this long, or it is only a twitch. */
 const LOOPS_FROM_SECONDS = 0.55;
 
@@ -34,6 +36,7 @@ export interface Now {
  * while before they leave, and once he is there he stays for that while.
  */
 export const makeItinerary = ({
+  buttonEnd,
   chosen,
   height,
   isWide,
@@ -41,6 +44,8 @@ export const makeItinerary = ({
   reader,
   scroll,
 }: {
+  /** Where the last button of the page ends. */
+  readonly buttonEnd: () => number;
   /** Another place that a scene wants instead of this one. */
   readonly chosen: (place: Spot, spots: readonly Spot[]) => Spot | undefined;
   readonly height: () => number;
@@ -91,6 +96,10 @@ export const makeItinerary = ({
     return clamp(left - GATHERS - staysFor(spot), SHORTEST, hurried);
   };
 
+  /** Whether a place that is further down is on the screen by then. */
+  const isReached = (spot: Spot, at: number, edge = 0.98) =>
+    feetAt(spot, at) < height() * edge && feetAt(spot) > spot.size;
+
   /** The next place where he can stand before the reader has left it. */
   const inTime = (spots: readonly Spot[], soon: Spot, here: Spot) => {
     const { lead, speed } = reader;
@@ -107,9 +116,10 @@ export const makeItinerary = ({
         spot.stays ? Number.POSITIVE_INFINITY : spot.at().y - spot.size
       );
       const hasTime = (leaves - lands) / speed >= staysFor(spot);
-      const isNextNear =
-        feetAt(next, scroll() + speed * (secondsTo(next) + GATHERS)) <
-        height() * 0.98;
+      const isNextNear = isReached(
+        next,
+        scroll() + speed * (secondsTo(next) + GATHERS)
+      );
       if (hasTime || !isNextNear) {
         break;
       }
@@ -140,16 +150,41 @@ export const makeItinerary = ({
    * around for someone who only got slower, and stays with someone who stopped,
    * as long as they see him there.
    */
-  const turningBack = (spots: readonly Spot[], soon: Spot, here: Spot) => {
-    const { heading, lead } = reader;
+  const turningBack = (
+    spots: readonly Spot[],
+    soon: Spot,
+    here: Spot,
+    { arrives, landed }: Now
+  ) => {
+    const { heading, lead, speed } = reader;
     if (Math.abs(lead) > 1) {
-      return isSeen(here, scroll() + lead) ? here : soon;
+      // What he skipped a place for is only on the screen when he gets there.
+      const isComing =
+        speed > 0 &&
+        landed === undefined &&
+        isReached(here, scroll() + speed * arrives, STILL_NEAR);
+      return isComing || isSeen(here, scroll() + lead) ? here : soon;
     }
     const now = spotAt(spots, scroll());
     const steps = now ? Math.abs(spots.indexOf(here) - spots.indexOf(now)) : 0;
     const isNear = steps === 1 && isSeen(here, scroll(), height() * 0.1);
     return heading !== 0 && isNear ? here : soon;
   };
+
+  /** Whoever jumps to the end wants to be there, and has not followed him. */
+  const lastTrip = (
+    spots: readonly Spot[],
+    from: Spot | undefined,
+    seconds: number
+  ): Trip =>
+    from !== undefined && spots.indexOf(from) >= spots.length - 4
+      ? {
+          // On a wide screen he shows off beside the button.
+          below: isWide() ? undefined : buttonEnd(),
+          seconds: roleOf("go").seconds ?? seconds,
+          tour: LAST_FLIGHT[isWide() ? "wide" : "narrow"],
+        }
+      : {};
 
   return {
     next: (spots: readonly Spot[], state: Now): Spot | undefined => {
@@ -166,7 +201,7 @@ export const makeItinerary = ({
       const isBack =
         heading > 0 ? soon.from < here.from : soon.from > here.from;
       const place = isBack
-        ? turningBack(spots, soon, here)
+        ? turningBack(spots, soon, here, state)
         : inTime(spots, soon, here);
       return chosen(place, spots) ?? place;
     },
@@ -183,15 +218,7 @@ export const makeItinerary = ({
         return { rise: HOP.rise, seconds };
       }
       if (spot.name === "go") {
-        // Whoever jumps here wants to be here, and has not followed him.
-        const isNext =
-          from !== undefined && spots.indexOf(from) >= spots.length - 4;
-        return isNext && !isInAir
-          ? {
-              seconds: roleOf("go").seconds ?? seconds,
-              tour: LAST_FLIGHT[isWide() ? "wide" : "narrow"],
-            }
-          : {};
+        return isInAir ? {} : lastTrip(spots, from, seconds);
       }
       const { x, y } = spot.at();
       const at = point();

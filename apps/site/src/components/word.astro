@@ -32,7 +32,7 @@ const lines = word.lines.map((line) =>
 );
 ---
 
-<p class:list={["word", name]}>
+<div class:list={["word", name]}>
   <span class:list={["sr-only", says]}>{word.says}</span>
   <span aria-hidden="true" class="letters">
     {lines.map((letters) => (
@@ -55,4 +55,4 @@ const lines = word.lines.map((line) =>
       </span>
     ))}
   </span>
-</p>
+</div>

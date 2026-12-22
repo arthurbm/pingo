@@ -27,6 +27,8 @@ export interface Place {
 }
 
 export interface Trip {
+  /** He stays lower than this in the page while he shows off. */
+  readonly below?: number | undefined;
   readonly loops?: number;
   readonly rise?: number;
   readonly seconds?: number;
@@ -43,6 +45,8 @@ const FAR = 34;
 const COMES_DOWN = 0.7;
 /** How long before he gets somewhere he knows what is there. */
 const FORESEES_SECONDS = 0.1;
+/** How near he comes to a button while he shows off, in pixels. */
+const ROOM = 12;
 const BODY = { damping: 15, stiffness: 300 };
 const LEAN = { damping: 17, stiffness: 170 };
 const GLOW = { damping: 15, stiffness: 90 };
@@ -202,13 +206,11 @@ export const makeActor = ({
   };
 
   /** Small over text, and himself everywhere else. */
-  const grow = (seconds: number, now: Leg, to: Point) => {
+  const grow = (seconds: number, to: Point, now?: Leg) => {
     whole = mix(fromSize, place?.size ?? size, smooth(along));
-    const next = momentAt(
-      now,
-      to,
-      min(1, along + FORESEES_SECONDS / now.seconds)
-    );
+    const next = now
+      ? momentAt(now, to, min(1, along + FORESEES_SECONDS / now.seconds))
+      : { x: x + vx * FORESEES_SECONDS, y: y + vy * FORESEES_SECONDS };
     const isOver = [{ x, y }, next].some(
       (point) => under(point.x, point.y - whole * 0.4, whole * 0.42) > 0
     );
@@ -234,7 +236,14 @@ export const makeActor = ({
           at: pass.at,
           size,
           x: pass.x * right,
-          y: top + pass.y * height,
+          // Never over the one thing to press here.
+          y: min(
+            to.y - size * 0.2,
+            max(
+              top + pass.y * height,
+              (trip.below ?? 0) + (place?.size ?? size) + ROOM
+            )
+          ),
         })),
         { at: 1, size, ...to },
       ],
@@ -257,12 +266,12 @@ export const makeActor = ({
         ({ x, y } = placeOnTour(leg, to));
         vx = (x - before.x) / seconds;
         vy = (y - before.y) / seconds;
-        size = mix(fromSize, place.size, smooth(along));
+        grow(seconds, to);
       } else {
         const now = legNow(leg);
         ({ turn, vx, vy, x, y } = momentAt(now, to, along));
         y = underTheEdge(y, now.from.y, to.y);
-        grow(seconds, now, to);
+        grow(seconds, to, now);
       }
       onMove({ x, y: y - size * (FEET - MIDDLE) }, size);
       if (along >= 1) {
@@ -332,7 +341,7 @@ export const makeActor = ({
     }
     letGo();
     comeCloser();
-    fromSize = doing === "flies" && !leg?.tour ? whole : size;
+    fromSize = doing === "flies" ? whole : size;
     redraw(max(size, place.size));
     const to = place.at();
     const { right, speed, top } = screen();
@@ -433,6 +442,13 @@ export const makeActor = ({
     },
     /** The element that people see and touch. */
     element: self,
+    get isHeld() {
+      return doing === "held";
+    },
+    /** Whether something else carries him, and has to let him go. */
+    get isPiloting() {
+      return doing === "pilots";
+    },
     get isInAir() {
       return doing !== "sits" && doing !== "rides" && doing !== "held";
     },

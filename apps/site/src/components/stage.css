@@ -196,10 +196,6 @@
   white-space: pre-wrap;
   transform-origin: 50% 50%;
 }
-.sheet::after {
-  content: none;
-}
-
 /* From here on there is one Pingo, and the others were only his pictures. */
 html[data-live] :is(.word, .nap) :is([data-pingo], .halo, .trail, .plane) {
   visibility: hidden;

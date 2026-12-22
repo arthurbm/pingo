@@ -326,6 +326,137 @@ test("stopping the motion among the words that come back shows the name", async 
   }
 });
 
+/** Everything of him that says that he is on his way. */
+const expectAtRest = async (page: Page, index: number) => {
+  await expect(pingo(page)).not.toHaveAttribute("data-flying");
+  await expect
+    .poll(() => offTheLetter(page, "flight", index))
+    .toBe(ON_THE_LETTER);
+};
+
+test("whoever writes while the example flies has him back, and a computer that waits", async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  await open(page);
+  await page
+    .locator(".there")
+    .evaluate((node) => node.scrollIntoView({ block: "end" }));
+  await expect(page.locator(".phone .paper[data-gone]")).toBeAttached();
+  const field = page.getByLabel("Sua ideia");
+  await field.evaluate((node) => node.focus({ preventScroll: true }));
+  await page.keyboard.type("minha");
+  await expectAtRest(page, 1);
+  expect(await isShown(page)).toBe(false);
+  await expect(field).toHaveValue("minha");
+  // It is no different once the motion stops.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator("[data-arrived]")).toBeHidden();
+});
+
+test("the sheet that opens becomes the paper, with nothing in between", async ({
+  page,
+}) => {
+  const { send } = await writeOnPhone(page, "sem piscar");
+  await page.evaluate(() => {
+    const plane = document.querySelector<HTMLElement>("[data-part=courier]");
+    const paper = document.querySelector(".screen .paper");
+    let hasFlown = false;
+    const look = () => {
+      hasFlown ||= plane?.hidden === false;
+      if (hasFlown && plane?.hidden && paper) {
+        const { opacity, translate } = getComputedStyle(paper);
+        document.body.dataset.swap = `${opacity} ${translate}`;
+      } else {
+        requestAnimationFrame(look);
+      }
+    };
+    look();
+  });
+  await send.click();
+  await expect(page.locator("body[data-swap]")).toHaveAttribute(
+    "data-swap",
+    "1 none"
+  );
+});
+
+test.describe("with a finger", () => {
+  test.use({ hasTouch: true, viewport: PHONE });
+
+  test("whoever writes and leaves is not brought back to the button", async ({
+    page,
+  }) => {
+    await open(page);
+    await showWord(page, "flight");
+    await expect.poll(() => offTheLetter(page, "flight")).toBe(ON_THE_LETTER);
+    await page.getByLabel("Sua ideia").tap();
+    await page.keyboard.type("deixa");
+    await page.evaluate(() => scrollTo({ behavior: "instant", top: 0 }));
+    await expect.poll(() => offTheLetter(page, "idea")).toBe(ON_THE_LETTER);
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+
+    // A keyboard that covers the button still makes room for it.
+    await page.setViewportSize({ ...PHONE, height: 480 });
+    await page.getByLabel("Sua ideia").blur();
+    await page
+      .locator(".phone")
+      .evaluate((phone) =>
+        scrollBy(0, phone.getBoundingClientRect().top - innerHeight * 0.65)
+      );
+    const field = page.getByLabel("Sua ideia");
+    await field.evaluate((node) => node.focus({ preventScroll: true }));
+    await expect(
+      page.getByRole("button", { name: "Levar para o computador" })
+    ).toBeInViewport({ ratio: 1 });
+  });
+
+  test("he stays in the hand that pulls him, however quick", async ({
+    page,
+  }) => {
+    await open(page);
+    await expect.poll(() => offTheLetter(page, "idea")).toBe(ON_THE_LETTER);
+    const box = await pingo(page).boundingBox();
+    const x = (box?.x ?? 0) + (box?.width ?? 0) / 2;
+    const y = (box?.y ?? 0) + (box?.height ?? 0) * 0.6;
+    const session = await page.context().newCDPSession(page);
+    const touch = (
+      type: "touchEnd" | "touchMove" | "touchStart",
+      at?: number
+    ) =>
+      session.send("Input.dispatchTouchEvent", {
+        touchPoints: at === undefined ? [] : [{ x: x + at, y }],
+        type,
+      });
+    await touch("touchStart", 0);
+    for (let step = 1; step <= 10; step += 1) {
+      // biome-ignore lint/performance/noAwaitInLoops: one move after the other.
+      await touch("touchMove", step * 19);
+    }
+    await expect(pingo(page)).toHaveAttribute("data-held");
+    await touch("touchEnd");
+    await expect(pingo(page)).not.toHaveAttribute("data-held");
+    await expect.poll(() => offTheLetter(page, "idea")).toBe(ON_THE_LETTER);
+  });
+});
+
+test("a turn in the middle of a scroll keeps the scene that was reached", async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  await open(page);
+  await showWord(page, "work");
+  await expect.poll(() => offTheLetter(page, "work")).toBe(ON_THE_LETTER);
+  await page.locator(".folders").evaluate(
+    (node) =>
+      new Promise((done) => {
+        addEventListener("scroll", done, { once: true });
+        node.scrollIntoView();
+      })
+  );
+  await page.setViewportSize({ height: PHONE.width, width: PHONE.height });
+  await expect(page.locator(".tidying")).toBeInViewport();
+});
+
 test("the way to stop is near wherever the visitor is", async ({ page }) => {
   await page.setViewportSize(PHONE);
   await open(page);

@@ -5,9 +5,13 @@ import { clamp, mix, smooth } from "./path.ts";
 import type { Stop } from "./route.ts";
 import { routeAt } from "./route.ts";
 
-/** The outline of the plane inside its box, starting at the tail. */
-const PLANE = "polygon(0% 47.2%, 100% 0%, 60.3% 100%, 37.5% 66.3%)";
-const SHEET = "polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)";
+/**
+ * The outline of the plane inside its box, starting at the tail, and the one of
+ * a paper. The folded corner of the paper becomes the nose.
+ */
+const PLANE = "polygon(0% 47.2%, 100% 0%, 100% 0%, 60.3% 100%, 37.5% 66.3%)";
+const SHEET =
+  "polygon(0% 0%, calc(100% - var(--fold)) 0%, 100% var(--fold), 100% 100%, 0% 100%)";
 /** Its box, and where Pingo sits in it, in units of the drawing. */
 const BOX = { height: 89, width: 136 };
 const SEAT = { size: 74 / 136, x: 55 / 136 - 0.5, y: 39 / 136 - 89 / 136 / 2 };
@@ -20,9 +24,12 @@ const TRIPS = {
   whole: { flight: 2, fold: 0.5, unfold: 0.42 },
 };
 const FIRST_SECONDS = 2.3;
-/** How large the plane passes by: for the one who sent it and watches, for
- * whoever only stopped to read, and for whoever goes on. */
-const NEAR = { asked: 1, scrolls: 0.3, shown: 0.62 };
+/** How large the example passes by, next to a plane that somebody sent. */
+const EXAMPLE = 0.62;
+/** How much smaller it gets for whoever goes on. */
+const SMALLER = { asked: 0.3, shown: 0.55 };
+/** How far it stays from the text, in pixels. */
+const MARGIN = 22;
 /** More than this, in screens a second, is a reader who goes on. */
 const GOES_ON = 0.12;
 const FASTEST = 3.4;
@@ -173,6 +180,8 @@ interface Paper {
 }
 
 interface Errand {
+  /** What an example goes around, because it can be read meanwhile. */
+  readonly around: Element;
   readonly from: Paper;
   /** The visitor sent it, instead of only passing by. */
   readonly isAsked: boolean;
@@ -198,6 +207,7 @@ export const makeCourier = ({
   page,
   part,
   reader,
+  resume,
   scroll,
 }: Crew) => {
   const all = part("courier");
@@ -222,12 +232,20 @@ export const makeCourier = ({
   /** What a sheet needs to look like a paper of the page. */
   const looksOf = ({ letters, paper }: Paper) => {
     const { fontSize, lineHeight } = getComputedStyle(letters);
-    const { padding } = getComputedStyle(paper);
-    const size = { height: paper.offsetHeight, width: paper.offsetWidth };
-    return { box: middleOf(paper), fontSize, lineHeight, padding, size };
+    const style = getComputedStyle(paper);
+    return {
+      box: middleOf(paper),
+      color: style.backgroundColor,
+      fold: style.getPropertyValue("--fold"),
+      fontSize,
+      lineHeight,
+      padding: style.padding,
+      size: { height: paper.offsetHeight, width: paper.offsetWidth },
+    };
   };
   type Looks = ReturnType<typeof looksOf>;
-  const wear = ({ fontSize, lineHeight, padding, size }: Looks) => {
+  const wear = ({ fold, fontSize, lineHeight, padding, size }: Looks) => {
+    sheet.style.setProperty("--fold", fold);
     Object.assign(sheet.style, {
       fontSize,
       height: `${size.height}px`,
@@ -243,7 +261,7 @@ export const makeCourier = ({
   ) =>
     `translate(${x - size.width / 2}px, ${y - size.height / 2}px) rotate(${turn}deg) scale(${wide}, ${tall})`;
 
-  const cancel = () => {
+  const clear = () => {
     trip?.kill();
     trip = undefined;
     for (const node of [sheet, glider]) {
@@ -259,12 +277,21 @@ export const makeCourier = ({
       onEnd();
     }
   };
-  life.onEnd(cancel);
+  life.onEnd(clear);
+
+  /** Something else matters now. Whoever was on board goes on by himself. */
+  const cancel = () => {
+    const isAboard = actor.isPiloting;
+    clear();
+    if (isAboard) {
+      resume();
+    }
+  };
 
   /** Nobody waits for it anymore, so it is gone before it covers anything. */
   const letGo = () => {
     const { opacity, transform } = glider.style;
-    cancel();
+    clear();
     if (opacity !== "1") {
       return;
     }
@@ -278,7 +305,7 @@ export const makeCourier = ({
     );
     gone.onfinish = () => {
       if (!errand) {
-        cancel();
+        clear();
       }
     };
   };
@@ -294,22 +321,45 @@ export const makeCourier = ({
     );
   };
 
-  /** The side with room for the plane of somebody who is reading on. */
-  const straight = (start: Point, end: Point, width: number): Stop[] => [
-    {
-      at: 0.5,
-      size: 0,
-      x: isWide() ? mix(start.x, end.x, 0.5) : width * 0.78,
-      y: isWide()
-        ? Math.min(start.y, end.y) - height() * 0.2
-        : mix(start.y, end.y, 0.5),
-    },
-  ];
+  /**
+   * The way of an example, around the text between the devices: over it where
+   * they are side by side, and else over the empty paper and beside the text.
+   */
+  const wayAround = (
+    start: Point,
+    end: Point,
+    { largest, text }: { largest: number; text: Box }
+  ): Stop[] => {
+    const width = page.clientWidth;
+    const top = text.y - text.height / 2;
+    const whole = largest * EXAMPLE;
+    if (isWide()) {
+      const room = Math.max(0, top - scroll());
+      const size = clamp(room * 1.15, largest * 0.3, whole);
+      const y = top - size * 0.36 - MARGIN;
+      return [
+        { at: 0.24, size: size * 0.55, x: start.x + width * 0.03, y },
+        { at: 0.52, size, x: text.x, y: y - MARGIN },
+        { at: 0.8, size: size * 0.6, x: end.x + width * 0.04, y },
+      ];
+    }
+    const lane = width - text.x - text.width / 2;
+    return [
+      { at: 0.34, size: whole, x: width * 0.54, y: start.y - MARGIN },
+      {
+        at: 0.66,
+        size: Math.min(whole, lane - MARGIN),
+        x: width - lane / 2,
+        y: text.y,
+      },
+    ];
+  };
 
   const send = (next: Errand) => {
-    cancel();
+    clear();
     errand = next;
-    const { from, isAsked, onArrive, onFolded, onLeave, text, to } = next;
+    const { around, from, isAsked, onArrive, onFolded, onLeave, text, to } =
+      next;
     const isReading = !isAsked && reader.speed > height() * GOES_ON;
     const { flight, fold, unfold } = isReading ? TRIPS.quick : TRIPS.whole;
     const lasts = isReading || trips > 0 ? flight : FIRST_SECONDS;
@@ -321,6 +371,7 @@ export const makeCourier = ({
     const looks = looksOf(from);
     const { box: start } = looks;
     goal = middleOf(to.paper);
+    const between = middleOf(around);
     const width = page.clientWidth;
     const largest = isWide()
       ? Math.min(width * 0.54, height() * 0.86)
@@ -354,7 +405,7 @@ export const makeCourier = ({
     sheet.animate(
       [
         {
-          backgroundColor: "var(--drop-gleam)",
+          backgroundColor: looks.color,
           clipPath: SHEET,
           easing: "ease-out",
           transform: sheetAt(looks, start),
@@ -383,8 +434,11 @@ export const makeCourier = ({
     let angle = 0;
     let hasLeft = false;
     let late = 0;
-    const nearest = isAsked ? NEAR.asked : NEAR.shown;
-    let near: number = nearest;
+    const smaller = isAsked ? SMALLER.asked : SMALLER.shown;
+    let near = isReading ? smaller : 1;
+    const wayAbout = isAsked
+      ? undefined
+      : wayAround(start, goal, { largest, text: between });
     const clock = { time: 0 };
     const total = fold + lasts;
 
@@ -398,6 +452,7 @@ export const makeCourier = ({
       const opening = sheet.animate(
         [
           {
+            backgroundColor: "var(--drop-top)",
             clipPath: PLANE,
             transform: sheetAt(there, there.box, {
               ...flat(small.to, there),
@@ -413,7 +468,11 @@ export const makeCourier = ({
               wide: 1.05,
             }),
           },
-          { clipPath: SHEET, transform: sheetAt(there, there.box) },
+          {
+            backgroundColor: there.color,
+            clipPath: SHEET,
+            transform: sheetAt(there, there.box),
+          },
         ],
         {
           duration: unfold * 1000,
@@ -421,7 +480,8 @@ export const makeCourier = ({
           fill: "both",
         }
       );
-      opening.onfinish = cancel;
+      // The paper of the page is there in the same frame in which this goes.
+      opening.onfinish = clear;
     };
 
     /** Whoever goes on still sees it land, because it hurries. */
@@ -436,7 +496,7 @@ export const makeCourier = ({
       const now = trip?.timeScale() ?? 1;
       const soon = 1 - Math.exp(-seconds * 9);
       trip?.timeScale(now + (pace - now) * soon);
-      const wanted = isLeaving ? NEAR.scrolls : nearest;
+      const wanted = isLeaving || isReading ? smaller : 1;
       near += (wanted - near) * soon;
     };
 
@@ -453,15 +513,15 @@ export const makeCourier = ({
       const end = goal ?? start;
       const top = scroll();
       hurry(end, top, seconds);
-      const turns = isReading
-        ? straight(start, end, width)
-        : way.map(({ at, size, x, y }) => ({
-            at,
-            size: size * largest,
-            x: x * width,
-            // What comes after the computer is for reading.
-            y: Math.min(top + y * height(), end.y),
-          }));
+      const turns =
+        wayAbout ??
+        way.map(({ at, size, x, y }) => ({
+          at,
+          size: size * largest,
+          x: x * width,
+          // What comes after the computer is for reading.
+          y: Math.min(top + y * height(), end.y),
+        }));
       const now = routeAt(
         [
           {
@@ -473,7 +533,7 @@ export const makeCourier = ({
           },
           ...turns.map((turn) => ({
             ...turn,
-            size: Math.max(turn.size, largest * 0.6) * near,
+            size: turn.size * near,
           })),
           { at: 1, size: small.to, x: end.x, y: end.y },
         ],

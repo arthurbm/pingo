@@ -1,3 +1,5 @@
+import { guide } from "./guide.ts";
+
 /**
  * Takes what the visitor writes from the phone to the computer of the page. It
  * goes from one element to the other as it is, and nowhere else.
@@ -21,6 +23,8 @@ if (form && field && arrived && status) {
   // The example gives way to the first letter, and from then on the text is
   // theirs. A browser may also bring back what they wrote before.
   field.addEventListener("focus", () => field.select(), { once: true });
+  // Whoever wants to write stays here, whatever the page had in mind.
+  field.addEventListener("focus", guide.goTheirWay);
   field.addEventListener("input", () => {
     form.dataset.theirs = "";
   });
@@ -28,18 +32,35 @@ if (form && field && arrived && status) {
     form.dataset.theirs = "";
   }
 
-  /** The keyboard of a phone may cover the button right under the text. */
+  /**
+   * The keyboard of a phone may cover the button right under the text. Only
+   * for somebody who writes there, and has not gone anywhere since.
+   */
+  let hasLeft = () => true;
   const showButton = () => {
+    const button = form.querySelector("button");
+    if (document.activeElement !== field || !button || hasLeft()) {
+      return;
+    }
     const { height = innerHeight, offsetTop = 0 } = visualViewport ?? {};
-    const box = form.querySelector("button")?.getBoundingClientRect();
-    const hidden = (box?.bottom ?? 0) + ROOM - offsetTop - height;
-    if (hidden > 0 && document.activeElement === field) {
+    const end = offsetTop + height;
+    const { bottom, top } = field.getBoundingClientRect();
+    const isSeen = bottom > offsetTop && top < end - ROOM;
+    const hidden = button.getBoundingClientRect().bottom + ROOM - end;
+    if (isSeen && hidden > 0) {
       const isCalm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      scrollBy({ behavior: isCalm ? "instant" : "smooth", top: hidden });
+      const behavior = isCalm ? "instant" : "smooth";
+      guide.run(() => scrollBy({ behavior, top: hidden }));
     }
   };
   if (matchMedia("(pointer: coarse)").matches) {
-    field.addEventListener("focus", () => setTimeout(showButton, OPENS_MILLIS));
+    let opens: number | undefined;
+    field.addEventListener("focus", () => {
+      hasLeft = guide.watch();
+      clearTimeout(opens);
+      opens = window.setTimeout(showButton, OPENS_MILLIS);
+    });
+    field.addEventListener("blur", () => clearTimeout(opens));
     visualViewport?.addEventListener("resize", showButton);
   }
 
@@ -68,5 +89,3 @@ if (form && field && arrived && status) {
     form.dispatchEvent(new Event("carried"));
   });
 }
-
-export {};
