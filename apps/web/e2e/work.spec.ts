@@ -51,7 +51,9 @@ const caretOf = (page: Page) =>
 const destination = (page: Page) =>
   page.getByRole("button", { name: "Destino:" });
 const saved = (page: Page) =>
-  expect(page.getByText("Salvo", { exact: true })).toBeVisible();
+  expect(
+    page.getByRole("status").getByText("Salvo", { exact: true })
+  ).toBeVisible();
 
 /** All that this browser and any server say to each other from now on. */
 const recordTraffic = async (context: BrowserContext, page: Page) => {
