@@ -90,7 +90,7 @@ test("a work computer hears that the account it saw is gone", async ({
   const work = await (await openBrowser(undefined, computer)).newPage();
   await work.goto("/");
   await allow(page, await askAtWork(work), {
-    collection: "Trabalho",
+    collections: ["Trabalho"],
     hours: "8 horas",
   });
   await expect(work.getByRole("link", { name: "ata" })).toBeVisible();

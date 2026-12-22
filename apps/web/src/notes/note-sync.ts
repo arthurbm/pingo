@@ -15,6 +15,7 @@ import {
   Schema,
   Stream,
 } from "effect";
+import { FetchHttpClient } from "effect/http";
 import type { NoteEvent } from "#server";
 import { Server } from "#server";
 import { ThisBrowser } from "#this-browser";
@@ -54,6 +55,14 @@ import {
   typed,
 } from "./note-record.ts";
 import { NoteStore } from "./note-store.ts";
+import {
+  goneAtWork,
+  isAtRisk,
+  isUndecided,
+  leftOf,
+  refusedAtWork,
+  typedAtWork,
+} from "./record-at-work.ts";
 
 const FIRST_RETRY_MILLIS = 500;
 const LONGEST_RETRY_MILLIS = 30_000;
@@ -64,16 +73,19 @@ const STORE_MILLIS = 1000;
 
 /** A work browser says that its access is about to end this long before. */
 const WARNING_MILLIS = 10 * 60 * 1000;
+/** How often a work browser with text left asks whether it has access again. */
+const OVER_MILLIS = 5 * 60_000;
 /** How often to compare the time. A timer alone stops while a computer sleeps. */
 const CLOCK_MILLIS = 10_000;
 
 /** Every **Note** this browser knows, and whether it is hearing about changes. */
 export const NoteBook = Schema.Struct({
   /**
-   * Where the time of a **Restricted Session** stands. With `over`, nothing is
-   * left here. A personal browser is always `open`.
+   * Where a **Restricted Session** stands. With `over` its time ended, and only
+   * `left` is here. `checking` asks the server first, and shows nothing at all.
+   * A personal browser is always `open`.
    */
-  access: Schema.Literals(["open", "ending", "over"]),
+  access: Schema.Literals(["open", "ending", "over", "checking"]),
   /** Every **Collection** this browser may know, in the order of creation. */
   collections: Schema.Array(Collection),
   /** Whether the server's notes ever arrived, or this is only what was here. */
@@ -90,6 +102,14 @@ export const NoteBook = Schema.Struct({
    * moment ago, so code that leaves the page asks `keepAll` first.
    */
   device: Schema.Literals(["kept", "failed", "unused"]),
+  /** Text of a work browser that was not sent when its time ended. */
+  left: Schema.Array(
+    Schema.Struct({
+      body: Schema.String,
+      id: Schema.String,
+      title: Schema.String,
+    })
+  ),
   /** What a person finds in lists and by searching. */
   notes: Schema.ReadonlyMap(Schema.String, LocalNote),
   /** What is in **Trash**. Always empty in a work browser. */
@@ -142,6 +162,8 @@ export interface Split {
 export class NoteSync extends Context.Service<
   NoteSync,
   {
+    /** The person leaves and knows what is lost, so nothing asks again. */
+    readonly abandon: () => void;
     /** The current notes, then again after every change. */
     readonly changes: Stream.Stream<NoteBook>;
     /** Creates a **Collection** and returns its ID. It needs a connection. */
@@ -150,7 +172,10 @@ export class NoteSync extends Context.Service<
     ) => Effect.Effect<string, "Failed" | "Full">;
     /** What `changes` last said. */
     readonly current: () => NoteBook;
-    /** Gives up the text the server refused and shows the saved one. */
+    /**
+     * Gives up text that has no way to the server and shows the saved one, if
+     * there is one.
+     */
     readonly discard: (id: string) => void;
     /**
      * Records what was typed or where it should go, at once. An unknown ID starts a **Draft**, which
@@ -181,22 +206,36 @@ export class NoteSync extends Context.Service<
     readonly keepAll: Effect.Effect<boolean>;
     /** Keeps this **Note** on the device while it is the open one. */
     readonly keepOpen: (id: string) => void;
+    /**
+     * The person can no longer undo throwing this **Note** away. See
+     * `throwAway`.
+     */
+    readonly letGo: (id: string) => void;
     /** Hears each text that became a copy, at once. Returns how to stop. */
     readonly onSplit: (hear: (split: Split) => void) => () => void;
     /** Tries the device, the connection and every waiting write again now. */
     readonly retry: () => void;
     /**
+     * Starts an empty **Note** in a work browser, in its only **Collection** if
+     * there is just one.
+     */
+    readonly start: (id: string) => void;
+    /**
      * Takes a **Note** out of **Trash**. `collection` is where an undo puts it
      * back, unless someone else may see it there. Otherwise it goes to the
-     * **Inbox**. Returns where it goes.
+     * **Inbox**. Returns where it goes, or `undefined` if it stays there: a work
+     * browser only stops what did not leave yet.
      */
     readonly takeBack: (
       id: string,
       collection?: string | null
-    ) => string | null;
-    /** The person knows that this **Note** is a copy. */
+    ) => string | null | undefined;
+    /** The person knows that this **Note** is a copy, or that it has one. */
     readonly tell: (id: string) => void;
-    /** Moves a **Note** to **Trash**, with everything written in it. */
+    /**
+     * Moves a **Note** to **Trash**, with everything written in it. A work
+     * browser cannot take it out again, so there it only leaves with `letGo`.
+     */
     readonly throwAway: (id: string) => void;
   }
 >()("pingo/NoteSync") {
@@ -223,6 +262,7 @@ export class NoteSync extends Context.Service<
         complete: false,
         connection: "connecting",
         device: deviceState(),
+        left: [],
         notes: new Map(),
         trash: new Map(),
       };
@@ -243,14 +283,27 @@ export class NoteSync extends Context.Service<
         publish({ ...book, collections });
       };
 
-      /** Nothing of the owner stays here, in memory or on screen. */
-      const hideAll = (access: NoteBook["access"]) => {
-        records.clear();
+      const isHidden = () =>
+        book.access === "over" || book.access === "checking";
+      /** Shows no **Note**, and only text that no server has. */
+      const showLeft = (access: "checking" | "over") => {
+        for (const [id, record] of records) {
+          if (!isAtRisk(record)) {
+            records.delete(id);
+          }
+        }
         publish({
           ...book,
           access,
           collections: [],
           complete: false,
+          left:
+            access === "over"
+              ? Array.from(records.values(), (record) => ({
+                  ...leftOf(record),
+                  id: record.id,
+                }))
+              : [],
           notes: new Map(),
           trash: new Map(),
         });
@@ -266,12 +319,16 @@ export class NoteSync extends Context.Service<
 
       /** Shows one note as it is now: in the lists, in **Trash** or nowhere. */
       const show = (id: string) => {
+        if (book.access === "checking" || book.access === "over") {
+          showLeft(book.access);
+          return;
+        }
         const record = records.get(id);
         const notes = new Map(book.notes);
         const trash = new Map(book.trash);
         const thrown = record !== undefined && isInTrash(record);
         (thrown ? notes : trash).delete(id);
-        if (record) {
+        if (record && !(thrown && !browser.personal)) {
           (thrown ? trash : notes).set(id, toLocalNote(record));
         } else {
           notes.delete(id);
@@ -299,10 +356,23 @@ export class NoteSync extends Context.Service<
 
       const isPrivateNow = (id: string | null) => isPrivate(book, id);
       const stepOf = (record: NoteRecord | undefined) =>
-        record && nextStep(record, isPrivateNow);
+        record && (browser.personal || !isUndecided(record))
+          ? nextStep(record, isPrivateNow)
+          : undefined;
+      const type = (id: string, what: NoteChange) =>
+        change(id, (record) => {
+          if (browser.personal) {
+            return typed(record, what, now());
+          }
+          const [first, ...others] = book.collections;
+          const only = others.length === 0 ? first?.id : undefined;
+          return typedAtWork(record, what, now(), only);
+        });
 
       /** Confirmed since this connection attempt began, so its snapshot may lack them. */
       const newerThanSnapshot = new Set<string>();
+      /** The server said that these are not here any more. */
+      const outOfReach = new Set<string>();
       /** Notes to send without waiting for a pause. */
       const urgent = new Set<string>();
       /** Notes that already have a sender, which keeps one write in flight. */
@@ -311,6 +381,8 @@ export class NoteSync extends Context.Service<
       const nudge = Latch.makeUnsafe();
       const wait = (millis: number) =>
         Effect.raceFirst(Effect.sleep(millis), nudge.await);
+      /** Closed while a work browser has no access. Nothing leaves then. */
+      const allowed = Latch.makeUnsafe(true);
 
       const splits: Split[] = [];
       const splitWatchers = new Set<(split: Split) => void>();
@@ -318,7 +390,8 @@ export class NoteSync extends Context.Service<
       /** The server no longer has it, or no longer shows it here. */
       const drop = (id: string) => {
         const record = records.get(id);
-        const left = record && gone(record);
+        const left =
+          record && (browser.personal ? gone(record) : goneAtWork(record));
         // Text the server never got stays here.
         if (left) {
           records.set(id, left);
@@ -351,7 +424,9 @@ export class NoteSync extends Context.Service<
           newerThanSnapshot.add(copy.id);
           send(copy.id);
         }
-        const left = refused(record, reason, isPrivateNow);
+        const left = browser.personal
+          ? refused(record, reason, isPrivateNow)
+          : refusedAtWork(record, reason, crypto.randomUUID());
         if (left.saved || left.unconfirmed) {
           put(left);
         } else {
@@ -377,6 +452,7 @@ export class NoteSync extends Context.Service<
             Effect.catchTag("WriteRefused", ({ reason }) =>
               Effect.succeed(() => settleWrite(id, reason))
             ),
+            Effect.tapErrorTag("Unapproved", () => askStanding),
             Effect.catchCause(() => Effect.succeed(undefined))
           );
 
@@ -387,7 +463,12 @@ export class NoteSync extends Context.Service<
         server.api.notes.changeState({ params: { id }, payload }).pipe(
           Effect.timeout("30 seconds"),
           Effect.map((note) => () => {
-            change(id, (record) => moved(record, note));
+            if (browser.personal) {
+              change(id, (record) => moved(record, note));
+            } else {
+              drop(id);
+              show(id);
+            }
           }),
           Effect.catchTag("WriteRefused", () =>
             Effect.succeed(() => {
@@ -395,6 +476,11 @@ export class NoteSync extends Context.Service<
               show(id);
             })
           ),
+          Effect.tapErrorTag("Unapproved", () => askStanding),
+          // It leaves with the page, if the page closes right now.
+          Effect.provideService(FetchHttpClient.RequestInit, {
+            keepalive: true,
+          }),
           Effect.catchCause(() => Effect.succeed(undefined))
         );
 
@@ -412,14 +498,23 @@ export class NoteSync extends Context.Service<
         request: () => Effect.Effect<Settle>
       ) {
         let retryIn = FIRST_RETRY_MILLIS;
-        while (true) {
+        // It may be gone while it waits to try again.
+        while (records.has(id)) {
+          yield* allowed.await;
           const settle = yield* request();
           if (settle) {
             newerThanSnapshot.add(id);
             settle();
+            if (!browser.personal && outOfReach.has(id)) {
+              // The news came first. The answer is from before it.
+              drop(id);
+              show(id);
+            }
             return;
           }
-          change(id, stalled);
+          if (records.has(id)) {
+            change(id, stalled);
+          }
           yield* wait(retryIn);
           retryIn = Math.min(retryIn * 2, LONGEST_RETRY_MILLIS);
         }
@@ -486,45 +581,34 @@ export class NoteSync extends Context.Service<
         const notes = new Map<string, Local>();
         const trash = new Map<string, Local>();
         for (const [id, record] of records) {
-          (isInTrash(record) ? trash : notes).set(id, toLocalNote(record));
+          const thrown = isInTrash(record);
+          if (!(thrown && !browser.personal)) {
+            (thrown ? trash : notes).set(id, toLocalNote(record));
+          }
         }
         return { notes, trash };
       };
 
-      const receive = (event: NoteEvent) => {
-        if (event._tag === "NoteWritten") {
-          change(event.note.id, (record) => heard(record, event.note));
-          return;
-        }
-        if (event._tag === "CollectionsChanged") {
-          learn(event.collections);
-          return;
-        }
-        if (event._tag === "NoteRemoved") {
-          const { id, trashed } = event;
-          if (trashed) {
-            change(id, (record) => heard(record, trashed));
-            // Text for it that waited has to find another place now.
-            send(id);
-          } else {
-            drop(id);
-            show(id);
-          }
-          return;
-        }
-        if (event._tag === "SessionChanged") {
-          // A work browser has to ask before it shows anything again. A
-          // personal one may hold text that is nowhere else, and asks too.
-          if (!browser.personal) {
-            hideAll("open");
-          }
-          return;
+      /** The server never heard of it, so not hearing of it says nothing. */
+      const isNew = (id: string) => {
+        const record = records.get(id);
+        return record && !(record.saved || record.sending);
+      };
+
+      const takeSnapshot = (
+        event: Extract<NoteEvent, { readonly _tag: "Snapshot" }>
+      ) => {
+        if (isHidden()) {
+          // It has access again, to these. Text that waited goes on.
+          publish({ ...book, access: "open", left: [] });
+          allowed.openUnsafe();
         }
         learn(event.collections);
+        outOfReach.clear();
         const all = [...event.notes, ...(event.trash ?? [])];
         const present = new Set(all.map(({ id }) => id));
         for (const id of [...records.keys()]) {
-          if (!(present.has(id) || newerThanSnapshot.has(id))) {
+          if (!(present.has(id) || newerThanSnapshot.has(id) || isNew(id))) {
             drop(id);
           }
         }
@@ -541,6 +625,40 @@ export class NoteSync extends Context.Service<
           ...everything(),
         });
         fork(nudge.release);
+      };
+
+      const receive = (event: NoteEvent) => {
+        if (event._tag === "NoteWritten") {
+          outOfReach.delete(event.note.id);
+          change(event.note.id, (record) => heard(record, event.note));
+          return;
+        }
+        if (event._tag === "CollectionsChanged") {
+          learn(event.collections);
+          return;
+        }
+        if (event._tag === "NoteRemoved") {
+          const { id, trashed } = event;
+          if (trashed) {
+            change(id, (record) => heard(record, trashed));
+            // Text for it that waited has to find another place now.
+            send(id);
+          } else {
+            outOfReach.add(id);
+            drop(id);
+            show(id);
+          }
+          return;
+        }
+        if (event._tag === "SessionChanged") {
+          // A work browser has to ask before it shows anything again. A
+          // personal one may hold text that is nowhere else, and asks too.
+          if (!browser.personal) {
+            showLeft("checking");
+          }
+          return;
+        }
+        takeSnapshot(event);
       };
 
       /** Takes in what an earlier window of this browser did not get to send. */
@@ -572,13 +690,55 @@ export class NoteSync extends Context.Service<
           publish({ ...book, connection: "lost" });
         }
       };
+
+      /**
+       * Asks where a work browser stands, and hides everything if its access
+       * ended. Only text that it did not send survives the end of the time.
+       * Nothing survives an end that the owner chose.
+       */
+      const askStanding = Effect.gen(function* () {
+        if (browser.personal) {
+          return "unknown";
+        }
+        const standing = yield* browser.checkSignIn;
+        if (!(standing === "over" || standing === "ended")) {
+          return standing;
+        }
+        allowed.closeUnsafe();
+        if (standing === "ended") {
+          records.clear();
+        }
+        showLeft(standing === "over" ? "over" : "checking");
+        if (records.size === 0) {
+          // The first screen says what happened, and how to ask again.
+          location.reload();
+        }
+        return standing;
+      });
+      /** Until it has access again. Whoever comes back to the page asks now. */
+      const untilAllowed = Effect.gen(function* () {
+        while (!(browser.personal || allowed.isOpen())) {
+          if ((yield* askStanding) === "current") {
+            allowed.openUnsafe();
+            return;
+          }
+          yield* Effect.sleep(OVER_MILLIS);
+        }
+      });
       const restarts = yield* Queue.sliding<void>(1);
 
       yield* server
         .live({
-          connecting: Effect.sync(() => newerThanSnapshot.clear()),
+          connecting: Effect.andThen(
+            untilAllowed,
+            Effect.sync(() => newerThanSnapshot.clear())
+          ),
           lost: Effect.gen(function* () {
             lost();
+            if (!browser.personal) {
+              yield* askStanding;
+              return;
+            }
             const signIn = yield* browser.checkSignIn;
             if (signIn === "left" && (yield* keepAll)) {
               // Nothing of the owner stays on screen, and nothing is lost.
@@ -612,9 +772,9 @@ export class NoteSync extends Context.Service<
             book.collections[0]?.sharedUntil ?? Number.POSITIVE_INFINITY;
           const left = ends - (yield* Clock.currentTimeMillis);
           if (left <= 0) {
-            hideAll("over");
-            if ((yield* browser.checkSignIn) === "current") {
-              publish({ ...book, access: "open" });
+            showLeft("over");
+            if ((yield* askStanding) === "current") {
+              publish({ ...book, access: "open", left: [], ...everything() });
               yield* Queue.offer(restarts, undefined);
               return;
             }
@@ -652,6 +812,26 @@ export class NoteSync extends Context.Service<
         fork(nudge.release);
       };
 
+      let abandoned = false;
+      /** Asks before the page closes with text that is nowhere else. */
+      const warn = (event: BeforeUnloadEvent) => {
+        for (const [id, record] of records) {
+          if (record.undoable) {
+            letGo(id);
+          }
+        }
+        const asks = !abandoned && book.access !== "checking";
+        if (asks && Array.from(records.values()).some(isAtRisk)) {
+          event.preventDefault();
+        }
+      };
+      const letGo = (id: string) => {
+        if (records.get(id)?.undoable) {
+          change(id, (record) => ({ ...record, undoable: undefined }));
+          send(id);
+        }
+      };
+
       yield* Effect.acquireRelease(
         Effect.sync(() => {
           const listening = new AbortController();
@@ -669,6 +849,9 @@ export class NoteSync extends Context.Service<
             { signal }
           );
           window.addEventListener("online", retry, { signal });
+          if (!browser.personal) {
+            window.addEventListener("beforeunload", warn, { signal });
+          }
           window.addEventListener(
             "offline",
             () => {
@@ -684,6 +867,9 @@ export class NoteSync extends Context.Service<
       );
 
       return {
+        abandon: () => {
+          abandoned = true;
+        },
         changes: Stream.callback<NoteBook>(
           (queue) =>
             Effect.acquireRelease(
@@ -728,12 +914,21 @@ export class NoteSync extends Context.Service<
         ),
         current: () => book,
         discard: (id) => {
-          change(id, (record) => discarded(record, isPrivateNow));
-          send(id);
+          const left = change(id, (record) => discarded(record, isPrivateNow));
+          if (left.saved || left.unconfirmed || left.sending) {
+            send(id);
+          } else {
+            records.delete(id);
+            store.keep(id, undefined);
+            show(id);
+          }
         },
         edit: (id, what) => {
-          change(id, (record) => typed(record, what, now()));
-          send(id);
+          // The last key of an editor that is going away with its **Note**.
+          if (!isHidden()) {
+            type(id, what);
+            send(id);
+          }
         },
         erase: Effect.fn("NoteSync.erase")(function* (ids) {
           const notes = ids.flatMap((id) => {
@@ -783,12 +978,23 @@ export class NoteSync extends Context.Service<
             }
           }
         },
+        letGo,
         onSplit: (hear) => {
           splitWatchers.add(hear);
           return () => splitWatchers.delete(hear);
         },
         retry,
+        start: (id) => {
+          const [only, ...others] = book.collections;
+          put(emptyRecord(id));
+          if (only && others.length === 0) {
+            type(id, { collection: only.id });
+          }
+        },
         takeBack: (id, collection = null) => {
+          if (!(browser.personal || records.get(id)?.undoable)) {
+            return;
+          }
           const back = isPrivateNow(collection) ? collection : null;
           const record = change(id, (before) => takenBack(before, back, now()));
           send(id);
@@ -798,7 +1004,10 @@ export class NoteSync extends Context.Service<
           change(id, told);
         },
         throwAway: (id) => {
-          change(id, thrownAway);
+          const thrown = change(id, thrownAway);
+          if (!browser.personal && thrown.wanted) {
+            change(id, (record) => ({ ...record, undoable: true }));
+          }
           send(id);
         },
       };

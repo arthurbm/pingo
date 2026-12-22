@@ -109,6 +109,30 @@ const en = {
   accessOver: "The access time is over",
   accessOverHint:
     "The notes left this screen. Once there is a connection, you can ask for access again.",
+  askAgain: "Ask for access again",
+  askAgainHint:
+    "With new access, the text is sent from here by itself. It opens in another tab, so that this one stays.",
+  checkingAccess: "Checking the access of this computer…",
+  chooseWhere: "Where should it go?",
+  discard: "Discard text",
+  discardHint: "It was not saved and is only in this window.",
+  discardTitle: "Discard this text?",
+  leftHint: "It is only in this window. Copy it before you close it.",
+  leftTitle: (count: number) =>
+    count === 1 ? "1 text was not sent" : `${count} texts were not sent`,
+  nextNoteWaits: "The next note waits until this one is saved.",
+  notSentText: "You have text that was not saved",
+  openText: "Open the text",
+  preserved: "Your text was kept",
+  preservedHint:
+    "This note changed on another device, and here is its newest version. What you wrote was kept apart, on your personal devices.",
+  refusedFullAtWork:
+    "Your Pingo reached its limit of notes or of text. This text is only here and is sent by itself once there is room. Erase old notes on a personal device, or copy it.",
+  restoreElsewhere: "Already in Trash. Restore it on a personal device",
+  seenAtWork: "Seen at work and on your devices",
+  signOutWorkHint:
+    "Your notes leave this browser. To come back, ask for access with another QR code.",
+  undecided: "Choose where it goes to save it",
   goOn: "Continue",
   goOnHint: "What you write shows up at work.",
   goOnIn: (name: string) => `Go on with this note in ${name}?`,
@@ -361,6 +385,32 @@ const ptBR: Catalog = {
   accessOver: "O prazo de acesso acabou",
   accessOverHint:
     "As notas saíram desta tela. Quando houver conexão, você pode pedir acesso de novo.",
+  askAgain: "Pedir acesso de novo",
+  askAgainHint:
+    "Com um novo acesso, o texto é enviado daqui sozinho. O pedido abre em outra aba, para esta continuar aberta.",
+  checkingAccess: "Conferindo o acesso deste computador…",
+  chooseWhere: "Onde guardar?",
+  discard: "Descartar texto",
+  discardHint: "Ele não foi salvo e está só nesta janela.",
+  discardTitle: "Descartar este texto?",
+  leftHint: "Está só nesta janela. Copie antes de fechar.",
+  leftTitle: (count) =>
+    count === 1
+      ? "1 texto não foi enviado"
+      : `${count} textos não foram enviados`,
+  nextNoteWaits: "A próxima nota espera esta ser salva.",
+  notSentText: "Você tem um texto que não foi salvo",
+  openText: "Abrir o texto",
+  preserved: "Seu texto foi guardado",
+  preservedHint:
+    "Esta nota mudou em outro aparelho, e aqui está a versão mais nova. O que você escreveu ficou guardado à parte, nos seus aparelhos pessoais.",
+  refusedFullAtWork:
+    "Seu Pingo chegou ao limite de notas ou de texto. Este texto está só aqui e será enviado sozinho quando houver espaço. Apague notas antigas em um aparelho pessoal, ou copie o texto.",
+  restoreElsewhere: "Já está na Lixeira. Restaure em um aparelho pessoal",
+  seenAtWork: "Aparece no trabalho e nos seus aparelhos",
+  signOutWorkHint:
+    "Suas notas saem deste navegador. Para voltar, peça acesso com outro QR code.",
+  undecided: "Escolha onde guardar para salvar",
   goOn: "Continuar",
   goOnHint: "O que você escrever aparece no trabalho.",
   goOnIn: (name) => `Continuar nesta nota de ${name}?`,

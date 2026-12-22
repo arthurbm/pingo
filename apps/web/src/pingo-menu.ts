@@ -207,6 +207,7 @@ export const PingoMenu = Html.component({
         signingOut &&
           SignOut(h, {
             onEmit: { Closed: () => PingoMenuMessage.ClosedSignOut() },
+            props: { atWork: false },
           })
       );
     },

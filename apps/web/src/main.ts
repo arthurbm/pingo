@@ -18,7 +18,7 @@ import { NoteStore } from "./notes/note-store.ts";
 import { AppRoute, WORK_PATH } from "./routes.ts";
 import { language } from "./text.ts";
 import { identifyBrowser, ThisBrowser } from "./this-browser.ts";
-import { WorkApp } from "./work-app.ts";
+import { WorkApp } from "./work/work-app.ts";
 
 const root = document.querySelector("#app");
 if (!root) {
@@ -38,7 +38,7 @@ const props = Effect.gen(function* () {
   return { captureId, ...(yield* Router.props(AppRoute)) };
 });
 
-/** What a **Restricted Session** opens. It has no editor to come back to. */
+/** What a **Restricted Session** opens. It has nothing to come back to. */
 const workApp = (browser: ThisBrowser["Service"]) => {
   pingo.startMotion();
   return BrowserHost.mount(WorkApp, Router.props(AppRoute), root).pipe(

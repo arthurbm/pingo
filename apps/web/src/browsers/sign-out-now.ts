@@ -4,6 +4,7 @@ import { FetchHttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { Command } from "effect/ui";
 import { NoteStore } from "#notes/note-store";
+import { NoteSync } from "#notes/note-sync";
 import { forgetOwner } from "#this-browser";
 
 /** Ends this browser's login and its access. */
@@ -17,6 +18,7 @@ export class SignOutNow extends Command.Service<SignOutNow>()(
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const store = yield* NoteStore;
+      const sync = yield* NoteSync;
       const { login } = yield* HttpApiClient.make(LoginApi, {
         baseUrl: location.origin,
       });
@@ -27,6 +29,7 @@ export class SignOutNow extends Command.Service<SignOutNow>()(
           Effect.andThen(forgetOwner),
           Effect.andThen(
             Effect.sync(() => {
+              sync.abandon();
               location.replace("/");
               return "leaving" as const;
             })

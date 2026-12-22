@@ -46,14 +46,17 @@ export const askAtWork = async (work: Page) => {
   return await scan(work);
 };
 
-/** Answers with one Collection, on a phone that is in. */
+/** Answers with these **Collections**, on a phone that is in. */
 export const allow = async (
   phone: Page,
   scanned: string,
-  { collection, hours }: { collection: string; hours: string }
+  { collections, hours }: { collections: readonly string[]; hours: string }
 ) => {
   await phone.goto(scanned);
-  await phone.getByRole("button", { name: collection }).click();
+  for (const name of collections) {
+    // biome-ignore lint/performance/noAwaitInLoops: one tap after the other.
+    await phone.getByRole("button", { name }).click();
+  }
   await phone.getByRole("button", { name: hours }).click();
   await phone.getByRole("button", { name: "Permitir acesso" }).click();
   await expect(

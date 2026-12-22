@@ -7,8 +7,11 @@ import { PingoFlight } from "#mascot/scene";
 import { PingoMenu } from "#pingo-menu";
 import { AppRoute } from "#routes";
 import { text } from "#text";
+import { Preserved } from "#work/preserved";
+import { WorkDock } from "#work/work-dock";
 import { BothVersions } from "./both-versions.ts";
 import { DeviceNotice, OfflineNotice } from "./device-notice.ts";
+import type { NewNoteBy } from "./keeping.ts";
 import { Keeping } from "./keeping.ts";
 import { NoteDock, noteDockEvents } from "./note-dock.ts";
 import { NoteField } from "./note-field.ts";
@@ -31,6 +34,7 @@ const words: Record<SaveStatus, string | undefined> = {
   saving: text.saving,
   signedOut: text.pendingSignIn,
   TooLong: text.notSaved,
+  undecided: text.undecided,
   trashed: text.inTrash,
 };
 
@@ -59,6 +63,35 @@ const NoteEditorMessage = UiSchema.TaggedEnum(noteDockEvents);
 /** The person asked for another **Note** while this one is open. */
 const NoteEditorEvents = UiSchema.TaggedEnum(noteDockEvents);
 
+type EditorMessage = typeof NoteEditorMessage.Type;
+const askedNewNote = ({ by }: { readonly by: typeof NewNoteBy.Type }) =>
+  NoteEditorMessage.AskedNewNote({ by });
+
+/** Under the text: where the **Note** is or goes. */
+const under = (
+  h: Html.H<EditorMessage>,
+  id: string,
+  status: SaveStatus,
+  work: { readonly waits: boolean } | null
+) => {
+  if (work) {
+    const settled = status === "blank" || status === "saved";
+    return WorkDock(h, {
+      onEmit: { AskedNewNote: askedNewNote },
+      props: { id, waits: work.waits && !settled },
+    });
+  }
+  return status === "trashed"
+    ? NoteInTrash(h, { props: { id } })
+    : NoteDock(h, {
+        onEmit: {
+          AskedNewNote: askedNewNote,
+          AskedPrivateNote: () => NoteEditorMessage.AskedPrivateNote(),
+        },
+        props: { id },
+      });
+};
+
 /**
  * Writes one **Note**, new or existing. It saves by itself. If the text becomes
  * a copy, the same editor gets the copy's ID and keeps its key, so that the
@@ -80,6 +113,13 @@ export const NoteEditor = Html.component({
     purpose: Purpose,
     /** A new number, above zero, brings the cursor back to the body. */
     turn: Schema.Number,
+    /** `null` on a personal browser. */
+    work: Schema.NullOr(
+      Schema.Struct({
+        /** Whether the next **Note** waits for the server to have this one. */
+        waits: Schema.Boolean,
+      })
+    ),
   }),
   queries: {
     status: { args: ({ props }) => ({ id: props.id }), query: NoteSaveStatus },
@@ -109,7 +149,7 @@ export const NoteEditor = Html.component({
       AskedPrivateNote: ($) => $.emit(NoteEditorEvents.AskedPrivateNote()),
     },
     view: (h) => {
-      const { active, id, purpose, turn } = h.props;
+      const { active, id, purpose, turn, work } = h.props;
       const status = AsyncResult.match(h.queries.status, {
         onFailure: () => "blank" as const,
         onInitial: () => "blank" as const,
@@ -265,20 +305,18 @@ export const NoteEditor = Html.component({
                       )
                   )
             ),
-          BothVersions(h, { props: { id } }),
-          refusal && RefusedNote(h, { props: { id, reason: refusal } }),
+          work
+            ? Preserved(h, { props: { id } })
+            : BothVersions(h, { props: { id } }),
+          refusal &&
+            RefusedNote(h, {
+              props: { atWork: work !== null, id, reason: refusal },
+            }),
           atRisk && DeviceNotice(h, { props: { id } }),
-          trouble === "unreachable" && !atRisk && OfflineNotice(h, {}),
-          status === "trashed"
-            ? NoteInTrash(h, { props: { id } })
-            : NoteDock(h, {
-                onEmit: {
-                  AskedNewNote: ({ by }) =>
-                    NoteEditorMessage.AskedNewNote({ by }),
-                  AskedPrivateNote: () => NoteEditorMessage.AskedPrivateNote(),
-                },
-                props: { id },
-              })
+          trouble === "unreachable" &&
+            !atRisk &&
+            OfflineNotice(h, { props: { id } }),
+          under(h, id, status, work)
         );
     },
   })

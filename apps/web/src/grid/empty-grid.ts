@@ -30,12 +30,11 @@ export const EmptyGrid = <M>(
             ? text.emptyGridWork(listOf(sees))
             : text.emptyGridHint(location.host)
         ),
-      !sees &&
-        h.p
-          .class("mt-5 text-[0.9375rem] text-soft")
-          .children(
-            text.emptyGridHere,
-            " ",
-            h.kbd.class(keyLook, "font-sans").children(`${mainKey} Enter`)
-          )
+      h.p
+        .class("mt-5 text-[0.9375rem] text-soft")
+        .children(
+          text.emptyGridHere,
+          " ",
+          h.kbd.class(keyLook, "font-sans").children(`${mainKey} Enter`)
+        )
     );

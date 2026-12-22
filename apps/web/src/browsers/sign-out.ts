@@ -36,6 +36,10 @@ export const SignOut = Html.component({
     open: Schema.Boolean,
   }),
   name: "SignOut",
+  props: Schema.Struct({
+    /** A work browser comes back in another way. */
+    atWork: Schema.Boolean,
+  }),
 })
   .make({
     init: ($) =>
@@ -77,7 +81,9 @@ export const SignOut = Html.component({
                 .description(
                   h.p.class("mt-1.5 text-pretty text-[0.9375rem] leading-5.5")
                 )
-                .children(text.signOutHint),
+                .children(
+                  h.props.atWork ? text.signOutWorkHint : text.signOutHint
+                ),
               h.div
                 .attr("role", "status")
                 .class(

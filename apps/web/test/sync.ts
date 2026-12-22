@@ -12,6 +12,7 @@ import {
   isBlank,
   lifecycleOf,
   TRASH_MILLIS,
+  Unapproved,
   WriteRefused,
 } from "@pingo/domain";
 import { Clock, Effect, Layer, Queue, Stream } from "effect";
@@ -21,6 +22,7 @@ import { NoteStore } from "#notes/note-store";
 import { NoteSync } from "#notes/note-sync";
 import type { NoteEvent } from "#server";
 import { Server } from "#server";
+import type { SignIn } from "#this-browser";
 import { ThisBrowser } from "#this-browser";
 
 export const WORK = "3f6c1f0e-0d3c-4a2e-9d55-0a51e4f0b001";
@@ -44,15 +46,21 @@ export const collections = [
 
 /**
  * With `deaf`, writes arrive and nobody hears the answers. With `slow`, each
- * answer takes five seconds. With `full`, the owner is at a limit.
+ * answer takes five seconds. With `full`, the owner is at a limit. With
+ * `refusing`, this browser has no access any more.
  */
-type Network = "deaf" | "full" | "off" | "on" | "slow";
+type Network = "deaf" | "full" | "off" | "on" | "refusing" | "slow";
 
 /**
  * A server with one owner, that keeps every write it hears. `apps/worker/test`
  * holds the real one to the same rules.
  */
-export const makeServer = () => {
+export const makeServer = ({
+  sees,
+}: {
+  /** The **Collections** of a work browser. All of it without them. */
+  readonly sees?: readonly string[];
+} = {}) => {
   const notes = new Map<string, Note>();
   const heard: NoteWrite[] = [];
   const events = Effect.runSync(Queue.unbounded<NoteEvent>());
@@ -65,6 +73,18 @@ export const makeServer = () => {
 
   /** Tells the live connection, as the real one does before it answers. */
   const tell = (event: NoteEvent) => Queue.offerUnsafe(events, event);
+
+  const isShown = ({ collection: where }: Pick<Note, "collection">) =>
+    !sees || (where !== null && sees.includes(where));
+  /** What this browser hears of a note as it is now. */
+  const newsOf = (note: Note): NoteEvent => {
+    if (lifecycleOf(note) === "active" && isShown(note)) {
+      return { _tag: "NoteWritten", note };
+    }
+    return sees
+      ? { _tag: "NoteRemoved", id: note.id }
+      : { _tag: "NoteRemoved", id: note.id, trashed: note };
+  };
 
   const apply = (
     id: string,
@@ -124,6 +144,9 @@ export const makeServer = () => {
       return;
     }
     const copy = apply(id, { baseRevision: 0, body, title });
+    if (sees) {
+      return { copy: null };
+    }
     tell({ _tag: "NoteWritten", note: copy });
     return { copy };
   };
@@ -141,15 +164,24 @@ export const makeServer = () => {
     Effect.flatMap(answer(reason), () =>
       Effect.fail(new WriteRefused({ reason }))
     );
-  const reached = Effect.suspend(() =>
-    network === "off" ? Effect.fail("offline" as const) : Effect.void
+  const reached = Effect.suspend(
+    (): Effect.Effect<void, "offline" | Unapproved> => {
+      if (network === "refusing") {
+        return Effect.fail(new Unapproved());
+      }
+      return network === "off" ? Effect.fail("offline" as const) : Effect.void;
+    }
   );
 
-  const isHere = (id: string, { baseRevision }: NoteWrite) => {
+  const isHere = (id: string, { baseRevision, collection: to }: NoteWrite) => {
     const current = notes.get(id);
-    return current
-      ? lifecycleOf(current) === "active"
-      : baseRevision === 0 && !erased.has(id);
+    const { collection: at = null } = current ?? {};
+    return (
+      isShown({ collection: to === undefined ? at : to }) &&
+      (current
+        ? lifecycleOf(current) === "active" && isShown(current)
+        : baseRevision === 0 && !erased.has(id))
+    );
   };
 
   /** Why the server says no, and the copy it makes then. */
@@ -163,6 +195,9 @@ export const makeServer = () => {
       // Moving a note takes no room.
       const isMove = current?.body === payload.body;
       return network === "full" && !isMove ? { _tag: "Full" } : undefined;
+    }
+    if (sees && !here) {
+      return { _tag: "NotFound" };
     }
     const kept = keepCopy(payload, current);
     if (!kept) {
@@ -198,7 +233,8 @@ export const makeServer = () => {
       moves.push(change);
       const { operationId, state } = change;
       const saved = notes.get(id);
-      if (!saved) {
+      const hidden = saved && !(isShown(saved) && state === "trashed");
+      if (!saved || (sees && hidden)) {
         return yield* refuse({ _tag: "NotFound" });
       }
       if (receipts.has(operationId) || lifecycleOf(saved) === state) {
@@ -212,11 +248,17 @@ export const makeServer = () => {
   const snapshot = (): NoteEvent => ({
     _tag: "Snapshot",
     arrivals: [],
-    collections,
-    notes: [...notes.values()].filter((note) => lifecycleOf(note) === "active"),
-    trash: [...notes.values()].filter(
-      (note) => lifecycleOf(note) === "trashed"
+    collections: collections.filter(({ id }) => sees?.includes(id) ?? true),
+    notes: [...notes.values()].filter(
+      (note) => lifecycleOf(note) === "active" && isShown(note)
     ),
+    ...(sees
+      ? {}
+      : {
+          trash: [...notes.values()].filter(
+            (note) => lifecycleOf(note) === "trashed"
+          ),
+        }),
   });
 
   return {
@@ -234,7 +276,7 @@ export const makeServer = () => {
         ...change,
       });
       if (tells) {
-        tell({ _tag: "NoteWritten", note });
+        tell(newsOf(note));
       }
     },
     /** Another browser, or the 30 days, erases it for good. */
@@ -250,11 +292,7 @@ export const makeServer = () => {
     ) => {
       const note = move(id, state);
       if (tells) {
-        tell(
-          state === "trashed"
-            ? { _tag: "NoteRemoved", id, trashed: note }
-            : { _tag: "NoteWritten", note }
-        );
+        tell(newsOf(note));
       }
     },
     layer: Layer.succeed(
@@ -315,45 +353,77 @@ export const makeServer = () => {
 
 export type FakeServer = ReturnType<typeof makeServer>;
 
-/** Runs a test as a personal browser, with a clock that the test moves. */
-export const onPhone = (
+/** Keeps what a window leaves on the device, for the next one. */
+const deviceOf = (records: NoteRecord[]) => {
+  const opened = [...records];
+  return NoteStore.of({
+    failed: () => false,
+    flush: () => Promise.resolve(),
+    keep: (id, record) => {
+      const at = records.findIndex((kept) => kept.id === id);
+      records.splice(
+        at < 0 ? records.length : at,
+        1,
+        ...(record ? [record] : [])
+      );
+    },
+    keepPlace: () => undefined,
+    opened: { place: undefined, records: opened },
+    watch: () => undefined,
+  });
+};
+
+const runIn = (
   server: FakeServer,
   test: (sync: NoteSync["Service"]) => Effect.Effect<void>,
-  /** What the last window left on the device, and then what this one does. */
-  records: NoteRecord[] = []
+  {
+    checkSignIn,
+    personal,
+    records,
+  }: {
+    readonly checkSignIn: Effect.Effect<SignIn>;
+    readonly personal: boolean;
+    readonly records: NoteRecord[];
+  }
 ) => {
-  const opened = [...records];
-  const phone = Layer.mergeAll(
+  const browser = Layer.mergeAll(
     server.layer,
-    Layer.succeed(ThisBrowser, {
-      checkSignIn: Effect.succeed("current" as const),
-      owner: "ana",
-      personal: true,
-    }),
-    Layer.succeed(NoteStore, {
-      failed: () => false,
-      flush: () => Promise.resolve(),
-      keep: (id, record) => {
-        const at = records.findIndex((kept) => kept.id === id);
-        records.splice(
-          at < 0 ? records.length : at,
-          1,
-          ...(record ? [record] : [])
-        );
-      },
-      keepPlace: () => undefined,
-      opened: { place: undefined, records: opened },
-      watch: () => undefined,
-    })
+    Layer.succeed(ThisBrowser, { checkSignIn, owner: "ana", personal }),
+    Layer.succeed(NoteStore, deviceOf(records))
   );
   return Effect.gen(function* () {
     // The snapshot arrives first.
     yield* TestClock.adjust(0);
     yield* test(yield* NoteSync);
   }).pipe(
-    Effect.provide(NoteSync.layer.pipe(Layer.provide(phone))),
+    Effect.provide(NoteSync.layer.pipe(Layer.provide(browser))),
     Effect.provide(TestClock.layer()),
     Effect.scoped,
     Effect.runPromise
   );
 };
+
+/** Runs a test as a personal browser, with a clock that the test moves. */
+export const onPhone = (
+  server: FakeServer,
+  test: (sync: NoteSync["Service"]) => Effect.Effect<void>,
+  /** What the last window left on the device, and then what this one does. */
+  records: NoteRecord[] = []
+) =>
+  runIn(server, test, {
+    checkSignIn: Effect.succeed("current"),
+    personal: true,
+    records,
+  });
+
+/** The same as a work browser. `standing` is what the server says of it. */
+export const atWork = (
+  server: FakeServer,
+  test: (sync: NoteSync["Service"]) => Effect.Effect<void>,
+  standing: () => SignIn = () => "current"
+) =>
+  runIn(server, test, {
+    checkSignIn: Effect.sync(standing),
+    personal: false,
+    records: [],
+  });
