@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./browsers.ts";
+import { keptOnDevice } from "./device.ts";
 import { invite, newPerson, pickAccount } from "./people.ts";
 
 /**
@@ -16,29 +17,6 @@ const bodyOf = (page: Page) =>
 const rows = (page: Page) => page.getByRole("listitem");
 const openList = (page: Page) =>
   page.getByRole("link", { exact: true, name: "Notas" }).tap();
-/** Waits until the device holds this text, so the page may go away. */
-const keptOnDevice = (page: Page, body: string) =>
-  expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          new Promise<string>((resolve) => {
-            const opening = indexedDB.open("pingo");
-            opening.addEventListener("success", () => {
-              const { result } = opening;
-              const reading = result
-                .transaction("notes")
-                .objectStore("notes")
-                .getAll();
-              reading.addEventListener("success", () => {
-                result.close();
-                resolve(JSON.stringify(reading.result));
-              });
-            });
-          })
-      )
-    )
-    .toContain(body);
 
 const signIn = async (page: Page, email: string) => {
   await page.getByRole("button", { name: "Entrar com o Google" }).tap();

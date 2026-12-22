@@ -28,12 +28,17 @@ export const collections = [
   collection(FAMILY, "Família", null),
 ];
 
+/** With `deaf`, writes arrive and nobody hears the answers. */
+type Network = "deaf" | "off" | "on";
+
 /** A server with one owner, that keeps every write it hears. */
 export const makeServer = () => {
   const notes = new Map<string, Note>();
   const heard: NoteWrite[] = [];
   const events = Effect.runSync(Queue.unbounded<NoteEvent>());
-  let online = true;
+  let network: Network = "on";
+  /** A write that arrives again returns what it returned before. */
+  const receipts = new Map<string, Note>();
 
   const apply = (id: string, sent: NoteWrite) => {
     const saved = notes.get(id);
@@ -54,14 +59,24 @@ export const makeServer = () => {
 
   const write = (id: string, payload: NoteWrite) =>
     Effect.gen(function* () {
-      if (!online) {
+      if (network === "off") {
         return yield* Effect.fail("offline" as const);
       }
       heard.push(payload);
       const current = notes.get(id);
-      return current && current.revision !== payload.baseRevision
-        ? yield* new WriteRefused({ reason: { _tag: "Stale", current } })
-        : apply(id, payload);
+      let receipt = receipts.get(payload.operationId);
+      if (!receipt) {
+        if (current && current.revision !== payload.baseRevision) {
+          return yield* new WriteRefused({
+            reason: { _tag: "Stale", current },
+          });
+        }
+        receipt = apply(id, payload);
+        receipts.set(payload.operationId, receipt);
+      }
+      return network === "deaf"
+        ? yield* Effect.fail("offline" as const)
+        : receipt;
     });
 
   return {
@@ -115,8 +130,10 @@ export const makeServer = () => {
     /** Every write that arrived, refused ones included. */
     heard,
     saved: (id: string) => notes.get(id),
-    turn: (next: "off" | "on") => {
-      online = next === "on";
+    /** Every note it has. */
+    savedAll: () => [...notes.values()],
+    turn: (next: Network) => {
+      network = next;
     },
   };
 };

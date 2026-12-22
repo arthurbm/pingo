@@ -2,6 +2,8 @@ import type { BrowserContext, BrowserContextOptions } from "@playwright/test";
 import { test as base, devices } from "@playwright/test";
 
 const { defaultBrowserType: _, ...phoneDevice } = devices["Pixel 7"];
+/** A phone-sized touch browser in Brazilian Portuguese. */
+export const PHONE = { ...phoneDevice, locale: "pt-BR" };
 
 /** Two browsers of the same owner. Each test gets a new, empty owner. */
 interface Browsers {
@@ -55,12 +57,10 @@ export const test = base.extend<Browsers>({
     await use(`e2e-${crypto.randomUUID()}`);
   },
   phone: async ({ openBrowser, owner }, use) => {
-    await use(await openBrowser(owner, { ...phoneDevice, locale: "pt-BR" }));
+    await use(await openBrowser(owner, PHONE));
   },
   phoneWithoutOwner: async ({ openBrowser }, use) => {
-    await use(
-      await openBrowser(undefined, { ...phoneDevice, locale: "pt-BR" })
-    );
+    await use(await openBrowser(undefined, PHONE));
   },
 });
 

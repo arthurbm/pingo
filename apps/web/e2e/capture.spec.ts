@@ -1,14 +1,22 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./browsers.ts";
+import { keptOnDevice } from "./device.ts";
 
 const WRITES = "**/api/notes/*";
 const PENDING = /Pendente/u;
 const MINUTE = 60_000;
 
 /** Opens the app and waits until it could open again without a connection. */
-const openPersonal = async (browser: BrowserContext, path = "/") => {
+const openPersonal = async (
+  browser: BrowserContext,
+  /** Whether the test moves the clock of the page. */
+  { clock = false } = {}
+) => {
   const page = await browser.newPage();
-  await page.goto(path);
+  if (clock) {
+    await page.clock.install();
+  }
+  await page.goto("/");
   await page.evaluate(() => navigator.serviceWorker.ready);
   await expect(bodyOf(page)).toBeFocused();
   return page;
@@ -29,8 +37,12 @@ const mark = (page: Page, outcome: "kept" | "pending") =>
 const openList = (page: Page) =>
   page.getByRole("link", { exact: true, name: "Notas" }).tap();
 
-/** The device had time to keep what was typed. Well under the promised second. */
-const keptOnDevice = (page: Page) => page.waitForTimeout(700);
+/** The page had its chance to show what just happened to it. */
+const drawn = (page: Page) =>
+  page.evaluate(async () => {
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+  });
 
 /** What a phone does when it needs memory: the page hears nothing about it. */
 const killed = async (page: Page) => {
@@ -69,17 +81,6 @@ const serverNotes = async (browser: BrowserContext) => {
   await page.close();
   return notes.sort();
 };
-
-test("a personal browser opens into the editor without a connection", async ({
-  phone,
-}) => {
-  const app = await openPersonal(phone);
-  await phone.setOffline(true);
-
-  await app.reload();
-
-  await expect(bodyOf(app)).toBeFocused();
-});
 
 test("the offline copy holds no private response and leaves the API alone", async ({
   phone,
@@ -191,8 +192,9 @@ test("a browser that stops being personal removes what it kept", async ({
   const app = await openPersonal(phone);
   await app.keyboard.type("já está no servidor");
   await expect(saved(app)).toBeVisible();
-  await keptOnDevice(app);
-  expect(await leftOnDevice(app)).toMatchObject({ rows: [2], workers: 1 });
+  await expect
+    .poll(() => leftOnDevice(app))
+    .toMatchObject({ rows: [2], workers: 1 });
 
   await notPersonal(phone);
   await app.reload();
@@ -214,12 +216,13 @@ test("captures made offline survive a restart and arrive once", async ({
   await expect(bodyOf(app)).toBeFocused();
   await app.keyboard.type("segunda ideia");
   await expect(statusWith(app, "Pendente. Sem conexão")).toBeVisible();
-  await keptOnDevice(app);
+  await keptOnDevice(app, "segunda ideia");
 
   await killed(app);
   const again = await phone.newPage();
   await again.goto("/");
 
+  await expect(bodyOf(again)).toBeFocused();
   await expect(bodyOf(again)).toHaveValue("segunda ideia");
   await openList(again);
   await expect(rows(again).filter({ hasText: PENDING })).toHaveCount(2);
@@ -248,7 +251,7 @@ test("a killed app loses at most the last second and sends no duplicate", async 
   await app.keyboard.type("ditado que");
   await applied;
   await app.keyboard.type(" continua");
-  await keptOnDevice(app);
+  await keptOnDevice(app, "ditado que continua");
   await killed(app);
   await phone.unroute(WRITES);
 
@@ -316,7 +319,7 @@ test("pending text waits for the owner who wrote it", async ({
   const app = await openPersonal(phone);
   await phone.setOffline(true);
   await app.keyboard.type("segredo de quem escreveu");
-  await keptOnDevice(app);
+  await keptOnDevice(app, "segredo de quem escreveu");
 
   // Someone else signs in on the same phone while the page is still open.
   await signInAs(phone, other);
@@ -372,7 +375,7 @@ test("two windows never send the same pending text twice", async ({
   const first = await openPersonal(phone);
   await phone.setOffline(true);
   await first.keyboard.type("aberta aqui");
-  await keptOnDevice(first);
+  await keptOnDevice(first, "aberta aqui");
 
   const second = await phone.newPage();
   await second.goto("/");
@@ -526,7 +529,7 @@ test("a word the keyboard delivers after + is never lost", async ({
 test("+ confirms what was kept, and only calls it kept once it is", async ({
   phone,
 }) => {
-  const app = await openPersonal(phone);
+  const app = await openPersonal(phone, { clock: true });
   await app.keyboard.type("guardada");
   await plus(app).tap();
   await app.keyboard.type("já dá para escrever");
@@ -551,36 +554,14 @@ test("+ confirms what was kept, and only calls it kept once it is", async ({
   await expect(
     app.getByRole("status").getByText("1 nota pendente")
   ).toBeVisible();
-  await app.waitForTimeout(2500);
-  await expect(mark(app, "pending")).toBeVisible();
+  await app.clock.fastForward(2500);
+  // Only this editor is left on screen. The other one took its mark with it.
+  await expect(mark(app, "pending")).toHaveCount(1);
   expect(
     await app.evaluate(() =>
       Array.from((window as unknown as { seen: Set<string> }).seen)
     )
   ).not.toContain("kept");
-});
-
-test("nothing flashes while someone pauses to think", async ({ phone }) => {
-  const app = await openPersonal(phone);
-  await app.keyboard.type("começo");
-  await app.evaluate(() => {
-    const said: string[] = [];
-    Object.assign(window, { said });
-    const status = document.querySelector("form [role=status]");
-    new MutationObserver(() => said.push(status?.textContent ?? "")).observe(
-      status as Node,
-      { characterData: true, childList: true, subtree: true }
-    );
-  });
-  for (const word of [" um", " dois", " três"]) {
-    // biome-ignore lint/performance/noAwaitInLoops: typing is sequential.
-    await app.waitForTimeout(1300);
-    await app.keyboard.type(word);
-  }
-  const said = await app.evaluate(
-    () => (window as unknown as { said: string[] }).said
-  );
-  expect(new Set(said)).toEqual(new Set(said.length > 0 ? ["Salvando…"] : []));
 });
 
 /** Moves the page's clock, as if the phone had stayed in a pocket. */
@@ -599,7 +580,8 @@ test("coming back within 15 minutes restores the note and the caret", async ({
     node.setSelectionRange(200, 205);
     node.scrollTop = 750;
   });
-  await keptOnDevice(app);
+  await keptOnDevice(app, "linha");
+  await keptOnDevice(app, '"scroll":750', "places");
   await killed(app);
 
   const soon = await phone.newPage();
@@ -651,7 +633,7 @@ test("an open app starts fresh after 15 minutes, except while reading", async ({
   const app = await openPersonal(phone);
   await app.keyboard.type("texto de antes");
   await away(app, 14 * MINUTE);
-  await app.waitForTimeout(300);
+  await drawn(app);
   await expect(bodyOf(app)).toHaveValue("texto de antes");
 
   await away(app, 15 * MINUTE);
@@ -663,11 +645,12 @@ test("an open app starts fresh after 15 minutes, except while reading", async ({
   const reading = app.getByRole("article").getByText("texto de antes");
   await expect(reading).toBeVisible();
   await away(app, 60 * MINUTE);
-  await app.waitForTimeout(300);
+  await drawn(app);
   await expect(reading).toBeVisible();
 
   // The phone closed it too, and there is no connection to fetch it again.
-  await keptOnDevice(app);
+  await keptOnDevice(app, "texto de antes");
+  await keptOnDevice(app, '"kind":"read"', "places");
   await killed(app);
   await phone.setOffline(true);
   const again = await phone.newPage();

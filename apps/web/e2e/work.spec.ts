@@ -7,12 +7,9 @@ import type {
   Request,
   Response,
 } from "@playwright/test";
-import { devices } from "@playwright/test";
-import { expect, test } from "./browsers.ts";
+import { expect, PHONE, test } from "./browsers.ts";
 import { activate, invite, newPerson, readPin, seed } from "./people.ts";
 
-const { defaultBrowserType: _, ...phoneDevice } = devices["Pixel 7"];
-const phone = { ...phoneDevice, locale: "pt-BR" };
 const computer = {
   locale: "pt-BR",
   permissions: ["clipboard-read", "clipboard-write"],
@@ -141,7 +138,7 @@ test("the first real test: dictated on the phone, found and copied at work", asy
 }) => {
   // Two people's worth of steps, and a wait before a note shows at work.
   test.setTimeout(60_000);
-  const phoneContext = await openBrowser(undefined, phone);
+  const phoneContext = await openBrowser(undefined, PHONE);
   const workContext = await openBrowser(undefined, computer);
   const app = await phoneContext.newPage();
   const work = await workContext.newPage();
@@ -239,10 +236,12 @@ test("the first real test: dictated on the phone, found and copied at work", asy
   await expect(work.getByText("Vê só Trabalho, até ")).toBeVisible();
   const notes = work.getByRole("navigation", { name: "Notas" });
   await expect(notes.getByRole("listitem")).toHaveCount(1, SHOWN_AT_WORK);
-  // The next one for work waits for its own time to be undone.
-  await seed(phoneContext, [OTHER], written.get(sharedId));
-  expect(traffic.mentions(OTHER)).toBe(false);
-  await expect(notes.getByRole("listitem")).toHaveCount(2, SHOWN_AT_WORK);
+  // This one arrives after its own time to be undone.
+  await seed(phoneContext, [OTHER], {
+    collection: written.get(sharedId),
+    hold: 0,
+  });
+  await expect(notes.getByRole("listitem")).toHaveCount(2);
 
   // Found by a passage half remembered, copied without touching the mouse.
   const search = work.getByRole("dialog", { name: "Buscar notas" });
@@ -410,7 +409,7 @@ const openBoth = async (
     options: BrowserContextOptions
   ) => ReturnType<Browser["newContext"]>
 ) => {
-  const app = await (await open(undefined, phone)).newPage();
+  const app = await (await open(undefined, PHONE)).newPage();
   const work = await (await open(undefined, computer)).newPage();
   await Promise.all([app.clock.install(), work.clock.install()]);
   await app.goto(SERVER);

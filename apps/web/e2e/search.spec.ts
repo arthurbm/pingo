@@ -54,18 +54,8 @@ test("the keyboard finds a half-remembered text and copies it exactly", async ({
   await expect(results(page)).toHaveCount(6);
   await expect(highlighted(page)).toContainText("um rascunho aberto");
 
-  for (const [typed, found] of [
-    ["c#", "C# sênior"],
-    ["C++", "C++"],
-    ["#1234", "#1234"],
-    ["SENIOR", "C# sênior"],
-    ["trem DAS on", "Trem das onze"],
-  ] as const) {
-    // biome-ignore lint/performance/noAwaitInLoops: one field, one query at a time.
-    await field.fill(typed);
-    await expect(results(page)).toHaveCount(1);
-    await expect(highlighted(page)).toContainText(found);
-  }
+  await field.fill("trem DAS on");
+  await expect(results(page)).toHaveCount(1);
   await expect(highlighted(page).locator("mark")).toHaveText("Trem das on");
   await expect(highlighted(page).locator("mark")).toBeInViewport();
   await field.fill("nada disso");

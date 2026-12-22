@@ -1,13 +1,10 @@
 import type { BrowserContext } from "@playwright/test";
-import { devices } from "@playwright/test";
-import { expect, test } from "./browsers.ts";
+import { expect, PHONE, test } from "./browsers.ts";
 import { activate, invite, newPerson, pickAccount } from "./people.ts";
 
 const CODE = /^(?:[0-9A-HJKMNP-TV-Z]{5}-){4}[0-9A-HJKMNP-TV-Z]{5}$/u;
 const TWO_DIGITS = /^\d{2}$/u;
 const LOGIN_COOKIE = /session_token/u;
-const { defaultBrowserType: _, ...phoneDevice } = devices["Pixel 7"];
-const phone = { ...phoneDevice, locale: "pt-BR" };
 const computer = { locale: "en-US", viewport: { height: 800, width: 1280 } };
 
 const openPage = async (browser: BrowserContext, path = "/") => {
@@ -19,7 +16,7 @@ const openPage = async (browser: BrowserContext, path = "/") => {
 test("an invited person activates the first browser and starts writing", async ({
   openBrowser,
 }) => {
-  const browser = await openBrowser(undefined, phone);
+  const browser = await openBrowser(undefined, PHONE);
   await browser.grantPermissions(["clipboard-read", "clipboard-write"]);
   const page = await openPage(browser);
   const email = await newPerson(page);
@@ -79,7 +76,7 @@ test("a person without an invitation is told so and can use another account", as
 test("a trusted browser lets another one in, and none of the notes reach it before", async ({
   openBrowser,
 }) => {
-  const first = await openPage(await openBrowser(undefined, phone));
+  const first = await openPage(await openBrowser(undefined, PHONE));
   const email = await newPerson(first);
   await invite(email);
   await activate(first, email);
@@ -130,7 +127,7 @@ test("a trusted browser lets another one in, and none of the notes reach it befo
 test("signing in again never costs text that only this window has", async ({
   openBrowser,
 }) => {
-  const browser = await openBrowser(undefined, phone);
+  const browser = await openBrowser(undefined, PHONE);
   const page = await openPage(browser);
   const email = await newPerson(page);
   await invite(email);
@@ -172,7 +169,7 @@ test("signing in again never costs text that only this window has", async ({
 test("a link on another site does not end a browser's trust", async ({
   openBrowser,
 }) => {
-  const browser = await openBrowser(undefined, phone);
+  const browser = await openBrowser(undefined, PHONE);
   const page = await openPage(browser);
   const email = await newPerson(page);
   await invite(email);

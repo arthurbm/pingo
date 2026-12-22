@@ -1,10 +1,8 @@
 import type { Page } from "@playwright/test";
-import { devices } from "@playwright/test";
-import { expect, test } from "./browsers.ts";
+import { expect, PHONE, test } from "./browsers.ts";
+import { onDevice } from "./device.ts";
 import { activate, invite, letIn, newPerson, pickAccount } from "./people.ts";
 
-const { defaultBrowserType: _, ...phoneDevice } = devices["Pixel 7"];
-const phone = { ...phoneDevice, locale: "pt-BR" };
 const computer = { locale: "pt-BR", viewport: { height: 800, width: 1280 } };
 
 const bodyOf = (page: Page) =>
@@ -13,31 +11,11 @@ const menuItem = async (page: Page, name: string) => {
   await page.getByRole("button", { name: "Pingo, menu" }).click();
   await page.getByRole("menuitem", { name }).click();
 };
-/** Everything the device holds, as text. */
-const onDevice = (page: Page) =>
-  page.evaluate(
-    () =>
-      new Promise<string>((resolve) => {
-        const opening = indexedDB.open("pingo");
-        opening.addEventListener("success", () => {
-          const { result } = opening;
-          const reading = result
-            .transaction("notes")
-            .objectStore("notes")
-            .getAll();
-          reading.addEventListener("success", () => {
-            result.close();
-            resolve(JSON.stringify(reading.result));
-          });
-        });
-      })
-  );
-
 test("ending a browser's access erases it, even text it never sent", async ({
   openBrowser,
 }) => {
   const [first, laptop] = await Promise.all([
-    openBrowser(undefined, phone),
+    openBrowser(undefined, PHONE),
     openBrowser(undefined, computer),
   ]);
   const [app, other] = [await first.newPage(), await laptop.newPage()];
@@ -88,7 +66,7 @@ test("the recovery code brings the notes to a new browser and ends the old one",
   await bodyOf(lost).fill("guardada antes");
   await expect(lost.getByText("Salvo", { exact: true })).toBeVisible();
 
-  const app = await (await openBrowser(undefined, phone)).newPage();
+  const app = await (await openBrowser(undefined, PHONE)).newPage();
   await app.goto("/");
   await app.getByRole("button", { name: "Entrar com o Google" }).click();
   await pickAccount(app, email);
@@ -124,7 +102,7 @@ test("the recovery code brings the notes to a new browser and ends the old one",
 test("signing out says what it would cost, and the same person gets back in", async ({
   openBrowser,
 }) => {
-  const browser = await openBrowser(undefined, phone);
+  const browser = await openBrowser(undefined, PHONE);
   const app = await browser.newPage();
   await app.goto("/");
   const email = await newPerson(app);

@@ -84,8 +84,11 @@ export const readPin = async (since: number) => {
 export const seed = async (
   browser: BrowserContext,
   texts: readonly string[],
-  /** The **Inbox** by default. */
-  collection: string | null = null
+  /** In the **Inbox** by default. */
+  where: {
+    readonly collection?: string | null | undefined;
+    readonly hold?: number;
+  } = {}
 ) => {
   // A write must come from the app, and a request from a test has no page.
   const headers = { origin: test.info().project.use.baseURL ?? "" };
@@ -97,9 +100,10 @@ export const seed = async (
         data: {
           baseRevision: 0,
           body,
-          collection,
+          collection: null,
           operationId: crypto.randomUUID(),
           title: "",
+          ...where,
         },
         headers,
       }

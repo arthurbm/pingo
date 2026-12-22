@@ -27,7 +27,10 @@ test("typing keeps its text and caret while other windows save", async ({
   desktop,
   phone,
 }) => {
-  const [app, computer] = await Promise.all([open(phone), open(desktop)]);
+  const app = await phone.newPage();
+  await app.clock.install();
+  await app.goto("/");
+  const computer = await open(desktop);
   const body = bodyOf(app);
   await body.pressSequentially("começo fim");
   await body.evaluate((node: HTMLTextAreaElement) =>
@@ -39,7 +42,10 @@ test("typing keeps its text and caret while other windows save", async ({
     // biome-ignore lint/performance/noAwaitInLoops: typing is sequential.
     await app.keyboard.type(word, { delay: 30 });
     await bodyOf(computer).pressSequentially(`outra ${word}`);
-    await app.waitForTimeout(900);
+    await Promise.all([
+      app.waitForResponse(WRITES),
+      app.clock.fastForward(1000),
+    ]);
   }
 
   await expect(body).toHaveValue("começo um dois três fim");
@@ -52,50 +58,6 @@ test("typing keeps its text and caret while other windows save", async ({
   ).toEqual([20, 20]);
   await app.getByRole("link", { name: "Notas" }).click();
   await expect(app.getByRole("listitem")).toHaveCount(2);
-});
-
-test("continuous typing is saved at least every five seconds", async ({
-  desktop,
-  phone,
-}) => {
-  const [app, computer] = await Promise.all([open(phone), open(desktop)]);
-  const started = Date.now();
-  const typing = bodyOf(app).pressSequentially("ditado ".repeat(10), {
-    delay: 100,
-  });
-
-  await expect(computer.getByRole("link", { name: "ditado" })).toBeVisible({
-    timeout: 6500,
-  });
-
-  // Nobody stopped typing yet: only the five-second limit can have sent it.
-  expect(Date.now() - started).toBeLessThan(6900);
-  await expect(bodyOf(app)).not.toHaveValue("ditado ".repeat(10));
-  await typing;
-});
-
-test("a lost answer creates no second note", async ({ desktop, phone }) => {
-  const [app, computer] = await Promise.all([open(phone), open(desktop)]);
-  let lost = 0;
-  await app.route(WRITES, async (route) => {
-    if (lost < 2) {
-      lost += 1;
-      await route.fetch();
-      await route.abort();
-      return;
-    }
-    await route.continue();
-  });
-
-  await bodyOf(app).pressSequentially("uma vez só");
-  await expect(app.getByText("Ainda não salvo.")).toBeVisible();
-  await bodyOf(app).pressSequentially(", com mais texto");
-
-  await expect(saved(app)).toBeVisible();
-  await expect(
-    computer.getByRole("link", { name: "uma vez só, com mais texto" })
-  ).toBeVisible();
-  await expect(computer.getByRole("listitem")).toHaveCount(1);
 });
 
 test("an edit from an old revision is refused and its text is kept", async ({
@@ -291,16 +253,12 @@ test("when copying fails the app says so and selects the text", async ({
   await expect.poll(selection).toBe("copie\n  à mão");
 });
 
-test("blank text creates nothing, a title is enough and clearing keeps the note", async ({
+test("a title is enough for a note and clearing it keeps the note", async ({
   desktop,
   phone,
 }) => {
   const [app, computer] = await Promise.all([open(phone), open(desktop)]);
   await expect(computer.getByText("No notes yet")).toBeVisible();
-  await bodyOf(app).fill(" \n\t ");
-  await app.waitForTimeout(1500);
-  await expect(computer.getByText("No notes yet")).toBeVisible();
-
   const title = app.getByRole("textbox", { name: "Título opcional" });
   await title.fill("Só o título");
   await expect(

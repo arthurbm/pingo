@@ -1,3 +1,4 @@
+import type { NoteWrite } from "@pingo/domain";
 import { Effect } from "effect";
 import { TestClock } from "effect/testing";
 import { expect, it } from "vitest";
@@ -14,11 +15,84 @@ const oneBehind = Effect.fnUntraced(function* (
   server.elsewhere(ID, { body: "do laptop" });
   yield* TestClock.adjust(0);
 });
+const isSame = (a: NoteWrite, b: NoteWrite | undefined) =>
+  a.operationId === b?.operationId && a.body === b.body;
 const shared = () => {
   const server = makeServer();
   server.elsewhere(ID, { body: "ata", collection: WORK });
   return server;
 };
+
+it("saves continuous typing at least every five seconds", () => {
+  const server = makeServer();
+  return onPhone(server, (sync) =>
+    Effect.gen(function* () {
+      const type = Effect.fnUntraced(function* (seconds: number) {
+        for (let tick = 0; tick < seconds * 4; tick += 1) {
+          sync.edit(ID, { body: `${sync.get(ID)?.body ?? ""}a` });
+          yield* TestClock.adjust("250 millis");
+        }
+      });
+      yield* type(4);
+      expect(server.heard).toEqual([]);
+      yield* type(2);
+      expect(server.heard).toHaveLength(1);
+      yield* type(5);
+      expect(server.heard).toHaveLength(2);
+      expect(server.saved(ID)?.body).not.toBe(sync.get(ID)?.body);
+
+      // A pause sends the rest without waiting for the limit.
+      yield* TestClock.adjust("1 second");
+      expect(server.saved(ID)?.body).toBe("a".repeat(44));
+    })
+  );
+});
+
+it("creates one note although the answers are lost, and sends the rest", () => {
+  const server = makeServer();
+  return onPhone(server, (sync) =>
+    Effect.gen(function* () {
+      server.turn("deaf");
+      sync.edit(ID, { body: "uma vez só" });
+      yield* TestClock.adjust("2 seconds");
+      sync.edit(ID, { body: "uma vez só, com mais texto" });
+      yield* TestClock.adjust(SETTLED);
+
+      // The same write again and again, never one with other text.
+      const [first] = server.heard;
+      expect(server.heard.length).toBeGreaterThan(2);
+      expect(server.heard.every((write) => isSame(write, first))).toBe(true);
+
+      server.turn("on");
+      yield* TestClock.adjust("1 minute");
+      expect(server.savedAll()).toMatchObject([
+        { body: "uma vez só, com mais texto", id: ID, revision: 2 },
+      ]);
+      expect(sync.get(ID)?.state).toEqual({ _tag: "Confirmed" });
+    })
+  );
+});
+
+it("creates nothing from blank text, and keeps a note that was cleared", () => {
+  const server = makeServer();
+  return onPhone(server, (sync) =>
+    Effect.gen(function* () {
+      sync.edit(ID, { body: " \n\t " });
+      yield* TestClock.adjust("1 minute");
+      sync.flush();
+      yield* TestClock.adjust("1 minute");
+      expect(server.heard).toEqual([]);
+
+      sync.edit(ID, { title: "Só o título" });
+      yield* TestClock.adjust(SETTLED);
+      expect(server.saved(ID)?.title).toBe("Só o título");
+
+      sync.edit(ID, { body: "", title: "" });
+      yield* TestClock.adjust(SETTLED);
+      expect(server.saved(ID)).toMatchObject({ body: "", title: "" });
+    })
+  );
+});
 
 it("moves a note out of work although its text changed elsewhere", () => {
   const server = shared();
