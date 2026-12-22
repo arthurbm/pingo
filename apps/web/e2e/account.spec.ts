@@ -128,9 +128,14 @@ test("a page left open does nothing to whoever signed in after it", async ({
   // Her login ends, and somebody else signs in from another window.
   await tablet.clearCookies();
   const bruno = await tablet.newPage();
+  const email = await newPerson(bruno);
   await bruno.goto("/sign-in");
+  // The browser remembers her, so his window opens as hers until it hears who
+  // signed in. Only then does it let him in, and the editor is his.
+  const letIn = bruno.waitForResponse("**/api/browser/entry");
   await bruno.getByRole("button", { name: "Entrar com o Google" }).click();
-  await pickAccount(bruno, await newPerson(bruno));
+  await pickAccount(bruno, email);
+  expect((await letIn).ok()).toBe(true);
   await expect(
     bruno.getByRole("textbox", { name: "Texto da nota" })
   ).toBeFocused();
