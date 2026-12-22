@@ -1,6 +1,21 @@
 import { language } from "#text";
 
 const en = {
+  accessExpiredHint: "To go on, ask for access again.",
+  accessExpiredTitle: "The access time is over",
+  anotherEmail: "Use another email",
+  email: "Your account's email",
+  next: "Continue",
+  pin: "6-digit code",
+  pinHint: (email: string) =>
+    `If ${email} has an account, the code is on its way. It works for 10 minutes.`,
+  pinRefused: "That code did not work. Check it or ask for another.",
+  pinTitle: "Enter the code from the email",
+  pinTooMany: "Too many attempts. Wait a while and try again.",
+  sendPin: "Send code",
+  workHint: "Read the code on your phone, without opening your email here.",
+  workSignIn: "This is a work computer",
+  workTitle: "Sign in on this computer",
   activate: "Activate this browser",
   activationHint:
     "This will be your first Pingo browser. It keeps access even when the sign-in expires, so only activate it on a device that is yours.",
@@ -67,6 +82,21 @@ const en = {
 };
 
 const ptBR: typeof en = {
+  accessExpiredHint: "Para continuar, peça acesso de novo.",
+  accessExpiredTitle: "O prazo de acesso acabou",
+  anotherEmail: "Usar outro e-mail",
+  email: "E-mail da sua conta",
+  next: "Continuar",
+  pin: "Código de 6 números",
+  pinHint: (email) =>
+    `Se ${email} tiver uma conta, o código já está a caminho. Ele vale por 10 minutos.`,
+  pinRefused: "Este código não funcionou. Confira ou peça outro.",
+  pinTitle: "Digite o código do e-mail",
+  pinTooMany: "Foram muitas tentativas. Espere um pouco e tente de novo.",
+  sendPin: "Enviar código",
+  workHint: "Leia o código no celular, sem abrir seu e-mail aqui.",
+  workSignIn: "Este é um computador do trabalho",
+  workTitle: "Entrar neste computador",
   activate: "Ativar este navegador",
   activationHint:
     "Este será seu primeiro navegador no Pingo. Ele mantém o acesso mesmo quando a entrada expira, então ative só em um aparelho seu.",

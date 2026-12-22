@@ -1,0 +1,116 @@
+import type {
+  Collection,
+  CollectionColor,
+  CollectionIcon,
+  NewCollection,
+} from "@pingo/domain";
+import { CollectionName } from "@pingo/domain";
+import { Schema } from "effect";
+import type { IconName } from "#icons";
+import { text } from "#text";
+
+/** Where a **Note** goes, and who sees it there, ready to show. */
+export interface Destination {
+  readonly color: string;
+  readonly icon: IconName;
+  /** `null` is the **Inbox**. */
+  readonly id: string | null;
+  readonly name: string;
+  readonly shared: boolean;
+  /** Who can see it, in words. */
+  readonly visibility: string;
+}
+
+const colors: Record<CollectionColor, string> = {
+  blue: "text-[#7db3e0]",
+  green: "text-[#6baf97]",
+  olive: "text-[#a9bd6c]",
+  pink: "text-[#d79ab6]",
+  violet: "text-[#b3a0dc]",
+};
+
+const inbox: Destination = {
+  color: "text-soft",
+  icon: "inbox",
+  id: null,
+  name: text.inbox,
+  shared: false,
+  visibility: text.onlyPersonal,
+};
+
+const describe = ({ color, icon, id, name, sharedUntil }: Collection) => {
+  // The news that a grant expired may be late.
+  const shared = sharedUntil !== null && sharedUntil > Date.now();
+  return {
+    color: colors[color],
+    icon,
+    id,
+    name,
+    shared,
+    visibility: shared ? text.visibleAtWork : text.onlyPersonal,
+  };
+};
+
+/** Everywhere a **Note** can go. */
+export const destinationsFrom = (
+  collections: readonly Collection[]
+): readonly Destination[] => [inbox, ...collections.map(describe)];
+
+/** The destination with this ID. One not heard of yet makes no promises. */
+export const destinationOf = (
+  collections: readonly Collection[],
+  id: string | null
+): Destination =>
+  destinationsFrom(collections).find((place) => place.id === id) ?? {
+    ...inbox,
+    icon: "briefcase",
+    id,
+    name: text.collection,
+    visibility: text.connecting,
+  };
+
+/** The names of these **Collections**, in the order they always have. */
+export const namesOf = (
+  collections: readonly Collection[],
+  ids: readonly string[]
+) => collections.filter(({ id }) => ids.includes(id)).map(({ name }) => name);
+
+const icons: readonly CollectionIcon[] = ["briefcase", "bulb", "book"];
+const palette: readonly CollectionColor[] = [
+  "blue",
+  "green",
+  "olive",
+  "violet",
+  "pink",
+];
+const familiar: Record<string, readonly [CollectionIcon, CollectionColor]> = {
+  ideas: ["bulb", "green"],
+  ideias: ["bulb", "green"],
+  leituras: ["book", "olive"],
+  reading: ["book", "olive"],
+  trabalho: ["briefcase", "blue"],
+  work: ["briefcase", "blue"],
+};
+
+const isName = Schema.is(CollectionName);
+
+/**
+ * A new **Collection** from what the person typed, or `undefined` if it cannot
+ * be a name. Its look comes from the name alone: one that depended on the other
+ * Collections would tell a work browser that they exist.
+ */
+export const newCollection = (typed: string): NewCollection | undefined => {
+  const name = typed.trim();
+  if (!isName(name)) {
+    return;
+  }
+  const sum = Array.from(name).reduce(
+    (total, letter) => total + (letter.codePointAt(0) ?? 0),
+    0
+  );
+  const [icon, color] = familiar[name.toLowerCase()] ?? [
+    icons[sum % icons.length] ?? "briefcase",
+    palette[sum % palette.length] ?? "blue",
+  ];
+  return { color, icon, name };
+};

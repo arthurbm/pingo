@@ -5,8 +5,12 @@ import type { LocalNote } from "./note-record.ts";
 import { NoteSync } from "./note-sync.ts";
 
 /** An editor nothing was ever kept from. Leaving it would change nothing. */
-const isUntouched = (note: LocalNote | undefined) =>
+const isEmpty = (note: LocalNote | undefined) =>
   !note || (note.draft && isBlank(note));
+
+/** One that a new **Note** can use: also still headed for the **Inbox**. */
+const isUntouched = (note: LocalNote | undefined) =>
+  isEmpty(note) && (note?.collection ?? null) === null;
 
 /**
  * Closes one **Note** and readies the opening editor for another. The text goes
@@ -38,9 +42,7 @@ export class StartNote extends Command.Service<StartNote>()("notes/StartNote", {
                 ? captureId
                 : crypto.randomUUID(),
               left:
-                leaving === null || isUntouched(sync.get(leaving))
-                  ? null
-                  : leaving,
+                leaving === null || isEmpty(sync.get(leaving)) ? null : leaving,
             };
           })
     )

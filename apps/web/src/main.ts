@@ -16,6 +16,7 @@ import { NoteStore } from "./notes/note-store.ts";
 import { AppRoute } from "./routes.ts";
 import { language } from "./text.ts";
 import { identifyBrowser, ThisBrowser } from "./this-browser.ts";
+import { WorkApp } from "./work-app.ts";
 
 const root = document.querySelector("#app");
 if (!root) {
@@ -32,6 +33,21 @@ const props = Effect.gen(function* () {
   const { captureId } = yield* FirstScreen;
   return { captureId, ...(yield* Router.props(AppRoute)) };
 });
+
+/** What a **Restricted Session** opens. It has no editor to come back to. */
+const workApp = (browser: ThisBrowser["Service"]) =>
+  BrowserHost.mount(WorkApp, Router.props(AppRoute), root).pipe(
+    Layer.provide(
+      BrowserRouter.layer({
+        focus: false,
+        restore: false,
+        routes: AppRoute,
+        scroll: false,
+      })
+    ),
+    Layer.provideMerge(NoteStore.layer),
+    Layer.provide(Layer.succeed(ThisBrowser, browser))
+  );
 
 const app = (browser: ThisBrowser["Service"]) =>
   BrowserHost.mount(App, props, root).pipe(
@@ -59,10 +75,11 @@ const app = (browser: ThisBrowser["Service"]) =>
   );
 
 const closed = Effect.fnUntraced(function* (
-  screen: ReturnType<typeof screenFor>
+  screen: ReturnType<typeof screenFor>,
+  restricted = false
 ) {
   const email = namesAccount(screen) ? yield* findEmail : null;
-  return BrowserHost.mount(Entry, { email, screen }, root);
+  return BrowserHost.mount(Entry, { email, restricted, screen }, root);
 });
 
 const start = problem
@@ -72,9 +89,11 @@ const start = problem
         if (signingIn) {
           history.replaceState(null, "", "/");
         }
-        return app(browser);
+        return browser.personal ? app(browser) : workApp(browser);
       }),
-      Effect.catch((reason) => closed(screenFor(reason)))
+      Effect.catch((barrier) =>
+        closed(screenFor(barrier.closed), barrier.restricted)
+      )
     );
 
 Layer.unwrap(start).pipe(Layer.launch, Effect.runFork);

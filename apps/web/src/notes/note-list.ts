@@ -134,7 +134,11 @@ export const NoteList = Html.component({
     held: Schema.NullOr(Schema.Array(Schema.String)),
   }),
   name: "NoteList",
-  props: Schema.Struct({ open: Schema.NullOr(Schema.String) }),
+  props: Schema.Struct({
+    open: Schema.NullOr(Schema.String),
+    /** In a **Restricted Session**, which has no editor to go back to. */
+    readOnly: Schema.Boolean,
+  }),
   queries: { book: { args: () => ({}), query: LiveNotes } },
 })
   .make({
@@ -196,15 +200,16 @@ export const NoteList = Html.component({
                     latest.length > 0 &&
                     text.noteCount(latest.length)
                 ),
-              h.a
-                .attrs({
-                  "aria-label": text.close,
-                  href: AppRoute.Capture.href(),
-                })
-                .class(
-                  "grid size-11.5 place-items-center rounded-xl text-text md:hidden"
-                )
-                .children(Icon(h, "close"))
+              !h.props.readOnly &&
+                h.a
+                  .attrs({
+                    "aria-label": text.close,
+                    href: AppRoute.Capture.href(),
+                  })
+                  .class(
+                    "grid size-11.5 place-items-center rounded-xl text-text md:hidden"
+                  )
+                  .children(Icon(h, "close"))
             ),
           h.div
             .class(
@@ -237,7 +242,8 @@ export const NoteList = Html.component({
                   .class("px-5.5 py-6 md:px-2.5")
                   .children(
                     h.p.class("font-semibold text-fg").children(text.noNotes),
-                    h.p.class("text-soft").children(text.emptyListHint)
+                    !h.props.readOnly &&
+                      h.p.class("text-soft").children(text.emptyListHint)
                   ),
               days.map(({ day, notes }) =>
                 h.section

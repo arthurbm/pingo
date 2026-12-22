@@ -1,4 +1,5 @@
-import type { NoteText, NoteWrite } from "@pingo/domain";
+import type { NewCollection, NoteWrite } from "@pingo/domain";
+import { Collection } from "@pingo/domain";
 import {
   Clock,
   Context,
@@ -13,7 +14,12 @@ import {
 import type { NoteEvent } from "#server";
 import { Server } from "#server";
 import { ThisBrowser } from "#this-browser";
-import type { LocalNote as Local, NoteRecord } from "./note-record.ts";
+import { knownCollections } from "./known-collections.ts";
+import type {
+  LocalNote as Local,
+  NoteChange,
+  NoteRecord,
+} from "./note-record.ts";
 import {
   confirmed,
   discarded,
@@ -38,6 +44,8 @@ const STORE_MILLIS = 1000;
 
 /** Every **Note** this browser knows, and whether it is hearing about changes. */
 export const NoteBook = Schema.Struct({
+  /** Every **Collection** this browser may know, in the order of creation. */
+  collections: Schema.Array(Collection),
   /** Whether the server's notes ever arrived, or this is only what was here. */
   complete: Schema.Boolean,
   /**
@@ -81,13 +89,17 @@ export class NoteSync extends Context.Service<
   {
     /** The current notes, then again after every change. */
     readonly changes: Stream.Stream<NoteBook>;
+    /** Creates a **Collection** and returns its ID. It needs a connection. */
+    readonly createCollection: (
+      collection: NewCollection
+    ) => Effect.Effect<string, "Failed">;
     /** Gives up the text the server refused and shows the saved one. */
     readonly discard: (id: string) => void;
     /**
-     * Records what was typed, at once. An unknown ID starts a **Draft**, which
+     * Records what was typed or where it should go, at once. An unknown ID starts a **Draft**, which
      * becomes a **Note** at its first automatic save.
      */
-    readonly edit: (id: string, change: Partial<NoteText>) => void;
+    readonly edit: (id: string, change: NoteChange) => void;
     /**
      * Keeps on the device and sends what is waiting, without the usual pauses.
      * All notes by default.
@@ -116,6 +128,7 @@ export class NoteSync extends Context.Service<
         return store.failed() ? "failed" : "kept";
       };
       let book: NoteBook = {
+        collections: browser.personal ? knownCollections.of(browser.owner) : [],
         complete: false,
         connection: "connecting",
         device: deviceState(),
@@ -129,6 +142,13 @@ export class NoteSync extends Context.Service<
         for (const watcher of watchers) {
           watcher(book);
         }
+      };
+
+      const learn = (collections: readonly Collection[]) => {
+        if (browser.personal) {
+          knownCollections.keep(browser.owner, collections);
+        }
+        publish({ ...book, collections });
       };
 
       const persist = (record: NoteRecord) =>
@@ -249,22 +269,42 @@ export class NoteSync extends Context.Service<
         fork(nudge.release);
       };
 
+      /** The server no longer has it, or no longer shows it here. */
+      const drop = (id: string) => {
+        const record = records.get(id);
+        // Text the server never got stays here.
+        if (record?.unconfirmed) {
+          records.set(id, { ...record, saved: undefined });
+        } else {
+          records.delete(id);
+          store.keep(id, undefined);
+        }
+      };
+
+      const everyNote = () =>
+        new Map(
+          Array.from(records, ([id, record]) => [id, toLocalNote(record)])
+        );
+
       const receive = (event: NoteEvent) => {
         if (event._tag === "NoteWritten") {
           change(event.note.id, (record) => heard(record, event.note));
           return;
         }
+        if (event._tag === "CollectionsChanged") {
+          learn(event.collections);
+          return;
+        }
+        if (event._tag === "NoteRemoved") {
+          drop(event.id);
+          publish({ ...book, notes: everyNote() });
+          return;
+        }
+        learn(event.collections);
         const present = new Set(event.notes.map(({ id }) => id));
-        for (const [id, record] of records) {
-          if (present.has(id) || newerThanSnapshot.has(id)) {
-            continue;
-          }
-          // Gone from the server. Text it never got stays here.
-          if (record.unconfirmed) {
-            records.set(id, { ...record, saved: undefined });
-          } else {
-            records.delete(id);
-            store.keep(id, undefined);
+        for (const id of [...records.keys()]) {
+          if (!(present.has(id) || newerThanSnapshot.has(id))) {
+            drop(id);
           }
         }
         for (const note of event.notes) {
@@ -277,9 +317,7 @@ export class NoteSync extends Context.Service<
           ...book,
           complete: true,
           connection: "live",
-          notes: new Map(
-            Array.from(records, ([id, record]) => [id, toLocalNote(record)])
-          ),
+          notes: everyNote(),
         });
         fork(nudge.release);
       };
@@ -396,9 +434,34 @@ export class NoteSync extends Context.Service<
           // Whoever falls behind only needs the latest.
           { bufferSize: 1, strategy: "sliding" }
         ),
+        createCollection: Effect.fn("NoteSync.createCollection")(
+          function* (collection) {
+            const same = book.collections.find(
+              ({ name }) => name.toLowerCase() === collection.name.toLowerCase()
+            );
+            if (same) {
+              return same.id;
+            }
+            const id = crypto.randomUUID();
+            yield* server.api.collections.create({
+              params: { id },
+              payload: collection,
+            });
+            // The live event with it may still be on its way.
+            if (!book.collections.some((known) => known.id === id)) {
+              learn([
+                ...book.collections,
+                { ...collection, id, sharedUntil: null },
+              ]);
+            }
+            return id;
+          },
+          Effect.timeout("15 seconds"),
+          Effect.mapError(() => "Failed" as const)
+        ),
         discard: (id) => change(id, discarded),
-        edit: (id, text) => {
-          change(id, (record) => typed(record, text, Date.now()));
+        edit: (id, what) => {
+          change(id, (record) => typed(record, what, Date.now()));
           send(id);
         },
         flush,

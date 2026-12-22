@@ -3,6 +3,7 @@ import { PingoApi } from "@pingo/domain";
 import { Context, Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
+import { knownCollections } from "#notes/known-collections";
 import { forgetAllNotes, forgetSentNotes } from "#notes/note-database";
 import { installOfflineShell, removeOfflineShell } from "#offline-shell";
 
@@ -83,15 +84,27 @@ export class ThisBrowser extends Context.Service<
   }
 >()("pingo/ThisBrowser") {}
 
-/** What keeps the notes closed, and so what the entry screens start with. */
+/** What keeps the notes closed. */
 export type Closed =
   | BrowserStatus
   | { readonly _tag: "SignedOut" }
   | { readonly _tag: "Unreachable" };
 
+/** What the entry screens start with. */
+export interface Barrier {
+  readonly closed: Closed;
+  /** Whether the login came from an email PIN, for a work browser. */
+  readonly restricted: boolean;
+}
+const barrier = (closed: Closed, restricted = false): Barrier => ({
+  closed,
+  restricted,
+});
+
 /** Whether nothing is left to do before the notes. */
 const isReady = ({ status }: CurrentBrowser) =>
-  status._tag === "Trusted" && status.recoveryCodeStored;
+  status._tag === "Restricted" ||
+  (status._tag === "Trusted" && status.recoveryCodeStored);
 
 /**
  * Stops keeping things here. Text the server never got stays on the device,
@@ -99,6 +112,7 @@ const isReady = ({ status }: CurrentBrowser) =>
  */
 const stopKeeping = async () => {
   marker.set(undefined);
+  knownCollections.forget();
   // One failing must not spare the other.
   await Promise.allSettled([removeOfflineShell(), forgetSentNotes()]);
 };
@@ -109,6 +123,7 @@ const stopKeeping = async () => {
  */
 const forgetEverything = async (owner: string) => {
   marker.set(undefined);
+  knownCollections.forget();
   await Promise.allSettled([removeOfflineShell(), forgetAllNotes(owner)]);
 };
 
@@ -132,8 +147,9 @@ const open = (owner: string, personal: boolean) => {
   return ThisBrowser.of({
     checkSignIn: askServer.pipe(
       Effect.tap((current) =>
-        // Someone else's login leaves this page as it is, with its text.
-        current.owner === owner && !isUnchanged(current)
+        // Someone else's login leaves a personal page as it is, with its text.
+        (current.owner === owner || !personal) &&
+        !(current.owner === owner && isUnchanged(current))
           ? settle(current).pipe(
               Effect.andThen(Effect.sync(() => location.reload()))
             )
@@ -143,6 +159,11 @@ const open = (owner: string, personal: boolean) => {
         onFailure: (reason) => {
           if (reason === "Unreachable") {
             return "unknown";
+          }
+          if (!personal) {
+            // A work browser shows nothing without a login, and has no text of
+            // its own to lose.
+            location.reload();
           }
           // Signing out forgets the owner. An expired login does not.
           return personal && marker.get() === undefined ? "left" : "expired";
@@ -170,7 +191,7 @@ export const forgetOwner = Effect.promise(stopKeeping);
  */
 export const identifyBrowser = Effect.fnUntraced(function* (options: {
   readonly signingIn: boolean;
-}): Effect.fn.Return<ThisBrowser["Service"], Closed> {
+}): Effect.fn.Return<ThisBrowser["Service"], Barrier> {
   const remembered = options.signingIn ? undefined : marker.get();
   if (remembered === undefined) {
     const current = yield* askServer.pipe(
@@ -180,7 +201,7 @@ export const identifyBrowser = Effect.fnUntraced(function* (options: {
           ? Effect.promise(stopKeeping)
           : Effect.void
       ),
-      Effect.mapError((_tag): Closed => ({ _tag }))
+      Effect.mapError((_tag) => barrier({ _tag }))
     );
     yield* settle(current);
     if (isReady(current)) {
@@ -189,9 +210,10 @@ export const identifyBrowser = Effect.fnUntraced(function* (options: {
     return yield* Effect.fail(
       current.status._tag === "NotAsked"
         ? yield* askForAccess.pipe(
-            Effect.mapError((_tag): Closed => ({ _tag }))
+            Effect.mapError((_tag) => barrier({ _tag })),
+            Effect.map((status) => barrier(status, current.restricted))
           )
-        : current.status
+        : barrier(current.status, current.restricted)
     );
   }
   yield* askServer.pipe(

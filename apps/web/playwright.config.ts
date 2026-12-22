@@ -6,16 +6,19 @@ const baseURL = `http://localhost:${port}`;
 /** See e2e/built-app.vite.ts. */
 const builtURL = `http://localhost:${Number(port) + 1}`;
 
+/** What depends on the service worker, or on there being none. */
+const BUILT = ["*capture.spec.ts", "work.spec.ts"];
+
 export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   fullyParallel: true,
   reporter: "list",
   testDir: "e2e",
   projects: [
-    { name: "app", testIgnore: "*capture.spec.ts" },
+    { name: "app", testIgnore: BUILT },
     {
       name: "built app",
-      testMatch: "*capture.spec.ts",
+      testMatch: BUILT,
       use: { baseURL: builtURL },
     },
   ],

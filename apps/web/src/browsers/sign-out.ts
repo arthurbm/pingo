@@ -1,15 +1,11 @@
-import { LoginApi } from "@pingo/domain";
-import { Effect, Layer, Schema } from "effect";
-import { FetchHttpClient } from "effect/http";
-import { HttpApiClient } from "effect/http-api";
+import { Schema } from "effect";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { AlertDialog } from "effect/ui/kit";
-import { NoteStore } from "#notes/note-store";
 import { sheet, sheetAnswer } from "#sheet";
 import { text } from "#text";
-import { forgetOwner } from "#this-browser";
 import { CheckSignOut, SignOutCheck } from "./check-sign-out.ts";
+import { SignOutNow } from "./sign-out-now.ts";
 
 const SignOutMessage = UiSchema.TaggedEnum({
   Checked: { check: SignOutCheck },
@@ -22,33 +18,6 @@ const SignOutMessage = UiSchema.TaggedEnum({
   RequestedClose: {},
 });
 const SignOutEvents = UiSchema.TaggedEnum({ Closed: {} });
-
-/** Ends this browser's login. Its access waits for the same owner. */
-class SignOutNow extends Command.Service<SignOutNow>()("browsers/SignOutNow", {
-  success: SignOutMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const store = yield* NoteStore;
-      const { login } = yield* HttpApiClient.make(LoginApi, {
-        baseUrl: location.origin,
-      });
-      return () =>
-        login.end().pipe(
-          Effect.timeout("15 seconds"),
-          Effect.andThen(Effect.promise(store.flush)),
-          Effect.andThen(forgetOwner),
-          Effect.andThen(
-            Effect.sync(() => {
-              location.replace("/");
-              return SignOutMessage.Leaving();
-            })
-          ),
-          Effect.catch(() => Effect.succeed(SignOutMessage.FailedSignOut()))
-        );
-    })
-  ).pipe(Layer.provide(FetchHttpClient.layer));
-}
 
 const warningsOf = ({ kept, last, unsent }: SignOutCheck) => [
   ...(unsent > 0
@@ -82,7 +51,16 @@ export const SignOut = Html.component({
       ),
     update: {
       Checked: ($, { check }) => $.evolve({ check }),
-      ClickedSignOut: ($) => $.evolve({ failed: false }).run(SignOutNow.make()),
+      ClickedSignOut: ($) =>
+        $.evolve({ failed: false }).run(
+          SignOutNow.make().pipe(
+            Command.map((outcome) =>
+              outcome === "leaving"
+                ? SignOutMessage.Leaving()
+                : SignOutMessage.FailedSignOut()
+            )
+          )
+        ),
       Closed: ($) => $.emit(SignOutEvents.Closed()),
       FailedSignOut: ($) => $.evolve({ failed: true }),
       Leaving: ($) => $.model,

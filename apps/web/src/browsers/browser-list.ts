@@ -1,14 +1,16 @@
-import type { ApprovedBrowser } from "@pingo/domain";
+import type { ApprovedBrowser, Collection } from "@pingo/domain";
 import { Effect, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { AlertDialog } from "effect/ui/kit";
 import { Icon } from "#icons";
+import { namesOf } from "#notes/destination";
+import { LiveNotes } from "#notes/live-notes";
 import { AppRoute } from "#routes";
 import { Server } from "#server";
 import { sheet, sheetAnswer } from "#sheet";
-import { dayOf, text, timeOf } from "#text";
+import { dayOf, listOf, text, timeOf, untilOf } from "#text";
 import { Toast, toast } from "#toast";
 import { BrowsersTag, ListBrowsers, nameOf } from "./list-browsers.ts";
 
@@ -50,10 +52,17 @@ class EndAccess extends Command.Service<EndAccess>()("browsers/EndAccess", {
   );
 }
 
-/** What each kind of access lets a browser see, in words. */
-const accessWords: Record<ApprovedBrowser["access"]["_tag"], string> = {
-  Personal: text.fullAccess,
-};
+/** What the access lets a browser see, in words. */
+const accessWords = (
+  access: ApprovedBrowser["access"],
+  collections: readonly Collection[]
+) =>
+  access._tag === "Personal"
+    ? text.fullAccess
+    : text.seesOnly(
+        listOf(namesOf(collections, access.collections)),
+        untilOf(access.expiresAt)
+      );
 
 const lastUse = ({ connected, lastUsedAt }: ApprovedBrowser) =>
   connected
@@ -63,6 +72,7 @@ const lastUse = ({ connected, lastUsedAt }: ApprovedBrowser) =>
 const row = <M>(
   h: Html.H<M>,
   approved: ApprovedBrowser,
+  collections: readonly Collection[],
   end: (ending: typeof Ending.Type) => M
 ) => {
   const { access, browser, current, id } = approved;
@@ -81,7 +91,7 @@ const row = <M>(
             .class("block font-semibold text-base text-fg leading-5.5")
             .children(current ? text.thisBrowser : name),
           current && h.span.class("block").children(name),
-          h.span.class("block").children(accessWords[access._tag]),
+          h.span.class("block").children(accessWords(access, collections)),
           !current && h.span.class("block").children(lastUse(approved))
         ),
       !current &&
@@ -105,7 +115,10 @@ export const BrowserList = Html.component({
     open: Schema.Boolean,
   }),
   name: "BrowserList",
-  queries: { browsers: { args: () => ({}), query: ListBrowsers } },
+  queries: {
+    book: { args: () => ({}), query: LiveNotes },
+    browsers: { args: () => ({}), query: ListBrowsers },
+  },
 })
   .make({
     init: () => ({ ending: null, failed: false, open: false }),
@@ -126,6 +139,11 @@ export const BrowserList = Html.component({
       RequestedClose: ($) => $.evolve({ open: false }),
     },
     view: (h, { ending, failed, open }) => {
+      const collections = AsyncResult.match(h.queries.book, {
+        onFailure: () => [],
+        onInitial: () => [],
+        onSuccess: ({ value }) => value.collections,
+      });
       const end = (what: typeof Ending.Type) =>
         BrowserListMessage.AskedEnd({ ending: what });
       return h.section
@@ -174,7 +192,7 @@ export const BrowserList = Html.component({
                     return [
                       h.ul(
                         [...mine, ...others].map((approved) =>
-                          row(h, approved, end)
+                          row(h, approved, collections, end)
                         )
                       ),
                       others.length > 1 &&
@@ -253,4 +271,6 @@ export const BrowserList = Html.component({
         );
     },
   })
-  .pipe(Component.provide([EndAccess.layer, ListBrowsers.layer]));
+  .pipe(
+    Component.provide([EndAccess.layer, ListBrowsers.layer, LiveNotes.layer])
+  );

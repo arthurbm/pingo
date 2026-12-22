@@ -11,6 +11,8 @@ import { entryText as text } from "./entry-text.ts";
 
 /** What the person sees between opening Pingo and reaching their notes. */
 const Screen = UiSchema.TaggedEnum({
+  /** A **Restricted Session** reached its end. */
+  AccessExpired: {},
   /** The first browser may be activated here. */
   Activation: {},
   /** A trusted browser has to decide. It shows the same number. */
@@ -23,12 +25,16 @@ const Screen = UiSchema.TaggedEnum({
   Expired: {},
   /** The account that came back from Google has no invitation. */
   NotInvited: {},
+  /** For the PIN that was emailed. */
+  Pin: { email: Schema.String },
   /** For someone without any trusted browser left. */
   Recovery: {},
   Refused: {},
   SignIn: {},
   SignInFailed: {},
   Unreachable: {},
+  /** For the address that gets the PIN of a work browser. */
+  WorkSignIn: {},
 });
 type Screen = typeof Screen.Type;
 
@@ -44,12 +50,15 @@ export const signInProblem = (search: string): Screen | undefined => {
 };
 
 const screens: Record<Exclude<Closed["_tag"], "AwaitingApproval">, Screen> = {
+  AccessExpired: Screen.AccessExpired(),
   AwaitingActivation: Screen.Activation(),
   Ended: Screen.Ended(),
   Expired: Screen.Expired(),
   // It asks before this page opens, so asking did not work.
   NotAsked: Screen.Unreachable(),
   Refused: Screen.Refused(),
+  // Ready, so it never gets here.
+  Restricted: Screen.Unreachable(),
   SignedOut: Screen.SignIn(),
   Trusted: Screen.CodeLost(),
   Unreachable: Screen.Unreachable(),
@@ -62,6 +71,7 @@ export const screenFor = (closed: Closed): Screen =>
     : screens[closed._tag];
 
 const ACCOUNT_SCREENS: ReadonlySet<Screen["_tag"]> = new Set([
+  "AccessExpired",
   "Activation",
   "Approval",
   "Ended",
@@ -95,7 +105,14 @@ const look = {
     "mt-1.5 min-h-11 text-[0.9375rem] text-soft underline-offset-4 hover:underline",
 };
 
-const heading: Record<Screen["_tag"], { hint: string; title: string }> = {
+const heading: Record<
+  Exclude<Screen["_tag"], "Pin">,
+  { hint: string; title: string }
+> = {
+  AccessExpired: {
+    hint: text.accessExpiredHint,
+    title: text.accessExpiredTitle,
+  },
   Activation: { hint: text.activationHint, title: text.activationTitle },
   Approval: { hint: text.approvalHint, title: text.approvalTitle },
   Code: { hint: text.codeHint, title: text.codeTitle },
@@ -108,7 +125,14 @@ const heading: Record<Screen["_tag"], { hint: string; title: string }> = {
   SignIn: { hint: text.signInHint, title: text.signInTitle },
   SignInFailed: { hint: text.signInFailedHint, title: text.signInFailedTitle },
   Unreachable: { hint: text.unreachableHint, title: text.unreachableTitle },
+  WorkSignIn: { hint: text.workHint, title: text.workTitle },
 };
+const headingOf = (screen: Screen) =>
+  screen._tag === "Pin"
+    ? { hint: text.pinHint(screen.email), title: text.pinTitle }
+    : heading[screen._tag];
+
+const digits = (typed = "") => typed.replaceAll(/\D/gu, "");
 
 /**
  * Everything between opening Pingo and the notes: signing in, activating the
@@ -126,6 +150,8 @@ export const Entry = Html.component({
   props: Schema.Struct({
     /** Who is signed in. Known beforehand, because a late line moves buttons. */
     email: Schema.NullOr(Schema.String),
+    /** Whether the login came from an email PIN. It can never be personal. */
+    restricted: Schema.Boolean,
     screen: Screen,
   }),
 })
@@ -149,6 +175,7 @@ export const Entry = Html.component({
         $.evolve({ notice: "" }).run(
           AskServer.make({ step: Step.ConfirmStored({ code }) })
         ),
+      ClickedWork: ($) => $.evolve({ notice: "", screen: Screen.WorkSignIn() }),
       Copied: ($, { worked }) =>
         $.evolve({ notice: worked ? text.codeCopied : text.codeCopyFailed }),
       Decided: ($) => $.run(Reopen.make()),
@@ -162,15 +189,27 @@ export const Entry = Html.component({
         $.evolve({
           notice: tooMany ? text.recoveryTooMany : text.recoveryRefused,
         }),
+      RefusedPin: ($, { tooMany }) =>
+        $.evolve({ notice: tooMany ? text.pinTooMany : text.pinRefused }),
       ReplacedCode: ($) =>
         $.evolve({ notice: text.codeReplaced, screen: Screen.CodeLost() }),
+      SentPin: ($, { email }) =>
+        $.evolve({ notice: "", screen: Screen.Pin({ email }) }),
+      SubmittedEmail: ($, { email }) =>
+        $.evolve({ notice: "" }).run(
+          AskServer.make({ step: Step.SendPin({ email }) })
+        ),
+      SubmittedPin: ($, { email, pin }) =>
+        $.evolve({ notice: "" }).run(
+          AskServer.make({ step: Step.SignInWithPin({ email, pin }) })
+        ),
       SubmittedCode: ($, { code }) =>
         $.evolve({ notice: "" }).run(
           AskServer.make({ step: Step.Recover({ code }) })
         ),
     },
     view: (h, { notice, screen }) => {
-      const { email } = h.props;
+      const { email, restricted } = h.props;
       const busy = h.isRunning(AskServer);
       const action = (
         style: keyof typeof look,
@@ -186,19 +225,44 @@ export const Entry = Html.component({
 
       const anotherAccount = action(
         "quiet",
-        text.anotherAccount,
+        restricted ? text.anotherEmail : text.anotherAccount,
         EntryMessage.ClickedSignOut()
       );
       const otherWaysIn = h.div
         .class("mt-1.5 flex flex-wrap gap-x-6")
         .children(
-          action(
-            "quiet",
-            text.lostBrowsers,
-            EntryMessage.ClickedLostBrowsers()
-          ),
+          !restricted &&
+            action(
+              "quiet",
+              text.lostBrowsers,
+              EntryMessage.ClickedLostBrowsers()
+            ),
           anotherAccount
         );
+
+      // Uncontrolled, as every field here. See `NoteField`.
+      const field = (
+        label: string,
+        attributes: Record<string, string>,
+        style = ""
+      ) =>
+        h.label
+          .class("mt-4 block text-sm text-soft")
+          .children(
+            label,
+            h.input
+              .attrs({ ...attributes, autofocus: "", required: "" })
+              .class(
+                "mt-1.75 h-12 w-full rounded-xl border border-line bg-panel px-3.5 text-[1.0625rem] text-fg",
+                style
+              )
+          );
+      const submit = (label: string) =>
+        h.button
+          .attr("type", "submit")
+          .disabled(busy)
+          .class(look.main)
+          .children(label);
 
       const actions = () => {
         switch (screen._tag) {
@@ -209,6 +273,7 @@ export const Entry = Html.component({
             ];
           case "Approval":
             return [otherWaysIn];
+          case "AccessExpired":
           case "Ended":
           case "Expired":
           case "Refused":
@@ -223,27 +288,18 @@ export const Entry = Html.component({
                   EntryMessage.SubmittedCode({ code: fields.code ?? "" })
                 )
                 .children(
-                  h.label.class("mt-4 block text-sm text-soft").children(
+                  field(
                     text.code,
-                    // Uncontrolled, as every field here. See `NoteField`.
-                    h.input
-                      .attrs({
-                        autocapitalize: "characters",
-                        autocomplete: "off",
-                        name: "code",
-                        required: "",
-                        spellcheck: "false",
-                        type: "text",
-                      })
-                      .class(
-                        "mt-1.75 h-12 w-full rounded-xl border border-line bg-panel px-3.5 text-[1.0625rem] text-fg uppercase tabular-nums tracking-wide"
-                      )
+                    {
+                      autocapitalize: "characters",
+                      autocomplete: "off",
+                      name: "code",
+                      spellcheck: "false",
+                      type: "text",
+                    },
+                    "uppercase tabular-nums tracking-wide"
                   ),
-                  h.button
-                    .attr("type", "submit")
-                    .disabled(busy)
-                    .class(look.main)
-                    .children(text.recover)
+                  submit(text.recover)
                 ),
               action("quiet", text.back, EntryMessage.ClickedReopen()),
             ];
@@ -266,7 +322,52 @@ export const Entry = Html.component({
             ];
           case "SignIn":
           case "SignInFailed":
-            return [action("main", text.signIn, EntryMessage.ClickedSignIn())];
+            return [
+              action("main", text.signIn, EntryMessage.ClickedSignIn()),
+              action("quiet", text.workSignIn, EntryMessage.ClickedWork()),
+            ];
+          case "WorkSignIn":
+            return [
+              h.form
+                .on("submit", ({ fields }) =>
+                  EntryMessage.SubmittedEmail({
+                    email: (fields.email ?? "").trim(),
+                  })
+                )
+                .children(
+                  field(text.email, {
+                    autocomplete: "email",
+                    name: "email",
+                    type: "email",
+                  }),
+                  submit(text.sendPin)
+                ),
+              action("quiet", text.back, EntryMessage.ClickedReopen()),
+            ];
+          case "Pin":
+            return [
+              h.form
+                .on("submit", ({ fields }) =>
+                  EntryMessage.SubmittedPin({
+                    email: screen.email,
+                    pin: digits(fields.pin),
+                  })
+                )
+                .children(
+                  field(
+                    text.pin,
+                    {
+                      autocomplete: "one-time-code",
+                      inputmode: "numeric",
+                      name: "pin",
+                      type: "text",
+                    },
+                    "tabular-nums tracking-[0.3em]"
+                  ),
+                  submit(text.next)
+                ),
+              action("quiet", text.anotherEmail, EntryMessage.ClickedWork()),
+            ];
           default:
             return [
               action("main", text.tryAgain, EntryMessage.ClickedReopen()),
@@ -274,7 +375,7 @@ export const Entry = Html.component({
         }
       };
 
-      const { hint, title } = heading[screen._tag];
+      const { hint, title } = headingOf(screen);
       return h.main
         .class(
           "flex min-h-dvh flex-col items-center px-6 pt-6 pb-[max(1rem,env(safe-area-inset-bottom))]"

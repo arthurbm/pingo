@@ -13,7 +13,9 @@ export const Step = UiSchema.TaggedEnum({
   AskAgain: {},
   ConfirmStored: { code: Schema.String },
   Recover: { code: Schema.String },
+  SendPin: { email: Schema.String },
   SignIn: {},
+  SignInWithPin: { email: Schema.String, pin: Schema.String },
   SignOut: {},
 });
 
@@ -86,12 +88,31 @@ export class AskServer extends Command.Service<AskServer>()("entry/AskServer", {
             ),
             Effect.catch(() => afterLostAnswer)
           ),
+        SendPin: ({ email }) =>
+          login.sendPin({ payload: { email } }).pipe(
+            Effect.as(EntryMessage.SentPin({ email })),
+            Effect.catchTag("TooManyAttempts", () =>
+              Effect.succeed(EntryMessage.RefusedPin({ tooMany: true }))
+            ),
+            Effect.catch(() => Effect.succeed(EntryMessage.Failed()))
+          ),
         SignIn: () =>
           login.start().pipe(
             Effect.map(({ url }) => {
               location.assign(url);
               return EntryMessage.Leaving();
             }),
+            Effect.catch(() => Effect.succeed(EntryMessage.Failed()))
+          ),
+        SignInWithPin: ({ email, pin }) =>
+          login.signInWithPin({ payload: { email, pin } }).pipe(
+            Effect.andThen(reopen),
+            Effect.catchTag("TooManyAttempts", () =>
+              Effect.succeed(EntryMessage.RefusedPin({ tooMany: true }))
+            ),
+            Effect.catchTag("PinRefused", () =>
+              Effect.succeed(EntryMessage.RefusedPin({ tooMany: false }))
+            ),
             Effect.catch(() => Effect.succeed(EntryMessage.Failed()))
           ),
         SignOut: () =>

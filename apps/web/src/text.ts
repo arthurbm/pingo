@@ -1,4 +1,24 @@
 const en = {
+  accessHours: { 8: "8 hours", 720: "30 days", 2160: "90 days" },
+  chooseCollection: "Choose at least one Collection.",
+  collection: "Collection",
+  collectionName: "Name, such as Work",
+  create: "Create",
+  createCollectionFirst:
+    "To let it in, first create a Collection where a note is kept.",
+  destination: "Destination",
+  inbox: "Inbox",
+  keepIn: "Keep in",
+  newCollection: "New Collection",
+  nowVisible: (count: number, names: string, until: string) =>
+    `${count === 1 ? "1 note" : `${count} notes`} in ${names}, and the next ones, will be visible until ${until}.`,
+  onlyPersonal: "Personal devices only",
+  seesOnly: (names: string, until: string) =>
+    `Sees only ${names}, until ${until}`,
+  tomorrow: "tomorrow",
+  visibleAtWork: "Visible at work",
+  whatItSees: "What it can see",
+  howLong: "For how long",
   accessAllowed: "Access allowed",
   accessEnded: "Access ended",
   accessRefused: "Request refused",
@@ -110,6 +130,25 @@ const en = {
 type Catalog = typeof en;
 
 const ptBR: Catalog = {
+  accessHours: { 8: "8 horas", 720: "30 dias", 2160: "90 dias" },
+  chooseCollection: "Escolha ao menos uma coleção.",
+  collection: "Coleção",
+  collectionName: "Nome, como Trabalho",
+  create: "Criar",
+  createCollectionFirst:
+    "Para permitir, crie antes uma coleção no destino de uma nota.",
+  destination: "Destino",
+  inbox: "Inbox",
+  keepIn: "Guardar em",
+  newCollection: "Nova coleção",
+  nowVisible: (count, names, until) =>
+    `${count === 1 ? "1 nota" : `${count} notas`} de ${names} e as próximas ficam visíveis até ${until}.`,
+  onlyPersonal: "Só aparelhos pessoais",
+  seesOnly: (names, until) => `Vê só ${names}, até ${until}`,
+  tomorrow: "amanhã",
+  visibleAtWork: "Visível no trabalho",
+  whatItSees: "O que ele pode ver",
+  howLong: "Por quanto tempo",
   accessAllowed: "Acesso permitido",
   accessEnded: "Acesso encerrado",
   accessRefused: "Pedido recusado",
@@ -250,3 +289,23 @@ export const dayOf = (moment: number) => {
     ? text.yesterday
     : date.format(moment);
 };
+
+const DAY_MILLIS = 24 * 60 * 60 * 1000;
+const dayAndMonth = new Intl.DateTimeFormat(language, {
+  day: "numeric",
+  month: "long",
+});
+
+/** A moment to come: the time if it is within a day, or the day. */
+export const untilOf = (moment: number) => {
+  if (moment - Date.now() > DAY_MILLIS) {
+    return dayAndMonth.format(moment);
+  }
+  const today = new Date(moment).toDateString() === new Date().toDateString();
+  return today ? timeOf(moment) : `${text.tomorrow}, ${timeOf(moment)}`;
+};
+
+const list = new Intl.ListFormat(language);
+
+/** Several names in one phrase. */
+export const listOf = (names: readonly string[]) => list.format(names);

@@ -32,7 +32,11 @@ export const NoteReader = Html.component({
   message: Schema.Never,
   model: Schema.Null,
   name: "NoteReader",
-  props: Schema.Struct({ id: Schema.String }),
+  props: Schema.Struct({
+    id: Schema.String,
+    /** In a **Restricted Session**, which only reads and copies. */
+    readOnly: Schema.Boolean,
+  }),
   queries: { book: { args: () => ({}), query: LiveNotes } },
   reads: { notice: CopyNotice },
 })
@@ -40,7 +44,7 @@ export const NoteReader = Html.component({
     init: () => null,
     update: ($) => $.model,
     view: (h) => {
-      const { id } = h.props;
+      const { id, readOnly } = h.props;
       const book = AsyncResult.match(h.queries.book, {
         onFailure: () => undefined,
         onInitial: () => undefined,
@@ -81,18 +85,19 @@ export const NoteReader = Html.component({
             h.span
               .class("mr-auto text-sm text-soft max-md:hidden")
               .children(moment),
-            h.a
-              .attrs({
-                href: AppRoute.EditNote.href({ params: { id } }),
-                title: text.edit,
-              })
-              .class(
-                "flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-xl font-semibold text-soft hover:bg-tint hover:text-fg max-md:min-h-12.5 max-md:bg-control max-md:px-5 max-md:text-text"
-              )
-              .children(
-                Icon(h, "pen"),
-                h.span.class("md:sr-only").children(text.edit)
-              ),
+            !readOnly &&
+              h.a
+                .attrs({
+                  href: AppRoute.EditNote.href({ params: { id } }),
+                  title: text.edit,
+                })
+                .class(
+                  "flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-xl font-semibold text-soft hover:bg-tint hover:text-fg max-md:min-h-12.5 max-md:bg-control max-md:px-5 max-md:text-text"
+                )
+                .children(
+                  Icon(h, "pen"),
+                  h.span.class("md:sr-only").children(text.edit)
+                ),
             CopyButton(h, { props: { id, look: "main" } })
           ),
         byHand > 0 &&

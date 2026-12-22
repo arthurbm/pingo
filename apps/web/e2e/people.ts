@@ -1,4 +1,6 @@
 import { execFile } from "node:child_process";
+import { readdir, readFile, stat } from "node:fs/promises";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
@@ -51,4 +53,29 @@ export const letIn = async (trusted: Page, page: Page, email: string) => {
   await expect(
     page.getByRole("textbox", { name: "Texto da nota" })
   ).toBeFocused();
+};
+
+const EMAILS = ".cloudflare/tmp/email";
+const PIN = /^\d{6}$/mu;
+
+/**
+ * The PIN in the only email sent since `since`. The development server writes
+ * each one to a file instead of sending it.
+ */
+export const readPin = async (since: number) => {
+  let pin: string | undefined;
+  await expect
+    .poll(async () => {
+      const files = await readdir(EMAILS, { recursive: true }).catch(() => []);
+      for (const file of files.filter((name) => name.endsWith(".txt"))) {
+        const path = join(EMAILS, file);
+        // biome-ignore lint/performance/noAwaitInLoops: there are only a few.
+        if ((await stat(path)).mtimeMs >= since) {
+          pin = PIN.exec(await readFile(path, "utf8"))?.[0];
+        }
+      }
+      return pin;
+    })
+    .toBeDefined();
+  return pin ?? "";
 };

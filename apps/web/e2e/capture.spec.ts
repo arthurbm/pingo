@@ -139,13 +139,15 @@ test("a personal browser can install Pingo", async ({ phone }) => {
   }
 });
 
+/** What the server says of a work browser. See work.spec.ts for a real one. */
 const notPersonal = (browser: BrowserContext) =>
   browser.route("**/api/browser", (route) =>
     route.fulfill({
       json: {
         owner: "someone",
         personal: false,
-        status: { _tag: "Trusted", recoveryCodeStored: true },
+        restricted: true,
+        status: { _tag: "Restricted", expiresAt: Date.now() + 60_000 },
       },
     })
   );
@@ -182,24 +184,6 @@ const leftOnDevice = (page: Page) =>
       workers: (await navigator.serviceWorker.getRegistrations()).length,
     };
   });
-
-test("a browser that is not personal keeps nothing on the device", async ({
-  phone,
-}) => {
-  await notPersonal(phone);
-  const app = await phone.newPage();
-  await app.goto("/");
-  await bodyOf(app).pressSequentially("nada disto fica aqui");
-  await app.waitForTimeout(1000);
-
-  expect(await leftOnDevice(app)).toEqual({
-    caches: [],
-    install: null,
-    rows: [],
-    storage: [],
-    workers: 0,
-  });
-});
 
 test("a browser that stops being personal removes what it kept", async ({
   phone,

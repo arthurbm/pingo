@@ -29,6 +29,8 @@ export type NoteState = typeof NoteState.Type;
 /** A **Note** as this browser shows it: its own unsent text wins. */
 export const LocalNote = Schema.Struct({
   body: Schema.String,
+  /** The **Collection** it is or will be in. `null` is the **Inbox**. */
+  collection: Schema.NullOr(Schema.String),
   /** Not a **Note** yet: its first automatic save has not happened. */
   draft: Schema.Boolean,
   editedAt: Schema.Number,
@@ -38,9 +40,19 @@ export const LocalNote = Schema.Struct({
 });
 export type LocalNote = typeof LocalNote.Type;
 
-/** Text the server has not confirmed. */
+/** What a person can change about a **Note**. */
+export interface NoteChange extends Partial<NoteText> {
+  readonly collection?: string | null;
+}
+
+/** Text or a destination that the server has not confirmed. */
 interface Unconfirmed extends NoteText {
   readonly baseRevision: number;
+  /**
+   * The destination the person chose. Absent while they chose none, and in a
+   * record from before **Collections** existed: the note stays where it is.
+   */
+  readonly collection?: string | null;
   readonly typedAt: number;
   /** When typing that no write carries yet started. */
   readonly waitingSince: number | undefined;
@@ -76,6 +88,20 @@ const sameText = (a: NoteText, b: NoteText) =>
 const newest = (a: Note | undefined, b: Note) =>
   a && a.revision >= b.revision ? a : b;
 
+/** Where the note is or will be. A record from an older app may not say. */
+const destinationOf = ({ saved, unconfirmed }: NoteRecord) =>
+  unconfirmed?.collection === undefined
+    ? (saved?.collection ?? null)
+    : unconfirmed.collection;
+
+/** Only a chosen destination is sent, so typing never moves a note. */
+const chosen = ({ collection }: Pick<NoteChange, "collection">) =>
+  collection === undefined ? {} : { collection };
+
+/** Whether both would leave the note with the same text in the same place. */
+const sameWrite = (a: NoteText & NoteChange, b: NoteText & NoteChange) =>
+  sameText(a, b) && a.collection === b.collection;
+
 export const textOf = ({ saved, unconfirmed }: NoteRecord): NoteText =>
   unconfirmed ?? saved ?? { body: "", title: "" };
 
@@ -85,26 +111,35 @@ export const isUnsent = ({ sending, unconfirmed }: NoteRecord): boolean =>
   (unconfirmed !== undefined &&
     !(unconfirmed.baseRevision === 0 && isBlank(unconfirmed)));
 
-/** The person changed the text. */
+/** The person changed the text or chose a destination. */
 export const typed = (
   record: NoteRecord,
-  change: Partial<NoteText>,
+  change: NoteChange,
   now: number
 ): NoteRecord => {
   const { body, title } = { ...textOf(record), ...change };
-  if (sameText({ body, title }, textOf(record))) {
+  const here = destinationOf(record);
+  const collection = change.collection === undefined ? here : change.collection;
+  if (sameText({ body, title }, textOf(record)) && collection === here) {
     return record;
   }
   const { saved, sending, unconfirmed } = record;
   // A shorter text deserves another try. The other refusals are about the note.
   const refused = record.refused === "TooLong" ? undefined : record.refused;
-  if (saved && !sending && !refused && sameText({ body, title }, saved)) {
+  if (
+    saved &&
+    !sending &&
+    !refused &&
+    sameText({ body, title }, saved) &&
+    collection === (saved.collection ?? null)
+  ) {
     return { ...record, refused, unconfirmed: undefined };
   }
   return {
     ...record,
     refused,
     unconfirmed: {
+      ...chosen(change.collection === undefined ? (unconfirmed ?? {}) : change),
       baseRevision: unconfirmed?.baseRevision ?? saved?.revision ?? 0,
       body,
       title,
@@ -146,7 +181,13 @@ export const startWrite = (
   return {
     ...record,
     retrying: false,
-    sending: { baseRevision, body, operationId, title },
+    sending: {
+      baseRevision,
+      body,
+      operationId,
+      title,
+      ...chosen(unconfirmed),
+    },
     unconfirmed: { ...unconfirmed, waitingSince: undefined },
   };
 };
@@ -167,11 +208,22 @@ export const confirmed = (
     return record;
   }
   const { body, title } = sending;
-  const done = !unconfirmed || sameText(unconfirmed, sending);
+  const collection =
+    sending.collection === undefined
+      ? (saved?.collection ?? null)
+      : sending.collection;
+  const done = !unconfirmed || sameWrite(unconfirmed, sending);
   return {
     ...record,
     retrying: false,
-    saved: newest(saved, { body, editedAt, id, revision, title }),
+    saved: newest(saved, {
+      body,
+      collection,
+      editedAt,
+      id,
+      revision,
+      title,
+    }),
     sending: undefined,
     unconfirmed: done
       ? undefined
@@ -191,7 +243,14 @@ export const refused = (
   if (reason._tag === "Stale") {
     const { current } = reason;
     // Both sides wrote the same thing, so there is nothing to lose.
-    if (record.sending && sameText(current, record.sending)) {
+    if (
+      record.sending &&
+      sameWrite(current, {
+        ...record.sending,
+        ...chosen({ collection: current.collection }),
+        ...chosen(record.sending),
+      })
+    ) {
       return confirmed(record, current);
     }
     return {
@@ -213,7 +272,9 @@ export const refused = (
 /** The server pushed a revision. It only shows once nothing here is unsent. */
 export const heard = (record: NoteRecord, note: Note): NoteRecord => ({
   ...record,
-  saved: newest(record.saved, note),
+  // At the same revision the server's word wins: an older app kept less of it.
+  saved:
+    record.saved && record.saved.revision > note.revision ? record.saved : note,
 });
 
 /** The person gave up the text the server refused. */
@@ -238,6 +299,7 @@ export const toLocalNote = (record: NoteRecord): LocalNote => {
   const { body, title } = textOf(record);
   return {
     body,
+    collection: destinationOf(record),
     draft: !(saved || sending || unconfirmed?.baseRevision),
     editedAt: unconfirmed?.typedAt ?? saved?.editedAt ?? 0,
     id,

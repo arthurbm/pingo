@@ -218,6 +218,7 @@ export const App = Html.component({
                         route._tag === "ReadNote" || route._tag === "EditNote"
                           ? route.params.id
                           : null,
+                      readOnly: false,
                     },
                   })
                 ),
@@ -255,7 +256,9 @@ export const App = Html.component({
                     .key(AppRoute.printPath(route))
                     .class(place)
                     .children(
-                      NoteReader(h, { props: { id: route.params.id } })
+                      NoteReader(h, {
+                        props: { id: route.params.id, readOnly: false },
+                      })
                     ),
                 route._tag === "EditNote" &&
                   h.div
