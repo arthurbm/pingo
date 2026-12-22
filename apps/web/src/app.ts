@@ -23,12 +23,16 @@ import { text } from "./text.ts";
 import { Toast, ToastView } from "./toast.ts";
 
 const AppMessage = UiSchema.TaggedEnum({
+  /**
+   * A new private **Note** in place of the one before an absence: that was too
+   * long ago, or the person chose so.
+   */
+  AskedFreshNote: {},
   /** **+** or its shortcut. `leaving` is the **Note** being written, if any. */
   AskedNewNote: { by: NewNoteBy, leaving: Schema.NullOr(Schema.String) },
   ChangedRoute: { route: AppRoute },
-  ReturnedTooLate: {},
   StartedNote: {
-    /** `null` when nobody asked: the app was away for too long. */
+    /** `null` when it takes the place of the one before an absence. */
     by: Schema.NullOr(NewNoteBy),
     captureId: Schema.String,
     left: Schema.NullOr(Schema.String),
@@ -46,7 +50,7 @@ const WatchReturns = Mount.makeStream("WatchReturns", {}, () =>
           Effect.sync(() =>
             onReturn((what) => {
               if (what === "fresh") {
-                Queue.offerUnsafe(queue, AppMessage.ReturnedTooLate());
+                Queue.offerUnsafe(queue, AppMessage.AskedFreshNote());
               }
             })
           ),
@@ -137,7 +141,7 @@ export const App = Html.component({
         ),
       ChangedRoute: ($, { route }) =>
         $.evolve({ route }).run(Visit.make(placeOf(route, $.model.captureId))),
-      ReturnedTooLate: ($) =>
+      AskedFreshNote: ($) =>
         $.run(
           StartNote.make({
             captureId: $.model.captureId,
@@ -241,6 +245,7 @@ export const App = Html.component({
                         onEmit: {
                           AskedNewNote: ({ by }) =>
                             AppMessage.AskedNewNote({ by, leaving: id }),
+                          AskedPrivateNote: () => AppMessage.AskedFreshNote(),
                         },
                         props: {
                           active: current && capturing,
@@ -272,6 +277,7 @@ export const App = Html.component({
                               by,
                               leaving: route.params.id,
                             }),
+                          AskedPrivateNote: () => AppMessage.AskedFreshNote(),
                         },
                         props: {
                           active: true,

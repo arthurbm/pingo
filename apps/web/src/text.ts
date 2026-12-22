@@ -1,4 +1,18 @@
 const en = {
+  accessEndsAt: (names: string, hour: string) =>
+    `Sees only ${names}. Access ends at ${hour}.`,
+  accessOver: "The access time is over",
+  accessOverHint:
+    "The notes left this screen. Once there is a connection, you can ask for access again.",
+  goOn: "Continue",
+  goOnHint: "What you write shows up at work.",
+  goOnIn: (name: string) => `Go on with this note in ${name}?`,
+  movedTo: (name: string) => `Now in ${name}`,
+  privateNote: "Private note",
+  showsIn: (seconds: number) => `Shows up at work in ${seconds} s`,
+  showsSoon: "Shows up at work in 5 seconds.",
+  stillPersonal: "Still on personal devices only",
+  undo: "Undo",
   accessHours: { 8: "8 hours", 720: "30 days", 2160: "90 days" },
   chooseCollection: "Choose at least one Collection.",
   collection: "Collection",
@@ -130,6 +144,19 @@ const en = {
 type Catalog = typeof en;
 
 const ptBR: Catalog = {
+  accessEndsAt: (names, hour) => `Vê só ${names}. O acesso acaba às ${hour}.`,
+  accessOver: "O prazo de acesso acabou",
+  accessOverHint:
+    "As notas saíram desta tela. Quando houver conexão, você pode pedir acesso de novo.",
+  goOn: "Continuar",
+  goOnHint: "O que você escrever aparece no trabalho.",
+  goOnIn: (name) => `Continuar nesta nota de ${name}?`,
+  movedTo: (name) => `Agora em ${name}`,
+  privateNote: "Nota privada",
+  showsIn: (seconds) => `Aparece no trabalho em ${seconds} s`,
+  showsSoon: "Aparece no trabalho em 5 segundos.",
+  stillPersonal: "Ainda só nos aparelhos pessoais",
+  undo: "Desfazer",
   accessHours: { 8: "8 horas", 720: "30 dias", 2160: "90 dias" },
   chooseCollection: "Escolha ao menos uma coleção.",
   collection: "Coleção",

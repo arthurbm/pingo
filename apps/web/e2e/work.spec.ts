@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Browser, BrowserContextOptions, Page } from "@playwright/test";
 import { devices } from "@playwright/test";
 import { expect, test } from "./browsers.ts";
 import { activate, invite, newPerson, readPin } from "./people.ts";
@@ -12,10 +12,17 @@ const computer = {
 };
 const SHARED = "Prompt para a reunião\n\n  com espaços  e emoji 🧡";
 const PRIVATE = "ideia privada";
+const MINUTE = 60_000;
+const HOLD = "Aparece no trabalho em";
+const QUESTION = "Continuar nesta nota de Trabalho?";
+const KEPT = [/segredo/u, /para a reunião, e mais/u];
 const NUMBER = /^Número \d\d$/u;
 const PRIVATE_PLACE = "Destino: Inbox. Só aparelhos pessoais";
 /** Google sends a personal browser back here. The work browser never goes. */
 const SERVER = `http://localhost:${process.env.PINGO_E2E_PORT ?? "5199"}`;
+
+// One at a time: the emails do not say whose PIN they carry.
+test.describe.configure({ mode: "default" });
 
 const bodyOf = (page: Page) =>
   page.getByRole("textbox", { name: "Texto da nota" });
@@ -222,4 +229,226 @@ test("text kept by an app without destinations is sent to the inbox", async ({
   await app.getByRole("link", { name: "Editar" }).click();
   await expect(destination(app)).toHaveAccessibleName(PRIVATE_PLACE);
   await saved(app);
+});
+
+const undo = (page: Page) => page.getByRole("button", { name: "Desfazer" });
+const listed = (page: Page) =>
+  page.getByRole("navigation", { name: "Notas" }).getByRole("listitem");
+const moveTo = async (page: Page, name: string) => {
+  await destination(page).click();
+  await page
+    .getByRole("dialog", { name: "Guardar em" })
+    .getByRole("button", { name })
+    .click();
+};
+
+/**
+ * A phone and a work browser that may see Trabalho for eight hours, both open.
+ * Their clocks can be moved.
+ */
+const openBoth = async (
+  open: (
+    owner: undefined,
+    options: BrowserContextOptions
+  ) => ReturnType<Browser["newContext"]>
+) => {
+  const app = await (await open(undefined, phone)).newPage();
+  const work = await (await open(undefined, computer)).newPage();
+  await Promise.all([app.clock.install(), work.clock.install()]);
+  await app.goto(SERVER);
+  const email = await newPerson(app);
+  await invite(email);
+  await activate(app, email);
+
+  // The screens of this part have a test of their own.
+  const headers = { origin: SERVER };
+  const made = await app.request.put(
+    `${SERVER}/api/collections/${crypto.randomUUID()}`,
+    { data: { color: "blue", icon: "briefcase", name: "Trabalho" }, headers }
+  );
+  expect(made.ok()).toBe(true);
+  const since = Date.now() - 1000;
+  await work.request.post("/api/auth/email-otp/send-verification-otp", {
+    data: { email },
+    headers,
+  });
+  const signedIn = await work.request.post("/api/auth/sign-in/email-otp", {
+    data: { email, pin: await readPin(since) },
+    headers,
+  });
+  expect(signedIn.ok()).toBe(true);
+  await work.goto("/");
+  await app.getByRole("button", { name: "Um navegador quer entrar" }).click();
+  const sheet = app.getByRole("dialog", { name: "Novo navegador" });
+  await sheet.getByRole("button", { name: "Trabalho" }).click();
+  await sheet.getByRole("button", { name: "8 horas" }).click();
+  await sheet.getByRole("button", { name: "Permitir acesso" }).click();
+  await expect(work.getByText("Vê só Trabalho, até ")).toBeVisible();
+  return { app, work };
+};
+
+test("a destination chosen by mistake can be undone before anyone sees it", async ({
+  openBrowser,
+}) => {
+  const { app, work } = await openBoth(openBrowser);
+  const sent: { collection?: string | null; hold?: number }[] = [];
+  app.on("request", (request) => {
+    if (request.method() === "PUT") {
+      sent.push(request.postDataJSON());
+    }
+  });
+  await bodyOf(app).fill("talvez privada");
+  await moveTo(app, "Trabalho");
+
+  await expect(app.getByText(HOLD).last()).toBeVisible();
+  await expect(destination(app)).toHaveAccessibleName(
+    "Destino: Trabalho. Ainda só nos aparelhos pessoais"
+  );
+  await expect.poll(() => sent.at(-1)?.hold).toBeGreaterThan(3000);
+  await undo(app).click();
+  await expect(destination(app)).toHaveAccessibleName(
+    "Destino: Inbox. Só aparelhos pessoais"
+  );
+  await expect(undo(app)).toHaveCount(0);
+  await expect.poll(() => sent.at(-1)?.collection).toBeNull();
+
+  // Without a connection, the time passes on the phone.
+  await app.context().setOffline(true);
+  await moveTo(app, "Trabalho");
+  await expect(undo(app)).toBeVisible();
+  await app.clock.fastForward(6000);
+  await expect(undo(app)).toHaveCount(0);
+  await expect(destination(app)).toHaveAccessibleName(
+    "Destino: Trabalho. Visível no trabalho"
+  );
+  // The write under way cannot change any more, but nobody may see its text.
+  await moveTo(app, "Inbox");
+  sent.length = 0;
+  await app.context().setOffline(false);
+  await expect.poll(() => sent.at(-1)?.collection).toBeNull();
+  expect(sent.find(({ collection }) => collection)?.hold).toBe(5000);
+
+  await app.getByRole("button", { name: "Nova nota" }).click();
+  await app.context().setOffline(true);
+  await bodyOf(app).fill("do túnel");
+  await moveTo(app, "Trabalho");
+  // Going on to the next note cancels nothing.
+  await app.getByRole("button", { name: "Nova nota" }).click();
+  await expect(bodyOf(app)).toHaveValue("");
+  await app.clock.fastForward(6000);
+  await app.context().setOffline(false);
+  await expect(listed(work)).toHaveCount(1);
+  await expect(listed(work)).toContainText("do túnel");
+});
+
+/** The app leaves the screen and comes back later. */
+const away = async (page: Page, millis: number) => {
+  const turn = (state: "hidden" | "visible") =>
+    page.evaluate((visibility) => {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        value: visibility,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, state);
+  await turn("hidden");
+  await page.clock.fastForward(millis);
+  await turn("visible");
+};
+
+test("a note visible at work asks before it goes on after an absence", async ({
+  openBrowser,
+}) => {
+  const { app } = await openBoth(openBrowser);
+  const question = app.getByRole("alert").filter({ hasText: QUESTION });
+  const goOn = app.getByRole("button", { name: "Continuar" });
+  await bodyOf(app).fill("para a reunião");
+  await away(app, MINUTE);
+  await expect(bodyOf(app)).toBeEditable();
+  await moveTo(app, "Trabalho");
+  await expect(question).toHaveCount(0);
+  await app.clock.fastForward(6000);
+
+  await away(app, MINUTE);
+  await expect(question).toBeVisible();
+  await expect(bodyOf(app)).not.toBeEditable();
+  await expect(destination(app)).toHaveCount(0);
+  await goOn.click();
+  await expect(bodyOf(app)).toBeFocused();
+  await app.keyboard.press("Control+End");
+  await app.keyboard.type(", e mais");
+  await expect(bodyOf(app)).toHaveValue("para a reunião, e mais");
+  await expect(app.getByText("Salvo", { exact: true })).toBeVisible();
+
+  // The phone closed it.
+  await app.reload();
+  await expect(question).toBeVisible();
+  await expect(bodyOf(app)).not.toBeEditable();
+  await app.keyboard.type("segredo");
+  await expect(bodyOf(app)).toHaveValue("para a reunião, e mais");
+  await app.getByRole("button", { name: "Nota privada" }).click();
+  await expect(bodyOf(app)).toBeFocused();
+  await expect(bodyOf(app)).toHaveValue("");
+  await expect(destination(app)).toHaveAccessibleName(
+    "Destino: Inbox. Só aparelhos pessoais"
+  );
+  await app.keyboard.type("segredo");
+  await app.getByRole("link", { exact: true, name: "Notas" }).click();
+  await expect(listed(app)).toHaveText(KEPT);
+
+  // Choosing to edit it is a choice already, and coming back to that asks too.
+  await listed(app).getByRole("link", { name: "para a reunião" }).click();
+  await app.getByRole("link", { name: "Editar" }).click();
+  await expect(bodyOf(app)).toBeEditable();
+  await away(app, MINUTE);
+  await expect(question).toBeVisible();
+  await away(app, 15 * MINUTE);
+  await expect(question).toHaveCount(0);
+  await expect(bodyOf(app)).toHaveValue("");
+});
+
+test("work access warns, ends on time and ends from the phone", async ({
+  openBrowser,
+}) => {
+  const { app, work } = await openBoth(openBrowser);
+  await bodyOf(app).fill("ata da reunião");
+  await app.context().setOffline(true);
+  await moveTo(app, "Trabalho");
+  await app.clock.fastForward(6000);
+  await app.context().setOffline(false);
+  await expect(listed(work)).toHaveCount(1);
+  await listed(work).getByRole("link").click();
+  const reading = work.getByRole("article").getByText("ata da reunião");
+  await expect(reading).toBeVisible();
+
+  await work.clock.fastForward((8 * 60 - 11) * MINUTE);
+  await expect(work.getByText("Vê só Trabalho, até ")).toBeVisible();
+  await work.clock.fastForward(MINUTE + 11_000);
+  await expect(
+    work.getByText("Vê só Trabalho. O acesso acaba às ")
+  ).toBeVisible();
+  await expect(reading).toBeVisible();
+
+  // The end comes without a connection, and the notes go all the same.
+  await work.context().setOffline(true);
+  await work.clock.fastForward(10 * MINUTE);
+  await expect(work.getByText("As notas saíram desta tela.")).toBeVisible();
+  await expect(work.getByText("ata da reunião")).toHaveCount(0);
+
+  // The server still counts from its own clock, and this one was wrong.
+  await work.context().setOffline(false);
+  await work.clock.fastForward(30_000);
+  await expect(reading).toBeVisible();
+
+  await app.getByRole("button", { name: "Pingo, menu" }).click();
+  await app.getByRole("menuitem", { name: "Navegadores" }).click();
+  await app.getByRole("button", { name: "Encerrar acesso" }).click();
+  await app
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Encerrar acesso" })
+    .click();
+  await expect(
+    work.getByRole("heading", { name: "O acesso deste navegador" })
+  ).toBeVisible();
+  await expect(work.getByText("ata da reunião")).toHaveCount(0);
 });

@@ -14,8 +14,10 @@ import {
   destinationsFrom,
   newCollection,
 } from "./destination.ts";
+import { NoteHold } from "./hold-left.ts";
 import { LiveNotes } from "./live-notes.ts";
 import { NoteSync } from "./note-sync.ts";
+import { Whereabouts } from "./whereabouts.ts";
 
 const PickerMessage = UiSchema.TaggedEnum({
   Chosen: {},
@@ -39,22 +41,27 @@ class Choose extends Command.Service<Choose>()("notes/Choose", {
   success: PickerMessage,
 }) {
   static readonly layer = this.toLayer(
-    Effect.map(NoteSync, (sync) => ({ id, to }) => {
-      const move = (collection: string | null) => {
-        sync.edit(id, { collection });
-        sync.flush(id);
-        return PickerMessage.Chosen();
+    Effect.gen(function* () {
+      const sync = yield* NoteSync;
+      const whereabouts = yield* Whereabouts;
+      return ({ id, to }) => {
+        const move = (collection: string | null) => {
+          whereabouts.wrote();
+          sync.edit(id, { collection });
+          sync.flush(id);
+          return PickerMessage.Chosen();
+        };
+        if (to._tag === "Known") {
+          return Effect.sync(() => move(to.collection));
+        }
+        const wanted = newCollection(to.name);
+        return wanted
+          ? sync.createCollection(wanted).pipe(
+              Effect.map(move),
+              Effect.catch(() => Effect.succeed(PickerMessage.FailedCreate()))
+            )
+          : Effect.succeed(PickerMessage.FailedCreate());
       };
-      if (to._tag === "Known") {
-        return Effect.sync(() => move(to.collection));
-      }
-      const wanted = newCollection(to.name);
-      return wanted
-        ? sync.createCollection(wanted).pipe(
-            Effect.map(move),
-            Effect.catch(() => Effect.succeed(PickerMessage.FailedCreate()))
-          )
-        : Effect.succeed(PickerMessage.FailedCreate());
     })
   );
 }
@@ -84,7 +91,10 @@ export const DestinationPicker = Html.component({
   }),
   name: "DestinationPicker",
   props: Schema.Struct({ id: Schema.String }),
-  queries: { book: { args: () => ({}), query: LiveNotes } },
+  queries: {
+    book: { args: () => ({}), query: LiveNotes },
+    hold: { args: ({ props }) => ({ id: props.id }), query: NoteHold },
+  },
 })
   .make({
     init: () => ({ failed: false, naming: false, open: false }),
@@ -110,10 +120,14 @@ export const DestinationPicker = Html.component({
         onSuccess: ({ value }) => value,
       });
       const collections: readonly Collection[] = book?.collections ?? [];
-      const here = destinationOf(
+      const chosen = destinationOf(
         collections,
         book?.notes.get(h.props.id)?.collection ?? null
       );
+      const hold = AsyncResult.getOrElse(h.queries.hold, () => null);
+      const here = hold?.first
+        ? { ...chosen, visibility: text.stillPersonal }
+        : chosen;
       const option = (
         place: Destination,
         button: ReturnType<typeof h.button.key>
@@ -223,4 +237,4 @@ export const DestinationPicker = Html.component({
       );
     },
   })
-  .pipe(Component.provide([Choose.layer, LiveNotes.layer]));
+  .pipe(Component.provide([Choose.layer, LiveNotes.layer, NoteHold.layer]));

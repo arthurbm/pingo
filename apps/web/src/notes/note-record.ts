@@ -5,7 +5,7 @@ import type {
   NoteWrite,
   RefusalReason,
 } from "@pingo/domain";
-import { isBlank, isTooLong } from "@pingo/domain";
+import { HOLD_MILLIS, isBlank, isTooLong } from "@pingo/domain";
 import { Schema } from "effect";
 
 /** Text is sent after this long without typing. */
@@ -26,6 +26,17 @@ export const NoteState = Schema.TaggedUnion({
 });
 export type NoteState = typeof NoteState.Type;
 
+/**
+ * The person just sent the **Note** to a **Collection** and can still undo. The
+ * server keeps it from work browsers for as long.
+ */
+const Held = Schema.Struct({
+  /** Where undoing takes it: the last place it was in for good. */
+  back: Schema.NullOr(Schema.String),
+  until: Schema.Number,
+});
+type Held = typeof Held.Type;
+
 /** A **Note** as this browser shows it: its own unsent text wins. */
 export const LocalNote = Schema.Struct({
   body: Schema.String,
@@ -34,6 +45,8 @@ export const LocalNote = Schema.Struct({
   /** Not a **Note** yet: its first automatic save has not happened. */
   draft: Schema.Boolean,
   editedAt: Schema.Number,
+  /** `null` with no destination chosen lately. It may be over already. */
+  held: Schema.NullOr(Held),
   id: Schema.String,
   state: NoteState,
   title: Schema.String,
@@ -45,31 +58,41 @@ export interface NoteChange extends Partial<NoteText> {
   readonly collection?: string | null;
 }
 
-/** Text or a destination that the server has not confirmed. */
-interface Unconfirmed extends NoteText {
-  readonly baseRevision: number;
+interface Chosen {
   /**
    * The destination the person chose. Absent while they chose none, and in a
    * record from before **Collections** existed: the note stays where it is.
    */
   readonly collection?: string | null;
+  /** When the time to undo that choice ends. */
+  readonly revealAt?: number;
+}
+
+/** Text or a destination that the server has not confirmed. */
+interface Unconfirmed extends NoteText, Chosen {
+  readonly baseRevision: number;
   readonly typedAt: number;
   /** When typing that no write carries yet started. */
   readonly waitingSince: number | undefined;
 }
+
+/** A write under way. What is left of the hold is only known when it leaves. */
+export type Sending = Omit<NoteWrite, "collection" | "hold"> & Chosen;
 
 /**
  * Everything this browser knows about one **Note**. The functions below are its
  * only transitions, so storage can keep a record and resume it as it was.
  */
 export interface NoteRecord {
+  /** Absent in a record from an older app too. */
+  readonly held?: Held | undefined;
   readonly id: string;
   readonly refused: RefusalReason["_tag"] | undefined;
   readonly retrying: boolean;
   /** The newest revision heard from the server. */
   readonly saved: Note | undefined;
   /** The one write under way. A retry repeats it as it is. */
-  readonly sending: NoteWrite | undefined;
+  readonly sending: Sending | undefined;
   readonly unconfirmed: Unconfirmed | undefined;
 }
 
@@ -95,8 +118,10 @@ const destinationOf = ({ saved, unconfirmed }: NoteRecord) =>
     : unconfirmed.collection;
 
 /** Only a chosen destination is sent, so typing never moves a note. */
-const chosen = ({ collection }: Pick<NoteChange, "collection">) =>
-  collection === undefined ? {} : { collection };
+const chosen = ({ collection, revealAt }: Chosen): Chosen => ({
+  ...(collection === undefined ? {} : { collection }),
+  ...(revealAt === undefined ? {} : { revealAt }),
+});
 
 /** Whether both would leave the note with the same text in the same place. */
 const sameWrite = (a: NoteText & NoteChange, b: NoteText & NoteChange) =>
@@ -111,6 +136,28 @@ export const isUnsent = ({ sending, unconfirmed }: NoteRecord): boolean =>
   (unconfirmed !== undefined &&
     !(unconfirmed.baseRevision === 0 && isBlank(unconfirmed)));
 
+const isRunning = (held: Held | undefined, now: number): held is Held =>
+  held !== undefined && held.until > now;
+
+/** The time to undo sending a note to `collection`, if there is any. */
+const heldIn = (
+  record: NoteRecord,
+  collection: string | null,
+  now: number
+): Held | undefined => {
+  const { held, saved, sending } = record;
+  // A choice made during another replaces it. Undoing skips the one between,
+  // because nobody at work saw the note there.
+  const back = isRunning(held, now) ? held.back : destinationOf(record);
+  const returns =
+    collection === back ||
+    // Never left, as far as the server knows, so its hold is not a new one.
+    (saved && !sending && collection === (saved.collection ?? null));
+  return collection === null || returns
+    ? undefined
+    : { back, until: now + HOLD_MILLIS };
+};
+
 /** The person changed the text or chose a destination. */
 export const typed = (
   record: NoteRecord,
@@ -124,6 +171,8 @@ export const typed = (
     return record;
   }
   const { saved, sending, unconfirmed } = record;
+  const moved = collection !== here;
+  const held = moved ? heldIn(record, collection, now) : record.held;
   // A shorter text deserves another try. The other refusals are about the note.
   const refused = record.refused === "TooLong" ? undefined : record.refused;
   if (
@@ -133,13 +182,18 @@ export const typed = (
     sameText({ body, title }, saved) &&
     collection === (saved.collection ?? null)
   ) {
-    return { ...record, refused, unconfirmed: undefined };
+    return { ...record, held, refused, unconfirmed: undefined };
   }
   return {
     ...record,
+    held,
     refused,
     unconfirmed: {
-      ...chosen(change.collection === undefined ? (unconfirmed ?? {}) : change),
+      ...chosen(
+        moved
+          ? { collection, revealAt: held?.until ?? now }
+          : (unconfirmed ?? {})
+      ),
       baseRevision: unconfirmed?.baseRevision ?? saved?.revision ?? 0,
       body,
       title,
@@ -189,6 +243,24 @@ export const startWrite = (
       ...chosen(unconfirmed),
     },
     unconfirmed: { ...unconfirmed, waitingSince: undefined },
+  };
+};
+
+/** The write under way as it leaves now. */
+export const toWrite = (
+  { revealAt, ...write }: Sending,
+  record: NoteRecord | undefined,
+  now: number
+): NoteWrite => {
+  if (revealAt === undefined) {
+    return write;
+  }
+  // The person already chose another place, and the write that says so comes
+  // right after this one. Nobody may see the note here in between.
+  const passing = record && destinationOf(record) !== write.collection;
+  return {
+    ...write,
+    hold: passing ? HOLD_MILLIS : Math.max(0, revealAt - now),
   };
 };
 
@@ -302,6 +374,7 @@ export const toLocalNote = (record: NoteRecord): LocalNote => {
     collection: destinationOf(record),
     draft: !(saved || sending || unconfirmed?.baseRevision),
     editedAt: unconfirmed?.typedAt ?? saved?.editedAt ?? 0,
+    held: record.held ?? null,
     id,
     state: stateOf(record),
     title,

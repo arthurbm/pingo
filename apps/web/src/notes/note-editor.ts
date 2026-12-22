@@ -7,10 +7,9 @@ import { PingoFlight } from "#pingo";
 import { PingoMenu } from "#pingo-menu";
 import { AppRoute } from "#routes";
 import { text } from "#text";
-import { DestinationPicker } from "./destination-picker.ts";
 import { DeviceNotice } from "./device-notice.ts";
-import { Keeping, NewNoteBy } from "./keeping.ts";
-import { NewNoteButton } from "./new-note-button.ts";
+import { Keeping } from "./keeping.ts";
+import { NoteDock, noteDockEvents } from "./note-dock.ts";
 import { NoteField } from "./note-field.ts";
 import { RefusedNote, refusalOf } from "./refused-note.ts";
 import type { SaveStatus } from "./save-status.ts";
@@ -29,10 +28,9 @@ const words: Record<SaveStatus, string | undefined> = {
   TooLong: text.notSaved,
 };
 
-const events = { AskedNewNote: { by: NewNoteBy } };
-const NoteEditorMessage = UiSchema.TaggedEnum(events);
-/** The person asked for another **Note** while writing this one. */
-const NoteEditorEvents = UiSchema.TaggedEnum(events);
+const NoteEditorMessage = UiSchema.TaggedEnum(noteDockEvents);
+/** The person asked for another **Note** while this one is open. */
+const NoteEditorEvents = UiSchema.TaggedEnum(noteDockEvents);
 
 /** Writes one **Note**, new or existing. It saves by itself. */
 export const NoteEditor = Html.component({
@@ -73,6 +71,7 @@ export const NoteEditor = Html.component({
     update: {
       AskedNewNote: ($, { by }) =>
         $.emit(NoteEditorEvents.AskedNewNote({ by })),
+      AskedPrivateNote: ($) => $.emit(NoteEditorEvents.AskedPrivateNote()),
     },
     view: (h) => {
       const { active, id, purpose, turn } = h.props;
@@ -223,21 +222,13 @@ export const NoteEditor = Html.component({
             ),
           refusal && RefusedNote(h, { props: { id, reason: refusal } }),
           atRisk && DeviceNotice(h, { props: { id } }),
-          h.div
-            .class(
-              "flex flex-none gap-2.5 border-line border-t bg-tools px-3.5 pt-2.25 pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:border-t-0 md:bg-transparent md:px-14 md:pt-1 md:pb-0"
-            )
-            .children(
-              DestinationPicker(h, { props: { id } }),
-              h.div
-                .class("flex-none md:hidden")
-                .children(
-                  NewNoteButton(
-                    h,
-                    NoteEditorMessage.AskedNewNote({ by: "tap" })
-                  )
-                )
-            )
+          NoteDock(h, {
+            onEmit: {
+              AskedNewNote: ({ by }) => NoteEditorMessage.AskedNewNote({ by }),
+              AskedPrivateNote: () => NoteEditorMessage.AskedPrivateNote(),
+            },
+            props: { id },
+          })
         );
     },
   })

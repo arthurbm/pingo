@@ -22,13 +22,13 @@ import { ThisBrowser } from "#this-browser";
 
 const decodeFrame = Schema.decodeUnknownEffect(LiveFrame);
 
-/** What concerns the **Notes**. */
+/** What concerns the **Notes**, or whether this browser may see any. */
 export type NoteEvent = Exclude<
   LiveEvent,
-  { readonly _tag: "RequestsChanged" | "SessionChanged" }
+  { readonly _tag: "RequestsChanged" }
 >;
 const isNoteEvent = (event: LiveEvent): event is NoteEvent =>
-  event._tag !== "RequestsChanged" && event._tag !== "SessionChanged";
+  event._tag !== "RequestsChanged";
 
 /** The browser's one way to reach the Worker, over HTTP and live updates. */
 export class Server extends Context.Service<
