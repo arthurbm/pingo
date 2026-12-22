@@ -7,6 +7,18 @@ How `pingonotes.com` gets a new version, how to go back, and how to replace the 
 | `development` | `site-dev.pingonotes.com`, which asks search engines to stay away | `pingo-site-dev` |
 | `production` | `pingonotes.com`, and `www.pingonotes.com` leads to it | `pingo-site` |
 
+## Once: turn off Cloudflare's own analytics
+
+Cloudflare adds its Web Analytics script to every page it sends to a browser, and [that is on by default](https://developers.cloudflare.com/web-analytics/get-started/). Pingo has no analytics, and its content policy stops the script before it loads. What stays is an error in the console of every visitor. In the dashboard, open **Web Analytics > Manage site** for the domain and choose **Disable**. This also covers the app.
+
+`Cache-Control: no-transform` would stop it from this repository, but Cloudflare then also [stops compressing the page](https://developers.cloudflare.com/speed/optimization/content/compression/).
+
+To see whether it is off, this must print `0`:
+
+```sh
+curl -s -A 'Mozilla/5.0' -H 'accept: text/html' https://pingonotes.com/ | grep -c cloudflareinsights
+```
+
 ## From GitHub
 
 A push to `main` publishes to production. [`publish.yml`](../.github/workflows/publish.yml) does this in order and stops at the first problem:
