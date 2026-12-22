@@ -174,13 +174,15 @@ test("a link on another site does not end a browser's trust", async ({
   const email = await newPerson(page);
   await invite(email);
   await activate(page, email);
-  // The same server under a name that is another site for the browser.
-  const elsewhere = new URL("/privacy", page.url());
+  // Another site for the browser, answered here and not by any server.
+  const elsewhere = "http://elsewhere.test/";
+  await page.route(elsewhere, (route) =>
+    route.fulfill({ body: "<body></body>", contentType: "text/html" })
+  );
   const target = new URL("/api/browser", page.url());
-  elsewhere.hostname = "127.0.0.1";
   const arrived = page.waitForRequest("**/api/browser");
 
-  await page.goto(elsewhere.href);
+  await page.goto(elsewhere);
   await page.evaluate((href) => {
     const link = document.createElement("a");
     link.href = href;
