@@ -13,7 +13,16 @@ if (!root) {
 document.documentElement.lang = language;
 
 BrowserHost.mount(App, Router.props(AppRoute), root).pipe(
-  Layer.provide(BrowserRouter.layer({ routes: AppRoute })),
+  Layer.provide(
+    BrowserRouter.layer({
+      // Each pane keeps its own cursor and scroll position.
+      focus: false,
+      // Would copy every note into the browser's session history.
+      restore: false,
+      routes: AppRoute,
+      scroll: false,
+    })
+  ),
   Layer.launch,
   Effect.runFork
 );

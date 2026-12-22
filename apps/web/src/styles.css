@@ -45,6 +45,16 @@
   --solid: #ff9857;
   --on: #1b1715;
   --accent: color-mix(in oklab, var(--solid) 84%, var(--text));
+  /* Pingo himself and the paper plane, from the tones in pingo-motion.js. */
+  --drop: #ff8b40;
+  --drop-top: #ffae57;
+  --drop-shade: #f36b2c;
+  --drop-ink: #49200f;
+  --drop-blush: #ed5b30;
+  --drop-gleam: #ffe7ba;
+  --drop-shine: #ffcf8e;
+  --drop-edge: #c75821;
+  --drop-glint: #ffd28c;
 }
 
 /* Use as utilities: bg-panel, text-soft, border-line, bg-solid text-on. */
@@ -76,6 +86,15 @@
   }
   :focus-visible {
     outline: 2px solid var(--accent);
-    outline-offset: 2px;
+    outline-offset: 1px;
+  }
+  /* The caret already shows where typing goes. */
+  textarea {
+    caret-color: var(--accent);
+    outline: none;
+  }
+  ::placeholder {
+    color: var(--soft);
+    opacity: 1;
   }
 }

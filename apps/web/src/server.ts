@@ -4,7 +4,6 @@ import { Context, Effect, Layer, Schedule, Schema, Stream } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { Socket } from "effect/socket";
-import { Query } from "effect/ui";
 
 const decodeFrame = Schema.decodeUnknownEffect(LiveFrame);
 
@@ -16,8 +15,13 @@ export class Server extends Context.Service<
     /**
      * Live events. Starts with a `Snapshot`, and again after each reconnect,
      * so whoever folds it recovers what was missed. It never ends or fails.
+     * Each run opens a connection. `connecting` runs before each attempt and
+     * `lost` after one ends.
      */
-    readonly live: Stream.Stream<LiveEvent>;
+    readonly live: (on: {
+      readonly connecting: Effect.Effect<void>;
+      readonly lost: Effect.Effect<void>;
+    }) => Stream.Stream<LiveEvent>;
   }
 >()("pingo/Server") {
   static readonly layer = Layer.effect(
@@ -28,20 +32,22 @@ export class Server extends Context.Service<
       );
       return {
         api: yield* HttpApiClient.make(PingoApi, { baseUrl: location.origin }),
-        live: Socket.toStream(socket).pipe(
-          Stream.decodeText,
-          Stream.mapEffect((frame) => decodeFrame(frame)),
-          // A clean close is a lost connection too.
-          Stream.concat(Stream.fail("closed" as const)),
-          Stream.tapError(() => Query.reconnecting),
-          Stream.retry(
-            Schedule.min([
-              Schedule.exponential("500 millis"),
-              Schedule.spaced("30 seconds"),
-            ])
+        live: ({ connecting, lost }) =>
+          Stream.fromEffectDrain(connecting).pipe(
+            Stream.concat(Socket.toStream(socket)),
+            Stream.decodeText,
+            Stream.mapEffect((frame) => decodeFrame(frame)),
+            // A clean close is a lost connection too.
+            Stream.concat(Stream.fail("closed" as const)),
+            Stream.tapError(() => lost),
+            Stream.retry(
+              Schedule.min([
+                Schedule.exponential("500 millis"),
+                Schedule.spaced("30 seconds"),
+              ])
+            ),
+            Stream.orDie
           ),
-          Stream.orDie
-        ),
       };
     })
   ).pipe(

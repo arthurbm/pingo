@@ -1,0 +1,218 @@
+import { Schema } from "effect";
+import { AsyncResult } from "effect/reactivity";
+import { Command, Component, UiSchema } from "effect/ui";
+import { Html, HtmlCommand } from "effect/ui/html";
+import { Icon } from "#icons";
+import { AppRoute } from "#routes";
+import { dayOf, text, timeOf } from "#text";
+import { CopyButton } from "./copy-button.ts";
+import { LiveNotes } from "./live-notes.ts";
+import type { LocalNote } from "./note-record.ts";
+
+const NoteListMessage = UiSchema.TaggedEnum({
+  ClickedShowNew: {},
+  ReachedTop: {},
+  ScrolledAway: { order: Schema.Array(Schema.String) },
+});
+
+const Top = Html.ref("NoteListTop", "div");
+const WHITESPACE = /\s+/gu;
+
+/** The start of a text on one line. Never used for copying. */
+const preview = (body: string) =>
+  body.slice(0, 400).replace(WHITESPACE, " ").trim();
+
+const newestFirst = (notes: Iterable<LocalNote>) =>
+  Array.from(notes)
+    .filter(({ draft }) => !draft)
+    .sort((a, b) => b.editedAt - a.editedAt || a.id.localeCompare(b.id));
+
+const noteRow = <M>(h: Html.H<M>, note: LocalNote, open: boolean) => {
+  const start = preview(note.body);
+  const titled = note.title.trim() !== "";
+  return h.li
+    .key(note.id)
+    .class(
+      "group relative flex items-center rounded-lg max-md:rounded-none max-md:border-line max-md:border-b max-md:pr-2",
+      open ? "md:bg-tint" : "md:hover:bg-panel"
+    )
+    .children(
+      h.a
+        .attrs({
+          "aria-current": open ? "page" : undefined,
+          href: AppRoute.ReadNote.href({ params: { id: note.id } }),
+        })
+        .class(
+          "grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-x-3 rounded-lg px-2.5 py-2.25 max-md:py-3 max-md:pr-1 max-md:pl-5.5"
+        )
+        .children(
+          h.span
+            .class(
+              "col-span-2 text-[0.9375rem] text-fg leading-5 max-md:text-base max-md:leading-5.5 md:truncate",
+              titled
+                ? "truncate font-bold md:font-medium"
+                : "font-medium max-md:line-clamp-2"
+            )
+            .children(titled ? note.title : start || text.emptyNote),
+          h.span
+            .class(
+              "truncate text-sm text-soft leading-5 max-md:col-span-2 max-md:text-[0.9375rem]"
+            )
+            .children(titled && start),
+          h.span
+            .class(
+              "col-start-2 text-[0.8125rem] text-soft leading-5 max-md:col-span-2 max-md:col-start-1"
+            )
+            .children(
+              note.state._tag === "Refused" &&
+                h.b
+                  .class("mr-2 font-semibold text-notice")
+                  .children(text.notSaved),
+              timeOf(note.editedAt)
+            )
+        ),
+      h.div
+        .class(
+          "md:absolute md:top-1.5 md:right-1.5 md:rounded-lg md:bg-tint md:opacity-0 md:focus-within:opacity-100 md:group-hover:opacity-100"
+        )
+        .children(
+          CopyButton(h, { key: note.id, props: { id: note.id, look: "icon" } })
+        )
+    );
+};
+
+/**
+ * Every **Note**, newest first. Once scrolled, it holds its order so nothing
+ * moves under the reader, and counts what arrived instead.
+ */
+export const NoteList = Html.component({
+  message: NoteListMessage,
+  model: Schema.Struct({
+    /** The order on screen while scrolled. `null` follows the notes. */
+    held: Schema.NullOr(Schema.Array(Schema.String)),
+  }),
+  name: "NoteList",
+  props: Schema.Struct({ open: Schema.NullOr(Schema.String) }),
+  queries: { book: { args: () => ({}), query: LiveNotes } },
+})
+  .make({
+    init: () => ({ held: null }),
+    update: {
+      ClickedShowNew: ($) =>
+        $.evolve({ held: null }).run(
+          HtmlCommand.ScrollIntoView.make({ ref: Top }).pipe(Command.asNoop)
+        ),
+      ReachedTop: ($) => $.evolve({ held: null }),
+      ScrolledAway: ($, { order }) => $.evolve({ held: order }),
+    },
+    view: (h, { held }) => {
+      const book = AsyncResult.match(h.queries.book, {
+        onFailure: () => undefined,
+        onInitial: () => undefined,
+        onSuccess: ({ value }) => value,
+      });
+      const latest = newestFirst(book?.notes.values() ?? []);
+      const kept = new Set(held);
+      const shown = held
+        ? held.flatMap((id) => book?.notes.get(id) ?? [])
+        : latest;
+      const arrived = held
+        ? latest.filter(({ id }) => !kept.has(id)).length
+        : 0;
+      const connection = book?.connection ?? "connecting";
+
+      const days: { day: string; notes: LocalNote[] }[] = [];
+      for (const note of shown) {
+        const day = dayOf(note.editedAt);
+        const last = days.at(-1);
+        if (last?.day === day) {
+          last.notes.push(note);
+        } else {
+          days.push({ day, notes: [note] });
+        }
+      }
+
+      return h.nav
+        .attr("aria-label", text.notes)
+        .class("relative flex min-h-0 flex-1 flex-col")
+        .children(
+          h.header
+            .class(
+              "flex h-15 flex-none items-center gap-3 pr-2.5 pl-5.5 md:h-13 md:px-5"
+            )
+            .children(
+              h.h2
+                .class("font-bold text-fg text-xl md:font-semibold md:text-lg")
+                .children(text.notes),
+              h.span
+                .class("ml-auto text-[0.8125rem] text-soft")
+                .children(
+                  connection === "lost" && text.reconnecting,
+                  connection === "connecting" && text.connecting,
+                  connection === "live" &&
+                    latest.length > 0 &&
+                    text.noteCount(latest.length)
+                ),
+              h.a
+                .attrs({
+                  "aria-label": text.close,
+                  href: AppRoute.Capture.href(),
+                })
+                .class(
+                  "grid size-11.5 place-items-center rounded-xl text-text md:hidden"
+                )
+                .children(Icon(h, "close"))
+            ),
+          h.div
+            .class(
+              "min-h-0 flex-1 overflow-y-auto pb-6 [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] md:px-2.5"
+            )
+            .on("scroll", ({ top }) => {
+              if (top > 0 && held === null) {
+                return NoteListMessage.ScrolledAway({
+                  order: latest.map(({ id }) => id),
+                });
+              }
+              if (top <= 0 && held !== null) {
+                return NoteListMessage.ReachedTop();
+              }
+            })
+            .children(
+              h.div.ref(Top),
+              connection !== "connecting" &&
+                shown.length === 0 &&
+                h.div
+                  .class("px-5.5 py-6 md:px-2.5")
+                  .children(
+                    h.p.class("font-semibold text-fg").children(text.noNotes),
+                    h.p.class("text-soft").children(text.emptyListHint)
+                  ),
+              days.map(({ day, notes }) =>
+                h.section
+                  .key(day)
+                  .children(
+                    h.h3
+                      .class(
+                        "px-5.5 pt-3 pb-1 text-sm text-soft md:px-2.5 md:text-[0.8125rem]"
+                      )
+                      .children(day),
+                    h.ul(
+                      notes.map((note) =>
+                        h.lazy(noteRow, note, note.id === h.props.open)
+                      )
+                    )
+                  )
+              )
+            ),
+          arrived > 0 &&
+            h.button
+              .attr("type", "button")
+              .class(
+                "-translate-x-1/2 absolute top-15 left-1/2 min-h-10 rounded-full border border-toast-line bg-toast px-4 text-fg text-sm"
+              )
+              .on("click", NoteListMessage.ClickedShowNew())
+              .children(text.newNotes(arrived))
+        );
+    },
+  })
+  .pipe(Component.provide(LiveNotes.layer));
