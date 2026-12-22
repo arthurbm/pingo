@@ -21,6 +21,8 @@ export const LOGIN_EXPIRY_HEADER = "x-pingo-login-expiry";
 
 /** Whose data a request may reach, and through which **Session**. */
 export interface Identity {
+  /** The owner deleted the account. Nothing is left to ask but this. */
+  readonly accountEnded?: boolean;
   /** `Set-Cookie` values for the answer. */
   readonly cookies: readonly string[];
   /**
@@ -40,9 +42,10 @@ export type Identify = (
 ) => Effect.Effect<Identity, Unauthenticated>;
 
 export const ENTRY = "POST /api/browser/entry";
-const CURRENT = "GET /api/browser";
+/** Where a browser asks how it stands. */
+export const CURRENT = "GET /api/browser";
 
-const routeOf = (request: Request) =>
+export const routeOf = (request: Request) =>
   `${request.method} ${new URL(request.url).pathname}`;
 
 /** A work browser has no login. Its own credential finds who let it in. */
@@ -51,6 +54,7 @@ const workBrowser = Effect.fnUntraced(function* (credential: Credential) {
   const found = yield* ownerOf(session);
   return found
     ? {
+        accountEnded: found.accountEnded === 1,
         cookies: [credential.cookie],
         loginExpiresAt: found.forgetAt,
         loginStartedAt: 0,
@@ -66,6 +70,7 @@ const endedBrowser = Effect.fnUntraced(function* (credential: Credential) {
   const found = yield* ownerOf(session);
   return found
     ? {
+        accountEnded: found.accountEnded === 1,
         cookies: [credential.cookie],
         loginExpiresAt: 0,
         loginStartedAt: 0,

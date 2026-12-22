@@ -1,13 +1,22 @@
 import { env, exports } from "cloudflare:workers";
 import { CloudflareTracer } from "@effect/platform-cloudflare";
-import { OWNER_HEADER, OWNER_PARAMETER, Unauthenticated } from "@pingo/domain";
+import {
+  CurrentBrowser,
+  OWNER_HEADER,
+  OWNER_PARAMETER,
+  TooManyAttempts,
+  Unauthenticated,
+} from "@pingo/domain";
 import { Effect, Schema } from "effect";
+import { countAttempt } from "./attempts.ts";
 import { forgetBrowser } from "./browser-owners.ts";
 import { credentialFor, DROP_CREDENTIAL } from "./credential.ts";
 import type { Identify } from "./identity.ts";
 import {
+  CURRENT,
   LOGIN_EXPIRY_HEADER,
   LOGIN_START_HEADER,
+  routeOf,
   SESSION_HEADER,
 } from "./identity.ts";
 import {
@@ -17,11 +26,15 @@ import {
   START_PATH,
   serveLogin,
 } from "./login-routes.ts";
+import { networkOf } from "./network.ts";
 import { PAGE_HEADERS } from "./page-headers.ts";
+import { isRestricted } from "./session.ts";
 import { sitePage } from "./site.ts";
 import { serveWork, WORK_PATH } from "./work-routes.ts";
 
 const encodeUnauthenticated = Schema.encodeSync(Unauthenticated);
+const encodeCurrent = Schema.encodeSync(CurrentBrowser);
+const encodeTooMany = Schema.encodeSync(TooManyAttempts);
 const SAFE_METHODS = new Set(["GET", "HEAD"]);
 
 const APP = new URL(env.APP_ORIGIN);
@@ -38,6 +51,14 @@ const expectedOwner = (request: Request) =>
   request.headers.get(OWNER_HEADER) ??
   new URL(request.url).searchParams.get(OWNER_PARAMETER);
 
+/** Refuses one request too many. Counting them writes nothing. */
+const allow = Effect.fnUntraced(function* (limiter: RateLimit, key: string) {
+  const { success } = yield* Effect.promise(() => limiter.limit({ key }));
+  if (!success) {
+    return yield* new TooManyAttempts();
+  }
+});
+
 /** The Worker. `identify` is how a request proves whose it is. */
 export const makeWorker = (identify: Identify) => {
   /**
@@ -46,10 +67,31 @@ export const makeWorker = (identify: Identify) => {
    */
   const forward = Effect.fn("Worker.forward")(
     function* (request: Request) {
-      const { cookies, loginExpiresAt, loginStartedAt, owner, session } =
-        yield* identify(request);
+      const {
+        accountEnded,
+        cookies,
+        loginExpiresAt,
+        loginStartedAt,
+        owner,
+        session,
+      } = yield* identify(request);
       if ((expectedOwner(request) ?? owner) !== owner) {
         return yield* new Unauthenticated();
+      }
+      yield* allow(env.PERSON_REQUESTS, owner);
+      if (accountEnded) {
+        // Asking the object would only bring an empty one to life.
+        return routeOf(request) === CURRENT
+          ? Response.json(
+              encodeCurrent({
+                owner,
+                personal: false,
+                restricted: isRestricted(session),
+                status: { _tag: "Ended", accountDeleted: true },
+              }),
+              { headers: cookies.map((cookie) => ["set-cookie", cookie]) }
+            )
+          : yield* new Unauthenticated();
       }
       const forwarded = new Request(request);
       // Credentials stop here. The object only needs to know the session and
@@ -83,10 +125,12 @@ export const makeWorker = (identify: Identify) => {
    */
   const leave = Effect.fn("Worker.leave")(
     function* (request: Request) {
-      const { owner, session } = yield* identify(request);
-      yield* Effect.promise(() =>
-        exports.OwnerObject.getByName(owner).leave(session)
-      );
+      const { accountEnded, owner, session } = yield* identify(request);
+      if (!accountEnded) {
+        yield* Effect.promise(() =>
+          exports.OwnerObject.getByName(owner).leave(session)
+        );
+      }
       yield* forgetBrowser(session);
     },
     Effect.catchTag("Unauthenticated", () => Effect.void)
@@ -106,6 +150,11 @@ export const makeWorker = (identify: Identify) => {
   const startLogin = Effect.fn("Worker.startLogin")(function* (
     request: Request
   ) {
+    yield* countAttempt(
+      "sign-in",
+      networkOf(request),
+      env.LIMITS.address.signIns
+    );
     const { cookie } = yield* credentialFor(request);
     const response = yield* Effect.promise(() => serveLogin(request));
     response.headers.append("set-cookie", cookie);
@@ -132,7 +181,15 @@ export const makeWorker = (identify: Identify) => {
     if (needsOrigin(request) && !isFromApp(request)) {
       return new Response("Forbidden", { status: 403 });
     }
-    const response = yield* answer(request, pathname);
+    const response = yield* allow(
+      env.ADDRESS_REQUESTS,
+      networkOf(request)
+    ).pipe(
+      Effect.andThen(answer(request, pathname)),
+      Effect.catchTag("TooManyAttempts", (error) =>
+        Effect.succeed(Response.json(encodeTooMany(error), { status: 429 }))
+      )
+    );
     if (!response.webSocket) {
       response.headers.set("cache-control", "no-store");
     }

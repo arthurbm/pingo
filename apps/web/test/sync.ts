@@ -44,9 +44,9 @@ export const collections = [
 
 /**
  * With `deaf`, writes arrive and nobody hears the answers. With `slow`, each
- * answer takes five seconds.
+ * answer takes five seconds. With `full`, the owner is at a limit.
  */
-type Network = "deaf" | "off" | "on" | "slow";
+type Network = "deaf" | "full" | "off" | "on" | "slow";
 
 /**
  * A server with one owner, that keeps every write it hears. `apps/worker/test`
@@ -120,6 +120,9 @@ export const makeServer = () => {
     if (before) {
       return { copy: lifecycleOf(before) === "active" ? before : null };
     }
+    if (network === "full") {
+      return;
+    }
     const copy = apply(id, { baseRevision: 0, body, title });
     tell({ _tag: "NoteWritten", note: copy });
     return { copy };
@@ -142,32 +145,47 @@ export const makeServer = () => {
     network === "off" ? Effect.fail("offline" as const) : Effect.void
   );
 
+  const isHere = (id: string, { baseRevision }: NoteWrite) => {
+    const current = notes.get(id);
+    return current
+      ? lifecycleOf(current) === "active"
+      : baseRevision === 0 && !erased.has(id);
+  };
+
+  /** Why the server says no, and the copy it makes then. */
+  const reasonAgainst = (
+    id: string,
+    payload: NoteWrite
+  ): RefusalReason | undefined => {
+    const current = notes.get(id);
+    const here = isHere(id, payload);
+    if (here && (current?.revision ?? 0) === payload.baseRevision) {
+      // Moving a note takes no room.
+      const isMove = current?.body === payload.body;
+      return network === "full" && !isMove ? { _tag: "Full" } : undefined;
+    }
+    const kept = keepCopy(payload, current);
+    if (!kept) {
+      return { _tag: "Full" };
+    }
+    return here && current
+      ? { _tag: "Stale", current, ...kept }
+      : { _tag: "NotFound", ...kept };
+  };
+
   const write = (id: string, payload: NoteWrite) =>
     Effect.gen(function* () {
       yield* reached;
       heard.push(payload);
-      const current = notes.get(id);
-      const isHere = current
-        ? lifecycleOf(current) === "active"
-        : payload.baseRevision === 0 && !erased.has(id);
       const receipt = receipts.get(payload.operationId);
       if (receipt) {
-        return isHere || !payload.keepBoth
+        return isHere(id, payload) || !payload.keepBoth
           ? yield* answer(receipt)
           : yield* refuse({ _tag: "NotFound", copy: null });
       }
-      if (!isHere) {
-        return yield* refuse({
-          _tag: "NotFound",
-          ...keepCopy(payload, current),
-        });
-      }
-      if (current && current.revision !== payload.baseRevision) {
-        return yield* refuse({
-          _tag: "Stale",
-          current,
-          ...keepCopy(payload, current),
-        });
+      const reason = reasonAgainst(id, payload);
+      if (reason) {
+        return yield* refuse(reason);
       }
       const note = apply(id, payload);
       receipts.set(payload.operationId, note);

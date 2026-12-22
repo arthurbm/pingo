@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { ALLOW_PATH, SIGN_IN_PATH, WorkRequestId } from "@pingo/domain";
 import { Schema } from "effect";
-import { login, removeHalfCreatedPeople } from "./login.ts";
+import { login, removeLeftovers } from "./login.ts";
 
 export const LOGIN_PATH = "/api/auth/";
 export const SIGN_OUT_PATH = `${LOGIN_PATH}sign-out`;
@@ -38,7 +38,7 @@ const scannedRequest = async (request: Request) => {
  */
 const routes: Record<string, (request: Request) => Promise<Response>> = {
   "GET /callback/google": async (request) => {
-    await removeHalfCreatedPeople();
+    await removeLeftovers();
     return forward(request);
   },
   "GET /get-session": async (request) => {

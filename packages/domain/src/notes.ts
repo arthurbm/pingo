@@ -146,10 +146,17 @@ const copy = Schema.optionalKey(Schema.NullOr(Note));
 /** Why a write was not applied. */
 export const RefusalReason = Schema.TaggedUnion({
   /**
+   * The owner has as many **Notes** or as much text as one may have. A shorter
+   * text goes through, and so does this one once there is room.
+   */
+  Full: {},
+  /**
    * There is no such **Note**, it is in **Trash**, or this **Session** may not
    * see it. A **Restricted Session** is never told which.
    */
   NotFound: { copy },
+  /** The owner saved too often today. It goes through later. */
+  Paused: {},
   /** The **Note** changed since `baseRevision`. */
   Stale: { copy, current: Note },
   /** The text is over a limit. See `isTooLong`. */
@@ -157,7 +164,7 @@ export const RefusalReason = Schema.TaggedUnion({
 });
 export type RefusalReason = typeof RefusalReason.Type;
 
-/** The write changed nothing, and repeating it will not help. */
+/** The write changed nothing. Repeating it only helps with `Full` and `Paused`. */
 export class WriteRefused extends Schema.TaggedError<WriteRefused>()(
   "WriteRefused",
   { reason: RefusalReason },

@@ -21,8 +21,10 @@ import { WaitingNotes } from "./waiting-notes.ts";
 
 const words: Record<SaveStatus, string | undefined> = {
   blank: undefined,
+  Full: text.notSaved,
   NotFound: text.notSaved,
   offline: text.pendingOffline,
+  Paused: text.notSaved,
   retrying: text.retrying,
   Stale: text.notSaved,
   saved: text.saved,

@@ -299,8 +299,10 @@ it("brings a signed-out phone back to the request it scanned", async () => {
   await run(phone.login.end());
 
   expect(await phone.signIn("mara@example.com", {}, id)).toBe(`/allow/${id}`);
-  expect(await makeClient().signIn("nina@example.com", {}, id)).toMatch(
-    new RegExp(`^/sign-in\\?request=${id}&error=invitation_required`, "u")
+  expect(
+    await makeClient().signIn("nina@example.com", { emailVerified: false }, id)
+  ).toMatch(
+    new RegExp(`^/sign-in\\?request=${id}&error=email_not_verified`, "u")
   );
   // Only the ID of a request can choose where Google sends anyone.
   const answer = await phone.fetch("/api/auth/sign-in/social", {

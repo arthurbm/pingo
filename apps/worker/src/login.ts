@@ -1,7 +1,8 @@
 import { env, waitUntil } from "cloudflare:workers";
-import { INVITATION_REQUIRED, SIGN_IN_PATH } from "@pingo/domain";
+import { SIGN_IN_PATH } from "@pingo/domain";
 import { betterAuth } from "better-auth";
-import { acceptInvitation } from "./invitation.ts";
+import { networkOf } from "./network.ts";
+import { addressToKeep, refusalOf } from "./sign-up.ts";
 
 const DAY = 60 * 60 * 24;
 
@@ -14,7 +15,7 @@ const isFromGoogle = (
 ) => context?.path === "/callback/:id" && context.params?.id === "google";
 
 /**
- * Better Auth, reduced to Google sign-in for invited people. It knows who
+ * Better Auth, reduced to Google sign-in. It knows who
  * somebody is. What a browser may see is decided in the owner's object.
  *
  * It has routes that must never be served, so only login-routes.ts hands it a
@@ -37,7 +38,7 @@ const makeLogin = () =>
         sameSite: "lax",
         secure: true,
       },
-      ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
+      ipAddress: { disableIpTracking: true },
       useSecureCookies: false,
     },
     basePath: "/api/auth",
@@ -76,13 +77,8 @@ const makeLogin = () =>
       },
     },
     onAPIError: { errorURL: SIGN_IN_PATH },
-    rateLimit: {
-      customRules: { "/sign-in/social": { max: 20, window: 60 } },
-      enabled: true,
-      max: 100,
-      storage: "database",
-      window: 60,
-    },
+    // Its own writes to D1 for every request. See apps/web/limits.ts for ours.
+    rateLimit: { enabled: false },
     secret: env.BETTER_AUTH_SECRET,
     session: {
       additionalFields: {
@@ -102,8 +98,12 @@ const makeLogin = () =>
         disableDefaultScope: true,
         disableIdTokenSignIn: true,
         includeGrantedScopes: false,
-        // Pingo shows neither, so it does not keep them.
-        mapProfileToUser: () => ({ image: "", name: "" }),
+        mapProfileToUser: async (profile) => ({
+          email: await addressToKeep(profile),
+          // Pingo shows neither, so it does not keep them.
+          image: "",
+          name: "",
+        }),
         prompt: "select_account",
         scope: ["openid", "email"],
       },
@@ -111,16 +111,18 @@ const makeLogin = () =>
     telemetry: { enabled: false },
     trustedOrigins: [env.APP_ORIGIN],
     user: {
-      validateUserInfo: ({ source }) => {
-        if (source.oauth?.providerId !== "google") {
-          return { error: INVITATION_REQUIRED };
-        }
-        if (source.action === "sign-in") {
+      validateUserInfo: ({ source }, { headers }) => {
+        const isGoogle = source.oauth?.providerId === "google";
+        if (isGoogle && source.action === "sign-in") {
           return;
         }
-        return source.action === "create-user"
-          ? acceptInvitation(env.IDENTITY, source.oauth.profile ?? {})
-          : { error: INVITATION_REQUIRED };
+        // Nobody can add a second way in to an account.
+        return isGoogle && source.action === "create-user"
+          ? refusalOf(
+              source.oauth?.profile ?? {},
+              networkOf({ headers: headers ?? new Headers() })
+            )
+          : { error: "not_allowed" };
       },
     },
     verification: { storeIdentifier: "hashed" },
@@ -135,14 +137,25 @@ export const login = () => {
 };
 
 /**
- * Removes people left without a Google account. D1 cannot write both in one
- * transaction, and the leftover would refuse that person forever. The age
- * leaves alone a sign-in that is still between its two writes.
+ * Removes what nothing else would. D1 cannot write a person and their Google
+ * account in one transaction, and a person without one would be in the way of
+ * their next try. The age leaves alone a sign-in that is still between the two.
  */
-export const removeHalfCreatedPeople = () =>
-  env.IDENTITY.prepare(
-    `DELETE FROM user WHERE createdAt < ?1
-      AND NOT EXISTS (SELECT 1 FROM account WHERE account.userId = user.id)`
-  )
-    .bind(new Date(Date.now() - 60_000).toISOString())
-    .run();
+export const removeLeftovers = () =>
+  env.IDENTITY.batch([
+    env.IDENTITY.prepare(
+      `DELETE FROM user WHERE createdAt < ?1
+        AND NOT EXISTS (SELECT 1 FROM account WHERE account.userId = user.id)`
+    ).bind(new Date(Date.now() - 60_000).toISOString()),
+    env.IDENTITY.prepare(
+      "DELETE FROM browser_owner WHERE forget_at <= ?1"
+    ).bind(Date.now()),
+    env.IDENTITY.prepare("DELETE FROM attempt WHERE until <= ?1").bind(
+      Date.now()
+    ),
+    env.IDENTITY.prepare(
+      "DELETE FROM work_request WHERE expires_at <= ?1"
+    ).bind(Date.now() - 24 * 60 * 60 * 1000),
+    // Addresses that Better Auth counted here before ADR 0010.
+    env.IDENTITY.prepare("DELETE FROM rateLimit"),
+  ]);

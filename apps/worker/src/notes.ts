@@ -5,6 +5,7 @@ import type {
   NoteText,
   NoteWrite,
   RefusalReason,
+  WriteRefused,
 } from "@pingo/domain";
 import {
   copyIdOf,
@@ -23,6 +24,8 @@ import { SqlClient } from "effect/sql";
 import type { NoteAccess } from "./access.ts";
 import type { KeptNote } from "./hold.ts";
 import { Hold, holdAfter } from "./hold.ts";
+import type { Usage } from "./usage.ts";
+import { makeUsage } from "./usage.ts";
 
 const Row = Schema.Struct({
   ...Note.fields,
@@ -47,8 +50,10 @@ const decodeMoments = Schema.decodeUnknownSync(
   Schema.Array(Schema.Struct({ next: Schema.NullOr(Schema.Number) }))
 );
 const decodeReceipts = Schema.decodeUnknownSync(Schema.Array(NoteReceipt));
-const decodeIds = Schema.decodeUnknownSync(
-  Schema.Array(Schema.Struct({ id: NoteId }))
+const decodeErased = Schema.decodeUnknownSync(
+  Schema.Array(
+    Schema.Struct({ body: Schema.String, id: NoteId, title: Schema.String })
+  )
 );
 
 const sameText = (a: NoteText, b: NoteText) =>
@@ -119,13 +124,14 @@ export class Notes extends Context.Service<
       access: NoteAccess,
       id: string,
       write: NoteWrite
-    ) => Effect.Effect<Outcome, SqlError.SqlError>;
+    ) => Effect.Effect<Outcome, WriteRefused | SqlError.SqlError>;
   }
 >()("pingo/Notes") {
   static readonly layer = Layer.effect(
     Notes,
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
+      const usage = makeUsage(sql);
       /** Every **Note** with its hold. A `WHERE` may follow. */
       const keptNotes = sql.literal(
         `SELECT id, revision, title, body, collection_id AS collection,
@@ -154,13 +160,19 @@ export class Notes extends Context.Service<
         sql`INSERT INTO note_writes
           (note_id, operation_id, revision, edited_at)
           VALUES (${id}, ${operationId}, ${receipt.revision}, ${receipt.editedAt})`;
-      const save = Effect.fnUntraced(function* ({ hold, note }: KeptNote) {
+      /** `used` counts it as a save of the person. A move is none. */
+      const save = Effect.fnUntraced(function* (
+        { hold, note }: KeptNote,
+        used?: Usage
+      ) {
         const { body, collection, editedAt, id, revision, title } = note;
         const eraseAt = note.eraseAt ?? null;
         yield* sql`INSERT INTO notes
-          (id, revision, title, body, collection_id, edited_at, state, erase_at)
+          (id, revision, title, body, collection_id, edited_at, state, erase_at,
+            saved_day, day_saves)
           VALUES (${id}, ${revision}, ${title}, ${body}, ${collection},
-            ${editedAt}, ${lifecycleOf(note)}, ${eraseAt})
+            ${editedAt}, ${lifecycleOf(note)}, ${eraseAt},
+            ${used?.day ?? null}, ${used?.saves ?? null})
           ON CONFLICT (id) DO UPDATE SET
             collection_id = excluded.collection_id,
             revision = excluded.revision,
@@ -168,14 +180,24 @@ export class Notes extends Context.Service<
             body = excluded.body,
             edited_at = excluded.edited_at,
             state = excluded.state,
-            erase_at = excluded.erase_at`;
+            erase_at = excluded.erase_at,
+            saved_day = COALESCE(excluded.saved_day, saved_day),
+            day_saves = COALESCE(excluded.day_saves, day_saves)`;
         yield* hold
           ? sql`INSERT OR REPLACE INTO holds
               (note_id, from_collections, since, until)
               VALUES (${id}, ${encodeFrom(hold.from)}, ${hold.since},
                 ${hold.until})`
           : sql`DELETE FROM holds WHERE note_id = ${id}`;
+        if (used) {
+          yield* usage.keep(used);
+        }
       });
+      /** All of it or nothing, also of what `usage` counted. */
+      const settled = <A, E, R>(change: Effect.Effect<A, E, R>) =>
+        sql
+          .withTransaction(change)
+          .pipe(Effect.tapErrorTag("SqlError", () => usage.forget));
       /** The **Inbox** for one that is gone: nobody else sees what is there. */
       const existing = (collection: string | null) =>
         Effect.map(
@@ -185,12 +207,13 @@ export class Notes extends Context.Service<
       /** Leaves a mark in the place of each, so that nothing brings it back. */
       const markErased = Effect.fnUntraced(function* (rows: unknown) {
         const now = yield* Clock.currentTimeMillis;
-        const ids = decodeIds(rows).map(({ id }) => id);
-        for (const id of ids) {
+        const erased = decodeErased(rows);
+        for (const { id } of erased) {
           yield* sql`INSERT INTO erased_notes (id, erased_at)
             VALUES (${id}, ${now})`;
         }
-        return ids;
+        yield* usage.release(erased);
+        return erased.map(({ id }) => id);
       });
       /**
        * Keeps the text of a write that its **Note** cannot take. See
@@ -217,9 +240,11 @@ export class Notes extends Context.Service<
           return { copy: personal && open ? before.note : null };
         }
         const editedAt = yield* Clock.currentTimeMillis;
+        // Without room for it, the browser keeps the text and asks again.
+        const used = yield* usage.after(undefined, text, editedAt);
         const note = { ...text, collection: null, editedAt, id, revision: 1 };
         const after = { hold: undefined, note };
-        yield* save(after);
+        yield* save(after, used);
         return { change: { after }, copy: personal ? note : null };
       });
       /** Writes the next revision. Whoever asks checked that it may. */
@@ -235,6 +260,7 @@ export class Notes extends Context.Service<
             ? (saved?.collection ?? null)
             : yield* existing(wanted);
         const now = yield* Clock.currentTimeMillis;
+        const used = yield* usage.after(saved, { body, title }, now);
         const hold = holdAfter(
           before,
           { body, collection, title },
@@ -247,7 +273,7 @@ export class Notes extends Context.Service<
         };
         const note = { body, collection, id, title, ...receipt };
         const after = { hold, note };
-        yield* save(after);
+        yield* save(after, used);
         yield* keepReceipt(id, write.operationId, note);
         return { change: { after, before }, receipt };
       });
@@ -302,18 +328,19 @@ export class Notes extends Context.Service<
                 yield* sql`DELETE FROM notes WHERE id = ${id}
                   AND revision = ${revision}
                   AND state = ${"trashed" satisfies LifecycleState}
-                  RETURNING id`
+                  RETURNING id, title, body`
               ))
             );
           }
           return erased;
-        }, sql.withTransaction),
+        }, settled),
         eraseExpired: Effect.gen(function* () {
           const now = yield* Clock.currentTimeMillis;
           return yield* markErased(
-            yield* sql`DELETE FROM notes WHERE erase_at <= ${now} RETURNING id`
+            yield* sql`DELETE FROM notes WHERE erase_at <= ${now}
+              RETURNING id, title, body`
           );
-        }).pipe(sql.withTransaction),
+        }).pipe(settled),
         list: (access) =>
           Effect.map(sql`${keptNotes}`, (rows) => {
             const kept = decodeNotes(rows);
@@ -378,7 +405,7 @@ export class Notes extends Context.Service<
             );
           }
           return yield* apply(id, write, before);
-        }, sql.withTransaction),
+        }, settled),
       };
     })
   );

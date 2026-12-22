@@ -20,11 +20,6 @@ const REQUEST_MILLIS = 10 * MINUTE;
 /** How long an old one stays, to tell its browser what became of it. */
 const MEMORY_MILLIS = 24 * HOUR;
 
-/** Requests from one address, which a whole office may share. */
-const REQUESTS = { millis: HOUR, most: 60 };
-/** Codes one person may try. There are a hundred million. */
-const CODES = { millis: 10 * MINUTE, most: 10 };
-
 const Row = Schema.Struct({
   approvedAt: Schema.NullOr(Schema.Number),
   code: Schema.String,
@@ -96,13 +91,14 @@ export const workRequestOf = Effect.fn("workRequestOf")(function* (
 export const askForWork = Effect.fn("askForWork")(function* (
   session: Session,
   { name, system }: BrowserDescription,
-  address: string
+  /** Where from. See `networkOf`. */
+  network: string
 ) {
   const status = yield* workRequestOf(session);
   if (status._tag === "Waiting") {
     return status;
   }
-  yield* countAttempt("work-request", address, REQUESTS);
+  yield* countAttempt("work-request", network, env.LIMITS.address.workRequests);
   const now = yield* Clock.currentTimeMillis;
   yield* Effect.promise(() =>
     env.IDENTITY.batch([
@@ -146,7 +142,7 @@ export const findRequest = Effect.fn("findRequest")(function* (
   code: string,
   owner: string
 ) {
-  yield* countAttempt("work-code", owner, CODES);
+  yield* countAttempt("work-code", owner, env.LIMITS.person.workCodes);
   const row = yield* first(
     `SELECT ${COLUMNS} FROM work_request WHERE code = ?3 AND ${OPEN}`,
     yield* Clock.currentTimeMillis,

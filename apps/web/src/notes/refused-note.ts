@@ -3,6 +3,7 @@ import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { text } from "#text";
 import { CopyButton } from "./copy-button.ts";
+import { Refusal } from "./note-record.ts";
 import { NoteSync } from "./note-sync.ts";
 import type { SaveStatus } from "./save-status.ts";
 
@@ -21,19 +22,19 @@ class DiscardText extends Command.Service<DiscardText>()("notes/DiscardText", {
   );
 }
 
-const reasons = {
+const reasons: Record<Refusal, string> = {
+  Full: text.refusedFull,
   NotFound: text.refusedNotFound,
+  Paused: text.refusedPaused,
   Stale: text.refusedStale,
   TooLong: text.refusedTooLong,
 };
 
-export type Refusal = keyof typeof reasons;
+const isRefusal = Schema.is(Refusal);
 
 /** The refusal a status stands for, which needs the person to act. */
 export const refusalOf = (status: SaveStatus): Refusal | undefined =>
-  status === "NotFound" || status === "Stale" || status === "TooLong"
-    ? status
-    : undefined;
+  isRefusal(status) ? status : undefined;
 
 /** Says why text was not saved and offers what to do with it. */
 export const RefusedNote = Html.component({
@@ -42,7 +43,7 @@ export const RefusedNote = Html.component({
   name: "RefusedNote",
   props: Schema.Struct({
     id: Schema.String,
-    reason: Schema.Literals(["NotFound", "Stale", "TooLong"]),
+    reason: Refusal,
   }),
 })
   .make({

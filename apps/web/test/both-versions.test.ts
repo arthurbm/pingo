@@ -119,6 +119,38 @@ it("makes no copy of the same text, or of a move", () => {
   );
 });
 
+it.each(["changed", "trashed"])(
+  "keeps the text here while there is no room for its copy: %s",
+  (what) => {
+    const server = withNote(WORK);
+    return onPhone(server, (sync) =>
+      Effect.gen(function* () {
+        server.turn("full");
+        if (what === "trashed") {
+          server.movedElsewhere(ID, "trashed", { tell: true });
+        } else {
+          server.elsewhere(ID, { body: "do laptop" });
+        }
+        sync.edit(ID, { body: "do celular", collection: null });
+        yield* TestClock.adjust("1 minute");
+        expect(sync.current().notes.get(ID)).toMatchObject({
+          body: "do celular",
+          state: { _tag: "Refused", reason: "Full" },
+        });
+        // It waits, and asks again only now and then.
+        expect(server.heard.length).toBeLessThan(4);
+
+        server.turn("on");
+        yield* TestClock.adjust("6 minutes");
+        expect(bodies(server)).toEqual([
+          "do celular",
+          what === "trashed" ? "do começo" : "do laptop",
+        ]);
+      })
+    );
+  }
+);
+
 it("remembers a copy nobody heard of after the app closes", () => {
   const server = withNote();
   const device: NoteRecord[] = [];

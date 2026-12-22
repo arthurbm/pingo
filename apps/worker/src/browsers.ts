@@ -30,6 +30,8 @@ const decodeEnds = Schema.decodeUnknownSync(
   Schema.Array(Schema.Struct({ endedAt: Schema.Number, id: Session }))
 );
 
+const MINUTE = 60 * 1000;
+
 /** A browser with access, as the owner's list shows it. */
 interface ListedBrowser {
   readonly access: BrowserAccess;
@@ -55,6 +57,12 @@ export class Browsers extends Context.Service<
       by: Session,
       browser: Session
     ) => Effect.Effect<readonly Session[], Unapproved>;
+    /** Ends the access of every browser, this one included. */
+    readonly endAll: (
+      by: Session
+    ) => Effect.Effect<readonly Session[], Unapproved | SqlError.SqlError>;
+    /** Every browser that lost its access and may not know. */
+    readonly ended: Effect.Effect<readonly Session[]>;
     /** The same for all others. */
     readonly endOthers: (
       by: Session
@@ -140,6 +148,24 @@ export class Browsers extends Context.Service<
         }
       });
 
+      /** Ends every access but the one of `kept`. */
+      const endAll = Effect.fn("Browsers.endAll")(function* (
+        by: Session,
+        kept?: Session
+      ) {
+        yield* requireTrusted(by);
+        const trusted = decodeIds(
+          yield* sql`DELETE FROM trusted_browsers WHERE id IS NOT ${kept ?? null}
+            RETURNING id`
+        );
+        const ended = [
+          ...trusted.map(({ id }) => id),
+          ...(yield* grants.endAll),
+        ];
+        yield* recordEnd(ended);
+        return ended;
+      });
+
       return {
         arrivals: personal.pipe(
           Effect.map((all) => (browser: Session) => {
@@ -175,20 +201,12 @@ export class Browsers extends Context.Service<
           Effect.catchTag("SqlError", Effect.die)
         ),
 
+        endAll,
+
+        ended: Effect.orDie(Effect.map(ends, (all) => all.map(({ id }) => id))),
+
         endOthers: Effect.fn("Browsers.endOthers")(
-          function* (by) {
-            yield* requireTrusted(by);
-            const trusted = decodeIds(
-              yield* sql`DELETE FROM trusted_browsers WHERE id <> ${by}
-                RETURNING id`
-            );
-            const ended = [
-              ...trusted.map(({ id }) => id),
-              ...(yield* grants.endAll),
-            ];
-            yield* recordEnd(ended);
-            return ended;
-          },
+          (by) => endAll(by, by),
           sql.withTransaction,
           Effect.catchTag("SqlError", Effect.die)
         ),
@@ -316,15 +334,19 @@ export class Browsers extends Context.Service<
         }, Effect.orDie),
 
         used: Effect.fn("Browsers.used")(function* (browser, description) {
-          yield* grants.used(browser, description);
+          const table = isRestricted(browser) ? "grants" : "trusted_browsers";
+          const id = sql(isRestricted(browser) ? "session" : "id");
           const now = yield* Clock.currentTimeMillis;
-          yield* sql`UPDATE trusted_browsers SET last_used_at = ${now}
-            WHERE id = ${browser}`;
-          if (description) {
-            const { name, system } = description;
-            yield* sql`UPDATE trusted_browsers
-              SET name = ${name}, system = ${system} WHERE id = ${browser}`;
-          }
+          // Every write counts against the daily quota, so one that would say
+          // almost the same is left out.
+          yield* description
+            ? sql`UPDATE ${sql(table)} SET last_used_at = ${now},
+                  name = ${description.name}, system = ${description.system}
+                WHERE ${id} = ${browser} AND (last_used_at < ${now - MINUTE}
+                  OR name IS NOT ${description.name}
+                  OR system IS NOT ${description.system})`
+            : sql`UPDATE ${sql(table)} SET last_used_at = ${now}
+                WHERE ${id} = ${browser} AND last_used_at < ${now - MINUTE}`;
         }, Effect.orDie),
       };
     })

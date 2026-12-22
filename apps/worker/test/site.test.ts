@@ -3,6 +3,8 @@ import { expect, test } from "vitest";
 import { ORIGIN } from "./client.ts";
 
 const SITE = "https://site.test";
+/** What Pingo no longer has. */
+const GONE = /invit|convi[dt]|\bPIN\b|recovery code|código de recuperação/iu;
 
 const open = (url: string, language = "en") =>
   exports.default.fetch(
@@ -41,6 +43,30 @@ test("the privacy page says what the operator can read, in both languages", asyn
 
   const chosen = await open(`${SITE}/privacy?lang=en`, "pt-BR");
   expect(await chosen.text()).toContain("not end to end");
+});
+
+test("both say what the product does today, with an address for each language", async () => {
+  const read = async (path: string) => {
+    const page = await open(`${ORIGIN}${path}`);
+    return await page.text();
+  };
+  const pages = await Promise.all(
+    ["en", "pt-BR"].map(async (language) => ({
+      language,
+      privacy: await read(`/privacy?lang=${language}`),
+      terms: await read(`/terms?lang=${language}`),
+    }))
+  );
+
+  for (const { language, privacy, terms } of pages) {
+    expect(`${privacy} ${terms}`).not.toMatch(GONE);
+    expect(privacy).toContain(`lang="${language}"`);
+    // The language stays with whoever reads on.
+    expect(privacy).toContain(`href="/terms?lang=${language}"`);
+  }
+  expect(pages[0]?.privacy).toContain("choose “Delete account”");
+  expect(pages[1]?.privacy).toContain("escolha “Apagar conta”");
+  expect(pages[1]?.terms).toContain("Qualquer pessoa com uma conta Google");
 });
 
 test("the app serves the same privacy and terms before anyone signs in", async () => {

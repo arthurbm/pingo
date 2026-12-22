@@ -1,6 +1,6 @@
 # Authenticate with Better Auth and D1
 
-Use [Better Auth in the Worker](https://better-auth.com/docs/guides/cloudflare) from the invite-only pilot onward. Its [native D1 binding](https://better-auth.com/blog/1-5#cloudflare-d1-support) stores identity data and sessions. We accept operating the login flow and schema migrations to control sign-in and renewal on personal devices.
+Use [Better Auth in the Worker](https://better-auth.com/docs/guides/cloudflare) to sign people in. Its [native D1 binding](https://better-auth.com/blog/1-5#cloudflare-d1-support) stores identity data and sessions. We accept operating the login flow and schema migrations to control sign-in and renewal on personal devices.
 
 ## Considered options
 

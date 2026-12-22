@@ -7,7 +7,7 @@ import {
   Unapproved,
   Unauthenticated,
 } from "./browser.ts";
-import { CollectionId, NewCollection } from "./collections.ts";
+import { CollectionId, CollectionsFull, NewCollection } from "./collections.ts";
 import {
   Note,
   NoteId,
@@ -26,13 +26,16 @@ import {
   WorkRequestId,
 } from "./work.ts";
 
+/** What the Worker may answer to any request, before it reaches the owner. */
+const Refused = [Unauthenticated, TooManyAttempts] as const;
+
 /** The HTTP contract. The web app derives its client from it. */
 export const PingoApi = HttpApi.make("pingo")
   .add(
     HttpApiGroup.make("notes")
       .add(
         HttpApiEndpoint.put("write", "/notes/:id", {
-          error: [Unauthenticated, Unapproved, WriteRefused],
+          error: [...Refused, Unapproved, WriteRefused],
           params: { id: NoteId },
           payload: NoteWrite,
           success: NoteReceipt,
@@ -62,7 +65,7 @@ export const PingoApi = HttpApi.make("pingo")
       .add(
         /** Repeating it changes nothing. Only for a trusted browser. */
         HttpApiEndpoint.put("create", "/:id", {
-          error: [Unauthenticated, Unapproved],
+          error: [...Refused, Unapproved, CollectionsFull],
           params: { id: CollectionId },
           payload: NewCollection,
           success: Schema.Void,
@@ -74,7 +77,7 @@ export const PingoApi = HttpApi.make("pingo")
     HttpApiGroup.make("browser")
       .add(
         HttpApiEndpoint.get("current", "/", {
-          error: Unauthenticated,
+          error: Refused,
           success: CurrentBrowser,
         })
       )
@@ -84,25 +87,41 @@ export const PingoApi = HttpApi.make("pingo")
          * vouched for the person. Repeating it changes nothing.
          */
         HttpApiEndpoint.post("enter", "/entry", {
-          error: [Unauthenticated, Unapproved],
+          error: [...Refused, Unapproved],
           success: CurrentBrowser,
         })
       )
       .prefix("/api/browser")
   )
   .add(
+    HttpApiGroup.make("account")
+      .add(
+        /**
+         * Deletes the account with everything in it, and ends the access of
+         * every browser. Only for a personal one. Once it answers, nobody
+         * reaches the notes, and a failure after that does not undo it. Without
+         * an answer, `GET /api/browser` says whether it happened.
+         */
+        HttpApiEndpoint.delete("delete", "/", {
+          error: [...Refused, Unapproved],
+          success: Schema.Void,
+        })
+      )
+      .prefix("/api/account")
+  )
+  .add(
     /** The owner's browsers. Only a personal one may use these. */
     HttpApiGroup.make("browsers")
       .add(
         HttpApiEndpoint.get("list", "/", {
-          error: [Unauthenticated, Unapproved],
+          error: [...Refused, Unapproved],
           success: Schema.Array(ApprovedBrowser),
         })
       )
       .add(
         /** Ends the access of another browser. Ending this one is signing out. */
         HttpApiEndpoint.delete("end", "/:id", {
-          error: [Unauthenticated, Unapproved],
+          error: [...Refused, Unapproved],
           params: { id: Schema.String },
           success: Schema.Void,
         })
@@ -110,14 +129,14 @@ export const PingoApi = HttpApi.make("pingo")
       .add(
         /** Ends the access of every other browser. */
         HttpApiEndpoint.post("endOthers", "/end-others", {
-          error: [Unauthenticated, Unapproved],
+          error: [...Refused, Unapproved],
           success: Schema.Void,
         })
       )
       .add(
         /** This browser was told of everyone who arrived until then. */
         HttpApiEndpoint.post("seeArrivals", "/arrivals/seen", {
-          error: [Unauthenticated, Unapproved],
+          error: [...Refused, Unapproved],
           payload: Schema.Struct({ until: Schema.Number }),
           success: Schema.Void,
         })
@@ -125,7 +144,7 @@ export const PingoApi = HttpApi.make("pingo")
       .add(
         /** What a scanned QR code asks for. */
         HttpApiEndpoint.get("request", "/requests/:id", {
-          error: [Unauthenticated, Unapproved, RequestGone],
+          error: [...Refused, Unapproved, RequestGone],
           params: { id: WorkRequestId },
           success: WorkRequest,
         })
@@ -133,14 +152,14 @@ export const PingoApi = HttpApi.make("pingo")
       .add(
         /** The same request, by the code that the work computer shows. */
         HttpApiEndpoint.post("findRequest", "/requests/find", {
-          error: [Unauthenticated, Unapproved, RequestGone, TooManyAttempts],
+          error: [...Refused, Unapproved, RequestGone],
           payload: Schema.Struct({ code: WorkCode }),
           success: WorkRequest,
         })
       )
       .add(
         HttpApiEndpoint.post("approve", "/requests/:id/approval", {
-          error: [Unauthenticated, Unapproved, RequestGone, AccessNotAllowed],
+          error: [...Refused, Unapproved, RequestGone, AccessNotAllowed],
           params: { id: WorkRequestId },
           payload: WorkAccess,
           success: Schema.Void,
@@ -148,7 +167,7 @@ export const PingoApi = HttpApi.make("pingo")
       )
       .add(
         HttpApiEndpoint.post("refuse", "/requests/:id/refusal", {
-          error: [Unauthenticated, Unapproved, RequestGone],
+          error: [...Refused, Unapproved, RequestGone],
           params: { id: WorkRequestId },
           success: Schema.Void,
         })

@@ -33,6 +33,13 @@ const appearance = {
 export const NewCollection = Schema.Struct(appearance);
 export type NewCollection = typeof NewCollection.Type;
 
+/** The owner has as many **Collections** as one may have. */
+export class CollectionsFull extends Schema.TaggedError<CollectionsFull>()(
+  "CollectionsFull",
+  {},
+  { httpApiStatus: 409 }
+) {}
+
 /** A **Collection** as the receiving **Session** may know it. */
 export const Collection = Schema.Struct({
   ...appearance,

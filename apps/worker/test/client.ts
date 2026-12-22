@@ -3,7 +3,7 @@ import {
   runDurableObjectAlarm,
   runInDurableObject,
 } from "cloudflare:test";
-import { env, exports } from "cloudflare:workers";
+import { exports } from "cloudflare:workers";
 import type { LiveEvent } from "@pingo/domain";
 import {
   LIVE_PATH,
@@ -16,7 +16,6 @@ import type { EmulatedPerson } from "@pingo/emulated-google";
 import { Effect, Layer, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
-import { INVITE } from "../src/invite.ts";
 
 export const ORIGIN = "https://pingo.test";
 const GOOGLE = "https://accounts.google.com";
@@ -43,13 +42,15 @@ export interface LiveConnection {
  * isolation. Without one it is a new browser, which signs in through Google and
  * may say what it is.
  */
-export const makeClient = (who?: string | { readonly userAgent: string }) => {
+export const makeClient = (
+  who?: string | { readonly userAgent: string },
+  // Its own address, because an address is limited too.
+  address = `10.${crypto.getRandomValues(new Uint8Array(3)).join(".")}`
+) => {
   const owner = typeof who === "string" ? who : undefined;
   const cookies = new Map<string, string>();
   /** Cookies the browser keeps from a request that another site started. */
   const strict = new Set<string>();
-  // Its own address, because starting a sign-in is limited for each one.
-  const address = `10.${crypto.getRandomValues(new Uint8Array(3)).join(".")}`;
   if (owner !== undefined) {
     cookies.set("pingo-dev-owner", owner);
   }
@@ -217,10 +218,6 @@ export const makeClient = (who?: string | { readonly userAgent: string }) => {
   };
 };
 
-/** Invites an address, as the operator's command does. */
-export const invite = (email: string) =>
-  env.IDENTITY.prepare(INVITE).bind(email).run();
-
 /** Drops the owner's object from memory. Its open live connections hibernate. */
 export const hibernate = (owner: string) =>
   evictDurableObject(exports.OwnerObject.getByName(owner));
@@ -238,12 +235,20 @@ export const nextRing = (owner: string) =>
 /** What undoes each later migration, the newest first. */
 const UNDO: readonly (readonly [number, readonly string[]])[] = [
   [
-    8,
+    10,
     [
       "DROP TABLE erased_notes",
       "DROP INDEX notes_erase_at",
       "ALTER TABLE notes DROP COLUMN erase_at",
       "ALTER TABLE notes DROP COLUMN state",
+    ],
+  ],
+  [9, ["DROP TABLE departure"]],
+  [
+    8,
+    [
+      "ALTER TABLE notes DROP COLUMN saved_day",
+      "ALTER TABLE notes DROP COLUMN day_saves",
     ],
   ],
   [7, ["ALTER TABLE trusted_browsers DROP COLUMN arrivals_seen_at"]],

@@ -117,8 +117,12 @@ export class CreateFirst extends Command.Service<CreateFirst>()(
         wanted ? sync.createCollection(wanted) : Effect.fail("Failed" as const)
       ).pipe(
         Effect.as(AllowMessage.Created()),
-        Effect.catch(() =>
-          Effect.succeed(AllowMessage.Failed({ words: text.failed }))
+        Effect.catch((reason) =>
+          Effect.succeed(
+            AllowMessage.Failed({
+              words: reason === "Full" ? text.collectionsFull : text.failed,
+            })
+          )
         )
       );
     })

@@ -1,4 +1,4 @@
-import type { LiveEvent, Note, NoteWrite } from "@pingo/domain";
+import type { Note, NoteWrite } from "@pingo/domain";
 import { Effect } from "effect";
 import { afterEach, expect, it, vi } from "vitest";
 import { hibernate, nextRing, ring } from "./client.ts";
@@ -231,7 +231,7 @@ it("erases only what the person saw in Trash", async () => {
       run(write(phone, { body }))
     )
   );
-  const seen: LiveEvent[] = [];
+  const seen: Note[] = [];
   for (const id of [gone, back, again]) {
     // biome-ignore lint/performance/noAwaitInLoops: one after another, as a person does.
     seen.push(await trash(phone, id ?? ""));

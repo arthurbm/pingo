@@ -50,12 +50,15 @@ import {
   toLocalNote,
   told,
   toWrite,
+  triedAgain,
   typed,
 } from "./note-record.ts";
 import { NoteStore } from "./note-store.ts";
 
 const FIRST_RETRY_MILLIS = 500;
 const LONGEST_RETRY_MILLIS = 30_000;
+/** How often text goes again after the owner reached a limit. */
+const LIMIT_RETRY_MILLIS = 5 * 60_000;
 /** Sending goes on if the device takes longer than this to keep the text. */
 const STORE_MILLIS = 1000;
 
@@ -144,7 +147,7 @@ export class NoteSync extends Context.Service<
     /** Creates a **Collection** and returns its ID. It needs a connection. */
     readonly createCollection: (
       collection: NewCollection
-    ) => Effect.Effect<string, "Failed">;
+    ) => Effect.Effect<string, "Failed" | "Full">;
     /** What `changes` last said. */
     readonly current: () => NoteBook;
     /** Gives up the text the server refused and shows the saved one. */
@@ -334,8 +337,7 @@ export class NoteSync extends Context.Service<
         if (!record?.sending) {
           return;
         }
-        const copy =
-          reason._tag !== "TooLong" && reason.copy ? reason.copy : undefined;
+        const copy = "copy" in reason && reason.copy ? reason.copy : undefined;
         if (copy) {
           const made = splitOff(record, copy, records.get(copy.id));
           put(made);
@@ -627,7 +629,22 @@ export class NoteSync extends Context.Service<
         yield* Effect.forkScoped(watchEnd);
       }
 
+      /** Sends again what a limit refused. There may be room by now. */
+      const tryLimited = () => {
+        for (const [id, record] of records) {
+          if (change(id, triedAgain) !== record) {
+            send(id);
+          }
+        }
+      };
+      yield* Effect.sync(tryLimited).pipe(
+        Effect.delay(LIMIT_RETRY_MILLIS),
+        Effect.forever,
+        Effect.forkScoped
+      );
+
       const retry = () => {
+        tryLimited();
         store.flush();
         if (book.connection !== "live") {
           Queue.offerUnsafe(restarts, undefined);
@@ -705,7 +722,9 @@ export class NoteSync extends Context.Service<
             return id;
           },
           Effect.timeout("15 seconds"),
-          Effect.mapError(() => "Failed" as const)
+          Effect.mapError(({ _tag }) =>
+            _tag === "CollectionsFull" ? ("Full" as const) : ("Failed" as const)
+          )
         ),
         current: () => book,
         discard: (id) => {
