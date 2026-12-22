@@ -113,7 +113,20 @@ test("the keyboard finds a half-remembered text and copies it exactly", async ({
     ])
   ).toEqual([3, 11]);
 
-  // Each search starts empty. Space in it is a letter, and Escape only closes.
+  // Each search starts empty, and only the keyboard writes in its field: an app
+  // that puts text back reverses what some Android keyboards type.
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("seis");
+  await expect(results(page)).toHaveCount(1);
+  await field.evaluate(async (node: HTMLInputElement) => {
+    node.value = "seis e";
+    node.dispatchEvent(new Event("change", { bubbles: true }));
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+  });
+  await expect(field).toHaveValue("seis e");
+  await page.keyboard.press("Escape");
+  // Space in it is a letter, and Escape only closes.
   await page.keyboard.press("Control+k");
   await expect(field).toHaveValue("");
   await expect(results(page)).toHaveCount(6);

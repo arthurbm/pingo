@@ -1,31 +1,15 @@
 import { Schema } from "effect";
-import { AsyncResult } from "effect/reactivity";
 import { Component } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Icon } from "#icons";
 import { AppRoute } from "#routes";
 import { dayOf, text, timeOf } from "#text";
+import { absence } from "./absence.ts";
 import { CopyButton } from "./copy-button.ts";
 import { CopyNotice } from "./copy-notice.ts";
-import { LiveNotes } from "./live-notes.ts";
-import type { NoteBook } from "./note-sync.ts";
+import { bookOf, LiveNotes } from "./live-notes.ts";
 import { ReadingText } from "./reading-text.ts";
 import { RefusedNote } from "./refused-note.ts";
-
-/** Why a **Note** is not on screen. */
-const unseen = (book: NoteBook | undefined) => {
-  if (book?.complete) {
-    return text.noteNotFound;
-  }
-  switch (book?.connection) {
-    case "lost":
-      return `${text.offline} ${text.offlineList}`;
-    case "signedOut":
-      return text.signedOut;
-    default:
-      return text.connecting;
-  }
-};
 
 /** One **Note** to read and copy. */
 export const NoteReader = Html.component({
@@ -45,11 +29,7 @@ export const NoteReader = Html.component({
     update: ($) => $.model,
     view: (h) => {
       const { id, readOnly } = h.props;
-      const book = AsyncResult.match(h.queries.book, {
-        onFailure: () => undefined,
-        onInitial: () => undefined,
-        onSuccess: ({ value }) => value,
-      });
+      const book = bookOf(h.queries.book);
       const note = book?.notes.get(id);
       const { failed } = h.reads.notice;
       const byHand = failed?.id === id ? failed.attempt : 0;
@@ -72,7 +52,9 @@ export const NoteReader = Html.component({
           .class("flex min-h-0 flex-1 flex-col")
           .children(
             back,
-            h.p.class("px-5.5 py-4 text-soft md:px-14").children(unseen(book))
+            h.p
+              .class("px-5.5 py-4 text-soft md:px-14")
+              .children(absence(book, text.signedOut) ?? text.noteNotFound)
           );
       }
       return h.article.class("flex min-h-0 flex-1 flex-col").children(
