@@ -1,7 +1,8 @@
 /*
- * The Mel theme with the orange drop. `data-theme="mel"` on an element is all
- * the landing page needs. The app builds the other drops and Grafite on this
- * file, in apps/web/src/appearance/themes.css.
+ * The Mel theme with the orange drop, for an element with `data-theme="mel"`.
+ * With another `data-drop` it takes the action of that drop, and the tones of
+ * Pingo come from who sets it. The app also builds Grafite on this file, in
+ * apps/web/src/appearance/themes.css.
  */
 [data-theme="mel"] {
   --bg: #231c19;
@@ -20,6 +21,23 @@
   /* The action, in the color of the drop, and the text over it. */
   --solid: #ff9857;
   --on: #1b1715;
+}
+
+/* The action of each other drop. Its plain color would clash with Mel. */
+[data-theme="mel"][data-drop="cream"] {
+  --solid: #f8dca9;
+}
+[data-theme="mel"][data-drop="sun"] {
+  --solid: #f5d882;
+}
+[data-theme="mel"][data-drop="guava"] {
+  --solid: #ffb39f;
+}
+[data-theme="mel"][data-drop="mint"] {
+  --solid: #9cdec0;
+}
+[data-theme="mel"][data-drop="sky"] {
+  --solid: #9cdaf3;
 }
 
 /* The focus, the choice made and the caret, in any theme. */

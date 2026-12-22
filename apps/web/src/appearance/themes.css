@@ -1,4 +1,4 @@
-/* Mel with the orange drop, which the landing page shows too. */
+/* Mel and its actions, with the orange drop. The landing page shows it too. */
 @import "@pingo/theme/mel.css";
 
 /*
@@ -45,23 +45,9 @@
 
 /*
  * The action of each drop, tuned for the theme behind it. The plain color of
- * the drop would clash, and Guava would look like a warning.
+ * the drop would clash, and Guava would look like a warning. Those of Mel are in
+ * @pingo/theme.
  */
-[data-theme="mel"][data-drop="cream"] {
-  --solid: #f8dca9;
-}
-[data-theme="mel"][data-drop="sun"] {
-  --solid: #f5d882;
-}
-[data-theme="mel"][data-drop="guava"] {
-  --solid: #ffb39f;
-}
-[data-theme="mel"][data-drop="mint"] {
-  --solid: #9cdec0;
-}
-[data-theme="mel"][data-drop="sky"] {
-  --solid: #9cdaf3;
-}
 [data-theme="grafite"][data-drop="orange"] {
   --solid: #ffa468;
 }
