@@ -42,7 +42,10 @@ export const PingoApi = HttpApi.make("pingo")
         })
       )
       .add(
-        /** Answers with the **Note** as it is now, wherever it is. */
+        /**
+         * Answers with the **Note** as it is now, wherever it is. A **Restricted
+         * Session** only gets it to **Trash**, and what it could last read.
+         */
         HttpApiEndpoint.put("changeState", "/notes/:id/state", {
           error: [Unauthenticated, Unapproved, WriteRefused],
           params: { id: NoteId },

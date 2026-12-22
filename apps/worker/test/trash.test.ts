@@ -277,7 +277,6 @@ it("shows nothing at work of a note trashed during its hold", async () => {
 it("lets no work browser restore, erase or find out about Trash", async () => {
   const { phone, work } = await phoneOf("hugo@example.com");
   const atWork = await letIn(phone, [work]);
-  const shared = await run(write(phone, { body: "ata", collection: work }));
   const thrown = await run(write(phone, { body: "velha", collection: work }));
   const { revision } = await trash(phone, thrown);
   const answers = async (request: (id: string) => Promise<string>) =>
@@ -314,9 +313,6 @@ it("lets no work browser restore, erase or find out about Trash", async () => {
   expect([...asked.flatMap((each) => [...each])].join("")).not.toContain(
     "copy"
   );
-  // Until it has an editor, it changes nothing at all.
-  await run(Effect.flip(move(atWork, shared, "trashed")));
-  expect(await found(phone)).toMatchObject({ trash: ["velha"] });
 });
 
 it("tells an installed app from before that a trashed note is gone", async () => {
