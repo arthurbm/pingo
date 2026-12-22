@@ -41,11 +41,13 @@ export class CollectionRemoval extends Context.Service<
       const collections = yield* Collections;
       const notes = yield* Notes;
 
-      /** The IDs of what a **Session** sees now. */
+      /** The IDs of what a **Session** sees now, archived ones too. */
       const seenBy = (session: Session) =>
         access.of(session).pipe(
           Effect.flatMap(notes.list),
-          Effect.map((list) => list.notes.map(({ id }) => id)),
+          Effect.map(({ archive, notes: listed }) =>
+            [...listed, ...archive].map(({ id }) => id)
+          ),
           Effect.catchTag("Unapproved", () => Effect.succeed([]))
         );
 

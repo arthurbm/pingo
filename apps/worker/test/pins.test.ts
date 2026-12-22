@@ -1,3 +1,5 @@
+import { runInDurableObject } from "cloudflare:test";
+import { exports } from "cloudflare:workers";
 import type { LifecycleState, PinPlace } from "@pingo/domain";
 import { expect, it } from "vitest";
 import type { LiveConnection } from "./client.ts";
@@ -6,6 +8,7 @@ import {
   enterAs,
   failure,
   letIn,
+  ownerOf,
   phoneOf,
   put,
   raw,
@@ -126,4 +129,22 @@ it("shows work the order of what it sees, and nothing of the others", async () =
   // It may archive one, and that takes the pin along.
   await move(atWork, a, "archived");
   expect((await orderOf(phone))?.notes).toEqual([b, hidden]);
+});
+
+it("goes on with more pins than one query takes values", async () => {
+  const { phone } = await phoneOf("zeca@example.com");
+  const [id] = await pinned(phone, [null]);
+  const others = Array.from({ length: 200 }, () => crypto.randomUUID());
+  await runInDurableObject(
+    exports.OwnerObject.getByName(await ownerOf(phone)),
+    (_, { storage }) => {
+      storage.sql.exec(
+        "UPDATE pins SET notes = ?",
+        JSON.stringify([...others, id])
+      );
+    }
+  );
+
+  expect((await orderOf(phone))?.notes).toEqual([id]);
+  await run(write(phone, { body: "mais uma" }));
 });

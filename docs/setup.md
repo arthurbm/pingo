@@ -104,7 +104,7 @@ Each command can be repeated. It does this in order and stops at the first probl
 
 1. Builds the Worker and checks the result. It refuses the development identity, the emulated Google and the settings of another environment.
 2. Creates the identity database if the account has none with that name, and applies the migrations that are missing.
-3. Uploads exactly the files it checked, with the secrets, and connects the domains.
+3. Uploads exactly the files it checked, with the secrets, and connects the domains. In production that is only `app.`. The root of the domain belongs to the landing page, which is deployed on its own.
 
 Database IDs stay out of the repository, because the commands find each database by name. A migration runs before the new Worker, so it must also suit the Worker that is still live: only add tables and columns, and remove them in a later deployment. The Durable Objects migrate themselves when they start.
 

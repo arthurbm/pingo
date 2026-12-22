@@ -343,3 +343,54 @@ it("refuses a write to a note that moved out of its reach meanwhile", async () =
   // would let it write in the Inbox.
   expect(await textsOf(phone)).toEqual([PRIVATE]);
 });
+
+it("puts nothing in a collection that is deleted during a write, nor anywhere else", async () => {
+  const { family, phone, work } = await phoneOf("hugo@example.com");
+  const id = await run(write(phone, { body: "ata", collection: work }));
+  const both = await letIn(phone, [work, family]);
+  const only = await letIn(phone, [work]);
+  const live = await watching(both);
+  const accepted = save({ baseRevision: 1, body: "ata, e mais" });
+  const retry = () => raw(both, `/api/notes/${id}`, put(accepted));
+  const attempts = (client: Client) => [
+    attempt(client, id, { baseRevision: 2, body: "tarde" }),
+    attempt(client, id, { baseRevision: 1, body: "conflito" }),
+    attempt(client, id, { baseRevision: 2, body: "x", collection: work }),
+    attempt(client, crypto.randomUUID(), { body: "nova", collection: work }),
+    move(client, id, "trashed"),
+  ];
+  // The deletion comes between the write and its answer, or before both.
+  const [first] = await Promise.all([
+    retry(),
+    run(phone.api.collections.remove({ params: { id: work } })),
+  ]);
+  const missing = await attempt(both, crypto.randomUUID(), { baseRevision: 1 });
+  expect([missing, expect.stringMatching(ACCEPTED)]).toContainEqual(first);
+  const kept = ACCEPTED.test(first) ? "ata, e mais" : "ata";
+
+  const late = await Promise.all([retry(), ...attempts(both)]);
+  expect(late).toEqual(late.map(() => missing));
+  const ended = await Promise.all(attempts(only));
+  expect(ended).toEqual(ended.map(() => '403 {"_tag":"Unapproved"}'));
+
+  // What was there is private now, with only what got there in time.
+  expect((await found(phone)).notes).toMatchObject([
+    { body: kept, collection: null, id },
+  ]);
+  expect((await found(phone)).trash).toEqual([]);
+  expect(await textsOf(both)).toEqual([]);
+  await run(
+    write(
+      phone,
+      { baseRevision: kept === "ata" ? 1 : 2, body: "só do celular" },
+      id
+    )
+  );
+  await run(write(phone, { body: "marca", collection: family }));
+  let heard = await live.next();
+  while (!(heard._tag === "NoteWritten" && heard.note.body === "marca")) {
+    // biome-ignore lint/performance/noAwaitInLoops: events come in order.
+    heard = await live.next();
+  }
+  expect(live.raw.join("")).not.toContain("só do celular");
+});

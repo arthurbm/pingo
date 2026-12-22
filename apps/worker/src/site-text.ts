@@ -63,7 +63,7 @@ const en: Catalog = {
       {
         heading: "What Pingo stores",
         paragraphs: [
-          "The notes and Collections you write, and when you changed them.",
+          "The notes, Collections and Labels you write, and when you changed them.",
           "Your email address and your Google account identifier, which Google sends when you sign in. Pingo uses them only to recognize you. Your name and your picture are not kept.",
           "Each browser with access: a random identifier, a name such as Chrome on Windows and when it was last used. For a work computer, also which Collections it may see and until when. A work computer that asks for access is remembered for about a day.",
           "How many attempts came from a network, to limit abuse. The IP address itself is not stored, only a code made from it with a secret, and the count is good for a day at most.",
@@ -83,11 +83,23 @@ const en: Catalog = {
         ],
       },
       {
+        heading: "Deleting a note",
+        paragraphs: [
+          "A deleted note stays in Trash for 30 days, where you can restore it or erase it right away. After that it is erased, even if you do not open Pingo.",
+          "Of an erased note, only its random identifier and dates remain: when it was saved and when it was erased, with random codes that tell one change from another. Nothing of what you wrote is among them. They stop a device that was offline from bringing the note back, and go away with your account. A Label that the note had stays in your list of Labels until you delete it.",
+        ],
+      },
+      {
         heading: "Deleting your account",
         paragraphs: [
-          "You can delete your account from any device of yours: open the menu on Pingo's face and choose “Delete account”. Your notes, your Collections, the access of every device and work computer, your email address and your Google account identifier are erased, and nothing brings them back.",
+          "You can delete your account from any device of yours: open the menu on Pingo's face and choose “Delete account”. Your notes, your Collections, your Labels, the access of every device and work computer, your email address and your Google account identifier are erased, and nothing brings them back.",
           "A device that is offline erases its own copy when it connects again. To tell it so, Pingo keeps the random identifiers of those browsers, with nothing that says whose they were, for up to 400 days.",
-          "What was erased may remain recoverable by the operator in the platform's backups for up to 30 days.",
+        ],
+      },
+      {
+        heading: "Backups",
+        paragraphs: [
+          "Whatever was erased, a note or the whole account, may remain recoverable by the operator in the platform's backups for up to 30 days.",
         ],
       },
     ],
@@ -173,7 +185,7 @@ const ptBR: Catalog = {
       {
         heading: "O que o Pingo guarda",
         paragraphs: [
-          "As notas e coleções que você escreve, e quando você mudou cada nota.",
+          "As notas, coleções e etiquetas que você escreve, e quando você mudou cada nota.",
           "Seu e-mail e o identificador da sua conta Google, que o Google envia quando você entra. O Pingo usa os dois só para reconhecer você. Seu nome e sua foto não ficam guardados.",
           "Cada navegador com acesso: um identificador aleatório, um nome como Chrome no Windows e quando ele foi usado pela última vez. De um computador do trabalho, também quais coleções ele pode ver e até quando. O pedido de um computador do trabalho fica guardado por cerca de um dia.",
           "Quantas tentativas vieram de uma rede, para limitar abusos. O endereço IP não é guardado, só um código feito a partir dele com um segredo, e a contagem vale por no máximo um dia.",
@@ -193,11 +205,23 @@ const ptBR: Catalog = {
         ],
       },
       {
+        heading: "Apagar uma nota",
+        paragraphs: [
+          "Uma nota excluída fica 30 dias na Lixeira, onde você pode restaurar ou apagar a nota na hora. Depois disso ela é apagada, mesmo que você não abra o Pingo.",
+          "De uma nota apagada restam só o identificador aleatório dela e datas: quando ela foi salva e quando foi apagada, com códigos aleatórios que distinguem uma mudança da outra. Nada do que você escreveu está ali. Eles impedem que um aparelho que estava sem conexão traga a nota de volta, e somem junto com a sua conta. Uma etiqueta que a nota tinha continua na sua lista de etiquetas até você apagar essa etiqueta.",
+        ],
+      },
+      {
         heading: "Apagar sua conta",
         paragraphs: [
-          "Você pode apagar sua conta em qualquer aparelho seu: abra o menu no rosto do Pingo e escolha “Apagar conta”. Suas notas, suas coleções, o acesso de todos os aparelhos e computadores do trabalho, seu e-mail e o identificador da sua conta Google são apagados, e nada traz isso de volta.",
+          "Você pode apagar sua conta em qualquer aparelho seu: abra o menu no rosto do Pingo e escolha “Apagar conta”. Suas notas, suas coleções, suas etiquetas, o acesso de todos os aparelhos e computadores do trabalho, seu e-mail e o identificador da sua conta Google são apagados, e nada traz isso de volta.",
           "Um aparelho sem conexão apaga a cópia dele quando se conectar de novo. Para avisar esse aparelho, o Pingo mantém os identificadores aleatórios desses navegadores, sem nada que diga de quem eram, por até 400 dias.",
-          "O que foi apagado pode continuar recuperável por quem opera o Pingo, nas cópias de segurança da plataforma, por até 30 dias.",
+        ],
+      },
+      {
+        heading: "Cópias de segurança",
+        paragraphs: [
+          "O que foi apagado, uma nota ou a conta inteira, pode continuar recuperável por quem opera o Pingo, nas cópias de segurança da plataforma, por até 30 dias.",
         ],
       },
     ],

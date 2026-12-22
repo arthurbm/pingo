@@ -107,7 +107,9 @@ export class Collections extends Context.Service<
         }),
         exist: (ids) =>
           Effect.map(
-            sql`SELECT id FROM collections WHERE ${sql.in("id", ids)}`,
+            // As one value: a query takes a hundred, and there can be more.
+            sql`SELECT id FROM collections WHERE id IN
+              (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
             (rows) => rows.length === new Set(ids).size
           ),
         remove: (id) =>

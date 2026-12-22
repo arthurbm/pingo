@@ -221,7 +221,7 @@ export const PingoMenu = Html.component({
                       menu
                         .item({ element: h.div, value: "delete" })
                         .class(itemLook)
-                        .children(Icon(h, "trash"), text.deleteAccount)
+                        .children(Icon(h, "personGone"), text.deleteAccount)
                     )
                 )
             ),

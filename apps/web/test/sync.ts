@@ -86,8 +86,10 @@ export const makeServer = ({
   /** Tells the live connection, as the real one does before it answers. */
   const tell = (event: NoteEvent) => Queue.offerUnsafe(events, event);
 
+  /** What this browser may know of. A deleted one is not there for anybody. */
+  const seen = () => existing.filter(({ id }) => sees?.includes(id) ?? true);
   const isShown = ({ collection: where }: Pick<Note, "collection">) =>
-    !sees || (where !== null && sees.includes(where));
+    !sees || seen().some(({ id }) => id === where);
   /** What this browser hears of a note as it is now. */
   const newsOf = (note: Note): NoteEvent => {
     if (!isTrashed(note) && isShown(note)) {
@@ -348,7 +350,7 @@ export const makeServer = ({
     _tag: "Snapshot",
     archive: inState("archived"),
     arrivals: [],
-    collections: existing.filter(({ id }) => sees?.includes(id) ?? true),
+    collections: seen(),
     notes: inState("active"),
     pins: sees ? { notes: pins.notes.filter(isPinShown) } : pins,
     ...(sees ? {} : { labels: [], trash: inState("trashed") }),
@@ -396,13 +398,23 @@ export const makeServer = ({
     pinnedElsewhere: setPins,
     /** Another browser deletes a **Collection**. */
     removedElsewhere: (id: string) => {
+      const [had, inside] = [
+        seen(),
+        [...notes.values()].filter((note) => note.collection === id),
+      ];
       existing = existing.filter((known) => known.id !== id);
-      for (const [note, saved] of notes) {
-        if (saved.collection === id) {
-          notes.set(note, { ...saved, collection: null });
-        }
+      for (const note of inside) {
+        notes.set(note.id, { ...note, collection: null });
       }
-      tell({ _tag: "CollectionsChanged", collections: existing, removed: id });
+      if (!sees) {
+        tell({ _tag: "CollectionsChanged", collections: seen(), removed: id });
+      } else if (seen().length < had.length) {
+        // A work browser is not told why.
+        for (const note of inside) {
+          tell({ _tag: "NoteRemoved", id: note.id });
+        }
+        tell({ _tag: "CollectionsChanged", collections: seen() });
+      }
     },
     layer: Layer.succeed(
       Server,
