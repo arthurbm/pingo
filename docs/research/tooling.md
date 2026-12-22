@@ -6,6 +6,8 @@
 
 Use [pnpm and Turborepo](../adr/0002-effect-end-to-end-with-effect-ui.md) with TypeScript, Biome and the Ultracite core preset. Run `cf` on Node, build the PWA with Vite and test Worker integrations with Vitest in `workerd`. The proposed layout is `apps/web`, `apps/worker` and `packages/domain` for shared schemas, HTTP contracts and live events. Aim for a single origin and deployment. Wait for another client before splitting out UI and client packages.
 
+The foundation keeps that layout. `cloudflare.config.ts` and `vite.config.ts` live in `apps/web`, not in `apps/worker`, because version 2 of the Cloudflare Vite plugin loads the configuration only from the Vite root, where `index.html` is. The Worker stays a separate package that the configuration imports.
+
 Keep the contributor prerequisites small. [Bun's native compilation](https://bun.com/docs/compiler/aot) could be useful for a later standalone CLI. Browser bundles and Workers cannot use that executable.
 
 ## Findings

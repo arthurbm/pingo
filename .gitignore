@@ -1,1 +1,9 @@
 /.local/pingo/
+node_modules/
+.turbo/
+.cloudflare/
+.dev.vars*
+.env*
+playwright-report/
+test-results/
+*.log

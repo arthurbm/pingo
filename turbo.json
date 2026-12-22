@@ -1,0 +1,26 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "tasks": {
+    "@pingo/web#typegen": {
+      "inputs": ["cloudflare.config.ts", "package.json"],
+      "outputs": [".cloudflare/types/**"]
+    },
+    "deploy:dry-run": {
+      "cache": false
+    },
+    "test": {
+      "dependsOn": ["^test"],
+      "inputs": ["$TURBO_DEFAULT$", "../web/cloudflare.config.ts"]
+    },
+    "test:e2e": {
+      "cache": false,
+      "passThroughEnv": ["PINGO_E2E_PORT"]
+    },
+    "typecheck": {
+      "dependsOn": ["@pingo/web#typegen", "^typecheck"]
+    },
+    "//#lint": {
+      "inputs": ["$TURBO_DEFAULT$"]
+    }
+  }
+}
