@@ -292,7 +292,8 @@ test("the first real test: dictated on the phone, found and copied at work", asy
   await expect(work.getByRole("option", { selected: true })).toContainText(
     "Reunião de sexta"
   );
-  await app.getByRole("link", { name: "Notas" }).click();
+  await app.getByRole("link", { name: "Voltar às notas" }).click();
+  await app.getByRole("link", { exact: true, name: "Notas" }).click();
   await app.getByRole("link", { name: "Reunião de sexta" }).click();
   await app.getByRole("link", { name: "Editar" }).click();
   await expect(destination(app)).toHaveAccessibleName(

@@ -11,13 +11,24 @@ const pixelsOf = async (page: Page, picture: Buffer) => {
     const context = canvas.getContext("2d");
     context?.drawImage(image, 0, 0);
     const all = context?.getImageData(0, 0, image.width, image.height).data;
+    // Millions of numbers, which take twenty seconds to arrive one by one.
+    const reader = new FileReader();
+    const read = new Promise((resolve) => {
+      reader.addEventListener("load", resolve);
+    });
+    reader.readAsDataURL(new Blob(all ? [all] : []));
+    await read;
     return {
-      data: Array.from(all ?? []),
+      data: String(reader.result).split(",")[1] ?? "",
       height: image.height,
       width: image.width,
     };
   }, picture.toString("base64"));
-  return { data: Uint8ClampedArray.from(data), height, width };
+  return {
+    data: new Uint8ClampedArray(Buffer.from(data, "base64")),
+    height,
+    width,
+  };
 };
 
 /** What the QR code on screen says, read from the picture of the whole page. */

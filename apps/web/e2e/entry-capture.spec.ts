@@ -19,10 +19,21 @@ const rows = (page: Page) => page.getByRole("listitem");
 const openList = (page: Page) =>
   page.getByRole("link", { exact: true, name: "Notas" }).tap();
 
+const isOfWhoSignedIn = (page: Page) =>
+  page
+    .evaluate(async () => {
+      const { owner } = await (await fetch("/api/browser")).json();
+      return owner === localStorage.getItem("pingo-personal-owner");
+    })
+    // The page is on its way to the other person.
+    .catch(() => false);
+
 const signIn = async (page: Page, email: string) => {
   await page.getByRole("button", { name: "Entrar com o Google" }).tap();
   await pickAccount(page, email);
   await page.goto("/");
+  // It opens from memory, as whoever used it last, until the server answers.
+  await expect.poll(() => isOfWhoSignedIn(page)).toBe(true);
   await expect(bodyOf(page)).toBeFocused();
   await page.evaluate(() => navigator.serviceWorker.ready);
 };

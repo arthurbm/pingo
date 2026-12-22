@@ -278,3 +278,16 @@ it("limits how often one address can start a sign-in", async () => {
   expect(answers).toEqual([...Array.from({ length: 20 }, () => 200), 429]);
   expect(await start("198.51.100.2")).toBe(200);
 });
+
+it("lets one browser use a new login from several places at once", async () => {
+  await invite("rita@example.com");
+  const rita = makeClient();
+  await rita.signIn("rita@example.com");
+
+  // Two windows, or a page that was reloaded before its answer arrived.
+  const answers = await Promise.all(
+    Array.from({ length: 6 }, () => rita.fetch("/api/browser"))
+  );
+
+  expect(answers.map(({ status }) => status)).toEqual(answers.map(() => 200));
+});

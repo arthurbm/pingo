@@ -63,7 +63,9 @@ export const bindLogin = Effect.fn("bindLogin")(
     Effect.promise(async () => {
       const [bound] = await env.IDENTITY.batch([
         env.IDENTITY.prepare(
-          "UPDATE session SET browser = ?2 WHERE id = ?1 AND browser IS NULL"
+          // Two first requests at once find it unused, and both are right.
+          `UPDATE session SET browser = ?2
+            WHERE id = ?1 AND (browser IS NULL OR browser = ?2)`
         ).bind(loginId, browser),
         // Another person may be using this browser now.
         env.IDENTITY.prepare(
