@@ -1,6 +1,6 @@
 import { INVITE } from "../../worker/src/invite.ts";
 import { deployments, isDeployment } from "../deployments.ts";
-import { ask, fail, findDatabase, LOCAL, migrateLocal } from "./cf.ts";
+import { ask, fail, findDatabase, LOCAL } from "./cf.ts";
 import { LOCAL_DATABASE } from "./local.ts";
 
 const ADDRESS = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
@@ -18,7 +18,6 @@ if (!ADDRESS.test(email ?? "")) {
 
 const target = () => {
   if (!isDeployment(environment)) {
-    migrateLocal();
     return [LOCAL_DATABASE, ...LOCAL];
   }
   const { database } = deployments[environment];

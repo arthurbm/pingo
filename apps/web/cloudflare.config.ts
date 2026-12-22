@@ -34,6 +34,8 @@ export default defineConfig(({ mode }) => {
       observability: {
         enabled: true,
         logs: { enabled: true },
+        // Google returns its one-time code in the address.
+        redactQueryString: true,
         traces: { enabled: true, headSamplingRate: 0.05 },
       },
       previewUrls: false,

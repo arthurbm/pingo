@@ -36,7 +36,7 @@ export const ask = <Answer>(...args: readonly string[]): Answer => {
     ) as Answer;
   } catch {
     return fail(
-      `\`cf ${args.slice(0, 2).join(" ")}\` failed. Run \`pnpm --filter @pingo/web exec cf auth whoami\` to check your login.`
+      `\`cf ${args.slice(0, 2).join(" ")}\` failed. For \`local\`, start \`pnpm dev\` once first. Otherwise check your login with \`pnpm --filter @pingo/web exec cf auth whoami\`.`
     );
   }
 };

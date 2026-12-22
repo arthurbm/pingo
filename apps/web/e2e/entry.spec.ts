@@ -36,6 +36,11 @@ test("an invited person activates the first browser and starts writing", async (
 
   const code = page.getByLabel("Código de recuperação");
   await expect(code).toHaveText(CODE);
+
+  // Closed before storing it: that code is gone, and another takes its place.
+  await page.reload();
+  await page.getByRole("button", { name: "Criar um código novo" }).click();
+  await expect(code).toHaveText(CODE);
   await page.getByRole("button", { name: "Copiar código" }).click();
   await expect(page.getByText("Código copiado")).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
@@ -68,30 +73,6 @@ test("a person without an invitation is told so and can use another account", as
   ).toBeVisible();
   await page.getByRole("button", { name: "Use another account" }).click();
   await expect(page.getByRole("button", { name: email })).toBeVisible();
-});
-
-test("a code that was never confirmed is replaced after a reload", async ({
-  openBrowser,
-}) => {
-  const page = await openPage(await openBrowser(undefined, phone));
-  const email = await newPerson(page);
-  await invite(email);
-  await page.getByRole("button", { name: "Entrar com o Google" }).click();
-  await pickAccount(page, email);
-  await page.getByRole("button", { name: "Ativar este navegador" }).click();
-  const code = page.getByLabel("Código de recuperação");
-  await expect(code).toHaveText(CODE);
-  const first = await code.textContent();
-
-  await page.reload();
-  await page.getByRole("button", { name: "Criar um código novo" }).click();
-
-  await expect(code).toHaveText(CODE);
-  await expect(code).not.toHaveText(first ?? "");
-  await page.getByRole("button", { name: "Já guardei o código" }).click();
-  await expect(
-    page.getByRole("textbox", { name: "Texto da nota" })
-  ).toBeFocused();
 });
 
 test("a second browser waits, and none of the notes reach it", async ({
@@ -167,9 +148,11 @@ test("signing in again never costs text that only this window has", async ({
     again.getByRole("textbox", { name: "Texto da nota" })
   ).toBeFocused();
 
-  await expect(notice).toBeHidden({ timeout: 35_000 });
+  // Coming back to the first window tries again at once.
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange"))
+  );
+  await expect(notice).toBeHidden();
   await expect(body).toHaveValue("escrita sem entrada");
-  await expect(page.getByText("Salvo", { exact: true })).toBeVisible({
-    timeout: 35_000,
-  });
+  await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
 });

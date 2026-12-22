@@ -4,9 +4,9 @@
   "type": "module",
   "scripts": {
     "check": "turbo run //#lint typecheck test test:e2e deploy:dry-run --concurrency=3 --continue",
-    "deploy:development": "pnpm --filter @pingo/web deploy development",
+    "deploy:development": "pnpm --filter @pingo/web run deploy development",
     "deploy:dry-run": "turbo run deploy:dry-run",
-    "deploy:production": "pnpm --filter @pingo/web deploy production",
+    "deploy:production": "pnpm --filter @pingo/web run deploy production",
     "dev": "pnpm --filter @pingo/web dev",
     "fix": "biome check --write",
     "invite": "pnpm --silent --filter @pingo/web invite",
