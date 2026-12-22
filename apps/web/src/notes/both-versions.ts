@@ -17,7 +17,8 @@ import { NoteSync } from "./note-sync.ts";
 
 const Navigation = Router.navigable(AppRoute);
 
-class Tell extends Command.Service<Tell>()("notes/Tell", {
+/** The person knows where their text is. */
+export class Tell extends Command.Service<Tell>()("notes/Tell", {
   args: { id: Schema.String },
 }) {
   static readonly layer = this.toLayer(

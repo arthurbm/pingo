@@ -6,6 +6,7 @@ import { AppRoute } from "#routes";
 import { dayOf, erasureOf, text, timeOf } from "#text";
 import { RestoreButton } from "#trash/restore-button";
 import { TrashButton } from "#trash/trash-button";
+import { Preserved } from "#work/preserved";
 import { absence } from "./absence.ts";
 import { BothVersions } from "./both-versions.ts";
 import { CopyButton } from "./copy-button.ts";
@@ -23,7 +24,7 @@ const NoteReaderEvents = UiSchema.TaggedEnum({
   ThrewAway: {},
 });
 
-/** What the owner can do to an open **Note**, besides copying it. */
+/** What a person can do to an open **Note**, besides copying it. */
 const changes = (
   h: Html.H<typeof NoteReaderMessage.Type>,
   { collection, id, state }: LocalNote
@@ -52,9 +53,9 @@ export const NoteReader = Html.component({
   model: Schema.Null,
   name: "NoteReader",
   props: Schema.Struct({
+    /** In a **Restricted Session**, where who sees it goes without saying. */
+    atWork: Schema.Boolean,
     id: Schema.String,
-    /** In a **Restricted Session**, which only reads and copies. */
-    readOnly: Schema.Boolean,
   }),
   queries: { book: { args: () => ({}), query: LiveNotes } },
   reads: { notice: CopyNotice },
@@ -63,7 +64,7 @@ export const NoteReader = Html.component({
     init: () => null,
     update: { ThrewAway: ($) => $.emit(NoteReaderEvents.ThrewAway()) },
     view: (h) => {
-      const { id, readOnly } = h.props;
+      const { atWork, id } = h.props;
       const book = bookOf(h.queries.book);
       const thrown = book?.trash.get(id);
       const note = book?.notes.get(id) ?? thrown;
@@ -128,7 +129,7 @@ export const NoteReader = Html.component({
                     .class("flex flex-wrap gap-x-2")
                     .children(
                       place.name,
-                      !readOnly &&
+                      !atWork &&
                         h.b
                           .class("font-semibold text-notice")
                           .children(WhoSees(h, { props: { id } }))
@@ -140,7 +141,7 @@ export const NoteReader = Html.component({
                   RestoreButton(h, { props: { id, look: "main" } }),
                 ]
               : [
-                  ...(readOnly ? [] : changes(h, note)),
+                  ...changes(h, note),
                   CopyButton(h, { key: "copy", props: { id, look: "main" } }),
                 ],
             closing
@@ -171,9 +172,11 @@ export const NoteReader = Html.component({
               )
               .onMount(ReadingText({ body: note.body, selections: byHand }))
           ),
-        BothVersions(h, { props: { id } }),
+        atWork
+          ? Preserved(h, { props: { id } })
+          : BothVersions(h, { props: { id } }),
         note.state._tag === "Refused" &&
-          RefusedNote(h, { props: { id, reason: note.state.reason } })
+          RefusedNote(h, { props: { atWork, id, reason: note.state.reason } })
       );
     },
   })

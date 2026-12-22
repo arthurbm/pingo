@@ -41,5 +41,5 @@ A **Session** limited to selected **Collections**. It lets the owner find, read,
 _Avoid_: Focus Mode, Temporary Session
 
 **Focus Mode**:
-A view that shows only the **Notes** of one **Collection**, or of the **Inbox**. Changing the view leaves the permissions of the **Session** unchanged, and a new **Note** still starts in the **Inbox**.
+A view that shows only the **Notes** of one **Collection**, or of the **Inbox**. Changing the view leaves the permissions of the **Session** unchanged, and a new **Note** still starts where it would without it: in the **Inbox**, or at work in an approved **Collection**.
 _Avoid_: Restricted access

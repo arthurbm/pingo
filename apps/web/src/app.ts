@@ -9,6 +9,7 @@ import { SignInNotice } from "./entry/sign-in-notice.ts";
 import { Focus } from "./focus/focus.ts";
 import type { Over } from "./grid/desk.ts";
 import { Desk } from "./grid/desk.ts";
+import { LetGo } from "./let-go.ts";
 import { millisOf } from "./motion.ts";
 import { CopyPill } from "./notes/both-versions.ts";
 import { CopyNotice } from "./notes/copy-notice.ts";
@@ -207,6 +208,7 @@ const services = Layer.mergeAll(
   AwaitAnswer.layer,
   Deliveries.layer,
   LateText.layer,
+  LetGo.layer,
   LiveNotes.layer,
   StartNote.layer,
   Undo.layer,
@@ -457,12 +459,12 @@ export const App = Html.component({
               AppMessage.AskedNewNote({ by, leaving: id }),
             AskedPrivateNote: () => AppMessage.AskedFreshNote(),
           },
-          props: { active, id, purpose, turn: asked },
+          props: { active, id, purpose, turn: asked, work: null },
         });
       const reader = (id: string) =>
         NoteReader(h, {
           onEmit: { ThrewAway: () => AppMessage.ThrewAway() },
-          props: { id, readOnly: false },
+          props: { id, atWork: false },
         });
 
       const allowing = (close: string) =>
@@ -626,7 +628,7 @@ export const App = Html.component({
                     ? undefined
                     : AppMessage.Closed(),
                   over: overOn(route),
-                  readOnly: false,
+                  atWork: false,
                   searching: h.reads.search.open,
                 },
                 h.div.class("contents").children(
@@ -645,7 +647,7 @@ export const App = Html.component({
                     h.p.class("p-6").children(text.notFound)
                 )
               ),
-          SearchView(h, { props: { readOnly: false } }),
+          SearchView(h, { props: { atWork: false } }),
           ToastView(h, {}),
           PaperPlane(h, {})
         );

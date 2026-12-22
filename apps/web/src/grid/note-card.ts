@@ -45,42 +45,40 @@ const bodyLook = ({ brief, start }: Preview, { lines }: Card) => {
 const actions = <M>(
   h: Html.H<M>,
   note: LocalNote,
-  readOnly: boolean,
   threwAway: (event: { readonly id: string }) => M
 ) =>
   h.div
     .class("relative z-1 ml-auto flex h-4.25 flex-none items-center")
     .children(
-      !readOnly &&
-        h.div
-          .class(
-            "flex h-4.25 items-center pointer-fine:absolute pointer-fine:right-full bg-panel pointer-fine:pl-2 pointer-fine:opacity-0 pointer-fine:group-focus-within:opacity-100 pointer-fine:group-hover:opacity-100"
-          )
-          .children(
-            h.a
-              .attrs({
-                "aria-label": text.edit,
-                href: AppRoute.EditNote.href({ params: { id: note.id } }),
-                title: text.edit,
-              })
-              .class(
-                // Where large text leaves little width, it would lie in the
-                // middle of the card, where people press to open it.
-                "grid size-9 @max-[15rem]:hidden place-items-center rounded-lg text-soft hover:bg-tint hover:text-fg"
-              )
-              .children(Icon(h, "pen")),
-            // Text that could not be saved has no place in Trash.
-            note.state._tag !== "Refused" &&
-              TrashButton(h, {
-                key: `trash-${note.id}`,
-                onEmit: { ThrewAway: threwAway },
-                props: {
-                  collection: note.collection,
-                  id: note.id,
-                  look: "card",
-                },
-              })
-          ),
+      h.div
+        .class(
+          "flex h-4.25 items-center pointer-fine:absolute pointer-fine:right-full bg-panel pointer-fine:pl-2 pointer-fine:opacity-0 pointer-fine:group-focus-within:opacity-100 pointer-fine:group-hover:opacity-100"
+        )
+        .children(
+          h.a
+            .attrs({
+              "aria-label": text.edit,
+              href: AppRoute.EditNote.href({ params: { id: note.id } }),
+              title: text.edit,
+            })
+            .class(
+              // Where large text leaves little width, it would lie in the
+              // middle of the card, where people press to open it.
+              "grid size-9 @max-[15rem]:hidden place-items-center rounded-lg text-soft hover:bg-tint hover:text-fg"
+            )
+            .children(Icon(h, "pen")),
+          // Text that could not be saved has no place in Trash.
+          note.state._tag !== "Refused" &&
+            TrashButton(h, {
+              key: `trash-${note.id}`,
+              onEmit: { ThrewAway: threwAway },
+              props: {
+                collection: note.collection,
+                id: note.id,
+                look: "card",
+              },
+            })
+        ),
       CopyButton(h, { key: note.id, props: { id: note.id, look: "card" } })
     );
 
@@ -96,7 +94,7 @@ export const noteCard = <M>(
   column: number,
   /** Of all the notes, drawn or not. */
   count: number,
-  readOnly: boolean,
+  atWork: boolean,
   pending: boolean,
   /** Its **Collection**. Nothing for the **Inbox**. */
   name: string | undefined,
@@ -181,11 +179,11 @@ export const noteCard = <M>(
                 (status || name !== undefined) && ", ",
                 whenOf(note.editedAt)
               ),
-            actions(h, note, readOnly, threwAway)
+            actions(h, note, threwAway)
           ),
           // Who sees it has a line of its own, over the actions, so that none
           // of them ever cuts it.
-          (words !== undefined || (!readOnly && note.held)) &&
+          (words !== undefined || (!atWork && note.held)) &&
             h.p
               .id(`${meta}-who`)
               .class(

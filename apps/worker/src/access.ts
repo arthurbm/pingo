@@ -13,14 +13,20 @@ import { isRestricted } from "./session.ts";
 export interface NoteAccess {
   /** A **Collection** as it may be told, or nothing if it may not be known. */
   readonly collection: (collection: Collection) => Collection | undefined;
-  /** Among its **Notes**. Nobody finds one that is in **Trash** there. */
+  /**
+   * Whether it may put a **Note** in this **Collection**, or change one there.
+   * `null` is the **Inbox**.
+   */
+  readonly mayKeepIn: (collection: string | null) => boolean;
+  /**
+   * Among its **Notes**. Nobody finds one that is in **Trash** there. What a
+   * **Restricted Session** may not read, it may not change either.
+   */
   readonly mayRead: (kept: KeptNote) => boolean;
-  /** `undefined` asks about creating one. */
-  readonly mayWrite: (saved: KeptNote | undefined) => boolean;
   /**
    * Whether it is a trusted personal browser, which may keep notes offline,
-   * manage **Collections**, see and empty **Trash**, and decide about other
-   * browsers.
+   * manage **Collections**, see and empty **Trash**, take a **Note** out of it,
+   * and decide about other browsers.
    */
   readonly personal: boolean;
   /**
@@ -34,8 +40,8 @@ const isActive = ({ note }: KeptNote) => lifecycleOf(note) === "active";
 
 const everything: NoteAccess = {
   collection: (collection) => collection,
+  mayKeepIn: () => true,
   mayRead: isActive,
-  mayWrite: () => true,
   personal: true,
   waitedFor: () => false,
 };
@@ -70,8 +76,9 @@ const only = (grant: Grant, now: number): NoteAccess => ({
     grant.collections.includes(collection.id)
       ? { ...collection, sharedUntil: grant.expiresAt }
       : undefined,
+  mayKeepIn: (collection) =>
+    collection !== null && grant.collections.includes(collection),
   mayRead: (kept) => isShared(grant, kept, now),
-  mayWrite: () => false,
   personal: false,
   waitedFor: (kept) =>
     kept.hold !== undefined &&

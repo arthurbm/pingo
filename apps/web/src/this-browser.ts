@@ -74,10 +74,12 @@ const enter: Effect.Effect<CurrentBrowser, Silence> = client.pipe(
 
 /**
  * Whether the owner of this page is still the one signed in. `left` is a
- * sign-out in another window of this browser. `limited` is a server that is
- * there and does not say it for a minute.
+ * sign-out in another window of this browser. A work browser has no login: its
+ * time is `over`, or its access `ended` before that. `limited` is a server that
+ * is there and does not say it for a minute.
  */
-export type SignIn = "current" | "expired" | "left" | "limited" | "unknown";
+export type SignIn =
+  "current" | "ended" | "expired" | "left" | "limited" | "over" | "unknown";
 
 /**
  * Whose browser this is. `personal` is the one condition for keeping anything
@@ -184,18 +186,17 @@ const settle = (
 const isOldEnd = (current: CurrentBrowser, owner: string) =>
   current.status._tag === "Ended" && current.owner !== owner;
 
-const open = (owner: string, personal: boolean) => {
+const openPersonal = (owner: string) => {
   const isUnchanged = (current: CurrentBrowser) =>
-    isReady(current) && current.personal === personal;
+    isReady(current) && current.personal;
   return ThisBrowser.of({
     checkSignIn: askServer.pipe(
       Effect.tap((current) =>
         isOldEnd(current, owner) ? settle(current, owner) : Effect.void
       ),
       Effect.tap((current) =>
-        // Someone else's login leaves a personal page as it is, with its text.
-        (current.owner === owner || !personal) &&
-        !(current.owner === owner && isUnchanged(current))
+        // Someone else's login leaves the page as it is, with its text.
+        current.owner === owner && !isUnchanged(current)
           ? settle(current).pipe(
               Effect.andThen(Effect.sync(() => location.reload()))
             )
@@ -206,22 +207,53 @@ const open = (owner: string, personal: boolean) => {
           if (reason !== "SignedOut") {
             return reason === "Busy" ? "limited" : "unknown";
           }
-          if (!personal) {
-            // A work browser shows nothing without a login, and has no text of
-            // its own to lose.
-            location.reload();
-          }
           // Signing out forgets the owner. An expired login does not.
-          return personal && marker.get() === undefined ? "left" : "expired";
+          return marker.get() === undefined ? "left" : "expired";
         },
         onSuccess: (current) =>
           current.owner === owner ? ("current" as const) : "expired",
       })
     ),
     owner,
-    personal,
+    personal: true,
   });
 };
+
+/**
+ * A work browser only finds out. `NoteSync` acts on it, because it knows
+ * whether there is text here that is nowhere else.
+ */
+const openWork = (owner: string) =>
+  ThisBrowser.of({
+    checkSignIn: askServer.pipe(
+      Effect.match({
+        onFailure: (reason): SignIn => {
+          if (reason === "SignedOut") {
+            return "ended";
+          }
+          return reason === "Busy" ? "limited" : "unknown";
+        },
+        onSuccess: ({ owner: now, status }): SignIn => {
+          if (now !== owner) {
+            return "ended";
+          }
+          switch (status._tag) {
+            case "AccessExpired":
+              return "over";
+            case "Restricted":
+              return "current";
+            default:
+              return "ended";
+          }
+        },
+      })
+    ),
+    owner,
+    personal: false,
+  });
+
+const open = (owner: string, personal: boolean) =>
+  personal ? openPersonal(owner) : openWork(owner);
 
 /**
  * Forgets that this browser is of this owner. For signing out, not for an

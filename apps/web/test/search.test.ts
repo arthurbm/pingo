@@ -13,6 +13,7 @@ const bookOf = (bodies: readonly string[]): NoteBook => ({
   limited: false,
   device: "kept",
   inbox: true,
+  left: [],
   notes: new Map(
     bodies.map((body, index): [string, LocalNote] => [
       body,
@@ -24,6 +25,7 @@ const bookOf = (bodies: readonly string[]): NoteBook => ({
         editedAt: index,
         eraseAt: null,
         held: null,
+        preserved: false,
         id: body,
         reach: [null],
         state: { _tag: "Confirmed" },

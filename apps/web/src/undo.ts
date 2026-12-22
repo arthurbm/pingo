@@ -29,6 +29,9 @@ export class Undo extends Command.Service<Undo>()("Undo", {
         ({ what }) =>
           Effect.sync(() => {
             const place = sync.takeBack(what.id, what.collection);
+            if (place === undefined) {
+              return text.restoreElsewhere;
+            }
             // Work may see where it was, so it did not go back there.
             return place === null && what.collection !== null
               ? text.backInInbox

@@ -1,4 +1,5 @@
 import { Clock, Context, Effect, Layer, Queue, Stream } from "effect";
+import { ThisBrowser } from "#this-browser";
 import type { Caret, LastPlace, Return, Situation } from "./last-place.ts";
 import { returnTo, situation } from "./last-place.ts";
 import { NoteStore } from "./note-store.ts";
@@ -38,6 +39,7 @@ export class Whereabouts extends Context.Service<
   static readonly layer = Layer.effect(
     Whereabouts,
     Effect.gen(function* () {
+      const { personal } = yield* ThisBrowser;
       const store = yield* NoteStore;
       const sync = yield* NoteSync;
       const clock = yield* Clock.Clock;
@@ -68,7 +70,12 @@ export class Whereabouts extends Context.Service<
         returnTo(
           left,
           when,
-          isVisibleAtWork(sync.current(), sync.get(left.id)?.collection ?? null)
+          // At work nothing private can be on its way there by mistake.
+          personal &&
+            isVisibleAtWork(
+              sync.current(),
+              sync.get(left.id)?.collection ?? null
+            )
         );
       const isPaused = (id: string) =>
         back?.place.id === id && whatNow(back) === "ask";

@@ -217,8 +217,8 @@ export const NoteGrid = Html.component({
   props: Schema.Struct({
     /** What is open over the grid: the ID of a **Note**, or another name. */
     over: Schema.NullOr(Schema.String),
-    /** In a **Restricted Session**, which only reads and copies. */
-    readOnly: Schema.Boolean,
+    /** In a **Restricted Session**. See `NoteReader`. */
+    atWork: Schema.Boolean,
     searching: Schema.Boolean,
   }),
   queries: { book: { args: () => ({}), query: LiveNotes } },
@@ -460,7 +460,7 @@ export const NoteGrid = Html.component({
     },
     view: (h, model) => {
       const { current, held, layout, size } = model;
-      const { over, readOnly } = h.props;
+      const { atWork, over } = h.props;
       const { focus } = h.reads;
       const book = bookOf(h.queries.book);
       const { arrived, notes } = shownNotes(book, held, focus);
@@ -547,9 +547,7 @@ export const NoteGrid = Html.component({
                 (focus === null
                   ? EmptyGrid(
                       h,
-                      readOnly
-                        ? book.collections.map(({ name }) => name)
-                        : null,
+                      atWork ? book.collections.map(({ name }) => name) : null,
                       h.id("flight")
                     )
                   : nothingInFocus(h, book, focus)),
@@ -594,12 +592,12 @@ export const NoteGrid = Html.component({
                         card,
                         size.room.column,
                         notes.length,
-                        readOnly,
+                        atWork,
                         isPending(book, note),
                         note.collection === null ? undefined : place.name,
                         place.icon,
                         place.color,
-                        readOnly
+                        atWork
                           ? undefined
                           : visibilityWords[visibilityOf(book, note, null)],
                         focused,

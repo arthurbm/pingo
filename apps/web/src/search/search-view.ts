@@ -39,7 +39,7 @@ export const SearchView = Html.component({
   message: SearchViewMessage,
   model: Schema.Null,
   name: "SearchView",
-  props: Schema.Struct({ readOnly: Schema.Boolean }),
+  props: Schema.Struct({ atWork: Schema.Boolean }),
   reads: { search: Search },
 }).make({
   init: () => null,
@@ -126,7 +126,7 @@ export const SearchView = Html.component({
                             SearchViewMessage.FailedCopy({ id }),
                           Opened: ({ id }) => SearchViewMessage.Opened({ id }),
                         },
-                        props: { readOnly: h.props.readOnly },
+                        props: { atWork: h.props.atWork },
                       }),
                       h.span.attr("hidden", "").onMount(CoversPingo())
                     )
