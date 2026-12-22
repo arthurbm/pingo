@@ -97,7 +97,7 @@ const noteRow = <M>(
       // The browser skips rows out of sight. With thousands of them, whatever
       // restyles the page, such as opening a dialog, would take most of a second.
       "[contain-intrinsic-block-size:auto_5.5rem] [content-visibility:auto] md:[contain-intrinsic-block-size:auto_3.625rem]",
-      "group relative flex items-center bg-bg pr-2 not-first:before:absolute not-first:before:inset-x-5.5 not-first:before:top-0 not-first:before:h-px not-first:before:bg-line/65",
+      "group relative flex flex-wrap items-center bg-bg pr-2 not-first:before:absolute not-first:before:inset-x-5.5 not-first:before:top-0 not-first:before:h-px not-first:before:bg-line/65",
       look
     )
     .children(
@@ -105,7 +105,7 @@ const noteRow = <M>(
       h.a
         .attr("href", AppRoute.ReadNote.href({ params: { id: note.id } }))
         .class(
-          "-outline-offset-2 grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-x-3 rounded-lg px-2.5 py-2.25 max-md:py-3 max-md:pr-1",
+          "-outline-offset-2 grid min-w-28 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-x-3 rounded-lg px-2.5 py-2.25 max-md:py-3 max-md:pr-1",
           grip ? "max-md:pl-0" : "max-md:pl-5.5"
         )
         .children(
@@ -155,7 +155,7 @@ const noteRow = <M>(
       h.div
         .class(
           // Beside the first line only, which leaves it room. The time is below.
-          "flex flex-none md:absolute md:top-1.25 md:right-1 md:opacity-0 md:focus-within:opacity-100 md:group-hover:opacity-100"
+          "ml-auto flex flex-none md:absolute md:top-1.25 md:right-1 md:opacity-0 md:focus-within:opacity-100 md:group-hover:opacity-100"
         )
         .children(
           moreButton(h, note.id, menuOpen, "icon", asked),
@@ -376,13 +376,14 @@ export const NoteList = Html.component({
               )
               .on("click", NoteListMessage.ClickedShowNew())
               .children(text.newNotes(arrived)),
-          NoteMenu(h, {
-            onEmit: {
-              Closed: () => NoteListMessage.ClosedMenu(),
-              Leaves: ({ id }) => NoteListMessage.Leaves({ id }),
-            },
-            props: { atWork: false, menu, reading: false },
-          })
+          menu &&
+            NoteMenu(h, {
+              onEmit: {
+                Closed: () => NoteListMessage.ClosedMenu(),
+                Leaves: ({ id }) => NoteListMessage.Leaves({ id }),
+              },
+              props: { atWork: false, menu, reading: false },
+            })
         );
     },
   })

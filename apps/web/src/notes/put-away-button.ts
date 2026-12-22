@@ -13,19 +13,14 @@ const PutAwayEvents = UiSchema.TaggedEnum({
   Leaves: { id: Schema.String },
 });
 
-const looks = {
-  card: "grid size-9 place-items-center rounded-lg text-soft hover:bg-tint hover:text-fg",
-  main: "press grid min-h-10 min-w-10 place-items-center rounded-xl text-soft hover:bg-tint hover:text-fg",
-};
-
 const ways = {
   archived: { icon: "archive", label: text.archiveNote },
   trashed: { icon: "trash", label: text.moveToTrash },
 } as const;
 
 /**
- * Moves a **Note** to the archive or **Trash** at once. The toast offers the way
- * back.
+ * Moves an open **Note** to the archive or **Trash** at once. The toast offers
+ * the way back.
  */
 export const PutAwayButton = Html.component({
   events: PutAwayEvents,
@@ -34,7 +29,6 @@ export const PutAwayButton = Html.component({
   name: "PutAwayButton",
   props: Schema.Struct({
     id: Schema.String,
-    look: Schema.Literals(["card", "main"]),
     where: Schema.Literals(["archived", "trashed"]),
   }),
   queries: { book: { args: () => ({}), query: LiveNotes } },
@@ -53,7 +47,9 @@ export const PutAwayButton = Html.component({
       const { icon, label } = ways[h.props.where];
       return h.button
         .attrs({ "aria-label": label, title: label, type: "button" })
-        .class(looks[h.props.look])
+        .class(
+          "press grid min-h-10 min-w-10 place-items-center rounded-xl text-soft hover:bg-tint hover:text-fg"
+        )
         .on("click", PutAwayMessage.Clicked())
         .children(Icon(h, icon));
     },

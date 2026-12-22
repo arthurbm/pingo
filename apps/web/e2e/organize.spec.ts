@@ -135,7 +135,8 @@ test("pins are put in order by mouse, keyboard and finger, the same on both", as
   desktop,
   phone,
 }) => {
-  await seed(desktop, ["um", "dois", "três", "quatro", "cinco"]);
+  const others = Array.from({ length: 40 }, (_, index) => `outra ${index}`);
+  await seed(desktop, [...others, "um", "dois", "três", "quatro", "cinco"]);
   const page = await desktop.newPage();
   await page.goto("/");
   for (const name of ["quatro", "três", "dois", "um"]) {
@@ -183,6 +184,16 @@ test("pins are put in order by mouse, keyboard and finger, the same on both", as
   await expect
     .poll(() => pinsOf(page))
     .toEqual(["um", "dois", "três", "quatro"]);
+
+  // From the last card, where no pinned one is drawn, a key leads to the first.
+  await page.keyboard.press("End");
+  await expect(
+    gridOf(page).getByRole("link", { name: "outra 0" })
+  ).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(
+    gridOf(page).getByRole("link", { exact: true, name: "um" })
+  ).toBeFocused();
 
   // A finger on the grip moves the row, and elsewhere scrolls as always.
   await expect

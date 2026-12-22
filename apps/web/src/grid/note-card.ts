@@ -6,7 +6,6 @@ import { CopyButton } from "#notes/copy-button";
 import type { MenuFor } from "#notes/note-menu";
 import { moreButton } from "#notes/note-menu";
 import type { LocalNote } from "#notes/note-record";
-import { PutAwayButton } from "#notes/put-away-button";
 import { WhoSees } from "#notes/who-sees";
 import { AppRoute } from "#routes";
 import { text, whenOf } from "#text";
@@ -61,7 +60,7 @@ const actions = <M>(
   note: LocalNote,
   grip: View.Input<M>,
   menuOpen: boolean,
-  { asked, leaves }: CardEvents<M>
+  { archived, asked }: CardEvents<M>
 ) =>
   h.div
     .class("relative z-1 ml-auto flex h-4.25 flex-none items-center")
@@ -75,13 +74,17 @@ const actions = <M>(
           grip ||
             // Text that could not be saved has no place there.
             (note.state._tag !== "Refused" &&
-              h.div.class("hidden pointer-fine:@min-[12rem]:block").children(
-                PutAwayButton(h, {
-                  key: `archive-${note.id}`,
-                  onEmit: { Leaves: leaves },
-                  props: { id: note.id, look: "card", where: "archived" },
+              h.button
+                .attrs({
+                  "aria-label": text.archiveNote,
+                  title: text.archiveNote,
+                  type: "button",
                 })
-              )),
+                .class(
+                  "hidden size-9 place-items-center rounded-lg text-soft hover:bg-tint hover:text-fg pointer-fine:@min-[12rem]:grid"
+                )
+                .on("click", archived(note.id))
+                .children(Icon(h, "archive"))),
           moreButton(h, note.id, menuOpen, "card", asked)
         ),
       CopyButton(h, { key: note.id, props: { id: note.id, look: "card" } })
@@ -89,10 +92,9 @@ const actions = <M>(
 
 /** What a card tells its grid. */
 export interface CardEvents<M> {
+  readonly archived: (id: string) => M;
   readonly asked: (menu: NonNullable<MenuFor>) => M;
   readonly focused: (id: string) => M;
-  /** The **Note** goes to the archive or **Trash**. */
-  readonly leaves: (event: { readonly id: string }) => M;
 }
 
 /**

@@ -14,17 +14,16 @@ export const isMoveKey = (key: string): key is MoveKey =>
   MOVE_KEYS.some((known) => known === key);
 
 /** Farther from this card than any card in the next row. */
-const NEARBY = 60;
+export const NEARBY = 60;
 
 const middle = ({ column, span }: Card) => column + span / 2;
 
 /** The first card in this direction, and of those side by side the closest. */
 const vertical = (cards: readonly Card[], from: Card, down: boolean) => {
-  const near = down
-    ? cards.slice(from.index + 1, from.index + NEARBY)
-    : cards.slice(Math.max(0, from.index - NEARBY), from.index);
-  const beyond = near.filter((card) =>
-    down ? card.top >= from.top + from.lines : card.top + card.lines <= from.top
+  const beyond = cards.filter((card) =>
+    down
+      ? card.index > from.index && card.top >= from.top + from.lines
+      : card.index < from.index && card.top + card.lines <= from.top
   );
   const isOver = (card: Card) =>
     card.column < from.column + from.span &&
@@ -50,6 +49,7 @@ const vertical = (cards: readonly Card[], from: Card, down: boolean) => {
 /**
  * Where a key leads from the card at `index`, as a position among `count`
  * notes. Left and right follow the order of the notes, up and down the eye.
+ * `cards` are at least the `NEARBY` ones before and after it, by their `index`.
  */
 export const neighbour = (
   cards: readonly Card[],
@@ -57,7 +57,7 @@ export const neighbour = (
   key: MoveKey,
   count: number
 ): number => {
-  const from = cards[index];
+  const from = cards.find((card) => card.index === index);
   switch (key) {
     case "ArrowLeft":
       return Math.max(0, index - 1);

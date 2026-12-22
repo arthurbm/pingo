@@ -64,7 +64,7 @@ const changes = (
           PutAwayButton(h, {
             key: where,
             onEmit: { Leaves: () => NoteReaderMessage.ThrewAway() },
-            props: { id, look: "main", where },
+            props: { id, where },
           })
         )
   ),
@@ -76,8 +76,21 @@ const changes = (
     .class(
       "press flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-xl font-semibold text-soft hover:bg-tint hover:text-fg max-md:min-h-12.5 max-md:bg-control max-md:px-5 max-md:text-text"
     )
-    .children(Icon(h, "pen"), h.span.class("md:sr-only").children(text.edit)),
+    .children(
+      Icon(h, "pen"),
+      h.span.class("@max-[18rem]:sr-only md:sr-only").children(text.edit)
+    ),
 ];
+
+/** Where closing leads: to the list that the **Note** was opened from. */
+const wayOut = (thrown: boolean, fromArchive: boolean) => {
+  if (thrown) {
+    return { href: AppRoute.Trash.href(), label: text.backToTrash };
+  }
+  return fromArchive
+    ? { href: AppRoute.Archive.href(), label: text.backToArchive }
+    : { href: AppRoute.Notes.href(), label: text.backToNotes };
+};
 
 /** The **Labels** of a **Note**, under its text. */
 const labelsUnder = <M>(h: Html.H<M>, note: LocalNote) =>
@@ -130,12 +143,7 @@ export const NoteReader = Html.component({
       const moment =
         (thrown && erasureOf(thrown.eraseAt)) ||
         (note && `${dayOf(note.editedAt)}, ${timeOf(note.editedAt)}`);
-      const others = fromArchive
-        ? { href: AppRoute.Archive.href(), label: text.backToArchive }
-        : { href: AppRoute.Notes.href(), label: text.backToNotes };
-      const exit = thrown
-        ? { href: AppRoute.Trash.href(), label: text.backToTrash }
-        : others;
+      const exit = wayOut(thrown !== undefined, fromArchive);
       const back = h.header
         .class("flex h-15 flex-none items-center gap-1 px-2.5 md:hidden")
         .children(
@@ -175,7 +183,7 @@ export const NoteReader = Html.component({
         back,
         h.div
           .class(
-            "flex flex-none items-center gap-2 max-md:order-last max-md:border-line max-md:border-t max-md:bg-tools max-md:px-3.5 max-md:pt-2.25 max-md:pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:mt-2 md:h-13 md:pr-4 md:pl-14"
+            "@container flex flex-none items-center gap-2 max-md:order-last max-md:flex-wrap max-md:border-line max-md:border-t max-md:bg-tools max-md:px-3.5 max-md:pt-2.25 max-md:pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:mt-2 md:h-13 md:pr-4 md:pl-14"
           )
           .children(
             h.div
@@ -241,13 +249,14 @@ export const NoteReader = Html.component({
               .onMount(ReadingText({ body: note.body, selections: byHand })),
             labelsUnder(h, note)
           ),
-        NoteMenu(h, {
-          onEmit: {
-            Closed: () => NoteReaderMessage.ClosedMenu(),
-            Leaves: () => NoteReaderMessage.ThrewAway(),
-          },
-          props: { atWork, menu, reading: true },
-        }),
+        menu &&
+          NoteMenu(h, {
+            onEmit: {
+              Closed: () => NoteReaderMessage.ClosedMenu(),
+              Leaves: () => NoteReaderMessage.ThrewAway(),
+            },
+            props: { atWork, menu, reading: true },
+          }),
         atWork
           ? Preserved(h, { props: { id } })
           : BothVersions(h, { props: { id } }),

@@ -84,10 +84,21 @@ export const shownNotes = (
 export const orderToHold = (
   book: NoteBook | undefined,
   focus: FocusOn
-): readonly string[] =>
-  newestFirst(book?.notes.values() ?? [])
-    .filter((note) => isInFocus(focus, note))
-    .map(({ id }) => id);
+): readonly string[] => {
+  const { notes, pinned } = shownNotes(book, null, focus);
+  const order = notes.map(({ id }) => id);
+  // The others are in order already, and there can be thousands of them.
+  for (const note of pinned) {
+    const at = notes.findIndex(({ editedAt }) => editedAt <= note.editedAt);
+    const next = notes[at]?.id;
+    order.splice(
+      next === undefined ? order.length : order.indexOf(next),
+      0,
+      note.id
+    );
+  }
+  return order;
+};
 
 /** In the order of the screen and of the keyboard. */
 export const onScreen = ({

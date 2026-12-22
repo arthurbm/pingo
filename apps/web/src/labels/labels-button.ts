@@ -19,7 +19,11 @@ const looks = {
  */
 export const LabelsButton = Html.component({
   message: ButtonMessage,
-  model: Schema.Struct({ open: Schema.Boolean }),
+  model: Schema.Struct({
+    open: Schema.Boolean,
+    /** Whether it was ever open. Until then there is no sheet to draw. */
+    used: Schema.Boolean,
+  }),
   name: "LabelsButton",
   props: Schema.Struct({
     id: Schema.String,
@@ -28,12 +32,12 @@ export const LabelsButton = Html.component({
   queries: { book: { args: () => ({}), query: LiveNotes } },
 })
   .make({
-    init: () => ({ open: false }),
+    init: () => ({ open: false, used: false }),
     update: {
-      ClickedOpen: () => ({ open: true }),
-      Closed: () => ({ open: false }),
+      ClickedOpen: () => ({ open: true, used: true }),
+      Closed: ($) => $.evolve({ open: false }),
     },
-    view: (h, { open }) => {
+    view: (h, { open, used }) => {
       const { id, look } = h.props;
       const labels = bookOf(h.queries.book)?.notes.get(id)?.labels ?? [];
       const some = labels.length > 0;
@@ -64,13 +68,14 @@ export const LabelsButton = Html.component({
                 .class("max-w-60 truncate text-[0.9375rem] max-md:hidden")
                 .children(some ? labels.join(", ") : text.labels)
           ),
-        LabelPicker(h, {
-          onEmit: {
-            Closed: () => ButtonMessage.Closed(),
-            Left: () => undefined,
-          },
-          props: { id, open },
-        })
+        used &&
+          LabelPicker(h, {
+            onEmit: {
+              Closed: () => ButtonMessage.Closed(),
+              Left: () => undefined,
+            },
+            props: { id, open },
+          })
       );
     },
   })

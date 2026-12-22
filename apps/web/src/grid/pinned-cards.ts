@@ -25,19 +25,19 @@ type DrawCard<M> = (
   look: string
 ) => ReturnType<typeof noteCard<M>>;
 
-/** The pinned cards. Only the rows near what shows are drawn. */
+/** The pinned cards, in the rows that `isDrawn` says. */
 export const pinnedCards = <M>(
   h: Html.H<M>,
   {
     atWork,
-    isNear,
+    isDrawn,
     moved,
     notes,
     placed,
     pressed,
   }: {
     readonly atWork: boolean;
-    readonly isNear: (place: Pick<PinnedRow, "lines" | "top">) => boolean;
+    readonly isDrawn: (row: PinnedRow) => boolean;
     readonly moved: (pin: {
       readonly id: string;
       readonly place: PinPlace;
@@ -80,7 +80,7 @@ export const pinnedCards = <M>(
         .children(
           groupsOf(placed)
             .map((group, index) => ({ group, index }))
-            .filter(({ group }) => isNear(group))
+            .filter(({ group }) => isDrawn(group))
             .map(({ group, index }) =>
               sortable
                 .list({ element: h.div, id: `${index}` })
