@@ -3,7 +3,12 @@ import { Effect, Layer } from "effect";
 import { Router } from "effect/ui";
 import { BrowserHost, BrowserRouter } from "effect/ui/html";
 import { App } from "./app.ts";
-import { Entry, screenFor, signInProblem } from "./entry/entry.ts";
+import {
+  Entry,
+  namesAccount,
+  screenFor,
+  signInProblem,
+} from "./entry/entry.ts";
 import { findEmail } from "./entry/find-email.ts";
 import { followKeyboard } from "./keyboard-inset.ts";
 import { FirstScreen } from "./notes/first-screen.ts";
@@ -56,8 +61,7 @@ const app = (browser: ThisBrowser["Service"]) =>
 const closed = Effect.fnUntraced(function* (
   screen: ReturnType<typeof screenFor>
 ) {
-  const isSignedIn = screen._tag === "Activation" || screen._tag === "Approval";
-  const email = isSignedIn ? yield* findEmail : null;
+  const email = namesAccount(screen) ? yield* findEmail : null;
   return BrowserHost.mount(Entry, { email, screen }, root);
 });
 

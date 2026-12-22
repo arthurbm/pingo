@@ -37,7 +37,10 @@ const activate = async () => {
 
 /** The screens in `routes.ts`. The Worker answers every other address. */
 const isScreen = (pathname: string) =>
-  pathname === "/" || pathname === "/notes" || pathname.startsWith("/notes/");
+  pathname === "/" ||
+  pathname === "/browsers" ||
+  pathname === "/notes" ||
+  pathname.startsWith("/notes/");
 
 /** The kept file that answers a request, or `undefined` to leave it alone. */
 const shellFile = ({ method, mode, url }: Request): string | undefined => {

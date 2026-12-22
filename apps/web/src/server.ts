@@ -1,4 +1,4 @@
-import type { LiveEvent } from "@pingo/domain";
+import type { AccessRequest, LiveEvent } from "@pingo/domain";
 import {
   LIVE_PATH,
   LiveFrame,
@@ -6,7 +6,15 @@ import {
   OWNER_PARAMETER,
   PingoApi,
 } from "@pingo/domain";
-import { Context, Effect, Layer, Schedule, Schema, Stream } from "effect";
+import {
+  Context,
+  Effect,
+  Layer,
+  Schedule,
+  Schema,
+  Stream,
+  SubscriptionRef,
+} from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { Socket } from "effect/socket";
@@ -14,13 +22,21 @@ import { ThisBrowser } from "#this-browser";
 
 const decodeFrame = Schema.decodeUnknownEffect(LiveFrame);
 
+/** What concerns the **Notes**. */
+export type NoteEvent = Exclude<
+  LiveEvent,
+  { readonly _tag: "RequestsChanged" | "SessionChanged" }
+>;
+const isNoteEvent = (event: LiveEvent): event is NoteEvent =>
+  event._tag !== "RequestsChanged" && event._tag !== "SessionChanged";
+
 /** The browser's one way to reach the Worker, over HTTP and live updates. */
 export class Server extends Context.Service<
   Server,
   {
     readonly api: HttpApiClient.ForApi<typeof PingoApi>;
     /**
-     * Live events. Starts with a `Snapshot`, and again after each reconnect,
+     * Live events about notes. Starts with a `Snapshot`, and again after each reconnect,
      * so whoever folds it recovers what was missed. It never ends or fails.
      * Each run opens a connection. `connecting` runs before each attempt and
      * `lost` after one ends.
@@ -28,7 +44,12 @@ export class Server extends Context.Service<
     readonly live: (on: {
       readonly connecting: Effect.Effect<void>;
       readonly lost: Effect.Effect<void>;
-    }) => Stream.Stream<LiveEvent>;
+    }) => Stream.Stream<NoteEvent>;
+    /**
+     * Browsers waiting for this one to decide, from the same connection as
+     * `live`. While it is lost, the last ones heard of remain.
+     */
+    readonly requests: Stream.Stream<readonly AccessRequest[]>;
   }
 >()("pingo/Server") {
   static readonly layer = Layer.effect(
@@ -39,6 +60,9 @@ export class Server extends Context.Service<
       const { owner } = yield* ThisBrowser;
       const url = new URL(LIVE_PATH, location.origin.replace("http", "ws"));
       url.searchParams.set(OWNER_PARAMETER, owner);
+      const requests = yield* SubscriptionRef.make<readonly AccessRequest[]>(
+        []
+      );
       const socket = yield* Socket.makeWebSocket(url.href);
       return {
         api: yield* HttpApiClient.make(PingoApi, {
@@ -52,6 +76,14 @@ export class Server extends Context.Service<
             Stream.concat(Socket.toStream(socket)),
             Stream.decodeText,
             Stream.mapEffect((frame) => decodeFrame(frame)),
+            Stream.tap((event) =>
+              "requests" in event
+                ? SubscriptionRef.set(requests, event.requests)
+                : Effect.void
+            ),
+            // The connection is over, even if it takes a while to close.
+            Stream.takeUntil(({ _tag }) => _tag === "SessionChanged"),
+            Stream.filter(isNoteEvent),
             // A clean close is a lost connection too.
             Stream.concat(Stream.fail("closed" as const)),
             Stream.tapError(() => lost),
@@ -63,6 +95,7 @@ export class Server extends Context.Service<
             ),
             Stream.orDie
           ),
+        requests: SubscriptionRef.changes(requests),
       };
     })
   ).pipe(

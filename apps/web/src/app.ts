@@ -1,8 +1,10 @@
 import { Effect, Layer, Queue, Schema, Stream } from "effect";
 import { Command, Component, Head, Mount, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
+import { BrowserList } from "./browsers/browser-list.ts";
+import { RequestNotice } from "./browsers/request-notice.ts";
 import { SignInNotice } from "./entry/sign-in-notice.ts";
-import { CopyNotice, CopyToast } from "./notes/copy-notice.ts";
+import { CopyNotice } from "./notes/copy-notice.ts";
 import { AwaitAnswer, Keeping, keeping, NewNoteBy } from "./notes/keeping.ts";
 import { LateText } from "./notes/late-text.ts";
 import { NewNoteButton } from "./notes/new-note-button.ts";
@@ -14,10 +16,11 @@ import { PaperPlane } from "./notes/paper-plane.ts";
 import { StartNote } from "./notes/start-note.ts";
 import { Visit } from "./notes/visit.ts";
 import { Whereabouts } from "./notes/whereabouts.ts";
-import { PingoFace } from "./pingo.ts";
+import { PingoMenu } from "./pingo-menu.ts";
 import { AppRoute } from "./routes.ts";
 import { Server } from "./server.ts";
 import { text } from "./text.ts";
+import { Toast, ToastView } from "./toast.ts";
 
 const AppMessage = UiSchema.TaggedEnum({
   /** **+** or its shortcut. `leaving` is the **Note** being written, if any. */
@@ -85,7 +88,7 @@ const services = Layer.mergeAll(
 ).pipe(
   Layer.provideMerge(Whereabouts.layer),
   Layer.provideMerge(NoteSync.layer),
-  Layer.provide(Server.layer)
+  Layer.provideMerge(Server.layer)
 );
 
 /**
@@ -181,23 +184,13 @@ export const App = Html.component({
         .onMount(WatchReturns())
         .children(
           SignInNotice(h, {}),
+          RequestNotice(h, {}),
           h.header
             .class(
               "flex h-15 flex-none items-center border-line border-b px-3.5 max-md:hidden"
             )
             .children(
-              h.a
-                .attrs({
-                  "aria-label": text.openEditor,
-                  href: AppRoute.Capture.href(),
-                })
-                .class(
-                  "flex items-center gap-1.5 rounded-lg pr-2 font-bold text-[1.1875rem] text-fg"
-                )
-                .children(
-                  h.span.class("size-10").children(PingoFace(h, h.id("brand"))),
-                  "Pingo"
-                ),
+              PingoMenu(h, { props: { named: true } }),
               h.div
                 .class("ml-auto")
                 .children(
@@ -285,13 +278,18 @@ export const App = Html.component({
                         },
                       })
                     ),
+                route._tag === "Browsers" &&
+                  h.div
+                    .key("browsers")
+                    .class(place)
+                    .children(BrowserList(h, {})),
                 route._tag === "NotFound" &&
                   h.p.class(place, "p-6").children(text.notFound)
               )
             ),
-          CopyToast(h, {}),
+          ToastView(h, {}),
           PaperPlane(h, {})
         );
     },
   })
-  .pipe(Component.provide([CopyNotice, Keeping, services]));
+  .pipe(Component.provide([CopyNotice, Keeping, Toast, services]));

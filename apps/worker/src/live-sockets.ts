@@ -6,6 +6,7 @@ import type { NoteAccess } from "./access.ts";
 import { Access } from "./access.ts";
 
 const encodeFrame = Schema.encodeSync(LiveFrame);
+const sessionChanged = encodeFrame({ _tag: "SessionChanged" });
 
 /**
  * What a connection remembers. Only who it belongs to, never what they may see,
@@ -29,7 +30,8 @@ const closeEach = (
   isOver: (connection: Connection) => boolean
 ) => {
   for (const socket of state.getWebSockets()) {
-    if (isOver(connectionOf(socket))) {
+    if (socket.readyState === WebSocket.OPEN && isOver(connectionOf(socket))) {
+      socket.send(sessionChanged);
       socket.close(SESSION_CHANGED, "Ask again");
     }
   }

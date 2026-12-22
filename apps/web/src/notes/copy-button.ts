@@ -4,6 +4,7 @@ import { Html } from "effect/ui/html";
 import { Icon } from "#icons";
 import { AppRoute } from "#routes";
 import { text } from "#text";
+import { Toast, toast } from "#toast";
 import { CopyNotice, copyNotice } from "./copy-notice.ts";
 import { NoteSync } from "./note-sync.ts";
 
@@ -68,7 +69,11 @@ export const CopyButton = Html.component({
             Command.asNoop
           )
         ),
-      SucceededCopyBody: ($) => $.send(CopyNotice, copyNotice.Copied()),
+      SucceededCopyBody: ($) =>
+        $.send(CopyNotice, copyNotice.Copied()).send(
+          Toast,
+          toast.Said({ words: text.copied })
+        ),
     },
     view: (h) => {
       const { label = text.copyText, look } = h.props;

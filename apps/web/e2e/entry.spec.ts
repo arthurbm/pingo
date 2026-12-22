@@ -4,6 +4,7 @@ import { expect, test } from "./browsers.ts";
 import { activate, invite, newPerson, pickAccount } from "./people.ts";
 
 const CODE = /^(?:[0-9A-HJKMNP-TV-Z]{5}-){4}[0-9A-HJKMNP-TV-Z]{5}$/u;
+const TWO_DIGITS = /^\d{2}$/u;
 const LOGIN_COOKIE = /session_token/u;
 const { defaultBrowserType: _, ...phoneDevice } = devices["Pixel 7"];
 const phone = { ...phoneDevice, locale: "pt-BR" };
@@ -75,7 +76,7 @@ test("a person without an invitation is told so and can use another account", as
   await expect(page.getByRole("button", { name: email })).toBeVisible();
 });
 
-test("a second browser waits, and none of the notes reach it", async ({
+test("a trusted browser lets another one in, and none of the notes reach it before", async ({
   openBrowser,
 }) => {
   const first = await openPage(await openBrowser(undefined, phone));
@@ -94,24 +95,35 @@ test("a second browser waits, and none of the notes reach it", async ({
   });
   await second.getByRole("button", { name: "Sign in with Google" }).click();
   await pickAccount(second, email);
+  await expect(
+    second.getByRole("heading", { name: "Open Pingo where you already use it" })
+  ).toBeVisible();
+  const number = await second
+    .getByLabel("Number", { exact: false })
+    .innerText();
+  expect(number).toMatch(TWO_DIGITS);
 
+  // Refused once: the waiting browser hears it by itself and may ask again.
+  await first.getByRole("button", { name: `número ${number}` }).click();
+  const request = first.getByRole("dialog", { name: "Novo navegador" });
+  await expect(request).toContainText(number);
+  await request.getByRole("button", { name: "Recusar" }).click();
+  await expect(request).toBeHidden();
   await expect(
-    second.getByRole("heading", {
-      name: "This browser is waiting for approval",
-    })
+    second.getByRole("heading", { name: "This browser was not let in" })
   ).toBeVisible();
-  await second.goto("/notes");
-  await expect(
-    second.getByRole("heading", {
-      name: "This browser is waiting for approval",
-    })
-  ).toBeVisible();
+  await second.getByRole("button", { name: "Ask again" }).click();
+
+  await first.getByRole("button", { name: "Um navegador quer entrar" }).click();
   expect(received.join("")).toContain("AwaitingApproval");
   expect(received.join("")).not.toContain("só no celular");
+  await request.getByRole("button", { name: "Permitir acesso" }).click();
 
-  await second.getByRole("button", { name: "Use another account" }).click();
   await expect(
-    second.getByRole("button", { name: "Sign in with Google" })
+    second.getByRole("textbox", { name: "Note text" })
+  ).toBeFocused();
+  await expect(
+    second.getByRole("link", { name: "só no celular" })
   ).toBeVisible();
 });
 

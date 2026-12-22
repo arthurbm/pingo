@@ -3,7 +3,8 @@ import { AsyncResult } from "effect/reactivity";
 import { Component, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { Icon } from "#icons";
-import { PingoFace, PingoFlight } from "#pingo";
+import { PingoFlight } from "#pingo";
+import { PingoMenu } from "#pingo-menu";
 import { AppRoute } from "#routes";
 import { text } from "#text";
 import { DeviceNotice } from "./device-notice.ts";
@@ -111,19 +112,20 @@ export const NoteEditor = Html.component({
                       "grid size-11.5 flex-none place-items-center rounded-xl text-text md:hidden"
                     )
                     .children(Icon(h, "back"))
-                : h.span
+                : h.div
                     .class(
-                      "size-11 flex-none md:hidden",
+                      "flex-none md:hidden",
                       // Large text on a small phone needs the room for words.
                       !(blank && news === undefined) && "@max-[18rem]:hidden"
                     )
-                    .children(PingoFace(h, h.id("header"))),
-              purpose === "capture" &&
-                blank &&
-                (news === undefined || outcome === "kept") &&
-                h.span
-                  .class("truncate font-bold text-fg text-xl md:hidden")
-                  .children("Pingo"),
+                    .children(
+                      PingoMenu(h, {
+                        props: {
+                          named:
+                            blank && (news === undefined || outcome === "kept"),
+                        },
+                      })
+                    ),
               blank &&
                 outcome === "kept" &&
                 h.span

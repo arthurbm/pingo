@@ -3,13 +3,16 @@ import { Effect, Layer, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { Command, UiSchema } from "effect/ui";
-import { forgetOwner } from "#this-browser";
+import { askServer, forgetOwner } from "#this-browser";
 import { EntryMessage } from "./entry-message.ts";
 
 /** What a person can ask for on the way in. */
 export const Step = UiSchema.TaggedEnum({
   Activate: {},
+  /** Asks the trusted browsers once more. */
+  AskAgain: {},
   ConfirmStored: { code: Schema.String },
+  Recover: { code: Schema.String },
   SignIn: {},
   SignOut: {},
 });
@@ -19,6 +22,16 @@ export const reopen = Effect.sync(() => {
   location.replace("/");
   return EntryMessage.Leaving();
 });
+
+/**
+ * The answer to a recovery never came. If it worked, the old code is spent and
+ * the page has to open again to offer another.
+ */
+const afterLostAnswer: Effect.Effect<typeof EntryMessage.Type> = askServer.pipe(
+  Effect.filterOrFail(({ status }) => status._tag === "Trusted"),
+  Effect.andThen(reopen),
+  Effect.orElseSucceed(() => EntryMessage.Failed())
+);
 
 /** The one request the entry screens have in flight. */
 export class AskServer extends Command.Service<AskServer>()("entry/AskServer", {
@@ -44,6 +57,12 @@ export class AskServer extends Command.Service<AskServer>()("entry/AskServer", {
             ),
             Effect.catch(() => Effect.succeed(EntryMessage.Failed()))
           ),
+        AskAgain: () =>
+          browser.ask().pipe(
+            Effect.andThen(reopen),
+            Effect.catchTag("Unauthenticated", () => reopen),
+            Effect.catch(() => Effect.succeed(EntryMessage.Failed()))
+          ),
         ConfirmStored: ({ code }) =>
           browser.confirmRecoveryCode({ payload: { recoveryCode: code } }).pipe(
             Effect.andThen(reopen),
@@ -52,6 +71,20 @@ export class AskServer extends Command.Service<AskServer>()("entry/AskServer", {
               Effect.succeed(EntryMessage.ReplacedCode())
             ),
             Effect.catch(() => Effect.succeed(EntryMessage.Failed()))
+          ),
+        Recover: ({ code }) =>
+          browser.recover({ payload: { recoveryCode: code } }).pipe(
+            Effect.map(({ recoveryCode }) =>
+              EntryMessage.Recovered({ code: recoveryCode })
+            ),
+            Effect.catchTag("Unauthenticated", () => reopen),
+            Effect.catchTag("RecoveryCodeRefused", () =>
+              Effect.succeed(EntryMessage.RefusedCode({ tooMany: false }))
+            ),
+            Effect.catchTag("TooManyAttempts", () =>
+              Effect.succeed(EntryMessage.RefusedCode({ tooMany: true }))
+            ),
+            Effect.catch(() => afterLostAnswer)
           ),
         SignIn: () =>
           login.start().pipe(

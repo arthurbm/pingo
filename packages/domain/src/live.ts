@@ -6,13 +6,13 @@ import { Note } from "./notes.ts";
 export const LIVE_PATH = "/api/live";
 
 /**
- * Where a browser waits for a decision about its request. The connection never
- * carries anything. It closes when there is something to ask `/api/browser`.
+ * Where a browser waits for a decision about its request. The connection only
+ * ever carries `SessionChanged`, when there is something to ask `/api/browser`.
  */
 export const WAITING_PATH = "/api/browser/waiting";
 
 /**
- * What the server pushes. Every connection starts with a `Snapshot` of
+ * What the server pushes. Every live connection starts with a `Snapshot` of
  * persisted state, so a reconnect recovers whatever was missed. Each event only
  * carries what the receiving **Session** may see.
  */
@@ -20,6 +20,12 @@ export const LiveEvent = Schema.TaggedUnion({
   NoteWritten: { note: Note },
   /** Every request that awaits a decision. Only for trusted browsers. */
   RequestsChanged: { requests: Schema.Array(AccessRequest) },
+  /**
+   * Where this **Session** stands has changed, for better or worse. The last
+   * event of a connection. The browser then asks `/api/browser`, without
+   * waiting for the connection to finish closing.
+   */
+  SessionChanged: {},
   Snapshot: {
     notes: Schema.Array(Note),
     /** As in `RequestsChanged`. Empty for a browser that cannot decide. */

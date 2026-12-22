@@ -5,6 +5,7 @@ import { Html } from "effect/ui/html";
 import { PingoFace } from "#pingo";
 import type { Closed } from "#this-browser";
 import { AskServer, reopen, Step } from "./ask-server.ts";
+import { AwaitDecision } from "./await-decision.ts";
 import { EntryMessage } from "./entry-message.ts";
 import { entryText as text } from "./entry-text.ts";
 
@@ -12,13 +13,19 @@ import { entryText as text } from "./entry-text.ts";
 const Screen = UiSchema.TaggedEnum({
   /** The first browser may be activated here. */
   Activation: {},
-  Approval: {},
+  /** A trusted browser has to decide. It shows the same number. */
+  Approval: { number: Schema.String },
   /** The only time the code is visible. */
   Code: { code: Schema.String },
   /** The browser is trusted, but its code was never confirmed as stored. */
   CodeLost: {},
+  Ended: {},
+  Expired: {},
   /** The account that came back from Google has no invitation. */
   NotInvited: {},
+  /** For someone without any trusted browser left. */
+  Recovery: {},
+  Refused: {},
   SignIn: {},
   SignInFailed: {},
   Unreachable: {},
@@ -36,21 +43,35 @@ export const signInProblem = (search: string): Screen | undefined => {
     : Screen.SignInFailed();
 };
 
-/** The first screen for a browser that is not ready to show notes. */
-export const screenFor = (closed: Closed): Screen => {
-  switch (closed) {
-    case "AwaitingActivation":
-      return Screen.Activation();
-    case "AwaitingApproval":
-      return Screen.Approval();
-    case "SignedOut":
-      return Screen.SignIn();
-    case "Trusted":
-      return Screen.CodeLost();
-    default:
-      return Screen.Unreachable();
-  }
+const screens: Record<Exclude<Closed["_tag"], "AwaitingApproval">, Screen> = {
+  AwaitingActivation: Screen.Activation(),
+  Ended: Screen.Ended(),
+  Expired: Screen.Expired(),
+  // It asks before this page opens, so asking did not work.
+  NotAsked: Screen.Unreachable(),
+  Refused: Screen.Refused(),
+  SignedOut: Screen.SignIn(),
+  Trusted: Screen.CodeLost(),
+  Unreachable: Screen.Unreachable(),
 };
+
+/** The first screen for a browser that is not ready to show notes. */
+export const screenFor = (closed: Closed): Screen =>
+  closed._tag === "AwaitingApproval"
+    ? Screen.Approval({ number: closed.number })
+    : screens[closed._tag];
+
+const ACCOUNT_SCREENS: ReadonlySet<Screen["_tag"]> = new Set([
+  "Activation",
+  "Approval",
+  "Ended",
+  "Expired",
+  "Recovery",
+  "Refused",
+]);
+
+/** Whether the screen depends on which account is signed in, and so names it. */
+export const namesAccount = ({ _tag }: Screen) => ACCOUNT_SCREENS.has(_tag);
 
 const CopyCode = Command.make(
   "CopyCode",
@@ -79,7 +100,11 @@ const heading: Record<Screen["_tag"], { hint: string; title: string }> = {
   Approval: { hint: text.approvalHint, title: text.approvalTitle },
   Code: { hint: text.codeHint, title: text.codeTitle },
   CodeLost: { hint: text.codeLostHint, title: text.codeLostTitle },
+  Ended: { hint: text.endedHint, title: text.endedTitle },
+  Expired: { hint: text.expiredHint, title: text.expiredTitle },
   NotInvited: { hint: text.invitationHint, title: text.invitationTitle },
+  Recovery: { hint: text.recoveryHint, title: text.recoveryTitle },
+  Refused: { hint: text.refusedHint, title: text.refusedTitle },
   SignIn: { hint: text.signInHint, title: text.signInTitle },
   SignInFailed: { hint: text.signInFailedHint, title: text.signInFailedTitle },
   Unreachable: { hint: text.unreachableHint, title: text.unreachableTitle },
@@ -87,8 +112,8 @@ const heading: Record<Screen["_tag"], { hint: string; title: string }> = {
 
 /**
  * Everything between opening Pingo and the notes: signing in, activating the
- * first browser, storing the recovery code and waiting for approval. It holds
- * no notes. Finishing opens the page again, which then starts the app.
+ * first browser, storing the recovery code, waiting for approval and recovering
+ * access. It holds no notes. Finishing opens the page again, which then starts the app.
  */
 export const Entry = Html.component({
   message: EntryMessage,
@@ -110,7 +135,11 @@ export const Entry = Html.component({
     update: {
       ClickedActivate: ($) =>
         $.evolve({ notice: "" }).run(AskServer.make({ step: Step.Activate() })),
+      ClickedAskAgain: ($) =>
+        $.evolve({ notice: "" }).run(AskServer.make({ step: Step.AskAgain() })),
       ClickedCopy: ($, { code }) => $.run(CopyCode.make({ code })),
+      ClickedLostBrowsers: ($) =>
+        $.evolve({ notice: "", screen: Screen.Recovery() }),
       ClickedReopen: ($) => $.run(Reopen.make()),
       ClickedSignIn: ($) =>
         $.evolve({ notice: "" }).run(AskServer.make({ step: Step.SignIn() })),
@@ -122,12 +151,23 @@ export const Entry = Html.component({
         ),
       Copied: ($, { worked }) =>
         $.evolve({ notice: worked ? text.codeCopied : text.codeCopyFailed }),
+      Decided: ($) => $.run(Reopen.make()),
       Failed: ($) => $.evolve({ notice: text.failed }),
       Leaving: ($) => $.model,
       ReceivedCode: ($, { code }) =>
         $.evolve({ notice: "", screen: Screen.Code({ code }) }),
+      Recovered: ($, { code }) =>
+        $.evolve({ notice: text.codeUsed, screen: Screen.Code({ code }) }),
+      RefusedCode: ($, { tooMany }) =>
+        $.evolve({
+          notice: tooMany ? text.recoveryTooMany : text.recoveryRefused,
+        }),
       ReplacedCode: ($) =>
         $.evolve({ notice: text.codeReplaced, screen: Screen.CodeLost() }),
+      SubmittedCode: ($, { code }) =>
+        $.evolve({ notice: "" }).run(
+          AskServer.make({ step: Step.Recover({ code }) })
+        ),
     },
     view: (h, { notice, screen }) => {
       const { email } = h.props;
@@ -144,25 +184,68 @@ export const Entry = Html.component({
           .on("click", message)
           .children(label);
 
+      const anotherAccount = action(
+        "quiet",
+        text.anotherAccount,
+        EntryMessage.ClickedSignOut()
+      );
+      const otherWaysIn = h.div
+        .class("mt-1.5 flex flex-wrap gap-x-6")
+        .children(
+          action(
+            "quiet",
+            text.lostBrowsers,
+            EntryMessage.ClickedLostBrowsers()
+          ),
+          anotherAccount
+        );
+
       const actions = () => {
         switch (screen._tag) {
           case "Activation":
             return [
               action("main", text.activate, EntryMessage.ClickedActivate()),
-              action(
-                "quiet",
-                text.anotherAccount,
-                EntryMessage.ClickedSignOut()
-              ),
+              anotherAccount,
             ];
           case "Approval":
+            return [otherWaysIn];
+          case "Ended":
+          case "Expired":
+          case "Refused":
             return [
-              action("plain", text.checkAgain, EntryMessage.ClickedReopen()),
-              action(
-                "quiet",
-                text.anotherAccount,
-                EntryMessage.ClickedSignOut()
-              ),
+              action("main", text.askAgain, EntryMessage.ClickedAskAgain()),
+              otherWaysIn,
+            ];
+          case "Recovery":
+            return [
+              h.form
+                .on("submit", ({ fields }) =>
+                  EntryMessage.SubmittedCode({ code: fields.code ?? "" })
+                )
+                .children(
+                  h.label.class("mt-4 block text-sm text-soft").children(
+                    text.code,
+                    // Uncontrolled, as every field here. See `NoteField`.
+                    h.input
+                      .attrs({
+                        autocapitalize: "characters",
+                        autocomplete: "off",
+                        name: "code",
+                        required: "",
+                        spellcheck: "false",
+                        type: "text",
+                      })
+                      .class(
+                        "mt-1.75 h-12 w-full rounded-xl border border-line bg-panel px-3.5 text-[1.0625rem] text-fg uppercase tabular-nums tracking-wide"
+                      )
+                  ),
+                  h.button
+                    .attr("type", "submit")
+                    .disabled(busy)
+                    .class(look.main)
+                    .children(text.recover)
+                ),
+              action("quiet", text.back, EntryMessage.ClickedReopen()),
             ];
           case "Code":
             return [
@@ -214,7 +297,21 @@ export const Entry = Html.component({
                   "mb-5 text-pretty text-[0.9375rem] text-soft leading-5.5"
                 )
                 .children(hint),
-              (screen._tag === "Activation" || screen._tag === "Approval") &&
+              screen._tag === "Approval" && [
+                h.p
+                  .attr("aria-label", `${text.number} ${screen.number}`)
+                  .class(
+                    "mb-5 font-bold text-[2.75rem] text-fg tabular-nums leading-none tracking-wider"
+                  )
+                  .onMount(AwaitDecision({ number: screen.number }))
+                  .children(screen.number),
+                h.p
+                  .class(
+                    "mb-4 text-pretty text-[0.9375rem] text-soft leading-5.5"
+                  )
+                  .children(text.approvalNote),
+              ],
+              namesAccount(screen) &&
                 email !== null &&
                 h.p
                   .class("mb-2 text-[0.9375rem] text-soft leading-5.5")

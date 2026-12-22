@@ -6,6 +6,8 @@ import { Route } from "effect/ui";
  * opens offline once `service-worker.ts` knows it.
  */
 export const AppRoute = Route.union({
+  /** Who has access to the notes. */
+  Browsers: Route.make("/browsers"),
   /** The editor for a new **Note**. */
   Capture: Route.make("/"),
   EditNote: Route.make("/notes/:id/edit", { params: { id: Schema.String } }),

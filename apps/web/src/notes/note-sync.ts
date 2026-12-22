@@ -1,4 +1,4 @@
-import type { LiveEvent, NoteText, NoteWrite } from "@pingo/domain";
+import type { NoteText, NoteWrite } from "@pingo/domain";
 import {
   Clock,
   Context,
@@ -10,6 +10,7 @@ import {
   Schema,
   Stream,
 } from "effect";
+import type { NoteEvent } from "#server";
 import { Server } from "#server";
 import { ThisBrowser } from "#this-browser";
 import type { LocalNote as Local, NoteRecord } from "./note-record.ts";
@@ -248,7 +249,7 @@ export class NoteSync extends Context.Service<
         fork(nudge.release);
       };
 
-      const receive = (event: LiveEvent) => {
+      const receive = (event: NoteEvent) => {
         if (event._tag === "NoteWritten") {
           change(event.note.id, (record) => heard(record, event.note));
           return;
@@ -318,10 +319,16 @@ export class NoteSync extends Context.Service<
           lost: Effect.gen(function* () {
             lost();
             const signIn = yield* browser.checkSignIn;
+            if (signIn === "left" && book.device === "kept") {
+              // Nothing of the owner stays on screen, and nothing is lost.
+              yield* Effect.promise(store.flush);
+              location.replace("/");
+              return;
+            }
             if (signIn !== "unknown") {
               publish({
                 ...book,
-                connection: signIn === "expired" ? "signedOut" : "lost",
+                connection: signIn === "current" ? "lost" : "signedOut",
               });
             }
           }),

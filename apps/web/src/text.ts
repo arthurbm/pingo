@@ -1,23 +1,54 @@
 const en = {
+  accessAllowed: "Access allowed",
+  accessEnded: "Access ended",
+  accessRefused: "Request refused",
+  addBrowserHint:
+    "To add another, open Pingo there and sign in with the same Google account. The request shows up here.",
+  allow: "Allow access",
   backToNotes: "Back to notes",
   backToReading: "Back to reading",
   body: "Note text",
   bodyHint: "What do you want to keep?",
+  browserOn: (name: string, system: string) => `${name} on ${system}`,
+  browsers: "Browsers",
+  browsersFailed:
+    "The list did not arrive. It comes back by itself with the connection.",
+  cancel: "Cancel",
   close: "Back to the text",
+  connectedNow: "Connected now",
   connecting: "Connecting…",
   copied: "Text copied",
   copyFailed:
     "Your browser did not let Pingo copy. The text is selected so you can copy it.",
   copyMine: "Copy my text",
   copyText: "Copy text",
+  decideLater: "Decide later",
   deviceFailed:
     "This device could not keep your text. It is only in this window until it is sent.",
   done: "Done",
   edit: "Edit",
   emptyListHint: "What you write shows up here.",
   emptyNote: "Empty note",
+  endAccess: "End access",
+  endAccessOf: (name: string) => `End access: ${name}`,
+  endOneHint:
+    "Your notes leave that browser as soon as it has a connection. Anything written there and not sent yet is erased too.",
+  endOneTitle: (name: string) => `End access for ${name}?`,
+  endOthers: "End all the others",
+  endOthersHint:
+    "Only this browser keeps access. Your notes leave the others as soon as they have a connection, and anything written there and not sent yet is erased too.",
+  endOthersTitle: "End access for all the others?",
+  failed: "That did not work. Check your connection and try again.",
+  fullAccess: "Full access",
   keptHere: "What you wrote is kept on this device.",
   keptNote: "Note kept",
+  lastBrowser:
+    "This is your only browser with access. It keeps that access, so come back through it. If its data is erased, only your recovery code brings your notes back.",
+  lastBrowserUnknown:
+    "Pingo could not check whether another browser has access. Have your recovery code at hand.",
+  lastUsed: (day: string, hour: string) => `Last used: ${day}, ${hour}`,
+  menu: "Pingo, menu",
+  newBrowser: "New browser",
   newNote: "New note",
   newNotes: (count: number) =>
     count === 1 ? "1 new note" : `${count} new notes`,
@@ -30,27 +61,48 @@ const en = {
   offline: "Offline.",
   offlineList: "Your other notes come back with the connection.",
   onlyHere: "What you wrote is only in this window.",
-  openEditor: "Write a note",
   pending: "Pending",
   pendingOffline: "Pending. Offline",
   pendingSignIn: "Pending. Sign in again",
   pendingNotes: (count: number) =>
     count === 1 ? "1 pending note" : `${count} pending notes`,
   reconnecting: "Reconnecting…",
+  refuse: "Refuse",
   refusedNotFound:
     "This note is no longer available. Your text is only in this window.",
   refusedStale:
     "This note changed on another device. Your text was not saved and is only in this window.",
   refusedTooLong:
     "This text is over the limit of 500 KB, or 200 characters in the title. It is only in this window until you shorten it.",
+  requestEffect: "It will see all your notes and keep access until you end it.",
+  requestFrom: (name: string, number: string) => `${name}, number ${number}`,
+  requestGone: "That request is no longer open",
+  requestNumber: "This number should be on the other browser's screen",
+  requestTitle: "A browser wants in",
   retrying: "Not saved yet. Trying again…",
   saved: "Saved",
   saving: "Saving…",
   signedOut: "You need to sign in again.",
   signedOutList: "Your other notes come back when you sign in.",
+  signOut: "Sign out",
+  signOutChecking: "Checking what is still to be sent…",
+  signOutHint:
+    "Your notes leave this browser. To come back, sign in with Google.",
+  signOutTitle: "Sign out of Pingo?",
+  stay: "Stay",
+  thisBrowser: "This browser",
   title: "Optional title",
   today: "Today",
   tryAgain: "Try again",
+  unknownBrowser: "Unknown browser",
+  unsentKept: (count: number) =>
+    count === 1
+      ? "1 note was not sent yet. It stays on this device until you sign in here again."
+      : `${count} notes were not sent yet. They stay on this device until you sign in here again.`,
+  unsentLost: (count: number) =>
+    count === 1
+      ? "1 note was not sent yet and is only in this window. Signing out loses it."
+      : `${count} notes were not sent yet and are only in this window. Signing out loses them.`,
   useSaved: "Discard mine and show the saved one",
   yesterday: "Yesterday",
 };
@@ -58,25 +110,55 @@ const en = {
 type Catalog = typeof en;
 
 const ptBR: Catalog = {
+  accessAllowed: "Acesso permitido",
+  accessEnded: "Acesso encerrado",
+  accessRefused: "Pedido recusado",
+  addBrowserHint:
+    "Para adicionar outro, abra o Pingo nele e entre com a mesma conta Google. O pedido aparece aqui.",
+  allow: "Permitir acesso",
   backToNotes: "Voltar às notas",
   backToReading: "Voltar à leitura",
   body: "Texto da nota",
   bodyHint: "O que você quer guardar?",
+  browserOn: (name, system) => `${name} no ${system}`,
+  browsers: "Navegadores",
+  browsersFailed: "A lista não chegou. Ela volta sozinha com a conexão.",
+  cancel: "Cancelar",
   close: "Voltar ao texto",
+  connectedNow: "Conectado agora",
   connecting: "Conectando…",
   copied: "Texto copiado",
   copyFailed:
     "O navegador não deixou o Pingo copiar. O texto está selecionado para você copiar.",
   copyMine: "Copiar meu texto",
   copyText: "Copiar texto",
+  decideLater: "Decidir depois",
   deviceFailed:
     "Este aparelho não conseguiu guardar o texto. Ele está só nesta janela até ser enviado.",
   done: "Concluir",
   edit: "Editar",
   emptyListHint: "O que você guardar aparece aqui.",
   emptyNote: "Nota vazia",
+  endAccess: "Encerrar acesso",
+  endAccessOf: (name) => `Encerrar acesso: ${name}`,
+  endOneHint:
+    "Suas notas saem de lá assim que ele tiver conexão. O que foi escrito nele e ainda não foi enviado também é apagado.",
+  endOneTitle: (name) => `Encerrar o acesso de ${name}?`,
+  endOthers: "Encerrar todos os outros",
+  endOthersHint:
+    "Só este navegador continua com acesso. Suas notas saem dos outros assim que eles tiverem conexão, e o que foi escrito neles e ainda não foi enviado também é apagado.",
+  endOthersTitle: "Encerrar o acesso de todos os outros?",
+  failed: "Não deu certo. Confira sua conexão e tente de novo.",
+  fullAccess: "Acesso completo",
   keptHere: "O que você escreveu está guardado neste aparelho.",
   keptNote: "Nota guardada",
+  lastBrowser:
+    "Este é seu único navegador com acesso. Ele mantém o acesso, então volte por ele. Se os dados dele forem apagados, só o código de recuperação devolve suas notas.",
+  lastBrowserUnknown:
+    "Não deu para conferir se outro navegador tem acesso. Tenha seu código de recuperação à mão.",
+  lastUsed: (day, hour) => `Último uso: ${day}, ${hour}`,
+  menu: "Pingo, menu",
+  newBrowser: "Novo navegador",
   newNote: "Nova nota",
   newNotes: (count) => (count === 1 ? "1 nota nova" : `${count} notas novas`),
   noNotes: "Nenhuma nota aqui",
@@ -88,27 +170,49 @@ const ptBR: Catalog = {
   offline: "Sem conexão.",
   offlineList: "Suas outras notas voltam com a conexão.",
   onlyHere: "O que você escreveu está só nesta janela.",
-  openEditor: "Escrever uma nota",
   pending: "Pendente",
   pendingOffline: "Pendente. Sem conexão",
   pendingSignIn: "Pendente. Entre de novo",
   pendingNotes: (count) =>
     count === 1 ? "1 nota pendente" : `${count} notas pendentes`,
   reconnecting: "Reconectando…",
+  refuse: "Recusar",
   refusedNotFound:
     "Esta nota não está mais disponível. Seu texto está só nesta janela.",
   refusedStale:
     "Esta nota mudou em outro aparelho. Seu texto não foi salvo e está só nesta janela.",
   refusedTooLong:
     "O texto passou do limite de 500 KB, ou de 200 caracteres no título. Ele fica só nesta janela até você encurtar.",
+  requestEffect:
+    "Ele vai ver todas as suas notas e manter o acesso até você encerrar.",
+  requestFrom: (name, number) => `${name}, número ${number}`,
+  requestGone: "Esse pedido não está mais aberto",
+  requestNumber: "Este número deve aparecer na tela do outro navegador",
+  requestTitle: "Um navegador quer entrar",
   retrying: "Ainda não salvo. Tentando de novo…",
   saved: "Salvo",
   saving: "Salvando…",
   signedOut: "É preciso entrar de novo.",
   signedOutList: "Suas outras notas voltam quando você entrar.",
+  signOut: "Sair",
+  signOutChecking: "Conferindo o que falta enviar…",
+  signOutHint:
+    "Suas notas saem deste navegador. Para voltar, entre com o Google.",
+  signOutTitle: "Sair do Pingo?",
+  stay: "Ficar",
+  thisBrowser: "Este navegador",
   title: "Título opcional",
   today: "Hoje",
   tryAgain: "Tentar de novo",
+  unknownBrowser: "Navegador desconhecido",
+  unsentKept: (count) =>
+    count === 1
+      ? "1 nota ainda não foi enviada. Ela fica neste aparelho até você entrar aqui de novo."
+      : `${count} notas ainda não foram enviadas. Elas ficam neste aparelho até você entrar aqui de novo.`,
+  unsentLost: (count) =>
+    count === 1
+      ? "1 nota ainda não foi enviada e está só nesta janela. Sair apaga essa nota."
+      : `${count} notas ainda não foram enviadas e estão só nesta janela. Sair apaga essas notas.`,
   useSaved: "Descartar o meu e ver o salvo",
   yesterday: "Ontem",
 };

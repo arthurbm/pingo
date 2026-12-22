@@ -3,7 +3,7 @@ import type { IDBPDatabase } from "idb";
 import { ThisBrowser } from "#this-browser";
 import type { LastPlace } from "./last-place.ts";
 import type { NoteDatabase } from "./note-database.ts";
-import { openDatabase } from "./note-database.ts";
+import { isErased, openDatabase } from "./note-database.ts";
 import type { NoteRecord } from "./note-record.ts";
 
 /** Text on the device is never older than this, plus the time to write it. */
@@ -163,11 +163,13 @@ const openStore = async (owner: string): Promise<typeof NoteStore.Service> => {
     waiting = new Map();
     waitingPlace = undefined;
     try {
-      const change = (await connect()).transaction(
-        ["notes", "places"],
-        "readwrite",
-        { durability: "strict" }
-      );
+      const database = await connect();
+      if (isErased()) {
+        return;
+      }
+      const change = database.transaction(["notes", "places"], "readwrite", {
+        durability: "strict",
+      });
       const notes = change.objectStore("notes");
       const work: Promise<unknown>[] = [];
       for (const [id, record] of records) {

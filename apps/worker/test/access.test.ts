@@ -4,6 +4,9 @@ import { Effect } from "effect";
 import { afterEach, expect, it, vi } from "vitest";
 import { hibernate, invite, makeClient, rewind, ring } from "./client.ts";
 
+/** All that a waiting browser may ever hear. */
+const SESSION_CHANGED = '{"_tag":"SessionChanged"}';
+
 const TWO_DIGITS = /^[1-9]\d$/u;
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
@@ -127,7 +130,7 @@ it("lets a browser in once a trusted one approves its live request", async () =>
   await run(approve(phone, request?.id));
 
   await waiting.closed;
-  expect(waiting.raw).toEqual([]);
+  expect(waiting.raw).toEqual([SESSION_CHANGED]);
   expect(await statusOf(laptop)).toEqual({
     _tag: "Trusted",
     recoveryCodeStored: true,
@@ -162,7 +165,7 @@ it("decides a request once, and only from a trusted browser", async () => {
   await run(phone.api.browsers.refuse({ params }));
 
   await waiting.closed;
-  expect(waiting.raw).toEqual([]);
+  expect(waiting.raw).toEqual([SESSION_CHANGED]);
   expect(await statusOf(laptop)).toEqual({ _tag: "Refused" });
   expect(await requestsSeenBy(phone)).toEqual([]);
   expect(await failure(approve(phone, params.id))).toBe("RequestGone");

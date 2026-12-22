@@ -27,12 +27,27 @@ export const invite = (email: string) =>
 export const pickAccount = (page: Page, email: string) =>
   page.getByRole("button", { name: email }).click();
 
-/** Signs in and activates the first browser, up to the empty editor. */
+/** Signs in and activates the first browser. Returns the recovery code. */
 export const activate = async (page: Page, email: string) => {
   await page.getByRole("button", { name: "Entrar com o Google" }).click();
   await pickAccount(page, email);
   await page.getByRole("button", { name: "Ativar este navegador" }).click();
+  const code = await page.getByLabel("Código de recuperação").innerText();
   await page.getByRole("button", { name: "Já guardei o código" }).click();
+  await expect(
+    page.getByRole("textbox", { name: "Texto da nota" })
+  ).toBeFocused();
+  return code;
+};
+
+/** Signs in on another browser and lets it in from a trusted one. */
+export const letIn = async (trusted: Page, page: Page, email: string) => {
+  await page.getByRole("button", { name: "Entrar com o Google" }).click();
+  await pickAccount(page, email);
+  await trusted
+    .getByRole("button", { name: "Um navegador quer entrar" })
+    .click();
+  await trusted.getByRole("button", { name: "Permitir acesso" }).click();
   await expect(
     page.getByRole("textbox", { name: "Texto da nota" })
   ).toBeFocused();

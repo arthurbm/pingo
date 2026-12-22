@@ -1,9 +1,9 @@
-import type { CurrentBrowser } from "@pingo/domain";
+import type { BrowserStatus, CurrentBrowser } from "@pingo/domain";
 import { PingoApi } from "@pingo/domain";
 import { Context, Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
-import { forgetSentNotes } from "#notes/note-database";
+import { forgetAllNotes, forgetSentNotes } from "#notes/note-database";
 import { installOfflineShell, removeOfflineShell } from "#offline-shell";
 
 /** Remembers the owner who trusts this browser, so it can open offline. */
@@ -31,25 +31,40 @@ const marker = {
   },
 };
 
+const client = HttpApiClient.make(PingoApi, { baseUrl: location.origin });
+const http = FetchHttpClient.layer.pipe(
+  Layer.provide(
+    Layer.succeed(FetchHttpClient.RequestInit, { cache: "no-store" })
+  )
+);
+const reasonOf = (error: { readonly _tag: string }) =>
+  error._tag === "Unauthenticated" ? "SignedOut" : "Unreachable";
+
 /** Who the server says is signed in here, or why it did not say. */
-const askServer: Effect.Effect<CurrentBrowser, "SignedOut" | "Unreachable"> =
-  HttpApiClient.make(PingoApi, { baseUrl: location.origin }).pipe(
-    Effect.flatMap((api) => api.browser.current()),
+export const askServer: Effect.Effect<
+  CurrentBrowser,
+  "SignedOut" | "Unreachable"
+> = client.pipe(
+  Effect.flatMap((api) => api.browser.current()),
+  Effect.timeout("10 seconds"),
+  Effect.mapError(reasonOf),
+  Effect.provide(http)
+);
+
+/** Asks the owner's trusted browsers to let this one in. */
+const askForAccess: Effect.Effect<BrowserStatus, "SignedOut" | "Unreachable"> =
+  client.pipe(
+    Effect.flatMap((api) => api.browser.ask()),
     Effect.timeout("10 seconds"),
-    Effect.mapError((error) =>
-      error._tag === "Unauthenticated" ? "SignedOut" : "Unreachable"
-    ),
-    Effect.provide(
-      FetchHttpClient.layer.pipe(
-        Layer.provide(
-          Layer.succeed(FetchHttpClient.RequestInit, { cache: "no-store" })
-        )
-      )
-    )
+    Effect.mapError(reasonOf),
+    Effect.provide(http)
   );
 
-/** Whether the owner of this page is still the one signed in. */
-export type SignIn = "current" | "expired" | "unknown";
+/**
+ * Whether the owner of this page is still the one signed in. `left` is a
+ * sign-out in another window of this browser.
+ */
+export type SignIn = "current" | "expired" | "left" | "unknown";
 
 /**
  * Whose browser this is. `personal` is the one condition for keeping anything
@@ -70,7 +85,9 @@ export class ThisBrowser extends Context.Service<
 
 /** What keeps the notes closed, and so what the entry screens start with. */
 export type Closed =
-  CurrentBrowser["status"]["_tag"] | "SignedOut" | "Unreachable";
+  | BrowserStatus
+  | { readonly _tag: "SignedOut" }
+  | { readonly _tag: "Unreachable" };
 
 /** Whether nothing is left to do before the notes. */
 const isReady = ({ status }: CurrentBrowser) =>
@@ -86,8 +103,20 @@ const stopKeeping = async () => {
   await Promise.allSettled([removeOfflineShell(), forgetSentNotes()]);
 };
 
+/**
+ * Leaves nothing of an owner who ended this browser's access, not even text
+ * the server never got. Whoever holds the browser now must not find it.
+ */
+const forgetEverything = async (owner: string) => {
+  marker.set(undefined);
+  await Promise.allSettled([removeOfflineShell(), forgetAllNotes(owner)]);
+};
+
 /** Starts or stops keeping things here, as the server says. */
 const settle = (current: CurrentBrowser): Effect.Effect<void> => {
+  if (current.status._tag === "Ended") {
+    return Effect.promise(() => forgetEverything(current.owner));
+  }
   if (!(current.personal && isReady(current))) {
     return Effect.promise(stopKeeping);
   }
@@ -111,8 +140,13 @@ const open = (owner: string, personal: boolean) => {
           : Effect.void
       ),
       Effect.match({
-        onFailure: (reason) =>
-          reason === "SignedOut" ? "expired" : ("unknown" as const),
+        onFailure: (reason) => {
+          if (reason === "Unreachable") {
+            return "unknown";
+          }
+          // Signing out forgets the owner. An expired login does not.
+          return personal && marker.get() === undefined ? "left" : "expired";
+        },
         onSuccess: (current) =>
           current.owner === owner ? ("current" as const) : "expired",
       })
@@ -139,11 +173,26 @@ export const identifyBrowser = Effect.fnUntraced(function* (options: {
 }): Effect.fn.Return<ThisBrowser["Service"], Closed> {
   const remembered = options.signingIn ? undefined : marker.get();
   if (remembered === undefined) {
-    const current = yield* askServer;
+    const current = yield* askServer.pipe(
+      Effect.tapError((reason) =>
+        // A window that was open during a sign-out may have kept more since.
+        reason === "SignedOut" && marker.get() === undefined
+          ? Effect.promise(stopKeeping)
+          : Effect.void
+      ),
+      Effect.mapError((_tag): Closed => ({ _tag }))
+    );
     yield* settle(current);
-    return isReady(current)
-      ? open(current.owner, current.personal)
-      : yield* Effect.fail(current.status._tag);
+    if (isReady(current)) {
+      return open(current.owner, current.personal);
+    }
+    return yield* Effect.fail(
+      current.status._tag === "NotAsked"
+        ? yield* askForAccess.pipe(
+            Effect.mapError((_tag): Closed => ({ _tag }))
+          )
+        : current.status
+    );
   }
   yield* askServer.pipe(
     Effect.tap(settle),
