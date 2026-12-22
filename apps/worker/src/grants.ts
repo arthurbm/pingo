@@ -57,10 +57,6 @@ export class Grants extends Context.Service<
     readonly nextExpiry: Sql<number | undefined>;
     /** The grant of a **Session**, unless it expired. */
     readonly of: (session: Session) => Sql<Grant | undefined>;
-    readonly used: (
-      session: Session,
-      description?: BrowserDescription
-    ) => Sql<void>;
   }
 >()("pingo/Grants") {
   static readonly layer = Layer.effect(
@@ -111,16 +107,6 @@ export class Grants extends Context.Service<
           Effect.map(active, (grants) =>
             grants.find((grant) => grant.session === session)
           ),
-        used: Effect.fn("Grants.used")(function* (session, description) {
-          const now = yield* Clock.currentTimeMillis;
-          yield* sql`UPDATE grants SET last_used_at = ${now}
-            WHERE session = ${session}`;
-          if (description) {
-            const { name, system } = description;
-            yield* sql`UPDATE grants SET name = ${name}, system = ${system}
-              WHERE session = ${session}`;
-          }
-        }),
       };
     })
   );

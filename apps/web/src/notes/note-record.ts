@@ -13,14 +13,27 @@ const QUIET_MILLIS = 800;
 /** Continuous typing is sent at least this often. */
 const LONGEST_WAIT_MILLIS = 5000;
 
+/** Why the server said no. */
+export const Refusal = Schema.Literals([
+  "Full",
+  "NotFound",
+  "Paused",
+  "Stale",
+  "TooLong",
+]);
+export type Refusal = typeof Refusal.Type;
+
 /** Where this browser's text for a **Note** stands with the server. */
 export const NoteState = Schema.TaggedUnion({
   /** The server has exactly this text. */
   Confirmed: {},
   /** Typed here and not sent yet. */
   LocalOnly: {},
-  /** The server said no. The text stays here and is not sent again. */
-  Refused: { reason: Schema.Literals(["NotFound", "Stale", "TooLong"]) },
+  /**
+   * The server said no. The text stays here. It is only sent again after `Full`
+   * and `Paused`, see `triedAgain`.
+   */
+  Refused: { reason: Refusal },
   /** A write is under way. `retrying` once an attempt got no answer. */
   Sending: { retrying: Schema.Boolean },
 });
@@ -208,9 +221,12 @@ export const typed = (
   const moved = collection !== here;
   const before = moved ? heldIn(record, collection, now) : record.held;
   const held = counting(before, isBlank({ body, title }), now);
-  // A shorter text deserves another try. The other refusals are about the note.
-  const refused =
-    record.refused === "TooLong" && !untouched ? undefined : record.refused;
+  // Another text deserves another try. The other refusals are about the note.
+  const isAboutText =
+    record.refused === "TooLong" ||
+    record.refused === "Full" ||
+    record.refused === "Paused";
+  const refused = isAboutText && !untouched ? undefined : record.refused;
   if (
     saved &&
     !sending &&
@@ -426,6 +442,18 @@ export const confirmed = (
     sending: undefined,
     unconfirmed: done ? undefined : leftAfter(unconfirmed, sending, revision),
   };
+};
+
+/** A limit of the owner may have passed, so the refused text is due again. */
+export const triedAgain = (record: NoteRecord): NoteRecord => {
+  const { refused: refusal, unconfirmed } = record;
+  return unconfirmed && (refusal === "Full" || refusal === "Paused")
+    ? {
+        ...record,
+        refused: undefined,
+        unconfirmed: { ...unconfirmed, waitingSince: unconfirmed.typedAt },
+      }
+    : record;
 };
 
 /** The server applied nothing. Whatever was typed stays. */

@@ -1,10 +1,11 @@
 import type { NewCollection } from "@pingo/domain";
-import { Collection } from "@pingo/domain";
+import { Collection, CollectionsFull } from "@pingo/domain";
 import { Clock, Context, Effect, Layer, Schema } from "effect";
 import type { SqlError } from "effect/sql";
 import { SqlClient } from "effect/sql";
 import type { NoteAccess } from "./access.ts";
 import { Grants } from "./grants.ts";
+import { PER_PERSON } from "./limits.ts";
 
 const { sharedUntil: _, ...stored } = Collection.fields;
 const decodeRows = Schema.decodeUnknownSync(
@@ -19,7 +20,7 @@ export class Collections extends Context.Service<
     readonly create: (
       id: string,
       collection: NewCollection
-    ) => Effect.Effect<boolean, SqlError.SqlError>;
+    ) => Effect.Effect<boolean, CollectionsFull | SqlError.SqlError>;
     readonly exist: (
       ids: readonly string[]
     ) => Effect.Effect<boolean, SqlError.SqlError>;
@@ -41,11 +42,16 @@ export class Collections extends Context.Service<
           { color, icon, name }
         ) {
           const now = yield* Clock.currentTimeMillis;
-          const created = yield* sql`INSERT INTO collections
-            (id, name, icon, color, created_at)
-            VALUES (${id}, ${name}, ${icon}, ${color}, ${now})
-            ON CONFLICT (id) DO NOTHING RETURNING 1`;
-          return created.length > 0;
+          const known = yield* sql`SELECT id FROM collections`;
+          if (known.some((collection) => collection.id === id)) {
+            return false;
+          }
+          if (known.length >= PER_PERSON.collections) {
+            return yield* new CollectionsFull();
+          }
+          yield* sql`INSERT INTO collections (id, name, icon, color, created_at)
+            VALUES (${id}, ${name}, ${icon}, ${color}, ${now})`;
+          return true;
         }),
         exist: (ids) =>
           Effect.map(

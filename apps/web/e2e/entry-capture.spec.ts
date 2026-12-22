@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./browsers.ts";
 import { keptOnDevice } from "./device.ts";
-import { invite, newPerson, pickAccount } from "./people.ts";
+import { newPerson, pickAccount } from "./people.ts";
 import { atRest } from "./sheet.ts";
 
 /**
@@ -44,7 +44,6 @@ test("a browser just signed in captures offline and sends one note", async ({
   const app = await phone.newPage();
   await app.goto("/");
   const email = await newPerson(app);
-  await invite(email);
   await signIn(app, email);
 
   await phone.setOffline(true);
@@ -74,7 +73,6 @@ test("text written after the sign-in expired waits for its owner, even past a si
   const app = await phone.newPage();
   await app.goto("/");
   const [ana, bruno] = [await newPerson(app), await newPerson(app)];
-  await Promise.all([invite(ana), invite(bruno)]);
   await signIn(app, ana);
   await phone.clearCookies({ name: LOGIN_COOKIE });
   await app.reload();

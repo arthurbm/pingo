@@ -116,5 +116,17 @@ export const migrations = SqliteMigrator.layer({
       // Nothing reads `activation` and `access_requests` any more. They stay,
       // so that the version before this one still works if it has to come back.
     }),
+    "0008_usage": Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      // The last save of each note was the how manieth of which day. See
+      // `usage.ts`.
+      yield* sql`ALTER TABLE notes ADD COLUMN saved_day INTEGER`;
+      yield* sql`ALTER TABLE notes ADD COLUMN day_saves INTEGER`;
+    }),
+    "0009_departure": Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      // A row means that the account is being deleted. See `departure.ts`.
+      yield* sql`CREATE TABLE departure (id INTEGER PRIMARY KEY CHECK (id = 1))`;
+    }),
   }),
 });

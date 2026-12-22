@@ -4,6 +4,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Menu } from "effect/ui/kit";
+import { DeleteAccount } from "./browsers/delete-account.ts";
 import { SignOut } from "./browsers/sign-out.ts";
 import { Icon } from "./icons.ts";
 import { MovingPingo } from "./mascot/face.ts";
@@ -13,6 +14,7 @@ import { AppRoute } from "./routes.ts";
 import { text } from "./text.ts";
 
 const PingoMenuMessage = UiSchema.TaggedEnum({
+  ClosedDelete: {},
   ClosedSignOut: {},
   Picked: { value: Schema.String },
   RequestedClose: {},
@@ -23,6 +25,7 @@ const items = [
   { label: text.allowWork, value: "allow" },
   { label: text.browsers, value: "browsers" },
   { label: text.signOut, value: "signOut" },
+  { label: text.deleteAccount, value: "delete" },
 ];
 
 const itemLook =
@@ -42,7 +45,11 @@ const faceOf: Record<NonNullable<Trouble>, Gesture> = {
  */
 export const PingoMenu = Html.component({
   message: PingoMenuMessage,
-  model: Schema.Struct({ open: Schema.Boolean, signingOut: Schema.Boolean }),
+  model: Schema.Struct({
+    deleting: Schema.Boolean,
+    open: Schema.Boolean,
+    signingOut: Schema.Boolean,
+  }),
   name: "PingoMenu",
   props: Schema.Struct({
     /** Whether his name has room beside him. */
@@ -62,15 +69,19 @@ export const PingoMenu = Html.component({
   },
 })
   .make({
-    init: () => ({ open: false, signingOut: false }),
+    init: () => ({ deleting: false, open: false, signingOut: false }),
     update: {
+      ClosedDelete: ($) => $.evolve({ deleting: false }),
       ClosedSignOut: ($) => $.evolve({ signingOut: false }),
       Picked: ($, { value }) =>
-        value === "signOut" ? $.evolve({ signingOut: true }) : $.model,
+        $.evolve({
+          deleting: value === "delete",
+          signingOut: value === "signOut",
+        }),
       RequestedClose: ($) => $.evolve({ open: false }),
       RequestedOpen: ($) => $.evolve({ open: true }),
     },
-    view: (h, { open, signingOut }) => {
+    view: (h, { deleting, open, signingOut }) => {
       const trouble = AsyncResult.getOrElse(h.queries.trouble, () => null);
       return h.div.class("flex-none").children(
         Menu(h, {
@@ -137,11 +148,19 @@ export const PingoMenu = Html.component({
                       menu
                         .item({ element: h.div, value: "signOut" })
                         .class(itemLook)
-                        .children(Icon(h, "leave"), text.signOut)
+                        .children(Icon(h, "leave"), text.signOut),
+                      menu
+                        .item({ element: h.div, value: "delete" })
+                        .class(itemLook)
+                        .children(Icon(h, "trash"), text.deleteAccount)
                     )
                 )
             ),
         }),
+        deleting &&
+          DeleteAccount(h, {
+            onEmit: { Closed: () => PingoMenuMessage.ClosedDelete() },
+          }),
         signingOut &&
           SignOut(h, {
             onEmit: { Closed: () => PingoMenuMessage.ClosedSignOut() },

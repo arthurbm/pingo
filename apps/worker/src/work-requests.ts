@@ -4,6 +4,7 @@ import { RequestGone, WorkRequest } from "@pingo/domain";
 import { Clock, Effect, Schema } from "effect";
 import { countAttempt } from "./attempts.ts";
 import { leadToOwner } from "./browser-owners.ts";
+import { PER_ADDRESS, PER_PERSON } from "./limits.ts";
 import { Session } from "./session.ts";
 
 /**
@@ -19,11 +20,6 @@ const HOUR = 60 * MINUTE;
 const REQUEST_MILLIS = 10 * MINUTE;
 /** How long an old one stays, to tell its browser what became of it. */
 const MEMORY_MILLIS = 24 * HOUR;
-
-/** Requests from one address, which a whole office may share. */
-const REQUESTS = { millis: HOUR, most: 60 };
-/** Codes one person may try. There are a hundred million. */
-const CODES = { millis: 10 * MINUTE, most: 10 };
 
 const Row = Schema.Struct({
   approvedAt: Schema.NullOr(Schema.Number),
@@ -96,13 +92,14 @@ export const workRequestOf = Effect.fn("workRequestOf")(function* (
 export const askForWork = Effect.fn("askForWork")(function* (
   session: Session,
   { name, system }: BrowserDescription,
-  address: string
+  /** Where from. See `networkOf`. */
+  network: string
 ) {
   const status = yield* workRequestOf(session);
   if (status._tag === "Waiting") {
     return status;
   }
-  yield* countAttempt("work-request", address, REQUESTS);
+  yield* countAttempt("work-request", network, PER_ADDRESS.workRequests);
   const now = yield* Clock.currentTimeMillis;
   yield* Effect.promise(() =>
     env.IDENTITY.batch([
@@ -146,7 +143,7 @@ export const findRequest = Effect.fn("findRequest")(function* (
   code: string,
   owner: string
 ) {
-  yield* countAttempt("work-code", owner, CODES);
+  yield* countAttempt("work-code", owner, PER_PERSON.workCodes);
   const row = yield* first(
     `SELECT ${COLUMNS} FROM work_request WHERE code = ?3 AND ${OPEN}`,
     yield* Clock.currentTimeMillis,

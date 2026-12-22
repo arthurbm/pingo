@@ -1,5 +1,12 @@
 import { env } from "cloudflare:workers";
-import { ACCOUNTS_FULL, EMAIL_NOT_VERIFIED } from "@pingo/domain";
+import {
+  ACCOUNTS_FULL,
+  EMAIL_NOT_VERIFIED,
+  TOO_MANY_ACCOUNTS,
+} from "@pingo/domain";
+import { Effect } from "effect";
+import { countAttempt } from "./attempts.ts";
+import { PER_ADDRESS } from "./limits.ts";
 
 /**
  * Who may open an account: anyone with a Google account. A person is the
@@ -42,10 +49,22 @@ const isFull = async () => {
 /** Why somebody new gets no account, if that is so. */
 export const refusalOf = async (
   /** What Google says of them. */
-  claims: Record<string, unknown>
+  claims: Record<string, unknown>,
+  /** Where from. See `networkOf`. */
+  network: string
 ) => {
   if (claims.email_verified !== true) {
     return { error: EMAIL_NOT_VERIFIED };
   }
-  return (await isFull()) ? { error: ACCOUNTS_FULL } : undefined;
+  if (await isFull()) {
+    return { error: ACCOUNTS_FULL };
+  }
+  return Effect.runPromise(
+    countAttempt("new-account", network, PER_ADDRESS.accounts).pipe(
+      Effect.as(undefined),
+      Effect.catchTag("TooManyAttempts", () =>
+        Effect.succeed({ error: TOO_MANY_ACCOUNTS })
+      )
+    )
+  );
 };

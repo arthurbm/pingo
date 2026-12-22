@@ -1,3 +1,4 @@
+import type { D1Migration } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterEach, expect, it, vi } from "vitest";
 import { makeClient, rewind } from "./client.ts";
@@ -30,6 +31,7 @@ const SAVED = /^200 \{"editedAt":\d+,"revision":1\}$/u;
  */
 
 afterEach(() => {
+  env.MAX_ACCOUNTS = "";
   vi.useRealTimers();
 });
 
@@ -147,6 +149,57 @@ it("lets a work browser from before ask again with a QR code", async () => {
   await letIn(phone, [work], 8, over);
 
   expect(await statusOf(over)).toMatchObject({ _tag: "Restricted" });
+});
+
+it("keeps an invited person and every note once anyone can sign in", async () => {
+  // What production holds: an invitation that was used, notes in and out of
+  // Collections, and an object and an identity from before ADR 0010.
+  const { phone, work } = await phoneOf("gabi@example.com");
+  const owner = await ownerOf(phone);
+  const texts = Array.from({ length: 30 }, (_, index) => `nota ${index} ção`);
+  for (const [index, body] of texts.entries()) {
+    // biome-ignore lint/performance/noAwaitInLoops: they keep their order.
+    await run(write(phone, { body, collection: index % 2 ? work : null }));
+  }
+  const read = async (client: Client) => {
+    const first = await (await client.connect()).next();
+    return first._tag === "Snapshot"
+      ? { collections: first.collections, notes: first.notes }
+      : undefined;
+  };
+  const kept = await read(phone);
+  await rewind(owner, 7);
+  await env.IDENTITY.batch(
+    [
+      `INSERT INTO invitation (email, subject, invited_at)
+        SELECT 'gabi@example.com', accountId, 1 FROM account
+          JOIN user ON user.id = userId WHERE email = 'gabi@example.com'`,
+      "ALTER TABLE browser_owner DROP COLUMN account_ended",
+      `INSERT INTO rateLimit (id, key, count, lastRequest)
+        VALUES ('1', '192.0.2.1|/sign-in/social', 1, 1)`,
+    ].map((statement) => env.IDENTITY.prepare(statement))
+  );
+  const migrations = (env as unknown as { MIGRATIONS: D1Migration[] })
+    .MIGRATIONS;
+  await env.IDENTITY.batch(
+    (migrations.at(-1)?.queries ?? []).map((query) =>
+      env.IDENTITY.prepare(query)
+    )
+  );
+  env.MAX_ACCOUNTS = "1";
+
+  expect(await statusOf(phone)).toMatchObject({ _tag: "Trusted" });
+  expect(await read(phone)).toEqual(kept);
+  const next = await enterAs("gabi@example.com");
+  expect(await ownerOf(next)).toBe(owner);
+  expect(await read(next)).toEqual(kept);
+  expect(kept?.notes.map(({ body }) => body).toSorted()).toEqual(
+    texts.toSorted()
+  );
+  await run(write(phone, { body: "e a vida segue" }));
+  // The addresses of whoever tried to sign in are kept no more.
+  const limits = await env.IDENTITY.prepare("SELECT 1 FROM rateLimit").all();
+  expect(limits.results).toEqual([]);
 });
 
 it("still answers an installed app from before", async () => {

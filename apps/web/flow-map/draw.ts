@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { devices } from "@playwright/test";
 import { CHROME, expect, PHONE, test } from "../e2e/browsers.ts";
 import { away } from "../e2e/device.ts";
-import { invite, pickAccount, seed } from "../e2e/people.ts";
+import { pickAccount, seed } from "../e2e/people.ts";
 import { atRest } from "../e2e/sheet.ts";
 import type { ScreenId } from "./map.ts";
 import { PHOTOS } from "./map.ts";
@@ -72,7 +72,6 @@ test("draw the map", async ({ openBrowser }) => {
 
   // First use, on the phone.
   const phone = await open({ ...PHONE, ...SHARP });
-  await invite(ANA);
   await expect(button(phone, "Entrar com o Google")).toBeVisible();
   await photograph(phone, "start");
   await button(phone, "Entrar com o Google").click();

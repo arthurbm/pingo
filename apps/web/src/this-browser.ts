@@ -38,14 +38,17 @@ const http = FetchHttpClient.layer.pipe(
     Layer.succeed(FetchHttpClient.RequestInit, { cache: "no-store" })
   )
 );
-const reasonOf = (error: { readonly _tag: string }) =>
-  error._tag === "Unauthenticated" ? "SignedOut" : "Unreachable";
+/** Why the server did not say. `Busy` passes within a minute. */
+type Silence = "Busy" | "SignedOut" | "Unreachable";
+const reasonOf = (error: { readonly _tag: string }): Silence => {
+  if (error._tag === "TooManyAttempts") {
+    return "Busy";
+  }
+  return error._tag === "Unauthenticated" ? "SignedOut" : "Unreachable";
+};
 
 /** Who the server says is signed in here, or why it did not say. */
-export const askServer: Effect.Effect<
-  CurrentBrowser,
-  "SignedOut" | "Unreachable"
-> = client.pipe(
+export const askServer: Effect.Effect<CurrentBrowser, Silence> = client.pipe(
   Effect.flatMap((api) => api.browser.current()),
   Effect.timeout("10 seconds"),
   Effect.mapError(reasonOf),
@@ -53,13 +56,12 @@ export const askServer: Effect.Effect<
 );
 
 /** Makes this a personal browser of whoever just signed in with Google. */
-const enter: Effect.Effect<CurrentBrowser, "SignedOut" | "Unreachable"> =
-  client.pipe(
-    Effect.flatMap((api) => api.browser.enter()),
-    Effect.timeout("10 seconds"),
-    Effect.mapError(reasonOf),
-    Effect.provide(http)
-  );
+const enter: Effect.Effect<CurrentBrowser, Silence> = client.pipe(
+  Effect.flatMap((api) => api.browser.enter()),
+  Effect.timeout("10 seconds"),
+  Effect.mapError(reasonOf),
+  Effect.provide(http)
+);
 
 /**
  * Whether the owner of this page is still the one signed in. `left` is a
@@ -87,6 +89,7 @@ export class ThisBrowser extends Context.Service<
 /** What keeps the notes closed. */
 export type Closed =
   | BrowserStatus
+  | { readonly _tag: "Busy" }
   | { readonly _tag: "SignedOut" }
   | { readonly _tag: "Unreachable" };
 
@@ -126,6 +129,10 @@ const forgetEverything = async (owner: string) => {
   await Promise.allSettled([removeOfflineShell(), forgetAllNotes(owner)]);
 };
 
+/** The same, for the person who deleted the account from this very browser. */
+export const eraseOwner = (owner: string) =>
+  Effect.promise(() => forgetEverything(owner));
+
 /** Starts or stops keeping things here, as the server says. */
 const settle = (current: CurrentBrowser): Effect.Effect<void> => {
   if (current.status._tag === "Ended") {
@@ -156,7 +163,7 @@ const open = (owner: string, personal: boolean) => {
       ),
       Effect.match({
         onFailure: (reason) => {
-          if (reason === "Unreachable") {
+          if (reason !== "SignedOut") {
             return "unknown";
           }
           if (!personal) {

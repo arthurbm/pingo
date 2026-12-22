@@ -21,7 +21,10 @@ export const BrowserStatus = Schema.TaggedUnion({
   /** Its **Restricted Session** reached its end. It may ask again. */
   AccessExpired: {},
   /** The owner ended its access. Nothing of theirs may stay here. */
-  Ended: {},
+  Ended: {
+    /** Because the whole account is gone. */
+    accountDeleted: Schema.optionalKey(Schema.Boolean),
+  },
   /** It has no access yet. */
   New: {},
   /** A **Restricted Session**. It learns what it sees from `/api/live`. */

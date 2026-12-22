@@ -15,11 +15,14 @@ const WORK_MILLIS = 120 * DAY;
 /** The longest a browser keeps its cookie, and so what it has to erase. */
 const PERSONAL_MILLIS = 400 * DAY;
 
-/** Leads a browser without a login to an owner. */
+/**
+ * Leads a browser without a login to an owner. Not if the account was deleted
+ * meanwhile, because its object is empty and would take the browser for new.
+ */
 const lead = (session: Session, owner: string, now: number) =>
   env.IDENTITY.prepare(
     `INSERT OR REPLACE INTO browser_owner (session, owner, forget_at)
-      VALUES (?1, ?2, ?3)`
+      SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM user WHERE id = ?2)`
   ).bind(
     session,
     owner,
@@ -29,6 +32,8 @@ const lead = (session: Session, owner: string, now: number) =>
 const deleteLogins = "DELETE FROM session WHERE userId = ?1 AND browser";
 
 export interface BrowserOwner {
+  /** The whole account is gone, and with it the owner's object. */
+  readonly accountEnded: 0 | 1;
   readonly forgetAt: number;
   readonly owner: string;
 }
@@ -38,7 +43,8 @@ export const ownerOf = Effect.fn("ownerOf")(function* (session: Session) {
   const now = yield* Clock.currentTimeMillis;
   return yield* Effect.promise(() =>
     env.IDENTITY.prepare(
-      `SELECT owner, forget_at AS forgetAt FROM browser_owner
+      `SELECT owner, forget_at AS forgetAt, account_ended AS accountEnded
+        FROM browser_owner
         WHERE session = ?1 AND forget_at > ?2`
     )
       .bind(session, now)
@@ -119,3 +125,43 @@ export const forgetBrowser = Effect.fn("forgetBrowser")((session: Session) =>
     ])
   )
 );
+
+/**
+ * Removes a person and everything about them, in one step. Each browser keeps a
+ * sign that the account ended, so that it erases its own copy. Repeating it
+ * changes nothing, also after they or somebody else signed in on one of them.
+ */
+export const forgetOwner = Effect.fn("forgetOwner")(function* (
+  owner: string,
+  /** The personal ones. The others already lead here. */
+  browsers: readonly Session[]
+) {
+  const now = yield* Clock.currentTimeMillis;
+  yield* Effect.promise(() =>
+    env.IDENTITY.batch([
+      env.IDENTITY.prepare(
+        "UPDATE browser_owner SET account_ended = 1 WHERE owner = ?1"
+      ).bind(owner),
+      env.IDENTITY.prepare(
+        `INSERT INTO browser_owner (session, owner, forget_at, account_ended)
+          SELECT value, ?1, ?2, 1 FROM json_each(?3)
+            WHERE EXISTS (SELECT 1 FROM user WHERE id = ?1)
+              AND NOT EXISTS (SELECT 1 FROM session
+                WHERE browser = value AND userId <> ?1)
+          ON CONFLICT (session) DO NOTHING`
+      ).bind(owner, now + PERSONAL_MILLIS, JSON.stringify(browsers)),
+      env.IDENTITY.prepare("DELETE FROM work_request WHERE owner = ?1").bind(
+        owner
+      ),
+      // Whom the operator invited, from before anyone could sign in.
+      env.IDENTITY.prepare(
+        `DELETE FROM invitation WHERE subject IN
+            (SELECT accountId FROM account WHERE userId = ?1)
+          OR email = (SELECT email FROM user WHERE id = ?1)`
+      ).bind(owner),
+      env.IDENTITY.prepare("DELETE FROM session WHERE userId = ?1").bind(owner),
+      env.IDENTITY.prepare("DELETE FROM account WHERE userId = ?1").bind(owner),
+      env.IDENTITY.prepare("DELETE FROM user WHERE id = ?1").bind(owner),
+    ])
+  );
+});

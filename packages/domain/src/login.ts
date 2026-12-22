@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
+import { TooManyAttempts } from "./browser.ts";
 import { WorkRequestId } from "./work.ts";
 
 /** Where Google sends a browser that could not sign in, with `?error=`. */
@@ -9,6 +10,8 @@ export const SIGN_IN_PATH = "/sign-in";
 export const EMAIL_NOT_VERIFIED = "email_not_verified";
 /** The `error` of somebody new when the operator allows no more accounts. */
 export const ACCOUNTS_FULL = "accounts_full";
+/** The `error` of somebody new after many others from the same address. */
+export const TOO_MANY_ACCOUNTS = "too_many_accounts";
 
 /**
  * Signing in and out. The Worker answers these from Better Auth and serves no
@@ -22,6 +25,7 @@ export const LoginApi = HttpApi.make("login").add(
        * scanned a QR code comes back to that `request`.
        */
       HttpApiEndpoint.post("start", "/sign-in/social", {
+        error: TooManyAttempts,
         payload: Schema.Struct({ request: Schema.optionalKey(WorkRequestId) }),
         success: Schema.Struct({ url: Schema.String }),
       })

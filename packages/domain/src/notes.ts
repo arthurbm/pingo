@@ -89,10 +89,17 @@ export type NoteReceipt = typeof NoteReceipt.Type;
 /** Why a write was not applied. The browser keeps its text either way. */
 export const RefusalReason = Schema.TaggedUnion({
   /**
+   * The owner has as many **Notes** or as much text as one may have. A shorter
+   * text goes through, and so does this one once there is room.
+   */
+  Full: {},
+  /**
    * There is no such **Note**, or this **Session** may not see it. The two are
    * never told apart.
    */
   NotFound: {},
+  /** The owner saved too often today. It goes through later. */
+  Paused: {},
   /** The **Note** changed since `baseRevision`. */
   Stale: { current: Note },
   /** The text is over a limit. See `isTooLong`. */
@@ -100,7 +107,7 @@ export const RefusalReason = Schema.TaggedUnion({
 });
 export type RefusalReason = typeof RefusalReason.Type;
 
-/** The write changed nothing, and repeating it will not help. */
+/** The write changed nothing. Repeating it only helps with `Full` and `Paused`. */
 export class WriteRefused extends Schema.TaggedError<WriteRefused>()(
   "WriteRefused",
   { reason: RefusalReason },

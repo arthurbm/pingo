@@ -12,6 +12,7 @@ import { SqlClient } from "effect/sql";
 import type { NoteAccess } from "./access.ts";
 import type { KeptNote } from "./hold.ts";
 import { Hold, holdAfter } from "./hold.ts";
+import { makeUsage } from "./usage.ts";
 
 const Row = Schema.Struct({
   ...Note.fields,
@@ -80,6 +81,7 @@ export class Notes extends Context.Service<
     Notes,
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
+      const usage = makeUsage(sql);
       /** Every **Note** with its hold. A `WHERE` may follow. */
       const keptNotes = sql.literal(
         `SELECT id, revision, title, body, collection_id AS collection,
@@ -119,74 +121,83 @@ export class Notes extends Context.Service<
           yield* sql`DELETE FROM holds WHERE until <= ${now}`;
           return revealed;
         }).pipe(sql.withTransaction),
-        write: Effect.fn("Notes.write")(function* (
-          access,
-          id,
-          {
-            baseRevision,
-            body,
-            collection: wanted,
-            hold: asked,
-            operationId,
-            title,
-          }
-        ) {
-          const [before] = decodeNotes(
-            yield* sql`${keptNotes} WHERE id = ${id}`
-          );
-          const saved = before?.note;
-          const allowed = before
-            ? access.mayRead(before) && access.mayWrite(before)
-            : baseRevision === 0 && access.mayWrite(before);
-          if (!allowed) {
-            return yield* refuse({ _tag: "NotFound" });
-          }
-          const [repeated] = decodeReceipts(
-            yield* sql`SELECT revision, edited_at AS editedAt FROM note_writes
+        write: Effect.fn("Notes.write")(
+          function* (
+            access,
+            id,
+            {
+              baseRevision,
+              body,
+              collection: wanted,
+              hold: asked,
+              operationId,
+              title,
+            }
+          ) {
+            const [before] = decodeNotes(
+              yield* sql`${keptNotes} WHERE id = ${id}`
+            );
+            const saved = before?.note;
+            const allowed = before
+              ? access.mayRead(before) && access.mayWrite(before)
+              : baseRevision === 0 && access.mayWrite(before);
+            if (!allowed) {
+              return yield* refuse({ _tag: "NotFound" });
+            }
+            const [repeated] = decodeReceipts(
+              yield* sql`SELECT revision, edited_at AS editedAt FROM note_writes
               WHERE note_id = ${id} AND operation_id = ${operationId}`
-          );
-          if (repeated) {
-            return { receipt: repeated };
-          }
-          if (isTooLong({ body, title })) {
-            return yield* refuse({ _tag: "TooLong" });
-          }
-          if (saved && saved.revision !== baseRevision) {
-            return yield* refuse({ _tag: "Stale", current: saved });
-          }
-          const collection =
-            wanted === undefined
-              ? (saved?.collection ?? null)
-              : yield* existing(wanted);
-          const now = yield* Clock.currentTimeMillis;
-          const hold = holdAfter(
-            before,
-            { body, collection, title },
-            asked,
-            now
-          );
-          const sameText = saved?.body === body && saved.title === title;
-          const receipt = {
-            editedAt: sameText ? saved.editedAt : now,
-            revision: baseRevision + 1,
-          };
-          const note = { body, collection, id, title, ...receipt };
-          yield* sql`INSERT INTO notes
-            (id, revision, title, body, collection_id, edited_at)
+            );
+            if (repeated) {
+              return { receipt: repeated };
+            }
+            if (isTooLong({ body, title })) {
+              return yield* refuse({ _tag: "TooLong" });
+            }
+            if (saved && saved.revision !== baseRevision) {
+              return yield* refuse({ _tag: "Stale", current: saved });
+            }
+            const collection =
+              wanted === undefined
+                ? (saved?.collection ?? null)
+                : yield* existing(wanted);
+            const now = yield* Clock.currentTimeMillis;
+            const used = yield* usage.after(saved, { body, title }, now);
+            const hold = holdAfter(
+              before,
+              { body, collection, title },
+              asked,
+              now
+            );
+            const sameText = saved?.body === body && saved.title === title;
+            const receipt = {
+              editedAt: sameText ? saved.editedAt : now,
+              revision: baseRevision + 1,
+            };
+            const note = { body, collection, id, title, ...receipt };
+            yield* sql`INSERT INTO notes
+            (id, revision, title, body, collection_id, edited_at, saved_day,
+              day_saves)
             VALUES (${id}, ${receipt.revision}, ${title}, ${body}, ${collection},
-              ${receipt.editedAt})
+              ${receipt.editedAt}, ${used.day}, ${used.saves})
             ON CONFLICT (id) DO UPDATE SET
               collection_id = excluded.collection_id,
               revision = excluded.revision,
               title = excluded.title,
               body = excluded.body,
-              edited_at = excluded.edited_at`;
-          yield* keepHold(id, hold);
-          yield* sql`INSERT INTO note_writes
+              edited_at = excluded.edited_at,
+              saved_day = excluded.saved_day,
+              day_saves = excluded.day_saves`;
+            yield* keepHold(id, hold);
+            yield* sql`INSERT INTO note_writes
             (note_id, operation_id, revision, edited_at)
             VALUES (${id}, ${operationId}, ${receipt.revision}, ${receipt.editedAt})`;
-          return { before, receipt, written: { hold, note } };
-        }, sql.withTransaction),
+            yield* usage.keep(used);
+            return { before, receipt, written: { hold, note } };
+          },
+          sql.withTransaction,
+          Effect.tapErrorTag("SqlError", () => usage.forget)
+        ),
       };
     })
   );

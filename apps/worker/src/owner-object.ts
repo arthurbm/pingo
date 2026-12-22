@@ -1,26 +1,39 @@
 import { DurableObject } from "cloudflare:workers";
 import { CloudflareTracer } from "@effect/platform-cloudflare";
 import { SqliteClient } from "@effect/sql-sqlite-do";
-import { LIVE_PATH, PingoApi, Unapproved } from "@pingo/domain";
-import { Effect, Layer, ManagedRuntime } from "effect";
+import {
+  LIVE_PATH,
+  PingoApi,
+  Unapproved,
+  Unauthenticated,
+} from "@pingo/domain";
+import { Effect, Layer, ManagedRuntime, Schema } from "effect";
 import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { Access } from "./access.ts";
 import { BrowserHandlers, BrowsersHandlers } from "./browser-handlers.ts";
 import { Browsers } from "./browsers.ts";
 import { Collections } from "./collections.ts";
-import { currentAccess, currentConnection } from "./current-session.ts";
+import {
+  currentAccess,
+  currentConnection,
+  currentSession,
+} from "./current-session.ts";
 import {
   announceArrivals,
   announceCollections,
   Deadlines,
 } from "./deadlines.ts";
+import { Departure } from "./departure.ts";
 import { Grants } from "./grants.ts";
+import { CURRENT, routeOf } from "./identity.ts";
 import { connectionOf, LiveSockets } from "./live-sockets.ts";
 import { migrations } from "./migrations.ts";
 import { Notes } from "./notes.ts";
 import type { Session } from "./session.ts";
 import { isRestricted } from "./session.ts";
+
+const encodeUnauthenticated = Schema.encodeSync(Unauthenticated);
 
 const NoteHandlers = HttpApiBuilder.group(
   PingoApi,
@@ -88,6 +101,21 @@ const CollectionHandlers = HttpApiBuilder.group(
   })
 );
 
+const AccountHandlers = HttpApiBuilder.group(
+  PingoApi,
+  "account",
+  Effect.fn(function* (handlers) {
+    const departure = yield* Departure;
+    return handlers.handleAll({
+      delete: Effect.fn(function* () {
+        yield* departure.start(yield* currentSession);
+        // It is deleted from here on, even if erasing it has to be repeated.
+        yield* departure.settle;
+      }),
+    });
+  })
+);
+
 const LiveRoute = HttpRouter.add(
   "GET",
   LIVE_PATH,
@@ -121,6 +149,7 @@ const routes = (owner: string) =>
   Layer.mergeAll(
     HttpApiBuilder.layer(PingoApi).pipe(
       Layer.provide([
+        AccountHandlers,
         BrowserHandlers(owner),
         BrowsersHandlers(owner),
         CollectionHandlers,
@@ -132,7 +161,7 @@ const routes = (owner: string) =>
 
 /** What the object knows and does, whoever asks: a request or its own alarm. */
 const services = (state: DurableObjectState) =>
-  Deadlines.layer(state).pipe(
+  Layer.merge(Deadlines.layer(state), Departure.layer(state)).pipe(
     Layer.provideMerge(Layer.merge(Notes.layer, LiveSockets.layer(state))),
     Layer.provideMerge(Access.layer),
     Layer.provideMerge(Browsers.layer),
@@ -170,28 +199,49 @@ export class OwnerObject extends DurableObject {
     this.#run = ManagedRuntime.make(layer, { memoMap }).runPromise;
   }
 
-  override fetch(request: Request): Promise<Response> {
-    return this.#http.handler(request);
+  override async fetch(request: Request): Promise<Response> {
+    const stage = await this.#departure();
+    // Until its sign is in D1, a browser still learns here that access ended.
+    return stage === "staying" ||
+      (stage === "leaving" && routeOf(request) === CURRENT)
+      ? this.#http.handler(request)
+      : Response.json(encodeUnauthenticated(new Unauthenticated()), {
+          status: 401,
+        });
   }
 
-  override alarm(): Promise<void> {
+  override async alarm(): Promise<void> {
+    if ((await this.#departure()) === "staying") {
+      await this.#run(
+        Effect.flatMap(Deadlines, (deadlines) => deadlines.settle)
+      );
+    }
+  }
+
+  /** Goes on with the deletion of the account, if somebody asked for it. */
+  #departure() {
     return this.#run(
-      Effect.flatMap(Deadlines, (deadlines) => deadlines.settle)
+      Effect.flatMap(Departure, (departure) => departure.settle)
     );
   }
 
   /** Pingo was closed there, so this was the last time it was used. */
-  override webSocketClose(socket: WebSocket): Promise<void> {
-    return this.#run(
-      Effect.flatMap(Browsers, (browsers) =>
-        browsers.used(connectionOf(socket).session)
-      )
-    );
+  override async webSocketClose(socket: WebSocket): Promise<void> {
+    if ((await this.#departure()) === "staying") {
+      await this.#run(
+        Effect.flatMap(Browsers, (browsers) =>
+          browsers.used(connectionOf(socket).session)
+        )
+      );
+    }
   }
 
   /** The browser signed out: nothing more reaches it. */
-  leave(session: Session): Promise<void> {
-    return this.#run(
+  async leave(session: Session): Promise<void> {
+    if ((await this.#departure()) !== "staying") {
+      return;
+    }
+    await this.#run(
       Effect.gen(function* () {
         const browsers = yield* Browsers;
         const live = yield* LiveSockets;

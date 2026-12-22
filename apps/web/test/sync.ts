@@ -1,4 +1,4 @@
-import type { Collection, Note, NoteWrite } from "@pingo/domain";
+import type { Collection, Note, NoteWrite, RefusalReason } from "@pingo/domain";
 import { WriteRefused } from "@pingo/domain";
 import { Effect, Layer, Queue, Stream } from "effect";
 import { TestClock } from "effect/testing";
@@ -30,9 +30,9 @@ export const collections = [
 
 /**
  * With `deaf`, writes arrive and nobody hears the answers. With `slow`, each
- * answer takes five seconds.
+ * answer takes five seconds. With `full`, the owner is at a limit.
  */
-type Network = "deaf" | "off" | "on" | "slow";
+type Network = "deaf" | "full" | "off" | "on" | "slow";
 
 /** A server with one owner, that keeps every write it hears. */
 export const makeServer = () => {
@@ -60,6 +60,16 @@ export const makeServer = () => {
     return note;
   };
 
+  const reasonAgainst = (
+    current: Note | undefined,
+    { baseRevision }: NoteWrite
+  ): RefusalReason | undefined => {
+    if (current && current.revision !== baseRevision) {
+      return { _tag: "Stale", current };
+    }
+    return network === "full" ? { _tag: "Full" } : undefined;
+  };
+
   const write = (id: string, payload: NoteWrite) =>
     Effect.gen(function* () {
       if (network === "off") {
@@ -69,10 +79,9 @@ export const makeServer = () => {
       const current = notes.get(id);
       let receipt = receipts.get(payload.operationId);
       if (!receipt) {
-        if (current && current.revision !== payload.baseRevision) {
-          return yield* new WriteRefused({
-            reason: { _tag: "Stale", current },
-          });
+        const reason = reasonAgainst(current, payload);
+        if (reason) {
+          return yield* new WriteRefused({ reason });
         }
         receipt = apply(id, payload);
         receipts.set(payload.operationId, receipt);

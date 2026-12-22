@@ -42,13 +42,15 @@ export interface LiveConnection {
  * isolation. Without one it is a new browser, which signs in through Google and
  * may say what it is.
  */
-export const makeClient = (who?: string | { readonly userAgent: string }) => {
+export const makeClient = (
+  who?: string | { readonly userAgent: string },
+  // Its own address, because an address is limited too.
+  address = `10.${crypto.getRandomValues(new Uint8Array(3)).join(".")}`
+) => {
   const owner = typeof who === "string" ? who : undefined;
   const cookies = new Map<string, string>();
   /** Cookies the browser keeps from a request that another site started. */
   const strict = new Set<string>();
-  // Its own address, because starting a sign-in is limited for each one.
-  const address = `10.${crypto.getRandomValues(new Uint8Array(3)).join(".")}`;
   if (owner !== undefined) {
     cookies.set("pingo-dev-owner", owner);
   }
@@ -226,6 +228,14 @@ export const ring = (owner: string) =>
 
 /** What undoes each later migration, the newest first. */
 const UNDO: readonly (readonly [number, readonly string[]])[] = [
+  [9, ["DROP TABLE departure"]],
+  [
+    8,
+    [
+      "ALTER TABLE notes DROP COLUMN saved_day",
+      "ALTER TABLE notes DROP COLUMN day_saves",
+    ],
+  ],
   [7, ["ALTER TABLE trusted_browsers DROP COLUMN arrivals_seen_at"]],
   [6, ["DROP TABLE holds"]],
   [

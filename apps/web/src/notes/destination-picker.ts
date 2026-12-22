@@ -29,7 +29,7 @@ const PickerMessage = UiSchema.TaggedEnum({
   ClickedChoose: { collection: Schema.NullOr(Schema.String) },
   ClickedNew: {},
   ClickedOpen: {},
-  FailedCreate: {},
+  FailedCreate: { reason: Schema.Literals(["Failed", "Full"]) },
   RequestedClose: {},
   SubmittedNew: { name: Schema.String },
 });
@@ -63,9 +63,11 @@ class Choose extends Command.Service<Choose>()("notes/Choose", {
         return wanted
           ? sync.createCollection(wanted).pipe(
               Effect.map(move),
-              Effect.catch(() => Effect.succeed(PickerMessage.FailedCreate()))
+              Effect.catch((reason) =>
+                Effect.succeed(PickerMessage.FailedCreate({ reason }))
+              )
             )
-          : Effect.succeed(PickerMessage.FailedCreate());
+          : Effect.succeed(PickerMessage.FailedCreate({ reason: "Failed" }));
       };
     })
   );
@@ -122,7 +124,7 @@ const labels = <M>(h: Html.H<M>, { name, shared, visibility }: Destination) =>
 export const DestinationPicker = Html.component({
   message: PickerMessage,
   model: Schema.Struct({
-    failed: Schema.Boolean,
+    failed: Schema.NullOr(Schema.Literals(["Failed", "Full"])),
     naming: Schema.Boolean,
     open: Schema.Boolean,
   }),
@@ -135,7 +137,7 @@ export const DestinationPicker = Html.component({
   },
 })
   .make({
-    init: () => ({ failed: false, naming: false, open: false }),
+    init: () => ({ failed: null, naming: false, open: false }),
     update: {
       Chosen: ($) => $.evolve({ open: false }),
       ClickedChoose: ($, { collection }) =>
@@ -143,11 +145,11 @@ export const DestinationPicker = Html.component({
           Choose.make({ id: $.props.id, to: { _tag: "Known", collection } })
         ),
       ClickedNew: ($) => $.evolve({ naming: true }),
-      ClickedOpen: ($) => $.set({ failed: false, naming: false, open: true }),
-      FailedCreate: ($) => $.evolve({ failed: true }),
+      ClickedOpen: ($) => $.set({ failed: null, naming: false, open: true }),
+      FailedCreate: ($, { reason }) => $.evolve({ failed: reason }),
       RequestedClose: ($) => $.evolve({ open: false }),
       SubmittedNew: ($, { name }) =>
-        $.evolve({ failed: false }).run(
+        $.evolve({ failed: null }).run(
           Choose.make({ id: $.props.id, to: { _tag: "New", name } })
         ),
     },
@@ -282,7 +284,9 @@ export const DestinationPicker = Html.component({
                     h.p
                       .attr("role", "alert")
                       .class("mt-3 text-[0.9375rem] text-notice leading-5.5")
-                      .children(text.failed),
+                      .children(
+                        failed === "Full" ? text.collectionsFull : text.failed
+                      ),
                 ])
               ),
         })

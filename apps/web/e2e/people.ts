@@ -1,5 +1,3 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { scan } from "./scan.ts";
@@ -10,21 +8,18 @@ const GOOGLE = `http://localhost:${PORT}`;
 
 const BACK = /^\/(?:$|sign-in$|allow\/)/u;
 
-/** Someone with a Google account, whom nobody invited yet. */
-export const newPerson = async (page: Page) => {
+/** Someone with a Google account, whom Pingo never saw. */
+export const newPerson = async (
+  page: Page,
+  account: { readonly emailVerified?: boolean } = {}
+) => {
   const email = `${crypto.randomUUID()}@example.com`;
   const added = await page.request.post(`${GOOGLE}/emulated-google/people`, {
-    data: { email, subject: crypto.randomUUID() },
+    data: { email, subject: crypto.randomUUID(), ...account },
   });
   expect(added.ok()).toBe(true);
   return email;
 };
-
-/** Runs the operator's own command against the server under test. */
-export const invite = (email: string) =>
-  promisify(execFile)("node", ["scripts/invite.ts", "local", email], {
-    env: { ...process.env, PINGO_PORT: PORT },
-  });
 
 /**
  * Picks the account on the page Google shows, and ends once the browser is back
@@ -32,8 +27,8 @@ export const invite = (email: string) =>
  */
 export const pickAccount = async (page: Page, email: string) => {
   await page.getByRole("button", { name: email }).click();
-  // Whom nobody invited goes back to where one signs in, and whoever scanned a
-  // QR code to its request.
+  // Who could not sign in goes back to where one does, and whoever scanned a QR
+  // code to its request.
   await page.waitForURL(({ pathname }) => BACK.test(pathname));
 };
 

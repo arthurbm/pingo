@@ -1,4 +1,9 @@
-import { ALLOW_PATH, INVITATION_REQUIRED } from "@pingo/domain";
+import {
+  ACCOUNTS_FULL,
+  ALLOW_PATH,
+  EMAIL_NOT_VERIFIED,
+  TOO_MANY_ACCOUNTS,
+} from "@pingo/domain";
 import { Schema } from "effect";
 import type { View } from "effect/ui";
 import { Command, Component, Head, UiSchema } from "effect/ui";
@@ -18,14 +23,22 @@ import { QrCode } from "./qr-code.ts";
 const Screen = UiSchema.TaggedEnum({
   /** On the phone that scanned a QR code, before it can answer. */
   Allowing: {},
+  /** Too many requests in a short time. */
+  Busy: {},
+  /** Too many new people came from this network. */
+  Crowded: {},
+  /** The owner deleted the account, here or elsewhere. */
+  Deleted: {},
   /** The owner ended the access of this personal browser. */
   Ended: {},
+  /** The operator allows no more accounts. */
+  Full: {},
   /** Whose device this is, which decides everything else. */
   Start: {},
-  /** The account that came back from Google has no invitation. */
-  NotInvited: {},
   SignInFailed: {},
   Unreachable: {},
+  /** Google does not know whether the address is of this person. */
+  Unverified: {},
   /** A work computer asks, and shows the QR code meanwhile. */
   Work: {},
   WorkEnded: {},
@@ -43,9 +56,16 @@ export const signInProblem = (search: string): Screen | undefined => {
   if (error === null) {
     return;
   }
-  return error === INVITATION_REQUIRED
-    ? Screen.NotInvited()
-    : Screen.SignInFailed();
+  switch (error) {
+    case ACCOUNTS_FULL:
+      return Screen.Full();
+    case EMAIL_NOT_VERIFIED:
+      return Screen.Unverified();
+    case TOO_MANY_ACCOUNTS:
+      return Screen.Crowded();
+    default:
+      return Screen.SignInFailed();
+  }
 };
 
 const REQUEST = new RegExp(`^${ALLOW_PATH}/(?<id>[\\w-]{22})$`, "u");
@@ -66,8 +86,11 @@ export const screenFor = (
   if (closed._tag === "Unreachable") {
     return Screen.Unreachable();
   }
+  if (closed._tag === "Busy") {
+    return Screen.Busy();
+  }
   if (closed._tag === "Ended" && !restricted) {
-    return Screen.Ended();
+    return closed.accountDeleted ? Screen.Deleted() : Screen.Ended();
   }
   if (location.pathname === WORK_PATH) {
     return Screen.Work();
@@ -83,10 +106,14 @@ export const screenFor = (
 
 /** Nothing to smile at: an end, or something that did not work. */
 const SERIOUS: ReadonlySet<Screen["_tag"]> = new Set([
+  "Busy",
+  "Crowded",
+  "Deleted",
   "Ended",
-  "NotInvited",
+  "Full",
   "SignInFailed",
   "Unreachable",
+  "Unverified",
   "WorkEnded",
   "WorkOver",
   "WorkRefused",
@@ -105,11 +132,15 @@ const look = {
 
 const heading: Record<Screen["_tag"], { hint: string; title: string }> = {
   Allowing: { hint: text.allowingHint, title: text.allowingTitle },
+  Busy: { hint: text.busyHint, title: text.busyTitle },
+  Crowded: { hint: text.crowdedHint, title: text.crowdedTitle },
+  Deleted: { hint: text.deletedHint, title: text.deletedTitle },
   Ended: { hint: text.endedHint, title: text.endedTitle },
-  NotInvited: { hint: text.invitationHint, title: text.invitationTitle },
+  Full: { hint: text.fullHint, title: text.fullTitle },
   SignInFailed: { hint: text.signInFailedHint, title: text.signInFailedTitle },
   Start: { hint: text.startHint, title: text.startTitle },
   Unreachable: { hint: text.unreachableHint, title: text.unreachableTitle },
+  Unverified: { hint: text.unverifiedHint, title: text.unverifiedTitle },
   Work: { hint: text.workHint, title: text.workTitle },
   WorkEnded: { hint: text.workEndedHint, title: text.workEndedTitle },
   WorkOver: { hint: text.workOverHint, title: text.workOverTitle },
@@ -312,6 +343,7 @@ export const Entry = Html.component({
             ];
           case "Allowing":
             return [signIn("main")];
+          case "Deleted":
           case "Ended":
             return [
               signIn("main"),
@@ -319,7 +351,9 @@ export const Entry = Html.component({
             ];
           case "SignInFailed":
             return [signIn("main"), link("quiet", text.back, "/")];
-          case "NotInvited":
+          case "Crowded":
+          case "Full":
+          case "Unverified":
             return [
               signIn("main", text.anotherAccount),
               link("quiet", text.back, "/"),

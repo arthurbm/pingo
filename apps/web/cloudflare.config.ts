@@ -1,5 +1,6 @@
 import { bindings, defineConfig, exports } from "cf/config";
 import * as entrypoint from "../worker/src/index.ts" with { type: "cf-worker" };
+import { PER_ADDRESS, PER_PERSON } from "../worker/src/limits.ts";
 import { deployments } from "./deployments.ts";
 
 /**
@@ -20,6 +21,10 @@ export default defineConfig(({ mode }) => {
       domains,
       entrypoint,
       env: {
+        ADDRESS_REQUESTS: bindings.rateLimit({
+          namespace: "1",
+          simple: PER_ADDRESS.requests,
+        }),
         APP_ORIGIN: bindings.text(`https://${app}`),
         ASSETS: bindings.assets(),
         BETTER_AUTH_SECRET: bindings.secret(),
@@ -28,6 +33,10 @@ export default defineConfig(({ mode }) => {
         IDENTITY: bindings.d1({ name: database }),
         // Empty for no limit.
         MAX_ACCOUNTS: bindings.text(maxAccounts?.toString() ?? ""),
+        PERSON_REQUESTS: bindings.rateLimit({
+          namespace: "2",
+          simple: PER_PERSON.requests,
+        }),
       },
       exports: {
         OwnerObject: exports.durableObject({ storage: "sqlite" }),

@@ -343,3 +343,32 @@ it("reveals on arrival what waited longer than the hold without a connection", (
     })
   );
 });
+
+it("keeps text that did not fit, and sends it once there is room", () => {
+  const server = makeServer();
+  return onPhone(server, (sync) =>
+    Effect.gen(function* () {
+      server.turn("full");
+      sync.edit(ID, { body: "não coube" });
+      yield* TestClock.adjust(SETTLED);
+      expect(sync.get(ID)).toMatchObject({
+        body: "não coube",
+        state: { _tag: "Refused", reason: "Full" },
+      });
+      // Not again and again meanwhile.
+      yield* TestClock.adjust("1 minute");
+      expect(server.heard).toHaveLength(1);
+
+      // Another text is another try, and nobody has to type one.
+      sync.edit(ID, { body: "não coube, menor" });
+      yield* TestClock.adjust(SETTLED);
+      expect(server.heard).toHaveLength(2);
+      server.turn("on");
+      yield* TestClock.adjust("6 minutes");
+      expect(server.savedAll()).toMatchObject([
+        { body: "não coube, menor", id: ID, revision: 1 },
+      ]);
+      expect(sync.get(ID)?.state).toEqual({ _tag: "Confirmed" });
+    })
+  );
+});
