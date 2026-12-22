@@ -42,6 +42,13 @@ export const Note = Schema.Struct({
 export type Note = typeof Note.Type;
 
 /**
+ * How long a **Note** that enters a **Collection** stays hidden from every
+ * **Restricted Session** that could not already see it. The person can still
+ * undo. The server never waits longer, whatever a browser asks.
+ */
+export const HOLD_MILLIS = 5000;
+
+/**
  * One automatic save. A retry repeats it unchanged, `operationId` included, and
  * the server applies it once. Later typing is a new operation.
  */
@@ -55,6 +62,13 @@ export const NoteWrite = Schema.Struct({
    * from before **Collections** existed say nothing about it.
    */
   collection: Schema.optionalKey(Schema.NullOr(CollectionId)),
+  /**
+   * What is left of `HOLD_MILLIS` for the person who chose this **Collection**,
+   * in milliseconds. A change that waited longer than that without a connection
+   * says zero. Without it, the whole time applies. It means nothing in a write
+   * that does not move the **Note**.
+   */
+  hold: Schema.optionalKey(Schema.Number),
   operationId: Schema.String.check(Schema.isUUID()),
 });
 export type NoteWrite = typeof NoteWrite.Type;

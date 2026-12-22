@@ -30,6 +30,7 @@ const NoteHandlers = HttpApiBuilder.group(
   "notes",
   Effect.fn(function* (handlers) {
     const access = yield* Access;
+    const deadlines = yield* Deadlines;
     const notes = yield* Notes;
     const live = yield* LiveSockets;
     return handlers.handleAll({
@@ -43,12 +44,15 @@ const NoteHandlers = HttpApiBuilder.group(
           if (written) {
             yield* live.broadcast((reader) => {
               if (reader.mayRead(written)) {
-                return { _tag: "NoteWritten", note: written };
+                return { _tag: "NoteWritten", note: written.note };
               }
               return before && reader.mayRead(before)
-                ? { _tag: "NoteRemoved", id: written.id }
+                ? { _tag: "NoteRemoved", id: written.note.id }
                 : undefined;
             });
+            if (written.hold) {
+              yield* deadlines.schedule;
+            }
           }
           return receipt;
         },
@@ -131,8 +135,8 @@ const routes = (owner: string) =>
 
 /** What the object knows and does, whoever asks: a request or its own alarm. */
 const services = (state: DurableObjectState) =>
-  Layer.merge(Notes.layer, Deadlines.layer(state)).pipe(
-    Layer.provideMerge(LiveSockets.layer(state)),
+  Deadlines.layer(state).pipe(
+    Layer.provideMerge(Layer.merge(Notes.layer, LiveSockets.layer(state))),
     Layer.provideMerge(Layer.merge(Access.layer, AccessRequests.layer)),
     Layer.provideMerge(Layer.merge(Browsers.layer, Collections.layer)),
     Layer.provideMerge(Grants.layer),

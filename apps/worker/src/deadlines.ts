@@ -3,12 +3,13 @@ import { AccessRequests } from "./access-requests.ts";
 import { Collections } from "./collections.ts";
 import { Grants } from "./grants.ts";
 import { LiveSockets } from "./live-sockets.ts";
+import { Notes } from "./notes.ts";
 
 /**
  * What must happen at a certain time although nobody asks: telling open
- * browsers that a request expired, and ending the connections of an expired
- * login or grant. An object has a single alarm, so it is set for the earliest of them
- * and set again after it rings.
+ * browsers that a request expired, showing a **Note** whose hold ended and
+ * ending the connections of an expired login or grant. An object has a single
+ * alarm, so it is set for the earliest of them and set again after it rings.
  *
  * An alarm can be late. Nothing depends on it for permission: whoever reads or
  * decides compares the time as well.
@@ -29,6 +30,7 @@ export class Deadlines extends Context.Service<
         const collections = yield* Collections;
         const grants = yield* Grants;
         const live = yield* LiveSockets;
+        const notes = yield* Notes;
         const requests = yield* AccessRequests;
 
         const schedule = Effect.gen(function* () {
@@ -36,6 +38,7 @@ export class Deadlines extends Context.Service<
             yield* requests.nextExpiry,
             yield* Effect.orDie(grants.nextExpiry),
             yield* live.nextExpiry,
+            yield* Effect.orDie(notes.nextReveal),
           ].filter((moment) => moment !== undefined);
           const alarm = yield* Effect.promise(() => state.storage.getAlarm());
           const next = Math.min(...deadlines);
@@ -58,6 +61,14 @@ export class Deadlines extends Context.Service<
             if (over.length > 0) {
               yield* live.close(over);
               yield* announceCollections;
+            }
+            for (const kept of yield* Effect.orDie(notes.takeRevealed)) {
+              // A personal browser saw it all along.
+              yield* live.broadcast((access) =>
+                !access.personal && access.mayRead(kept)
+                  ? { _tag: "NoteWritten", note: kept.note }
+                  : undefined
+              );
             }
             yield* schedule;
           }).pipe(

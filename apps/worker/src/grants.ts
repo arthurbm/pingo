@@ -8,6 +8,7 @@ const HOUR = 60 * 60 * 1000;
 const Row = Schema.Struct({
   collections: Schema.fromJsonString(Schema.Array(Schema.String)),
   expiresAt: Schema.Number,
+  grantedAt: Schema.Number,
   lastUsedAt: Schema.Number,
   session: Schema.String,
   ...BrowserDescription.fields,
@@ -67,8 +68,8 @@ export class Grants extends Context.Service<
       const active = Effect.gen(function* () {
         const now = yield* Clock.currentTimeMillis;
         return decodeRows(
-          yield* sql`SELECT session, collections, expires_at AS expiresAt, name,
-              system, last_used_at AS lastUsedAt
+          yield* sql`SELECT session, collections, expires_at AS expiresAt,
+              granted_at AS grantedAt, name, system, last_used_at AS lastUsedAt
             FROM grants WHERE expires_at > ${now}
             ORDER BY last_used_at DESC, session`
         );
