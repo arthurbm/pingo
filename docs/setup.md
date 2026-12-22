@@ -81,11 +81,11 @@ A PIN request must give the same answer whether or not delivery is possible. Log
 Repeat this section for each environment. Pick one Google account and use it for both projects and for the domain check in section 4. Do not link a billing account.
 
 1. [Create a project](https://console.cloud.google.com/projectcreate), named `Pingo Dev` or `Pingo`.
-2. Open [Google Auth Platform](https://console.cloud.google.com/auth/overview) in that project and select **Get started**. Name the app `Pingo`, choose a support email, choose the **External** audience and enter a contact email. Do not choose **Personal**, because it [cannot be converted later](https://support.google.com/cloud/answer/15544987). Google documents a step that asks you to [agree to its User Data Policy](https://developers.google.com/workspace/guides/configure-oauth-consent). Only the owner may accept it.
-3. Under **Data access**, add only `openid`, `userinfo.email` and `userinfo.profile`.
-4. Under **Branding**, add `pingonotes.com` as an authorized domain.
-5. Under **Clients**, create a **Web application** client with the values below. JavaScript origins are for browser code that calls Google directly. The Worker runs this flow, so the redirect URI is the setting that matters.
-6. Copy the client ID and secret straight into the credentials file. Google [shows the full secret once](https://support.google.com/cloud/answer/15549257).
+2. Open [Google Auth Platform](https://console.cloud.google.com/auth/overview) in that project and select **Get started**. Name the app `Pingo`, choose a support email, choose the **External** audience and enter a contact email. The last step asks you to accept the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy). Only the owner can agree to it or authorize someone to do so.
+3. Under **Data access**, select **Add or remove scopes** and tick only `userinfo.email`, `userinfo.profile` and `openid`. Select **Update**, then **Save** at the bottom of the page.
+4. Under **Clients**, create a **Web application** client with the values below. JavaScript origins are for browser code that calls Google directly. The Worker runs this flow, so the redirect URI is the setting that matters.
+5. In the dialog that follows, select **Download JSON**. Google [shows the full secret once](https://support.google.com/cloud/answer/15549257). Move `client_id` and `client_secret` into the [credentials file](#5-credentials) and delete the download.
+6. Under **Branding**, check that `pingonotes.com` is an authorized domain. Creating the client adds it.
 
 | Project | JavaScript origins | Redirect URIs |
 | --- | --- | --- |
@@ -98,13 +98,13 @@ To confirm that billing is off, open [Billing](https://console.cloud.google.com/
 
 An app can stay in **Testing** while it requests only name, email and profile. For those scopes Google [skips the tester list, the warning screen and the seven-day expiry](https://support.google.com/cloud/answer/15549945). Pingo enforces invitations itself, so this does not decide who gets in.
 
-An external app in production needs [public home page and privacy policy links](https://support.google.com/cloud/answer/15549049). Google shows its name or logo to everyone only after brand verification, and that needs the domain check in section 4. Publish after the public pages exist.
+**Publish app** stays disabled until **Branding** is complete. An external app in production needs [public home page and privacy policy links](https://support.google.com/cloud/answer/15549049). Google shows its name or logo to everyone only after brand verification, and that needs the domain check in section 4. Publish after the public pages exist.
 
 ## 4. Domain ownership
 
 Google requires an [owner or editor of the Cloud project](https://support.google.com/cloud/answer/13464321) to verify the domain, so use the account from section 3.
 
-1. In [Search Console](https://search.google.com/search-console), add a **Domain** property for `pingonotes.com` and copy the `google-site-verification` value.
+1. In [Search Console](https://search.google.com/search-console), add a **Domain** property for `pingonotes.com`. Google detects Cloudflare and offers to connect to your DNS account. Change **Instructions for** to **Any DNS provider** instead, which needs no access. Copy the `google-site-verification` value.
 2. Add it at the root of the zone:
 
    ```sh
@@ -112,7 +112,7 @@ Google requires an [owner or editor of the Cloud project](https://support.google
      --body '{"type":"TXT","name":"pingonotes.com","content":"\"google-site-verification=<value>\"","ttl":1}'
    ```
 
-3. Wait until `dig +short TXT pingonotes.com` shows the value, then select **Verify**.
+3. Wait until `dig +short TXT pingonotes.com` shows the value, then select **Verify**. This took less than a minute with Cloudflare DNS.
 
 [Keep the record](https://support.google.com/webmasters/answer/9008080). Removing it ends the verification.
 
@@ -132,6 +132,6 @@ done
 git check-ignore .local/pingo/secrets/production.env
 ```
 
-Fill in the Google values with an editor. The last command must print the path. If it prints nothing, stop, because Git would track the file.
+Fill in the Google values with an editor. The last command of the script must print the path. If it prints nothing, stop, because Git would track the file.
 
 `cf deploy` and `cf workers versions create` upload these values as Worker secrets with [`--secrets-file <path>`](https://developers.cloudflare.com/cf/wrangler/migrate/#secrets-secrets). Always pair each file with its own environment. Changing `BETTER_AUTH_SECRET` later can sign people out.
