@@ -19,7 +19,6 @@ export default defineConfig({
   use: { ...tests.use, actionTimeout: 10_000 },
   webServer: {
     ...server,
-    command: `rm -rf ${STATE} && ${server.command}`,
     env: { ...server.env, PINGO_STATE: STATE },
   },
 });

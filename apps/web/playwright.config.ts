@@ -27,8 +27,10 @@ export default defineConfig({
     {
       // What `cf dev` runs. `cf` starts it in another process group, so
       // stopping `cf dev` from here would leave the server behind.
-      command: "node scripts/migrate-local.ts && exec pnpm exec vite",
-      // Its own data, so a run never touches what `pnpm dev` stores.
+      command:
+        'rm -rf "$PINGO_STATE" && node scripts/migrate-local.ts && exec pnpm exec vite',
+      // Its own data, new each time, so a run never touches what `pnpm dev`
+      // stores.
       env: { PINGO_PORT: port, PINGO_STATE: STATE },
       url: baseURL,
     },
