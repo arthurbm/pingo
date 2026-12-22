@@ -81,15 +81,6 @@ const showWord = (page: Page, scene: string) =>
       scrollBy(0, box.top - innerHeight * 0.4);
     });
 
-/**
- * WebKit without a graphics card draws about four frames a second in CI, and a
- * long flight then takes more than the usual five seconds.
- */
-const arrives = (page: Page, scene: string) =>
-  expect
-    .poll(() => offTheLetter(page, scene), { timeout: 15_000 })
-    .toBe(ON_THE_LETTER);
-
 for (const [name, viewport] of Object.entries({
   desktop: DESKTOP,
   phone: PHONE,
@@ -99,20 +90,20 @@ for (const [name, viewport] of Object.entries({
   }) => {
     await page.setViewportSize(viewport);
     await open(page);
-    await arrives(page, "idea");
+    await expect.poll(() => offTheLetter(page, "idea")).toBe(ON_THE_LETTER);
 
     await page.keyboard.press("End");
-    await arrives(page, "go");
+    await expect.poll(() => offTheLetter(page, "go")).toBe(ON_THE_LETTER);
     expect(await pingosInView(page)).toBe(1);
 
     // Again before he had the time to arrive, and back.
     await showWord(page, "pile");
     await showWord(page, "off");
-    await arrives(page, "off");
+    await expect.poll(() => offTheLetter(page, "off")).toBe(ON_THE_LETTER);
     expect(await pingosInView(page)).toBe(1);
 
     await page.keyboard.press("Home");
-    await arrives(page, "idea");
+    await expect.poll(() => offTheLetter(page, "idea")).toBe(ON_THE_LETTER);
     expect(await pingosInView(page)).toBe(1);
   });
 }
@@ -186,6 +177,10 @@ test("what the visitor wrote is on the computer, however its trip ends @path", a
   const send = page.getByRole("button", { name: "Levar para o computador" });
   const arrived = page.locator("[data-arrived]");
   const long = `${"não cabe numa linha 🎏 ".repeat(90)}fim`;
+  // With both devices in view. Browsers differ in how far they scroll to a field.
+  await page
+    .locator(".there")
+    .evaluate((computer) => computer.scrollIntoView({ block: "end" }));
   await field.fill(long);
   await send.click();
   // The one who cannot wait sends another before the first one lands.

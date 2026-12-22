@@ -13,7 +13,15 @@ export default defineConfig({
     { name: "chromium", use: devices["Desktop Chrome"] },
     // The main path must work in the other two engines too.
     { grep: /@path/u, name: "firefox", use: devices["Desktop Firefox"] },
-    { grep: /@path/u, name: "webkit", use: devices["Desktop Safari"] },
+    {
+      // Without a graphics card it draws about four frames a second in CI, and a
+      // long flight then takes more than the usual five seconds.
+      expect: { timeout: 15_000 },
+      grep: /@path/u,
+      name: "webkit",
+      timeout: 60_000,
+      use: devices["Desktop Safari"],
+    },
   ],
   reporter: "list",
   testDir: "e2e",
