@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
+import { atRest } from "./sheet.ts";
 
 const PORT = process.env.PINGO_E2E_PORT ?? "5199";
 /** Google is next to the app, on the development server. */
@@ -25,9 +26,15 @@ export const invite = (email: string) =>
     env: { ...process.env, PINGO_PORT: PORT },
   });
 
-/** Picks the account on the page Google shows. */
-export const pickAccount = (page: Page, email: string) =>
-  page.getByRole("button", { name: email }).click();
+/**
+ * Picks the account on the page Google shows, and ends once the browser is back
+ * with the app loaded. What a test expects next is then only the app's to do.
+ */
+export const pickAccount = async (page: Page, email: string) => {
+  await page.getByRole("button", { name: email }).click();
+  // Whom nobody invited goes back to where one signs in.
+  await page.waitForURL(({ pathname }) => ["/", "/sign-in"].includes(pathname));
+};
 
 /** Signs in and activates the first browser. Returns the recovery code. */
 export const activate = async (page: Page, email: string) => {
@@ -49,6 +56,7 @@ export const letIn = async (trusted: Page, page: Page, email: string) => {
   await trusted
     .getByRole("button", { name: "Um navegador quer entrar" })
     .click();
+  await atRest(trusted.getByRole("dialog"));
   await trusted.getByRole("button", { name: "Permitir acesso" }).click();
   await expect(
     page.getByRole("textbox", { name: "Texto da nota" })

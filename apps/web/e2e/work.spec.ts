@@ -10,6 +10,7 @@ import type {
 import { expect, PHONE, test } from "./browsers.ts";
 import { away } from "./device.ts";
 import { activate, invite, newPerson, readPin, seed } from "./people.ts";
+import { atRest } from "./sheet.ts";
 
 const computer = {
   locale: "pt-BR",
@@ -177,6 +178,7 @@ test("the first real test: dictated on the phone, found and copied at work", asy
   expect(await caretOf(app)).toEqual([6, 6]);
   await bodyOf(app).press("Control+End");
   await destination(app).click();
+  await atRest(app.getByRole("dialog"));
   await app.getByRole("button", { name: "Nova coleção" }).click();
   await app.getByRole("textbox", { name: "Nome" }).fill("Trabalho");
   await app.getByRole("button", { name: "Criar" }).click();
@@ -229,6 +231,7 @@ test("the first real test: dictated on the phone, found and copied at work", asy
     "aria-pressed",
     "true"
   );
+  await atRest(sheet);
   const allow = sheet.getByRole("button", { name: "Permitir acesso" });
   await expect(allow).toBeDisabled();
   await sheet.getByRole("button", { name: "Trabalho" }).click();
@@ -300,6 +303,7 @@ test("the first real test: dictated on the phone, found and copied at work", asy
     "Destino: Trabalho. Visível no trabalho"
   );
   await destination(app).click();
+  await atRest(app.getByRole("dialog"));
   await app.getByRole("button", { name: "Inbox", exact: false }).last().click();
   await expect(results).toHaveCount(1);
   await expect(work.getByRole("option", { selected: true })).toHaveCount(0);
@@ -396,10 +400,8 @@ const listed = (page: Page) =>
   page.getByRole("navigation", { name: "Notas" }).getByRole("listitem");
 const moveTo = async (page: Page, name: string) => {
   await destination(page).click();
-  await page
-    .getByRole("dialog", { name: "Guardar em" })
-    .getByRole("button", { name })
-    .click();
+  const sheet = await atRest(page.getByRole("dialog", { name: "Guardar em" }));
+  await sheet.getByRole("button", { name }).click();
 };
 
 /**
@@ -442,6 +444,7 @@ const openBoth = async (
   const sheet = app.getByRole("dialog", {
     name: "Acesso só às coleções que você escolher",
   });
+  await atRest(sheet);
   await sheet.getByRole("button", { name: "Trabalho" }).click();
   await sheet.getByRole("button", { name: "8 horas" }).click();
   await sheet.getByRole("button", { name: "Permitir acesso" }).click();
@@ -609,6 +612,7 @@ test("work access warns, ends on time and ends from the phone", async ({
     name: "Encerrar o acesso de trabalho",
   });
   await expect(sure).toContainText("Vê só Trabalho, até ");
+  await atRest(sure);
   await sure.getByRole("button", { name: "Encerrar acesso" }).click();
   await expect(
     work.getByRole("heading", { name: "O acesso deste navegador" })

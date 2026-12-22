@@ -21,7 +21,6 @@ const openList = (page: Page) =>
 const signIn = async (page: Page, email: string) => {
   await page.getByRole("button", { name: "Entrar com o Google" }).tap();
   await pickAccount(page, email);
-  await expect(page.locator("#app")).not.toBeEmpty();
   await page.goto("/");
 };
 

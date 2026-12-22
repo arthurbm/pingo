@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, PHONE, test } from "./browsers.ts";
 import { onDevice } from "./device.ts";
 import { activate, invite, letIn, newPerson, pickAccount } from "./people.ts";
+import { atRest } from "./sheet.ts";
 
 const computer = { locale: "pt-BR", viewport: { height: 800, width: 1280 } };
 
@@ -42,6 +43,7 @@ test("ending a browser's access erases it, even text it never sent", async ({
     name: "Encerrar o acesso completo",
   });
   await expect(sure).toContainText("ainda não foi enviado");
+  await atRest(sure);
   await sure.getByRole("button", { name: "Encerrar acesso" }).click();
   await expect(app.getByRole("listitem")).toHaveCount(1);
 
@@ -118,6 +120,7 @@ test("signing out says what it would cost, and the same person gets back in", as
   const sheet = app.getByRole("alertdialog", { name: "Sair do Pingo?" });
   await expect(sheet).toContainText("1 nota ainda não foi enviada.");
   await expect(sheet).toContainText("Não deu para conferir");
+  await atRest(sheet);
   await sheet.getByRole("button", { name: "Sair" }).click();
   await expect(sheet).toContainText("Não deu certo.");
   await sheet.getByRole("button", { name: "Ficar" }).click();
@@ -131,6 +134,7 @@ test("signing out says what it would cost, and the same person gets back in", as
   await menuItem(app, "Sair");
   await expect(sheet).toContainText("Este é seu único navegador com acesso.");
   await expect(sheet).not.toContainText("ainda não foi enviada");
+  await atRest(sheet);
   await sheet.getByRole("button", { name: "Sair" }).click();
 
   // No window of this browser goes on showing the notes.

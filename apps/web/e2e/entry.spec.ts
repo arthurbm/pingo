@@ -1,6 +1,7 @@
 import type { BrowserContext } from "@playwright/test";
 import { expect, PHONE, test } from "./browsers.ts";
 import { activate, invite, newPerson, pickAccount } from "./people.ts";
+import { atRest } from "./sheet.ts";
 
 const CODE = /^(?:[0-9A-HJKMNP-TV-Z]{5}-){4}[0-9A-HJKMNP-TV-Z]{5}$/u;
 const TWO_DIGITS = /^\d{2}$/u;
@@ -109,6 +110,7 @@ test("a trusted browser lets another one in, and none of the notes reach it befo
     name: "Acesso a todas as suas notas",
   });
   await expect(request).toContainText(number);
+  await atRest(request);
   await request.getByRole("button", { name: "Recusar" }).click();
   await expect(request).toBeHidden();
   await expect(
@@ -119,6 +121,7 @@ test("a trusted browser lets another one in, and none of the notes reach it befo
   await first.getByRole("button", { name: "Um navegador quer entrar" }).click();
   expect(received.join("")).toContain("AwaitingApproval");
   expect(received.join("")).not.toContain("só no celular");
+  await atRest(request);
   await request.getByRole("button", { name: "Permitir acesso" }).click();
 
   await expect(
