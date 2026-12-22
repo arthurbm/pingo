@@ -60,6 +60,7 @@ export const makeServer = () => {
   /** A request that arrives again returns what it returned before. */
   const receipts = new Map<string, Note>();
   const erased = new Set<string>();
+  let existing: readonly Collection[] = collections;
   /** Changes of state that arrived. */
   const moves: NoteStateChange[] = [];
 
@@ -71,12 +72,14 @@ export const makeServer = () => {
     sent: Pick<NoteWrite, "baseRevision" | "body" | "collection" | "title">
   ) => {
     const saved = notes.get(id);
+    const wanted =
+      sent.collection === undefined
+        ? (saved?.collection ?? null)
+        : sent.collection;
     const note = {
       body: sent.body,
-      collection:
-        sent.collection === undefined
-          ? (saved?.collection ?? null)
-          : sent.collection,
+      // The Inbox, for one that is gone.
+      collection: existing.some((known) => known.id === wanted) ? wanted : null,
       editedAt: 0,
       id,
       revision: sent.baseRevision + 1,
@@ -189,6 +192,7 @@ export const makeServer = () => {
       }
       const note = apply(id, payload);
       receipts.set(payload.operationId, note);
+      tell({ _tag: "NoteWritten", note });
       return yield* answer(note);
     });
 
@@ -212,7 +216,7 @@ export const makeServer = () => {
   const snapshot = (): NoteEvent => ({
     _tag: "Snapshot",
     arrivals: [],
-    collections,
+    collections: existing,
     notes: [...notes.values()].filter((note) => lifecycleOf(note) === "active"),
     trash: [...notes.values()].filter(
       (note) => lifecycleOf(note) === "trashed"
@@ -256,6 +260,16 @@ export const makeServer = () => {
             : { _tag: "NoteWritten", note }
         );
       }
+    },
+    /** Another browser deletes a **Collection**. */
+    removedElsewhere: (id: string) => {
+      existing = existing.filter((collection) => collection.id !== id);
+      for (const [note, saved] of notes) {
+        if (saved.collection === id) {
+          notes.set(note, { ...saved, collection: null });
+        }
+      }
+      tell({ _tag: "CollectionsChanged", collections: existing, removed: id });
     },
     layer: Layer.succeed(
       Server,

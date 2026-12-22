@@ -818,6 +818,41 @@ export const gone = (record: NoteRecord): NoteRecord | undefined =>
       }
     : undefined;
 
+/**
+ * Its **Collection** was deleted. The server put what it had there in the
+ * **Inbox**, and does the same with a write that is on its way, which stays as
+ * it is because a retry repeats it.
+ */
+export const detached = (
+  record: NoteRecord,
+  collection: string
+): NoteRecord => {
+  const { held, saved, sending, unconfirmed } = record;
+  const wasThere = saved?.collection === collection;
+  const waits =
+    unconfirmed?.collection === collection &&
+    sending?.collection !== collection;
+  if (!(wasThere || waits || held?.back === collection)) {
+    return record;
+  }
+  const undoable = held?.back === collection ? { ...held, back: null } : held;
+  const next = {
+    ...record,
+    // With nowhere to show it, there is nothing to undo.
+    held: destinationOf(record) === collection ? undefined : undoable,
+    saved: wasThere ? { ...saved, collection: null } : saved,
+  };
+  if (!waits) {
+    return next;
+  }
+  const isThere =
+    unconfirmed.moveOnly && !sending && next.saved?.collection === null;
+  return {
+    ...next,
+    unconfirmed: isThere ? undefined : { ...unconfirmed, collection: null },
+  };
+};
+
 /** The person knows that it is a copy. */
 export const told = (record: NoteRecord): NoteRecord =>
   record.copyOf === undefined ? record : { ...record, copyOf: undefined };

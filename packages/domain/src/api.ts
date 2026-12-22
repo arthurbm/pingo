@@ -7,7 +7,13 @@ import {
   Unapproved,
   Unauthenticated,
 } from "./browser.ts";
-import { CollectionId, CollectionsFull, NewCollection } from "./collections.ts";
+import {
+  CollectionChange,
+  CollectionGone,
+  CollectionId,
+  CollectionsFull,
+  NewCollection,
+} from "./collections.ts";
 import {
   Note,
   NoteId,
@@ -68,6 +74,27 @@ export const PingoApi = HttpApi.make("pingo")
           error: [...Refused, Unapproved, CollectionsFull],
           params: { id: CollectionId },
           payload: NewCollection,
+          success: Schema.Void,
+        })
+      )
+      .add(
+        /** Repeating it changes nothing. Only for a personal browser. */
+        HttpApiEndpoint.patch("change", "/:id", {
+          error: [...Refused, Unapproved, CollectionGone],
+          params: { id: CollectionId },
+          payload: CollectionChange,
+          success: Schema.Void,
+        })
+      )
+      .add(
+        /**
+         * Deletes it and ends every access through it. Its **Notes** stay, in
+         * the **Inbox**. Repeating it changes nothing. Only for a personal
+         * browser.
+         */
+        HttpApiEndpoint.delete("remove", "/:id", {
+          error: [...Refused, Unapproved],
+          params: { id: CollectionId },
           success: Schema.Void,
         })
       )

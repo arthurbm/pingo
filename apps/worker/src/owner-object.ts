@@ -14,6 +14,8 @@ import { HttpApiBuilder } from "effect/http-api";
 import { Access } from "./access.ts";
 import { BrowserHandlers, BrowsersHandlers } from "./browser-handlers.ts";
 import { Browsers } from "./browsers.ts";
+import { CollectionHandlers } from "./collection-handlers.ts";
+import { CollectionRemoval } from "./collection-removal.ts";
 import { Collections } from "./collections.ts";
 import {
   currentAccess,
@@ -118,34 +120,6 @@ const NoteHandlers = HttpApiBuilder.group(
   })
 );
 
-const CollectionHandlers = HttpApiBuilder.group(
-  PingoApi,
-  "collections",
-  Effect.fn(function* (handlers) {
-    const access = yield* Access;
-    const collections = yield* Collections;
-    const live = yield* LiveSockets;
-    return handlers.handleAll({
-      create: Effect.fn(
-        function* ({ params, payload }) {
-          const { personal } = yield* currentAccess;
-          if (!personal) {
-            return yield* new Unapproved();
-          }
-          if (yield* collections.create(params.id, payload)) {
-            yield* announceCollections.pipe(
-              Effect.provideService(Collections, collections),
-              Effect.provideService(LiveSockets, live)
-            );
-          }
-        },
-        Effect.catchTag("SqlError", Effect.die),
-        Effect.provideService(Access, access)
-      ),
-    });
-  })
-);
-
 const AccountHandlers = HttpApiBuilder.group(
   PingoApi,
   "account",
@@ -206,7 +180,11 @@ const routes = (owner: string) =>
 
 /** What the object knows and does, whoever asks: a request or its own alarm. */
 const services = (state: DurableObjectState) =>
-  Layer.merge(Deadlines.layer(state), Departure.layer(state)).pipe(
+  Layer.mergeAll(
+    CollectionRemoval.layer,
+    Deadlines.layer(state),
+    Departure.layer(state)
+  ).pipe(
     Layer.provideMerge(Layer.merge(Notes.layer, LiveSockets.layer(state))),
     Layer.provideMerge(Access.layer),
     Layer.provideMerge(Browsers.layer),
@@ -292,7 +270,7 @@ export class OwnerObject extends DurableObject {
         const live = yield* LiveSockets;
         yield* browsers.leave(session);
         yield* live.close([session]);
-        yield* isRestricted(session) ? announceCollections : announceArrivals;
+        yield* isRestricted(session) ? announceCollections() : announceArrivals;
       })
     );
   }

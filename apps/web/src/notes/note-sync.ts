@@ -28,6 +28,7 @@ import type {
 } from "./note-record.ts";
 import {
   confirmed,
+  detached,
   discarded,
   emptyRecord,
   gone,
@@ -497,7 +498,18 @@ export class NoteSync extends Context.Service<
           return;
         }
         if (event._tag === "CollectionsChanged") {
-          learn(event.collections);
+          const { collections, removed } = event;
+          if (removed !== undefined) {
+            for (const record of records.values()) {
+              const left = detached(record, removed);
+              if (left !== record) {
+                records.set(left.id, left);
+                persist(left);
+              }
+            }
+            book = { ...book, ...everything() };
+          }
+          learn(collections);
           return;
         }
         if (event._tag === "NoteRemoved") {

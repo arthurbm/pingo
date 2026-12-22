@@ -1,9 +1,11 @@
+import type { Collection } from "@pingo/domain";
 import { Context, Effect, Layer } from "effect";
 import { Browsers } from "./browsers.ts";
 import { Collections } from "./collections.ts";
 import { Grants } from "./grants.ts";
 import { LiveSockets } from "./live-sockets.ts";
 import { Notes } from "./notes.ts";
+import type { Session } from "./session.ts";
 
 /**
  * What must happen at a certain time although nobody asks: showing a **Note**
@@ -54,7 +56,7 @@ export class Deadlines extends Context.Service<
             const over = yield* Effect.orDie(grants.expired);
             if (over.length > 0) {
               yield* live.close(over);
-              yield* announceCollections;
+              yield* announceCollections();
             }
             for (const kept of yield* Effect.orDie(notes.takeRevealed)) {
               yield* live.broadcast((access) =>
@@ -103,17 +105,27 @@ export const announceArrivals = Effect.gen(function* () {
 
 /**
  * Tells every personal browser which **Collections** there are now and who sees
- * them. A **Restricted Session** is told nothing, because what it may know of
- * them only changes together with its access, which closes its connection. Even
- * an event that repeats what it knows would show that the owner did something.
+ * them. A **Restricted Session** only hears of it if `concerns` says that it
+ * sees something else now. Even an event that repeats what it knows would show
+ * that the owner did something.
  */
-export const announceCollections = Effect.gen(function* () {
+export const announceCollections = Effect.fnUntraced(function* (
+  concerns: (seen: readonly Collection[], session: Session) => boolean = () =>
+    false,
+  /** The one that was just deleted. */
+  removed?: string
+) {
   const live = yield* LiveSockets;
   const collections = yield* Collections;
   const seenBy = yield* Effect.orDie(collections.seenBy);
-  yield* live.broadcast((access) =>
-    access.personal
-      ? { _tag: "CollectionsChanged", collections: seenBy(access) }
-      : undefined
-  );
+  yield* live.broadcast((access, session) => {
+    const event = {
+      _tag: "CollectionsChanged",
+      collections: seenBy(access),
+    } as const;
+    if (access.personal) {
+      return removed === undefined ? event : { ...event, removed };
+    }
+    return concerns(event.collections, session) ? event : undefined;
+  });
 });

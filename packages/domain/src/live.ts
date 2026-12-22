@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 import { Arrival } from "./browser.ts";
-import { Collection } from "./collections.ts";
+import { Collection, CollectionId } from "./collections.ts";
 import { Note, NoteId } from "./notes.ts";
 
 /** Where a browser opens its live connection. */
@@ -15,10 +15,19 @@ export const LiveEvent = Schema.TaggedUnion({
   /** As in `Snapshot`. Only for personal browsers. */
   ArrivalsChanged: { arrivals: Schema.Array(Arrival) },
   /**
-   * Every **Collection**. Only for personal browsers: what a **Restricted
-   * Session** knows of them comes with its `Snapshot` and stays the same.
+   * Every **Collection** this **Session** may know about, as in `Snapshot`. A
+   * **Restricted Session** only receives it when what it knows is not the same
+   * any more.
    */
-  CollectionsChanged: { collections: Schema.Array(Collection) },
+  CollectionsChanged: {
+    collections: Schema.Array(Collection),
+    /**
+     * The one that was just deleted. Its **Notes** are in the **Inbox** now, and
+     * nothing else says so. Only a personal browser is told: another one hears
+     * of each **Note** that it lost.
+     */
+    removed: Schema.optionalKey(CollectionId),
+  },
   /**
    * This **Session** can no longer see a **Note** that it could see before.
    * Nothing says where the note went, or whether it still exists. Only a

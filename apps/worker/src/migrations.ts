@@ -145,5 +145,13 @@ export const migrations = SqliteMigrator.layer({
         erased_at INTEGER NOT NULL
       ) WITHOUT ROWID`;
     }),
+    "0011_collection_look": Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`ALTER TABLE collections
+        ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0`;
+      // `icon` keeps to what the version before this one can read. See
+      // `CollectionSymbol`.
+      yield* sql`ALTER TABLE collections ADD COLUMN symbol TEXT`;
+    }),
   }),
 });

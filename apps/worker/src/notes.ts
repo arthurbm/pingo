@@ -89,6 +89,14 @@ export class Notes extends Context.Service<
       SqlError.SqlError
     >;
     /**
+     * Puts everything of a **Collection** in the **Inbox**, whatever its state.
+     * It is no write: the revision stays, so an edit that is on its way does
+     * not become a conflict.
+     */
+    readonly detach: (
+      collection: string
+    ) => Effect.Effect<void, SqlError.SqlError>;
+    /**
      * Erases these for good, unless they changed or left **Trash** since.
      * Returns the ones that are gone.
      */
@@ -319,6 +327,12 @@ export class Notes extends Context.Service<
           yield* save(after);
           yield* keepReceipt(id, operationId, note);
           return { change: { after, before }, note };
+        }, sql.withTransaction),
+        detach: Effect.fn("Notes.detach")(function* (collection) {
+          yield* sql`DELETE FROM holds WHERE note_id IN
+            (SELECT id FROM notes WHERE collection_id = ${collection})`;
+          yield* sql`UPDATE notes SET collection_id = NULL
+            WHERE collection_id = ${collection}`;
         }, sql.withTransaction),
         erase: Effect.fn("Notes.erase")(function* (notes) {
           const erased: string[] = [];
