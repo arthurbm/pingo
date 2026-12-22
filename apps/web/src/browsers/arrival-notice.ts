@@ -10,7 +10,7 @@ import { sheet, sheetAnswer } from "#sheet";
 import { dayOf, text, timeOf } from "#text";
 import { Toast, toast } from "#toast";
 import { isEscape, WayBack } from "#way-back";
-import { EndAccess, lostDeviceHint } from "./end-access.ts";
+import { EndAccess, googleHint } from "./end-access.ts";
 import { nameOf } from "./list-browsers.ts";
 import { LiveArrivals } from "./live-arrivals.ts";
 
@@ -183,7 +183,7 @@ export const ArrivalNotice = Html.component({
                               whenOf(arrival)
                             )
                           ),
-                        lostDeviceHint(h)
+                        googleHint(h, text.arrivalNotMine)
                       ),
                     failed &&
                       h.p

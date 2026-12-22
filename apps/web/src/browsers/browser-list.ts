@@ -11,7 +11,7 @@ import { AppRoute } from "#routes";
 import { sheet, sheetAnswer } from "#sheet";
 import { dayOf, listOf, text, timeOf, untilOf } from "#text";
 import { Toast, toast } from "#toast";
-import { EndAccess, lostDeviceHint } from "./end-access.ts";
+import { EndAccess, googleHint } from "./end-access.ts";
 import { ListBrowsers, nameOf } from "./list-browsers.ts";
 
 /** Whose access is about to end. */
@@ -258,7 +258,7 @@ export const BrowserList = Html.component({
                           ending._tag === "Others" && text.endOthersHint
                         ),
                       (ending._tag === "Others" || ending.personal) &&
-                        lostDeviceHint(h),
+                        googleHint(h, text.lostDevice),
                       failed &&
                         h.p
                           .attr("role", "alert")

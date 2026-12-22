@@ -602,4 +602,10 @@ test("work access warns, ends on time and ends from the phone", async ({
     work.getByRole("heading", { name: "O acesso deste computador" })
   ).toBeVisible();
   await expect(work.getByText("ata da reunião")).toHaveCount(0);
+
+  // Whoever said by mistake that it is of work can still answer again.
+  await work.getByRole("button", { name: "Voltar" }).click();
+  await expect(
+    work.getByRole("heading", { name: "De quem é este aparelho?" })
+  ).toBeVisible();
 });

@@ -176,6 +176,8 @@ export const Entry = Html.component({
       ClickedReopen: ($) => $.run(Reopen.make()),
       ClickedSignIn: ($) =>
         $.evolve({ notice: "" }).run(SignIn.make({ request: $.props.request })),
+      ClickedStart: ($) =>
+        $.evolve({ notice: "", screen: Screen.Start(), waiting: null }),
       Failed: ($, { tooMany }) =>
         $.evolve({ notice: tooMany ? text.tooMany : text.failed }),
       Heard: ($, { status }) => {
@@ -286,7 +288,10 @@ export const Entry = Html.component({
             return [code(), link("quiet", text.back, "/")];
           case "WorkEnded":
           case "WorkOver":
-            return [link("main", text.askAgain, WORK_PATH)];
+            return [
+              link("main", text.askAgain, WORK_PATH),
+              action("quiet", text.back, EntryMessage.ClickedStart()),
+            ];
           case "WorkRefused":
           case "WorkUnanswered":
             return [
@@ -296,6 +301,10 @@ export const Entry = Html.component({
           case "Allowing":
             return [signIn("main")];
           case "Ended":
+            return [
+              signIn("main"),
+              action("quiet", text.back, EntryMessage.ClickedStart()),
+            ];
           case "SignInFailed":
             return [signIn("main"), link("quiet", text.back, "/")];
           case "NotInvited":

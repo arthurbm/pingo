@@ -38,11 +38,11 @@ const GOOGLE_DEVICES = "https://myaccount.google.com/device-activity";
 
 /**
  * Pingo cannot keep out a device that is still signed in at Google, so whoever
- * ends the access of a lost one has to hear it.
+ * ends the access of one in other hands has to hear it.
  */
-export const lostDeviceHint = <M>(h: Html.H<M>) =>
+export const googleHint = <M>(h: Html.H<M>, words: string) =>
   h.p.class("mb-4 text-pretty text-[0.9375rem] leading-5.5").children(
-    `${text.lostDevice} `,
+    `${words} `,
     h.a
       .attrs({
         href: GOOGLE_DEVICES,

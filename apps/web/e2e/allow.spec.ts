@@ -44,7 +44,9 @@ test("a phone that is not signed in answers the request it scanned", async ({
   await expect(choice).toHaveAttribute("aria-pressed", "false");
   await expect(permit(camera)).toBeDisabled();
   await choice.click();
-  await expect(camera.getByText("0 notas de Trabalho")).toBeVisible();
+  await expect(
+    camera.getByText("Nenhuma nota em Trabalho ainda.")
+  ).toBeVisible();
   await permit(camera).click();
   await expect(
     camera.getByRole("heading", { name: "Computador liberado" })

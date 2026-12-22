@@ -9,8 +9,10 @@ const en = {
   allowWork: "Let a work computer in",
   arrivalFrom: (name: string, when: string) => `${name}. ${when}`,
   arrivalHint: (name: string, when: string) =>
-    `${name} signed in with your Google account (${when}) and sees all your notes.`,
+    `${name} signed in with your Google account and sees all your notes. ${when}.`,
   arrivalMine: "Yes, it is mine",
+  arrivalNotMine:
+    "If it is not, end its access and take it off your Google account as well. Otherwise whoever has it can sign in again.",
   arrivalTitle: "A new device signed in",
   arrivalTitleAsk: "Is this device yours?",
   browsers: "Devices with access",
@@ -65,7 +67,9 @@ const en = {
   keepIn: "Keep in",
   newCollection: "New Collection",
   nowVisible: (count: number, names: string, until: string) =>
-    `${count === 1 ? "1 note" : `${count} notes`} in ${names}, and the next ones, will be visible until ${until}.`,
+    count === 0
+      ? `No note in ${names} yet. The next ones will be visible until ${until}.`
+      : `${count === 1 ? "1 note" : `${count} notes`} in ${names}, and the next ones, will be visible until ${until}.`,
   onlyPersonal: "Personal devices only",
   seesOnly: (names: string, until: string) =>
     `Sees only ${names}, until ${until}`,
@@ -186,8 +190,10 @@ const ptBR: Catalog = {
   allowWork: "Liberar computador do trabalho",
   arrivalFrom: (name, when) => `${name}. ${when}`,
   arrivalHint: (name, when) =>
-    `${name} entrou com a sua conta Google (${when}) e vê todas as suas notas.`,
+    `${name} entrou com a sua conta Google e vê todas as suas notas. ${when}.`,
   arrivalMine: "Sim, é meu",
+  arrivalNotMine:
+    "Se não é, encerre o acesso e tire o aparelho da sua conta Google também. Sem isso, quem estiver com ele pode entrar de novo.",
   arrivalTitle: "Um novo aparelho entrou",
   arrivalTitleAsk: "Este aparelho é seu?",
   browsers: "Aparelhos com acesso",
@@ -240,7 +246,9 @@ const ptBR: Catalog = {
   keepIn: "Guardar em",
   newCollection: "Nova coleção",
   nowVisible: (count, names, until) =>
-    `${count === 1 ? "1 nota" : `${count} notas`} de ${names} e as próximas ficam visíveis até ${until}.`,
+    count === 0
+      ? `Nenhuma nota em ${names} ainda. As próximas ficam visíveis até ${until}.`
+      : `${count === 1 ? "1 nota" : `${count} notas`} de ${names} e as próximas ficam visíveis até ${until}.`,
   onlyPersonal: "Só aparelhos pessoais",
   seesOnly: (names, until) => `Vê só ${names}, até ${until}`,
   tomorrow: "amanhã",
