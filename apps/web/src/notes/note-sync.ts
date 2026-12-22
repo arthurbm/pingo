@@ -1,4 +1,4 @@
-import type { NewCollection, NoteWrite } from "@pingo/domain";
+import type { NewCollection } from "@pingo/domain";
 import { Collection } from "@pingo/domain";
 import {
   Clock,
@@ -14,11 +14,13 @@ import {
 import type { NoteEvent } from "#server";
 import { Server } from "#server";
 import { ThisBrowser } from "#this-browser";
+import { isShared } from "./destination.ts";
 import { knownCollections } from "./known-collections.ts";
 import type {
   LocalNote as Local,
   NoteChange,
   NoteRecord,
+  Sending,
 } from "./note-record.ts";
 import {
   confirmed,
@@ -33,6 +35,7 @@ import {
   startWrite,
   textOf,
   toLocalNote,
+  toWrite,
   typed,
 } from "./note-record.ts";
 import { NoteStore } from "./note-store.ts";
@@ -42,8 +45,18 @@ const LONGEST_RETRY_MILLIS = 30_000;
 /** Sending goes on if the device takes longer than this to keep the text. */
 const STORE_MILLIS = 1000;
 
+/** A work browser says that its access is about to end this long before. */
+const WARNING_MILLIS = 10 * 60 * 1000;
+/** How often to compare the time. A timer alone stops while a computer sleeps. */
+const CLOCK_MILLIS = 10_000;
+
 /** Every **Note** this browser knows, and whether it is hearing about changes. */
 export const NoteBook = Schema.Struct({
+  /**
+   * Where the time of a **Restricted Session** stands. With `over`, nothing is
+   * left here. A personal browser is always `open`.
+   */
+  access: Schema.Literals(["open", "ending", "over"]),
   /** Every **Collection** this browser may know, in the order of creation. */
   collections: Schema.Array(Collection),
   /** Whether the server's notes ever arrived, or this is only what was here. */
@@ -62,6 +75,15 @@ export const NoteBook = Schema.Struct({
   notes: Schema.ReadonlyMap(Schema.String, LocalNote),
 });
 export type NoteBook = typeof NoteBook.Type;
+
+/** Whether any work browser sees what is in this **Collection**. */
+export const isVisibleAtWork = (
+  { collections }: NoteBook,
+  id: string | null
+): boolean =>
+  collections.some(
+    (collection) => collection.id === id && isShared(collection)
+  );
 
 /**
  * A **Pending Capture** or edit: text that is not on its way right now. Text in
@@ -93,6 +115,8 @@ export class NoteSync extends Context.Service<
     readonly createCollection: (
       collection: NewCollection
     ) => Effect.Effect<string, "Failed">;
+    /** What `changes` last said. */
+    readonly current: () => NoteBook;
     /** Gives up the text the server refused and shows the saved one. */
     readonly discard: (id: string) => void;
     /**
@@ -128,6 +152,7 @@ export class NoteSync extends Context.Service<
         return store.failed() ? "failed" : "kept";
       };
       let book: NoteBook = {
+        access: "open",
         collections: browser.personal ? knownCollections.of(browser.owner) : [],
         complete: false,
         connection: "connecting",
@@ -149,6 +174,18 @@ export class NoteSync extends Context.Service<
           knownCollections.keep(browser.owner, collections);
         }
         publish({ ...book, collections });
+      };
+
+      /** Nothing of the owner stays here, in memory or on screen. */
+      const hideAll = (access: NoteBook["access"]) => {
+        records.clear();
+        publish({
+          ...book,
+          access,
+          collections: [],
+          complete: false,
+          notes: new Map(),
+        });
       };
 
       const persist = (record: NoteRecord) =>
@@ -189,21 +226,26 @@ export class NoteSync extends Context.Service<
         Effect.raceFirst(Effect.sleep(millis), nudge.await);
 
       /** One attempt. `undefined` means nobody knows whether it was applied. */
-      const attempt = (id: string, write: NoteWrite) =>
-        server.api.notes.write({ params: { id }, payload: write }).pipe(
-          Effect.timeout("30 seconds"),
-          Effect.map(
-            (receipt) => (record: NoteRecord) => confirmed(record, receipt)
-          ),
-          Effect.catchTag("WriteRefused", ({ reason }) =>
-            Effect.succeed((record: NoteRecord) => refused(record, reason))
-          ),
-          Effect.catchCause(() => Effect.succeed(undefined))
-        );
+      const attempt = (id: string, write: Sending) =>
+        server.api.notes
+          .write({
+            params: { id },
+            payload: toWrite(write, records.get(id), Date.now()),
+          })
+          .pipe(
+            Effect.timeout("30 seconds"),
+            Effect.map(
+              (receipt) => (record: NoteRecord) => confirmed(record, receipt)
+            ),
+            Effect.catchTag("WriteRefused", ({ reason }) =>
+              Effect.succeed((record: NoteRecord) => refused(record, reason))
+            ),
+            Effect.catchCause(() => Effect.succeed(undefined))
+          );
 
       const deliver = Effect.fn("NoteSync.deliver")(function* (
         id: string,
-        write: NoteWrite
+        write: Sending
       ) {
         let retryIn = FIRST_RETRY_MILLIS;
         while (true) {
@@ -300,6 +342,14 @@ export class NoteSync extends Context.Service<
           publish({ ...book, notes: everyNote() });
           return;
         }
+        if (event._tag === "SessionChanged") {
+          // A work browser has to ask before it shows anything again. A
+          // personal one may hold text that is nowhere else, and asks too.
+          if (!browser.personal) {
+            hideAll("open");
+          }
+          return;
+        }
         learn(event.collections);
         const present = new Set(event.notes.map(({ id }) => id));
         for (const id of [...records.keys()]) {
@@ -378,6 +428,34 @@ export class NoteSync extends Context.Service<
           Effect.forever,
           Effect.forkScoped
         );
+
+      /**
+       * Compares the end of a **Restricted Session** with this computer's clock,
+       * so that the notes go away even without a connection. The server decides
+       * on its own. If it says that the time is not over, this clock is wrong.
+       */
+      const watchEnd = Effect.gen(function* () {
+        while (true) {
+          const ends =
+            book.collections[0]?.sharedUntil ?? Number.POSITIVE_INFINITY;
+          const left = ends - (yield* Clock.currentTimeMillis);
+          if (left <= 0) {
+            hideAll("over");
+            if ((yield* browser.checkSignIn) === "current") {
+              publish({ ...book, access: "open" });
+              yield* Queue.offer(restarts, undefined);
+              return;
+            }
+          } else if (left <= WARNING_MILLIS && book.access === "open") {
+            publish({ ...book, access: "ending" });
+          }
+          const next = left > WARNING_MILLIS ? left - WARNING_MILLIS : left;
+          yield* wait(left > 0 ? Math.min(next, CLOCK_MILLIS) : CLOCK_MILLIS);
+        }
+      });
+      if (!browser.personal) {
+        yield* Effect.forkScoped(watchEnd);
+      }
 
       const retry = () => {
         store.flush();
@@ -459,6 +537,7 @@ export class NoteSync extends Context.Service<
           Effect.timeout("15 seconds"),
           Effect.mapError(() => "Failed" as const)
         ),
+        current: () => book,
         discard: (id) => change(id, discarded),
         edit: (id, what) => {
           change(id, (record) => typed(record, what, Date.now()));

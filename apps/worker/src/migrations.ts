@@ -93,5 +93,17 @@ export const migrations = SqliteMigrator.layer({
         last_used_at INTEGER NOT NULL
       ) WITHOUT ROWID`;
     }),
+    "0006_holds": Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      // Notes that just entered a Collection. See `hold.ts`. One that was there
+      // before this has no hold and stays visible. `from_collections` is a JSON
+      // array of Collections, with null for the Inbox.
+      yield* sql`CREATE TABLE holds (
+        note_id TEXT PRIMARY KEY,
+        from_collections TEXT NOT NULL,
+        since INTEGER NOT NULL,
+        until INTEGER NOT NULL
+      ) WITHOUT ROWID`;
+    }),
   }),
 });

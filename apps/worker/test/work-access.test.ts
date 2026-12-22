@@ -1,124 +1,30 @@
-import type { AccessChoice, NoteWrite } from "@pingo/domain";
+import type { NoteWrite } from "@pingo/domain";
 import { LIVE_PATH, WAITING_PATH } from "@pingo/domain";
-import { Effect } from "effect";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { hibernate, invite, mailbox, makeClient, ring } from "./client.ts";
+import { hibernate, makeClient, ring } from "./client.ts";
+import {
+  DAY,
+  decide,
+  failure,
+  HOUR,
+  letIn,
+  mail,
+  ownerOf,
+  PRIVATE,
+  pass,
+  phoneOf,
+  put,
+  raw,
+  requestSeenBy,
+  run,
+  signInAtWork,
+  statusOf,
+  write,
+} from "./work.ts";
 
-const run = Effect.runPromise;
-/** Runs what must fail, and returns the tag of its error. */
-const failure = <A, E extends { readonly _tag: string }>(
-  effect: Effect.Effect<A, E>
-) => run(Effect.map(Effect.flip(effect), ({ _tag }) => _tag));
-type Client = ReturnType<typeof makeClient>;
-
-const HOUR = 60 * 60 * 1000;
-const DAY = 24 * HOUR;
-/** What no work browser may ever receive, in any answer or event. */
-const PRIVATE = "segredo";
-
-const mail = mailbox();
 beforeEach(() => mail.empty());
 afterEach(() => {
   vi.useRealTimers();
-});
-const pass = (millis: number) =>
-  vi.useFakeTimers({ now: Date.now() + millis, toFake: ["Date"] });
-
-const statusOf = (client: Client) =>
-  run(Effect.map(client.api.browser.current(), ({ status }) => status));
-
-const write = (client: Client, change: Partial<NoteWrite>, id = "") => {
-  const params = { id: id || crypto.randomUUID() };
-  return Effect.as(
-    client.api.notes.write({
-      params,
-      payload: {
-        baseRevision: 0,
-        body: "",
-        operationId: crypto.randomUUID(),
-        title: "",
-        ...change,
-      },
-    }),
-    params.id
-  );
-};
-
-/** A phone with a shared-to-be and a private **Collection**. */
-const phoneOf = async (email: string) => {
-  await invite(email);
-  const phone = makeClient();
-  await phone.signIn(email);
-  const { recoveryCode } = await run(phone.api.browser.activate());
-  await run(
-    phone.api.browser.confirmRecoveryCode({ payload: { recoveryCode } })
-  );
-  const work = crypto.randomUUID();
-  const family = crypto.randomUUID();
-  for (const [id, name] of [
-    [work, "Trabalho"],
-    [family, `${PRIVATE} da família`],
-  ] as const) {
-    // biome-ignore lint/performance/noAwaitInLoops: they keep the order they were created in.
-    await run(
-      phone.api.collections.create({
-        params: { id },
-        payload: { color: "blue", icon: "briefcase", name },
-      })
-    );
-  }
-  return { family, phone, recoveryCode, work };
-};
-
-/** A work browser: signed in by email PIN. */
-const signInAtWork = async (email: string, client = makeClient()) => {
-  await run(client.login.sendPin({ payload: { email } }));
-  const { pin } = await mail.next();
-  await run(client.login.signInWithPin({ payload: { email, pin } }));
-  return client;
-};
-
-/** The only request that waits for this phone. */
-const requestSeenBy = async (phone: Client) => {
-  const live = await phone.connect();
-  const first = await live.next();
-  live.close();
-  const [request] = first._tag === "Snapshot" ? first.requests : [];
-  if (!request) {
-    throw new Error("Nobody is waiting");
-  }
-  return request;
-};
-
-const decide = (phone: Client, id: string, access: AccessChoice) =>
-  phone.api.browsers.approve({ params: { id }, payload: { access } });
-
-/** A work browser that the phone lets into these **Collections**. */
-const letIn = async (
-  phone: Client,
-  email: string,
-  collections: readonly [string, ...string[]],
-  hours: 8 | 720 | 2160 = 720
-) => {
-  const work = await signInAtWork(email);
-  await run(work.api.browser.ask());
-  const { id } = await requestSeenBy(phone);
-  await run(decide(phone, id, { _tag: "Restricted", collections, hours }));
-  return work;
-};
-
-const ownerOf = (client: Client) =>
-  run(Effect.map(client.api.browser.current(), ({ owner }) => owner));
-
-/** The status and the whole answer to a raw request. */
-const raw = async (client: Client, path: string, init?: RequestInit) => {
-  const response = await client.fetch(path, init);
-  return `${response.status} ${await response.text()}`;
-};
-const put = (body: object): RequestInit => ({
-  body: JSON.stringify(body),
-  headers: { "content-type": "application/json" },
-  method: "PUT",
 });
 
 it("lets a work browser see one collection for as long as the phone says", async () => {
@@ -436,6 +342,7 @@ it("lists a work browser on the phone, which can end its access", async () => {
     access: { _tag: "Restricted", collections: [work] },
     connected: true,
   });
+  await hibernate(await ownerOf(phone));
   await run(phone.api.browsers.end({ params: { id: listed?.id ?? "" } }));
   expect(await live.closed).toBe(4401);
   expect(await statusOf(laptop)).toEqual({ _tag: "Ended" });
@@ -472,6 +379,16 @@ it("keeps a work browser's access through a new login of the same browser", asyn
   await signInAtWork(email, laptop);
 
   expect(await statusOf(laptop)).toEqual(status);
+  // Nor do asking again and connecting again extend or widen it.
+  expect(await run(laptop.api.browser.ask())).toEqual(status);
+  expect(await (await laptop.connect()).next()).toMatchObject({
+    collections: [
+      {
+        id: work,
+        sharedUntil: status._tag === "Restricted" && status.expiresAt,
+      },
+    ],
+  });
   // The PIN alone, in any other browser, shows nothing.
   expect(await statusOf(await signInAtWork(email))).toEqual({
     _tag: "NotAsked",

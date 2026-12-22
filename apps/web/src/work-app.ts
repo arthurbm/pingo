@@ -14,7 +14,7 @@ import { Search } from "./search/search.ts";
 import { SearchButton } from "./search/search-button.ts";
 import { SearchView } from "./search/search-view.ts";
 import { Server } from "./server.ts";
-import { listOf, text, untilOf } from "./text.ts";
+import { listOf, text, timeOf, untilOf } from "./text.ts";
 import { Toast, ToastView } from "./toast.ts";
 
 const WorkMessage = UiSchema.TaggedEnum({
@@ -57,11 +57,11 @@ export const WorkApp = Html.component({
       TriedSignOut: ($) => $.model,
     },
     view: (h, { route }) => {
-      const collections = AsyncResult.match(h.queries.book, {
-        onFailure: () => [],
-        onInitial: () => [],
-        onSuccess: ({ value }) => value.collections,
-      });
+      const { access, collections } = AsyncResult.getOrElse(
+        h.queries.book,
+        () => ({ access: "open" as const, collections: [] })
+      );
+      const names = listOf(collections.map(({ name }) => name));
       const until = collections[0]?.sharedUntil ?? null;
       const reading = route._tag === "ReadNote" ? route.params.id : null;
       return h.div.class("app-height flex flex-col overflow-hidden").children(
@@ -76,16 +76,16 @@ export const WorkApp = Html.component({
             h.p
               .attr("role", "status")
               .class(
-                "min-w-0 flex-1 text-pretty text-[0.9375rem] text-soft leading-5"
+                "min-w-0 flex-1 text-pretty text-[0.9375rem] leading-5",
+                access === "ending" ? "text-notice" : "text-soft"
               )
               .children(
                 until !== null &&
-                  text.seesOnly(
-                    listOf(collections.map(({ name }) => name)),
-                    untilOf(until)
-                  )
+                  (access === "ending"
+                    ? text.accessEndsAt(names, timeOf(until))
+                    : text.seesOnly(names, untilOf(until)))
               ),
-            SearchButton(h, {}),
+            access !== "over" && SearchButton(h, {}),
             h.button
               .attr("type", "button")
               .disabled(h.isRunning(SignOutNow))
@@ -95,28 +95,44 @@ export const WorkApp = Html.component({
               .on("click", WorkMessage.ClickedSignOut())
               .children(text.signOut)
           ),
-        h.main
-          .class(
-            "relative min-h-0 flex-1 md:grid md:grid-cols-[23.25rem_minmax(0,1fr)]"
-          )
-          .children(
-            h.div
+        access === "over"
+          ? h.main
+              .class("grid flex-1 content-center justify-items-center p-6")
+              .children(
+                h.div
+                  .attr("role", "alert")
+                  .class("max-w-85")
+                  .children(
+                    h.h1
+                      .class("mb-2 font-bold text-2xl text-fg leading-tight")
+                      .children(text.accessOver),
+                    h.p.class("text-soft").children(text.accessOverHint)
+                  )
+              )
+          : h.main
               .class(
-                "flex min-h-0 flex-col border-line max-md:absolute max-md:inset-0 md:border-r",
-                reading !== null && "max-md:invisible"
+                "relative min-h-0 flex-1 md:grid md:grid-cols-[23.25rem_minmax(0,1fr)]"
               )
               .children(
-                NoteList(h, { props: { open: reading, readOnly: true } })
+                h.div
+                  .class(
+                    "flex min-h-0 flex-col border-line max-md:absolute max-md:inset-0 md:border-r",
+                    reading !== null && "max-md:invisible"
+                  )
+                  .children(
+                    NoteList(h, { props: { open: reading, readOnly: true } })
+                  ),
+                reading !== null &&
+                  h.div
+                    .key(reading)
+                    .class(
+                      "flex min-h-0 flex-col max-md:absolute max-md:inset-0"
+                    )
+                    .children(
+                      NoteReader(h, { props: { id: reading, readOnly: true } })
+                    )
               ),
-            reading !== null &&
-              h.div
-                .key(reading)
-                .class("flex min-h-0 flex-col max-md:absolute max-md:inset-0")
-                .children(
-                  NoteReader(h, { props: { id: reading, readOnly: true } })
-                )
-          ),
-        SearchView(h, { props: { readOnly: true } }),
+        access !== "over" && SearchView(h, { props: { readOnly: true } }),
         ToastView(h, {})
       );
     },

@@ -1,18 +1,20 @@
-import type { Collection, Note } from "@pingo/domain";
+import type { Collection } from "@pingo/domain";
 import { Unapproved } from "@pingo/domain";
-import { Context, Effect, Layer } from "effect";
+import { Clock, Context, Effect, Layer } from "effect";
 import { Browsers } from "./browsers.ts";
 import type { Grant } from "./grants.ts";
 import { Grants } from "./grants.ts";
+import type { KeptNote } from "./hold.ts";
+import { isRunning } from "./hold.ts";
 import { isRestricted } from "./session.ts";
 
 /** What one **Session** may do with **Notes**. */
 export interface NoteAccess {
   /** A **Collection** as it may be told, or nothing if it may not be known. */
   readonly collection: (collection: Collection) => Collection | undefined;
-  readonly mayRead: (note: Note) => boolean;
+  readonly mayRead: (kept: KeptNote) => boolean;
   /** `undefined` asks about creating one. */
-  readonly mayWrite: (saved: Note | undefined) => boolean;
+  readonly mayWrite: (saved: KeptNote | undefined) => boolean;
   /**
    * Whether it is a trusted personal browser, which may keep notes offline,
    * manage **Collections** and decide about other browsers.
@@ -28,19 +30,34 @@ const everything: NoteAccess = {
 };
 
 /**
- * Whether a **Restricted Session** with this grant sees a **Note**. Every note
- * that reaches a work browser passed here, the first time and each time after,
- * so this is where a pause before the first exposure belongs.
+ * Whether a **Restricted Session** with this grant sees a **Note** now. Every
+ * note that reaches a work browser passed here, the first time and each time
+ * after.
+ *
+ * A hold keeps back a note that just got to its **Collection**. Only the time
+ * ends it, so a late alarm or an evicted object changes nothing. It does not
+ * take the note from a session that saw it all along: one that had its grant
+ * before the hold, for every place the note has been in since.
  */
-const isShared = (grant: Grant, { collection }: Note): boolean =>
-  collection !== null && grant.collections.includes(collection);
+const isShared = (
+  { collections, grantedAt }: Grant,
+  { hold, note }: KeptNote,
+  now: number
+): boolean => {
+  const sees = (collection: string | null) =>
+    collection !== null && collections.includes(collection);
+  return (
+    sees(note.collection) &&
+    (!isRunning(hold, now) || (grantedAt < hold.since && hold.from.every(sees)))
+  );
+};
 
-const only = (grant: Grant): NoteAccess => ({
+const only = (grant: Grant, now: number): NoteAccess => ({
   collection: (collection) =>
     grant.collections.includes(collection.id)
       ? { ...collection, sharedUntil: grant.expiresAt }
       : undefined,
-  mayRead: (note) => isShared(grant, note),
+  mayRead: (kept) => isShared(grant, kept, now),
   mayWrite: () => false,
   personal: false,
 });
@@ -72,7 +89,9 @@ export class Access extends Context.Service<
         of: Effect.fn("Access.of")(function* (session) {
           if (isRestricted(session)) {
             const grant = yield* Effect.orDie(grants.of(session));
-            return grant ? only(grant) : yield* new Unapproved();
+            return grant
+              ? only(grant, yield* Clock.currentTimeMillis)
+              : yield* new Unapproved();
           }
           return (yield* browsers.isTrusted(session))
             ? everything

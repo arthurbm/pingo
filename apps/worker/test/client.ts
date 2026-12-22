@@ -224,6 +224,7 @@ export const ring = (owner: string) =>
 export const rewind = async (owner: string) => {
   await runInDurableObject(exports.OwnerObject.getByName(owner), (_, state) => {
     for (const statement of [
+      "DROP TABLE holds",
       "DROP TABLE collections",
       "DROP TABLE grants",
       "ALTER TABLE notes DROP COLUMN collection_id",

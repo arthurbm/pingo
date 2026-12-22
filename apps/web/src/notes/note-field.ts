@@ -51,11 +51,17 @@ export const NoteField = Mount.makeStream(
           }
         };
         const onInput = (event: Event) => {
+          if (whereabouts.isPaused(id)) {
+            // Read-only already stops the keyboard. This stops anything else.
+            node.value = sync.get(id)?.[field] ?? "";
+            return;
+          }
           const before = sync.get(id)?.[field] ?? "";
           if (before === "" && late.repeats(event, node.value)) {
             node.value = "";
             return;
           }
+          whereabouts.wrote();
           sync.edit(id, { [field]: node.value });
         };
         const onCompositionEnd = ({ data }: CompositionEvent) => {
@@ -87,6 +93,19 @@ export const NoteField = Mount.makeStream(
             target.scrollTop = caret.scroll;
           }
         };
+        /** Whether this is the field that gets the cursor. */
+        let wanted = false;
+        const pause = () => {
+          const paused = whereabouts.isPaused(id);
+          if (paused === node.readOnly) {
+            return;
+          }
+          node.readOnly = paused;
+          if (paused) {
+            // Also puts the phone's keyboard away.
+            node.blur();
+          }
+        };
         const onKeyDown = (event: KeyboardEvent) => {
           // The Enter that ends a composition belongs to the keyboard.
           if (
@@ -102,14 +121,22 @@ export const NoteField = Mount.makeStream(
         yield* Effect.acquireRelease(
           Effect.sync(() => {
             show();
+            pause();
             node.addEventListener("input", onInput);
             node.addEventListener("compositionend", onCompositionEnd);
             node.addEventListener("keydown", onKeyDown);
             node.addEventListener("scroll", onMoved);
             document.addEventListener("selectionchange", onMoved);
+            return whereabouts.onGoOn(() => {
+              pause();
+              if (wanted) {
+                takeCursor();
+              }
+            });
           }),
-          () =>
+          (stop) =>
             Effect.sync(() => {
+              stop();
               node.removeEventListener("input", onInput);
               node.removeEventListener("compositionend", onCompositionEnd);
               node.removeEventListener("keydown", onKeyDown);
@@ -125,14 +152,23 @@ export const NoteField = Mount.makeStream(
           Effect.forkScoped
         );
 
+        yield* whereabouts.pausedChanges(id).pipe(
+          Stream.runForEach(() => Effect.sync(pause)),
+          Effect.forkScoped
+        );
+
         let opened = false;
         return changes.pipe(
           Stream.map(({ focus }) => focus),
           Stream.changes,
           Stream.tap((focus) =>
             Effect.sync(() => {
-              if (focus === 0) {
+              wanted = focus > 0;
+              if (!wanted) {
                 sync.flush(id);
+              } else if (whereabouts.isPaused(id)) {
+                // The cursor waits for the answer.
+                opened = true;
               } else if (opened) {
                 node.focus({ preventScroll: true });
               } else {

@@ -38,9 +38,12 @@ const inbox: Destination = {
   visibility: text.onlyPersonal,
 };
 
+/** Whether a work browser sees it. The news that a grant expired may be late. */
+export const isShared = ({ sharedUntil }: Pick<Collection, "sharedUntil">) =>
+  sharedUntil !== null && sharedUntil > Date.now();
+
 const describe = ({ color, icon, id, name, sharedUntil }: Collection) => {
-  // The news that a grant expired may be late.
-  const shared = sharedUntil !== null && sharedUntil > Date.now();
+  const shared = isShared({ sharedUntil });
   return {
     color: colors[color],
     icon,

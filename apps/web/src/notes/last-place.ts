@@ -6,8 +6,16 @@ const FRESH_AFTER_MILLIS = 15 * 60 * 1000;
 /** The layout where one pane fills the screen. Matches Tailwind's `max-md`. */
 const phone = matchMedia("(width < 48rem)");
 
-/** What the rule for coming back depends on, as of now. */
-export const situation = () => ({ now: Date.now(), onPhone: phone.matches });
+/** When and where a person comes back. */
+export interface Situation {
+  readonly now: number;
+  readonly onPhone: boolean;
+}
+
+export const situation = (): Situation => ({
+  now: Date.now(),
+  onPhone: phone.matches,
+});
 
 export interface Caret {
   readonly end: number;
@@ -28,18 +36,31 @@ export interface LastPlace {
 }
 
 /**
- * What a person coming back finds. Asking first, for a **Note** that a
- * **Restricted Session** can see, would be a third answer here.
+ * What a person coming back finds: a new private **Note**, the same one, or the
+ * same one paused until they say whether to go on with it.
  */
-export type Return = "fresh" | "resume";
+export type Return = "ask" | "fresh" | "resume";
 
+type Left = Pick<LastPlace, "kind" | "seenAt">;
+
+const isFresh = ({ kind, seenAt }: Left, { now, onPhone }: Situation) =>
+  onPhone && kind !== "read" && now - seenAt >= FRESH_AFTER_MILLIS;
+
+/**
+ * The whole rule. A thought from after an absence, however short, may not
+ * belong in a **Note** that a **Restricted Session** can see. Reading one
+ * publishes nothing.
+ */
 export const returnTo = (
-  { kind, seenAt }: Pick<LastPlace, "kind" | "seenAt">,
-  { now, onPhone }: { readonly now: number; readonly onPhone: boolean }
-): Return =>
-  onPhone && kind !== "read" && now - seenAt >= FRESH_AFTER_MILLIS
-    ? "fresh"
-    : "resume";
+  left: Left,
+  when: Situation,
+  visibleAtWork: boolean
+): Return => {
+  if (isFresh(left, when)) {
+    return "fresh";
+  }
+  return visibleAtWork && left.kind !== "read" ? "ask" : "resume";
+};
 
 /** What the app shows first. */
 export interface Opening {
@@ -48,11 +69,14 @@ export interface Opening {
   readonly path: string;
 }
 
-/** Decides it from the address and what the last window left. */
+/**
+ * Decides it from the address and what the last window left. Whether to ask is
+ * up to `Whereabouts`, which hears who can see the **Note**.
+ */
 export const openingOf = (
   place: LastPlace | undefined,
   address: string,
-  when: { readonly now: number; readonly onPhone: boolean }
+  when: Situation
 ): Opening => {
   const captureId = crypto.randomUUID();
   const start = AppRoute.Capture.href();
@@ -63,7 +87,7 @@ export const openingOf = (
   if (address === reading) {
     return { captureId, path: address };
   }
-  if (returnTo(place, when) === "fresh") {
+  if (isFresh(place, when)) {
     return { captureId, path: start };
   }
   if (place.kind === "capture") {
