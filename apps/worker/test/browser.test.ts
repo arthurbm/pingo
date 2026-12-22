@@ -4,6 +4,7 @@ import { expect, it, vi } from "vitest";
 import { invite, makeClient } from "./client.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
+const CODE = /^[0-9A-HJKMNP-TV-Z]{5}(?:-[0-9A-HJKMNP-TV-Z]{5}){4}$/u;
 const run = Effect.runPromise;
 
 const save = (body: string): NoteWrite => ({
@@ -145,9 +146,7 @@ it("issues another code to the same browser until one is stored", async () => {
   const lost = await run(phone.api.browser.activate());
   const shown = await run(phone.api.browser.activate());
 
-  expect(shown.recoveryCode).toMatch(
-    /^[0-9A-HJKMNP-TV-Z]{5}(?:-[0-9A-HJKMNP-TV-Z]{5}){4}$/u
-  );
+  expect(shown.recoveryCode).toMatch(CODE);
   expect(shown.recoveryCode).not.toBe(lost.recoveryCode);
   expect(await run(Effect.flip(confirm(lost.recoveryCode)))).toMatchObject({
     _tag: "RecoveryCodeReplaced",

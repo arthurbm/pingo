@@ -28,7 +28,7 @@ export default defineConfig({
           /** The Worker's whole internet. Nothing real can be reached. */
           outboundService: async (request) => {
             const answer = GOOGLE_HOSTS.test(request.url)
-              ? await google(
+              ? await google.fetch(
                   // Google serves the token endpoint from another host and path.
                   new Request(
                     request.url.replace(

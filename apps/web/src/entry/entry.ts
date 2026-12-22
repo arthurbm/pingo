@@ -1,13 +1,13 @@
-import { INVITATION_REQUIRED, LoginApi, PingoApi } from "@pingo/domain";
-import { Context, Effect, Layer, Schema } from "effect";
-import { FetchHttpClient } from "effect/http";
-import { HttpApiClient } from "effect/http-api";
+import { INVITATION_REQUIRED } from "@pingo/domain";
+import { Effect, Schema } from "effect";
 import { Command, Component, Head, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { PingoFace } from "#pingo";
 import type { Closed } from "#this-browser";
-import { forgetOwner } from "#this-browser";
+import { AskServer, reopen, Step } from "./ask-server.ts";
+import { EntryMessage } from "./entry-message.ts";
 import { entryText as text } from "./entry-text.ts";
+import { FindEmail } from "./find-email.ts";
 
 /** What the person sees between opening Pingo and reaching their notes. */
 const Screen = UiSchema.TaggedEnum({
@@ -52,144 +52,6 @@ export const screenFor = (closed: Closed): Screen => {
       return Screen.Unreachable();
   }
 };
-
-const EntryMessage = UiSchema.TaggedEnum({
-  ClickedActivate: {},
-  ClickedCopy: { code: Schema.String },
-  ClickedReopen: {},
-  ClickedSignIn: {},
-  ClickedSignOut: {},
-  ClickedStored: { code: Schema.String },
-  Copied: { worked: Schema.Boolean },
-  Failed: {},
-  FoundEmail: { email: Schema.NullOr(Schema.String) },
-  /** The browser is already on its way to another page. */
-  Leaving: {},
-  ReceivedCode: { code: Schema.String },
-  ReplacedCode: {},
-});
-
-class EntryServer extends Context.Service<EntryServer>()("pingo/EntryServer", {
-  make: Effect.gen(function* () {
-    const options = { baseUrl: location.origin };
-    const { login } = yield* HttpApiClient.make(LoginApi, options);
-    const { browser } = yield* HttpApiClient.make(PingoApi, options);
-    return { browser, login };
-  }),
-}) {
-  static readonly layer = Layer.effect(EntryServer, EntryServer.make).pipe(
-    Layer.provide(FetchHttpClient.layer)
-  );
-}
-
-/** Opens Pingo again, which decides once more what to show. */
-const reopen = Effect.sync(() => {
-  location.replace("/");
-  return EntryMessage.Leaving();
-});
-
-const orFailed = <E, R>(
-  effect: Effect.Effect<typeof EntryMessage.Type, E, R>
-) =>
-  effect.pipe(
-    Effect.timeout("20 seconds"),
-    Effect.catchCause(() => Effect.succeed(EntryMessage.Failed()))
-  );
-
-class SignIn extends Command.Service<SignIn>()("entry/SignIn", {
-  success: EntryMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      EntryServer,
-      ({ login }) =>
-        () =>
-          login.start().pipe(
-            Effect.map(({ url }) => {
-              location.assign(url);
-              return EntryMessage.Leaving();
-            }),
-            orFailed
-          )
-    )
-  );
-}
-
-class SignOut extends Command.Service<SignOut>()("entry/SignOut", {
-  success: EntryMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      EntryServer,
-      ({ login }) =>
-        () =>
-          login
-            .end()
-            .pipe(Effect.andThen(forgetOwner), Effect.andThen(reopen), orFailed)
-    )
-  );
-}
-
-class FindEmail extends Command.Service<FindEmail>()("entry/FindEmail", {
-  success: EntryMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      EntryServer,
-      ({ login }) =>
-        () =>
-          login.current().pipe(
-            Effect.map((person) => person?.email ?? null),
-            Effect.orElseSucceed(() => null),
-            Effect.map((email) => EntryMessage.FoundEmail({ email }))
-          )
-    )
-  );
-}
-
-class Activate extends Command.Service<Activate>()("entry/Activate", {
-  success: EntryMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      EntryServer,
-      ({ browser }) =>
-        () =>
-          browser.activate().pipe(
-            Effect.map(({ recoveryCode }) =>
-              EntryMessage.ReceivedCode({ code: recoveryCode })
-            ),
-            // Another browser was first, or the login ended meanwhile.
-            Effect.catchTag(
-              ["AlreadyActivated", "Unauthenticated"],
-              () => reopen
-            ),
-            orFailed
-          )
-    )
-  );
-}
-
-class ConfirmStored extends Command.Service<ConfirmStored>()(
-  "entry/ConfirmStored",
-  { args: { code: Schema.String }, success: EntryMessage }
-) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      EntryServer,
-      ({ browser }) =>
-        ({ code }) =>
-          browser.confirmRecoveryCode({ payload: { recoveryCode: code } }).pipe(
-            Effect.andThen(reopen),
-            Effect.catchTag(["Unapproved", "Unauthenticated"], () => reopen),
-            Effect.catchTag("RecoveryCodeReplaced", () =>
-              Effect.succeed(EntryMessage.ReplacedCode())
-            ),
-            orFailed
-          )
-    )
-  );
-}
 
 const CopyCode = Command.make(
   "CopyCode",
@@ -250,13 +112,18 @@ export const Entry = Html.component({
         : next;
     },
     update: {
-      ClickedActivate: ($) => $.evolve({ notice: "" }).run(Activate.make()),
+      ClickedActivate: ($) =>
+        $.evolve({ notice: "" }).run(AskServer.make({ step: Step.Activate() })),
       ClickedCopy: ($, { code }) => $.run(CopyCode.make({ code })),
       ClickedReopen: ($) => $.run(Reopen.make()),
-      ClickedSignIn: ($) => $.evolve({ notice: "" }).run(SignIn.make()),
-      ClickedSignOut: ($) => $.evolve({ notice: "" }).run(SignOut.make()),
+      ClickedSignIn: ($) =>
+        $.evolve({ notice: "" }).run(AskServer.make({ step: Step.SignIn() })),
+      ClickedSignOut: ($) =>
+        $.evolve({ notice: "" }).run(AskServer.make({ step: Step.SignOut() })),
       ClickedStored: ($, { code }) =>
-        $.evolve({ notice: "" }).run(ConfirmStored.make({ code })),
+        $.evolve({ notice: "" }).run(
+          AskServer.make({ step: Step.ConfirmStored({ code }) })
+        ),
       Copied: ($, { worked }) =>
         $.evolve({ notice: worked ? text.codeCopied : text.codeCopyFailed }),
       Failed: ($) => $.evolve({ notice: text.failed }),
@@ -268,11 +135,7 @@ export const Entry = Html.component({
         $.evolve({ notice: text.codeReplaced, screen: Screen.CodeLost() }),
     },
     view: (h, { email, notice, screen }) => {
-      const busy =
-        h.isRunning(Activate) ||
-        h.isRunning(ConfirmStored) ||
-        h.isRunning(SignIn) ||
-        h.isRunning(SignOut);
+      const busy = h.isRunning(AskServer);
       const action = (
         style: keyof typeof look,
         label: string,
@@ -397,14 +260,4 @@ export const Entry = Html.component({
         );
     },
   })
-  .pipe(
-    Component.provide(
-      Layer.mergeAll(
-        Activate.layer,
-        ConfirmStored.layer,
-        FindEmail.layer,
-        SignIn.layer,
-        SignOut.layer
-      ).pipe(Layer.provide(EntryServer.layer))
-    )
-  );
+  .pipe(Component.provide([AskServer.layer, FindEmail.layer]));

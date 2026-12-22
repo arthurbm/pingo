@@ -1,3 +1,4 @@
+// biome-ignore-all lint/style/noExcessiveClassesPerFile: an error of the contract is one short class.
 import { Schema } from "effect";
 
 /** The request carries no login this deployment accepts. */

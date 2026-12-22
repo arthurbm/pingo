@@ -80,16 +80,15 @@ export const emulatedGoogle = (options: {
     add(person);
   }
 
-  /** Answers what Google would, or `undefined` for a path that is not its own. */
-  return async (request: Request): Promise<Response | undefined> => {
-    const { pathname } = new URL(request.url);
-    if (!PATHS.some((path) => pathname.startsWith(path))) {
-      return;
-    }
-    if (pathname === PEOPLE_PATH) {
-      add((await request.json()) as EmulatedPerson);
-      return new Response(null, { status: 204 });
-    }
-    return app.fetch(request);
+  return {
+    /** Whether a path belongs to Google. */
+    answers: (path: string) => PATHS.some((start) => path.startsWith(start)),
+    fetch: async (request: Request): Promise<Response> => {
+      if (new URL(request.url).pathname === PEOPLE_PATH) {
+        add((await request.json()) as EmulatedPerson);
+        return new Response(null, { status: 204 });
+      }
+      return app.fetch(request);
+    },
   };
 };

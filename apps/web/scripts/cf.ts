@@ -7,6 +7,12 @@ export const WEB = fileURLToPath(new URL("..", import.meta.url));
 
 export const MIGRATIONS = "../worker/migrations";
 
+/** Ends a command with one line instead of a stack trace. */
+export const fail = (message: string): never => {
+  console.error(message);
+  process.exit(1);
+};
+
 /** Runs `cf` on the operator's screen. */
 export const run = (...args: readonly string[]) => {
   execFileSync("cf", args, {
@@ -29,7 +35,7 @@ export const ask = <Answer>(...args: readonly string[]): Answer => {
       })
     ) as Answer;
   } catch {
-    throw new Error(
+    return fail(
       `\`cf ${args.slice(0, 2).join(" ")}\` failed. Run \`pnpm --filter @pingo/web exec cf auth whoami\` to check your login.`
     );
   }

@@ -1,14 +1,9 @@
 import { INVITE } from "../../worker/src/invite.ts";
 import { deployments, isDeployment } from "../deployments.ts";
-import { ask, findDatabase, LOCAL, migrateLocal } from "./cf.ts";
+import { ask, fail, findDatabase, LOCAL, migrateLocal } from "./cf.ts";
 import { LOCAL_DATABASE } from "./local.ts";
 
 const ADDRESS = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
-
-const fail = (message: string): never => {
-  console.error(message);
-  process.exit(1);
-};
 
 const [environment, email, ...rest] = process.argv.slice(2);
 if (
