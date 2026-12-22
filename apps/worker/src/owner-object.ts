@@ -24,6 +24,21 @@ const currentAccess = Effect.gen(function* () {
   return { access: yield* access.of(session), session };
 });
 
+const BrowserHandlers = (owner: string) =>
+  HttpApiBuilder.group(
+    PingoApi,
+    "browser",
+    Effect.fn(function* (handlers) {
+      const access = yield* Access;
+      return handlers.handleAll({
+        current: Effect.fn(function* () {
+          const session = yield* currentAccess;
+          return { owner, personal: session.access.personal };
+        }, Effect.provideService(Access, access)),
+      });
+    })
+  );
+
 const NoteHandlers = HttpApiBuilder.group(
   PingoApi,
   "notes",
@@ -69,10 +84,13 @@ const LiveRoute = HttpRouter.add(
   })
 );
 
-const routes = Layer.mergeAll(
-  HttpApiBuilder.layer(PingoApi).pipe(Layer.provide(NoteHandlers)),
-  LiveRoute
-);
+const routes = (owner: string) =>
+  Layer.mergeAll(
+    HttpApiBuilder.layer(PingoApi).pipe(
+      Layer.provide([BrowserHandlers(owner), NoteHandlers])
+    ),
+    LiveRoute
+  );
 
 /**
  * Everything one owner has, and the only place their data is served from. The
@@ -85,7 +103,8 @@ export class OwnerObject extends DurableObject {
     super(state, env);
     const database = SqliteClient.layer({ storage: state.storage });
     const http = HttpRouter.toWebHandler(
-      routes.pipe(
+      // The Worker addresses every owner's object by name.
+      routes(state.id.name ?? "").pipe(
         Layer.provideMerge(
           Layer.merge(Notes.layer, LiveSockets.layer(state)).pipe(
             Layer.provideMerge(Access.layer)

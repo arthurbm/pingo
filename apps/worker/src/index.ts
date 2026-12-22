@@ -1,12 +1,21 @@
 import { exports } from "cloudflare:workers";
 import { CloudflareTracer } from "@effect/platform-cloudflare";
-import { Unauthenticated } from "@pingo/domain";
+import {
+  OWNER_HEADER,
+  OWNER_PARAMETER,
+  Unauthenticated,
+} from "@pingo/domain";
 import { Effect, Schema } from "effect";
 import { identify, SESSION_HEADER } from "./identity.ts";
 
 export { OwnerObject } from "./owner-object.ts";
 
 const encodeUnauthenticated = Schema.encodeSync(Unauthenticated);
+
+/** The owner the sender believes is signed in, if it says so. */
+const expectedOwner = (request: Request) =>
+  request.headers.get(OWNER_HEADER) ??
+  new URL(request.url).searchParams.get(OWNER_PARAMETER);
 
 /**
  * Identifies the owner and hands the request to their Durable Object, which
@@ -15,6 +24,9 @@ const encodeUnauthenticated = Schema.encodeSync(Unauthenticated);
 const handle = Effect.fn("Worker.handle")(
   function* (request: Request) {
     const { owner, session } = yield* identify(request);
+    if ((expectedOwner(request) ?? owner) !== owner) {
+      return yield* new Unauthenticated();
+    }
     const forwarded = new Request(request);
     forwarded.headers.set(SESSION_HEADER, session);
     return yield* Effect.promise(() =>

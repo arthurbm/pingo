@@ -1,3 +1,4 @@
 export * from "./api.ts";
+export * from "./browser.ts";
 export * from "./live.ts";
 export * from "./notes.ts";
