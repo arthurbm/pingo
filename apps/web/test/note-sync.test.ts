@@ -121,6 +121,7 @@ it("moves it out at once even if both changed the text, and loses neither", () =
   return onPhone(server, (sync) =>
     Effect.gen(function* () {
       yield* oneBehind(server);
+      const here = sync.follow(ID);
 
       sync.edit(ID, { body: "ata do celular" });
       sync.edit(ID, { collection: null });
@@ -131,47 +132,12 @@ it("moves it out at once even if both changed the text, and loses neither", () =
         body: "do laptop",
         collection: null,
       });
-      expect(sync.get(ID)).toMatchObject({
+      expect(server.saved(here())).toMatchObject({
         body: "ata do celular",
         collection: null,
-        state: { _tag: "Refused", reason: "Stale" },
       });
-
-      // The refused text stays here, whatever comes later.
-      yield* TestClock.adjust("1 minute");
-      expect(server.saved(ID)?.body).toBe("do laptop");
-      expect(sync.get(ID)?.body).toBe("ata do celular");
-      sync.discard(ID);
-      expect(sync.get(ID)).toMatchObject({
-        body: "do laptop",
-        collection: null,
-        state: { _tag: "Confirmed" },
-      });
-    })
-  );
-});
-
-it("still moves a note out after its text was refused", () => {
-  const server = shared();
-  return onPhone(server, (sync) =>
-    Effect.gen(function* () {
-      yield* oneBehind(server);
-      sync.edit(ID, { body: "ata do celular" });
-      yield* TestClock.adjust(SETTLED);
-      expect(sync.get(ID)?.state).toEqual({ _tag: "Refused", reason: "Stale" });
-      server.elsewhere(ID, { body: "do laptop de novo" });
-
-      sync.edit(ID, { collection: FAMILY });
-      yield* TestClock.adjust(SETTLED);
-
-      expect(server.saved(ID)).toMatchObject({
-        body: "do laptop de novo",
-        collection: FAMILY,
-      });
-      expect(sync.get(ID)).toMatchObject({
-        body: "ata do celular",
-        collection: FAMILY,
-      });
+      expect(sync.get(ID)?.state).toEqual({ _tag: "Confirmed" });
+      expect(server.savedAll()).toHaveLength(2);
     })
   );
 });
@@ -184,8 +150,6 @@ it("does not show at work a text that the person did not see", () => {
       yield* oneBehind(server);
 
       sync.edit(ID, { body: "do celular", collection: WORK });
-      yield* TestClock.adjust("1 minute");
-      sync.discard(ID);
       yield* TestClock.adjust("1 minute");
 
       expect(server.saved(ID)).toMatchObject({
@@ -248,7 +212,7 @@ it("keeps a move that waits for the connection through news of the text", () => 
   );
 });
 
-it("sends a move that an older app gave up", () => {
+it("sends a move that an older app gave up, and keeps its text apart", () => {
   const server = shared();
   server.elsewhere(ID, { body: "do laptop" });
   return onPhone(
@@ -261,7 +225,11 @@ it("sends a move that an older app gave up", () => {
           body: "do laptop",
           collection: null,
         });
-        expect(sync.get(ID)?.body).toBe("ata do celular");
+        const copies = server.savedAll().filter(({ id }) => id !== ID);
+        expect(copies).toMatchObject([
+          { body: "ata do celular", collection: null },
+        ]);
+        expect(sync.get(copies[0]?.id ?? "")?.copyOf).toBe(ID);
       }),
     [
       {

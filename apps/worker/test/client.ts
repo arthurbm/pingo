@@ -229,6 +229,12 @@ export const hibernate = (owner: string) =>
 export const ring = (owner: string) =>
   runDurableObjectAlarm(exports.OwnerObject.getByName(owner));
 
+/** When the owner's alarm rings by itself. */
+export const nextRing = (owner: string) =>
+  runInDurableObject(exports.OwnerObject.getByName(owner), (_, { storage }) =>
+    storage.getAlarm()
+  );
+
 /** What undoes each later migration, the newest first. */
 const UNDO: readonly (readonly [number, readonly string[]])[] = [
   [

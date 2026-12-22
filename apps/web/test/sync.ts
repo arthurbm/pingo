@@ -1,6 +1,20 @@
-import type { Collection, Note, NoteWrite } from "@pingo/domain";
-import { WriteRefused } from "@pingo/domain";
-import { Effect, Layer, Queue, Stream } from "effect";
+import type {
+  Collection,
+  LifecycleState,
+  Note,
+  NoteStateChange,
+  NotesToErase,
+  NoteWrite,
+  RefusalReason,
+} from "@pingo/domain";
+import {
+  copyIdOf,
+  isBlank,
+  lifecycleOf,
+  TRASH_MILLIS,
+  WriteRefused,
+} from "@pingo/domain";
+import { Clock, Effect, Layer, Queue, Stream } from "effect";
 import { TestClock } from "effect/testing";
 import type { NoteRecord } from "#notes/note-record";
 import { NoteStore } from "#notes/note-store";
@@ -34,16 +48,28 @@ export const collections = [
  */
 type Network = "deaf" | "off" | "on" | "slow";
 
-/** A server with one owner, that keeps every write it hears. */
+/**
+ * A server with one owner, that keeps every write it hears. `apps/worker/test`
+ * holds the real one to the same rules.
+ */
 export const makeServer = () => {
   const notes = new Map<string, Note>();
   const heard: NoteWrite[] = [];
   const events = Effect.runSync(Queue.unbounded<NoteEvent>());
   let network: Network = "on";
-  /** A write that arrives again returns what it returned before. */
+  /** A request that arrives again returns what it returned before. */
   const receipts = new Map<string, Note>();
+  const erased = new Set<string>();
+  /** Changes of state that arrived. */
+  const moves: NoteStateChange[] = [];
 
-  const apply = (id: string, sent: NoteWrite) => {
+  /** Tells the live connection, as the real one does before it answers. */
+  const tell = (event: NoteEvent) => Queue.offerUnsafe(events, event);
+
+  const apply = (
+    id: string,
+    sent: Pick<NoteWrite, "baseRevision" | "body" | "collection" | "title">
+  ) => {
     const saved = notes.get(id);
     const note = {
       body: sent.body,
@@ -60,29 +86,109 @@ export const makeServer = () => {
     return note;
   };
 
-  const write = (id: string, payload: NoteWrite) =>
+  const move = (id: string, state: LifecycleState, now = 0) => {
+    const { eraseAt: _, ...saved } = notes.get(id) as Note;
+    const note = {
+      ...saved,
+      collection: null,
+      revision: saved.revision + 1,
+      ...(state === "trashed" ? { eraseAt: now + TRASH_MILLIS } : {}),
+    };
+    notes.set(id, note);
+    return note;
+  };
+
+  const erase = (id: string) => {
+    notes.delete(id);
+    erased.add(id);
+  };
+
+  /** What a refusal says about the text it did not take. */
+  const keepCopy = (
+    { body, keepBoth, operationId, title }: NoteWrite,
+    saved: Note | undefined
+  ) => {
+    if (!keepBoth) {
+      return {};
+    }
+    const isSame = saved?.body === body && saved.title === title;
+    const id = copyIdOf(operationId);
+    if (isBlank({ body, title }) || isSame || erased.has(id)) {
+      return { copy: null };
+    }
+    const before = notes.get(id);
+    if (before) {
+      return { copy: lifecycleOf(before) === "active" ? before : null };
+    }
+    const copy = apply(id, { baseRevision: 0, body, title });
+    tell({ _tag: "NoteWritten", note: copy });
+    return { copy };
+  };
+
+  const answer = <A>(value: A) =>
     Effect.gen(function* () {
-      if (network === "off") {
-        return yield* Effect.fail("offline" as const);
-      }
-      heard.push(payload);
-      const current = notes.get(id);
-      let receipt = receipts.get(payload.operationId);
-      if (!receipt) {
-        if (current && current.revision !== payload.baseRevision) {
-          return yield* new WriteRefused({
-            reason: { _tag: "Stale", current },
-          });
-        }
-        receipt = apply(id, payload);
-        receipts.set(payload.operationId, receipt);
-      }
       if (network === "slow") {
         yield* Effect.sleep("5 seconds");
       }
       return network === "deaf"
         ? yield* Effect.fail("offline" as const)
-        : receipt;
+        : value;
+    });
+  const refuse = (reason: RefusalReason) =>
+    Effect.flatMap(answer(reason), () =>
+      Effect.fail(new WriteRefused({ reason }))
+    );
+  const reached = Effect.suspend(() =>
+    network === "off" ? Effect.fail("offline" as const) : Effect.void
+  );
+
+  const write = (id: string, payload: NoteWrite) =>
+    Effect.gen(function* () {
+      yield* reached;
+      heard.push(payload);
+      const current = notes.get(id);
+      const isHere = current
+        ? lifecycleOf(current) === "active"
+        : payload.baseRevision === 0 && !erased.has(id);
+      const receipt = receipts.get(payload.operationId);
+      if (receipt) {
+        return isHere || !payload.keepBoth
+          ? yield* answer(receipt)
+          : yield* refuse({ _tag: "NotFound", copy: null });
+      }
+      if (!isHere) {
+        return yield* refuse({
+          _tag: "NotFound",
+          ...keepCopy(payload, current),
+        });
+      }
+      if (current && current.revision !== payload.baseRevision) {
+        return yield* refuse({
+          _tag: "Stale",
+          current,
+          ...keepCopy(payload, current),
+        });
+      }
+      const note = apply(id, payload);
+      receipts.set(payload.operationId, note);
+      return yield* answer(note);
+    });
+
+  const changeState = (id: string, change: NoteStateChange) =>
+    Effect.gen(function* () {
+      yield* reached;
+      moves.push(change);
+      const { operationId, state } = change;
+      const saved = notes.get(id);
+      if (!saved) {
+        return yield* refuse({ _tag: "NotFound" });
+      }
+      if (receipts.has(operationId) || lifecycleOf(saved) === state) {
+        return yield* answer(saved);
+      }
+      const note = move(id, state, yield* Clock.currentTimeMillis);
+      receipts.set(operationId, note);
+      return yield* answer(note);
     });
 
   return {
@@ -90,18 +196,37 @@ export const makeServer = () => {
     elsewhere: (
       id: string,
       change: Partial<Pick<NoteWrite, "body" | "collection">>,
-      { tell = false } = {}
+      { tell: tells = false } = {}
     ) => {
       const { body = "", revision = 0, title = "" } = notes.get(id) ?? {};
       const note = apply(id, {
         baseRevision: revision,
         body,
-        operationId: "",
         title,
         ...change,
       });
-      if (tell) {
-        Queue.offerUnsafe(events, { _tag: "NoteWritten", note });
+      if (tells) {
+        tell({ _tag: "NoteWritten", note });
+      }
+    },
+    /** Another browser, or the 30 days, erases it for good. */
+    erasedElsewhere: (id: string) => {
+      erase(id);
+      tell({ _tag: "NoteRemoved", id });
+    },
+    /** Another browser moves it to **Trash** or back. */
+    movedElsewhere: (
+      id: string,
+      state: LifecycleState,
+      { tell: tells = false } = {}
+    ) => {
+      const note = move(id, state);
+      if (tells) {
+        tell(
+          state === "trashed"
+            ? { _tag: "NoteRemoved", id, trashed: note }
+            : { _tag: "NoteWritten", note }
+        );
       }
     },
     layer: Layer.succeed(
@@ -116,6 +241,26 @@ export const makeServer = () => {
               readonly params: { readonly id: string };
               readonly payload: NoteWrite;
             }) => write(params.id, payload),
+            changeState: ({
+              params,
+              payload,
+            }: {
+              readonly params: { readonly id: string };
+              readonly payload: NoteStateChange;
+            }) => changeState(params.id, payload),
+            erase: ({
+              payload,
+            }: {
+              readonly payload: typeof NotesToErase.Type;
+            }) =>
+              Effect.map(reached, () => {
+                for (const { id, revision } of payload.notes) {
+                  const note = notes.get(id);
+                  if (note?.eraseAt && note.revision === revision) {
+                    erase(id);
+                  }
+                }
+              }),
           },
         } as never,
         live: () =>
@@ -124,7 +269,12 @@ export const makeServer = () => {
               Stream.make({
                 _tag: "Snapshot" as const,
                 collections,
-                notes: [...notes.values()],
+                notes: [...notes.values()].filter(
+                  (note) => lifecycleOf(note) === "active"
+                ),
+                trash: [...notes.values()].filter(
+                  (note) => lifecycleOf(note) === "trashed"
+                ),
                 arrivals: [],
               }),
               Stream.fromQueue(events)
@@ -135,6 +285,7 @@ export const makeServer = () => {
     ),
     /** Every write that arrived, refused ones included. */
     heard,
+    moves,
     saved: (id: string) => notes.get(id),
     /** Every note it has. */
     savedAll: () => [...notes.values()],
@@ -150,9 +301,10 @@ export type FakeServer = ReturnType<typeof makeServer>;
 export const onPhone = (
   server: FakeServer,
   test: (sync: NoteSync["Service"]) => Effect.Effect<void>,
-  /** What the last window left on the device. */
-  records: readonly NoteRecord[] = []
+  /** What the last window left on the device, and then what this one does. */
+  records: NoteRecord[] = []
 ) => {
+  const opened = [...records];
   const phone = Layer.mergeAll(
     server.layer,
     Layer.succeed(ThisBrowser, {
@@ -163,9 +315,12 @@ export const onPhone = (
     Layer.succeed(NoteStore, {
       failed: () => false,
       flush: () => Promise.resolve(),
-      keep: () => undefined,
+      keep: (id, record) => {
+        const at = records.findIndex((kept) => kept.id === id);
+        records.splice(at < 0 ? records.length : at, 1, ...(record ? [record] : []));
+      },
       keepPlace: () => undefined,
-      opened: { place: undefined, records },
+      opened: { place: undefined, records: opened },
       watch: () => undefined,
     })
   );

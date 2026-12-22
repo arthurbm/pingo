@@ -1,7 +1,7 @@
 import type { Note, NoteWrite } from "@pingo/domain";
 import { Effect } from "effect";
 import { afterEach, expect, it, vi } from "vitest";
-import { hibernate, ring } from "./client.ts";
+import { hibernate, nextRing, ring } from "./client.ts";
 import type { Client } from "./work.ts";
 import {
   DAY,
@@ -183,7 +183,9 @@ it("erases a note after 30 days although nobody opens Pingo", async () => {
   const id = crypto.randomUUID();
   const create = edit({ baseRevision: 0, body: "antiga" });
   await run(send(phone, id, create));
-  await trash(phone, id);
+  const { eraseAt } = await trash(phone, id);
+  // Nobody is connected, so only this can wake it.
+  expect(await nextRing(owner)).toBe(eraseAt);
   pass(DAY);
   const younger = await run(write(phone, { body: "mais nova" }));
   await trash(phone, younger);
