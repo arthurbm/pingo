@@ -2,26 +2,33 @@ import { isBlank } from "@pingo/domain";
 import { Effect, Schema, Stream } from "effect";
 import { Query } from "effect/ui";
 import type { LocalNote } from "./note-record.ts";
-import { NoteSync } from "./note-sync.ts";
+import type { NoteBook } from "./note-sync.ts";
+import { isPending, NoteSync } from "./note-sync.ts";
 
 /**
  * What the screen says about saving a **Note**. `blank` is an editor with
- * nothing to save. The last three are refusals.
+ * nothing to save. `offline` text waits for a connection, `signedOut` text for
+ * its owner. The last three are refusals.
  */
 export const SaveStatus = Schema.Literals([
   "blank",
   "saving",
   "saved",
   "retrying",
+  "offline",
+  "signedOut",
   "NotFound",
   "Stale",
   "TooLong",
 ]);
 export type SaveStatus = typeof SaveStatus.Type;
 
-const statusOf = (note: LocalNote | undefined): SaveStatus => {
+const statusOf = (book: NoteBook, note: LocalNote | undefined): SaveStatus => {
   if (!note || (note.draft && isBlank(note))) {
     return "blank";
+  }
+  if (isPending(book, note) && book.connection !== "live") {
+    return book.connection === "signedOut" ? "signedOut" : "offline";
   }
   switch (note.state._tag) {
     case "Refused":
@@ -47,7 +54,7 @@ export class NoteSaveStatus extends Query.StreamService<NoteSaveStatus>()(
     Effect.map(NoteSync, (sync) => ({ id }) => {
       let shown: SaveStatus | undefined;
       return sync.changes.pipe(
-        Stream.map(({ notes }) => statusOf(notes.get(id))),
+        Stream.map((book) => statusOf(book, book.notes.get(id))),
         Stream.changes,
         Stream.switchMap((status) =>
           Stream.fromEffect(

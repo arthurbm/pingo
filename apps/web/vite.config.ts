@@ -1,6 +1,7 @@
 import { cloudflare } from "@cloudflare/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
+import { serviceWorker } from "./service-worker-plugin.ts";
 
 export default defineConfig(({ command }) => ({
   define: {
@@ -9,6 +10,7 @@ export default defineConfig(({ command }) => ({
   },
   plugins: [
     tailwindcss(),
+    serviceWorker(),
     cloudflare({
       inspectorPort: false,
       persistState: { path: process.env.PINGO_STATE ?? ".cloudflare/state" },

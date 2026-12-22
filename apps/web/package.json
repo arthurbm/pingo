@@ -9,13 +9,14 @@
     "deploy:dry-run": "node scripts/dry-run.ts",
     "dev": "cf dev",
     "test:e2e": "playwright test",
-    "typecheck": "tsc && tsc -p tsconfig.node.json",
+    "typecheck": "tsc && tsc -p tsconfig.node.json && tsc -p tsconfig.service-worker.json",
     "typegen": "cf workers types --quiet"
   },
   "dependencies": {
     "@pingo/domain": "workspace:*",
     "@pingo/worker": "workspace:*",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "idb": "8.0.4"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.2.0",

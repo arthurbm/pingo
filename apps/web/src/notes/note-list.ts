@@ -6,8 +6,11 @@ import { Icon } from "#icons";
 import { AppRoute } from "#routes";
 import { dayOf, text, timeOf } from "#text";
 import { CopyButton } from "./copy-button.ts";
+import { RetryButton } from "./device-notice.ts";
 import { LiveNotes } from "./live-notes.ts";
 import type { LocalNote } from "./note-record.ts";
+import type { NoteBook } from "./note-sync.ts";
+import { isPending } from "./note-sync.ts";
 
 const NoteListMessage = UiSchema.TaggedEnum({
   ClickedShowNew: {},
@@ -27,7 +30,12 @@ const newestFirst = (notes: Iterable<LocalNote>) =>
     .filter(({ draft }) => !draft)
     .sort((a, b) => b.editedAt - a.editedAt || a.id.localeCompare(b.id));
 
-const noteRow = <M>(h: Html.H<M>, note: LocalNote, open: boolean) => {
+const noteRow = <M>(
+  h: Html.H<M>,
+  note: LocalNote,
+  open: boolean,
+  pending: boolean
+) => {
   const start = preview(note.body);
   const titled = note.title.trim() !== "";
   return h.li
@@ -68,6 +76,12 @@ const noteRow = <M>(h: Html.H<M>, note: LocalNote, open: boolean) => {
                 h.b
                   .class("mr-2 font-semibold text-notice")
                   .children(text.notSaved),
+              pending &&
+                h.b
+                  .class(
+                    "mr-2 inline-flex items-center gap-1 align-bottom font-semibold text-notice [&_svg]:size-3.5"
+                  )
+                  .children(Icon(h, "clock"), text.pending),
               timeOf(note.editedAt)
             )
         ),
@@ -79,6 +93,32 @@ const noteRow = <M>(h: Html.H<M>, note: LocalNote, open: boolean) => {
           CopyButton(h, { key: note.id, props: { id: note.id, look: "icon" } })
         )
     );
+};
+
+const where = {
+  failed: text.onlyHere,
+  kept: text.keptHere,
+  unused: text.onlyHere,
+};
+
+/** What is missing here while the server is out of reach, or `undefined`. */
+const absence = (book: NoteBook): string | undefined => {
+  const waiting = Array.from(book.notes.values()).some((note) =>
+    isPending(book, note)
+  );
+  if (book.connection === "signedOut") {
+    return `${text.signedOut} ${where[book.device]}`;
+  }
+  if (book.connection !== "lost" || (book.complete && !waiting)) {
+    return;
+  }
+  return [
+    text.offline,
+    waiting && where[book.device],
+    !book.complete && text.offlineList,
+  ]
+    .filter(Boolean)
+    .join(" ");
 };
 
 /**
@@ -120,6 +160,7 @@ export const NoteList = Html.component({
         ? latest.filter(({ id }) => !kept.has(id)).length
         : 0;
       const connection = book?.connection ?? "connecting";
+      const missing = book && absence(book);
 
       const days: { day: string; notes: LocalNote[] }[] = [];
       for (const note of shown) {
@@ -179,7 +220,16 @@ export const NoteList = Html.component({
             })
             .children(
               h.div.ref(Top),
-              connection !== "connecting" &&
+              missing !== undefined &&
+                h.div
+                  .class(
+                    "mx-5.5 my-2 grid justify-items-start gap-3 rounded-xl bg-panel p-4 md:mx-2.5"
+                  )
+                  .children(
+                    h.p.attr("role", "status").children(missing),
+                    RetryButton(h, {})
+                  ),
+              book?.complete &&
                 shown.length === 0 &&
                 h.div
                   .class("px-5.5 py-6 md:px-2.5")
@@ -198,7 +248,12 @@ export const NoteList = Html.component({
                       .children(day),
                     h.ul(
                       notes.map((note) =>
-                        h.lazy(noteRow, note, note.id === h.props.open)
+                        h.lazy(
+                          noteRow,
+                          note,
+                          note.id === h.props.open,
+                          book !== undefined && isPending(book, note)
+                        )
                       )
                     )
                   )

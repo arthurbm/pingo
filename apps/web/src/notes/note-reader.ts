@@ -8,8 +8,24 @@ import { dayOf, text, timeOf } from "#text";
 import { CopyButton } from "./copy-button.ts";
 import { CopyNotice } from "./copy-notice.ts";
 import { LiveNotes } from "./live-notes.ts";
+import type { NoteBook } from "./note-sync.ts";
 import { ReadingText } from "./reading-text.ts";
 import { RefusedNote } from "./refused-note.ts";
+
+/** Why a **Note** is not on screen. */
+const unseen = (book: NoteBook | undefined) => {
+  if (book?.complete) {
+    return text.noteNotFound;
+  }
+  switch (book?.connection) {
+    case "lost":
+      return `${text.offline} ${text.offlineList}`;
+    case "signedOut":
+      return text.signedOut;
+    default:
+      return text.connecting;
+  }
+};
 
 /** One **Note** to read and copy. */
 export const NoteReader = Html.component({
@@ -52,13 +68,7 @@ export const NoteReader = Html.component({
           .class("flex min-h-0 flex-1 flex-col")
           .children(
             back,
-            h.p
-              .class("px-5.5 py-4 text-soft md:px-14")
-              .children(
-                book && book.connection !== "connecting"
-                  ? text.noteNotFound
-                  : text.connecting
-              )
+            h.p.class("px-5.5 py-4 text-soft md:px-14").children(unseen(book))
           );
       }
       return h.article.class("flex min-h-0 flex-1 flex-col").children(

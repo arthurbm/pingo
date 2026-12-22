@@ -1,0 +1,264 @@
+import { Context, Effect, Layer } from "effect";
+import type { IDBPDatabase } from "idb";
+import { ThisBrowser } from "#this-browser";
+import type { LastPlace } from "./last-place.ts";
+import type { NoteDatabase } from "./note-database.ts";
+import { openDatabase } from "./note-database.ts";
+import type { NoteRecord } from "./note-record.ts";
+
+/** Text on the device is never older than this, plus the time to write it. */
+const THROTTLE_MILLIS = 300;
+/** What a window that closed left behind. */
+export interface Leftovers {
+  readonly place: LastPlace | undefined;
+  readonly records: readonly NoteRecord[];
+}
+
+/**
+ * What this browser keeps on the device between openings: text the server has
+ * not confirmed and the **Note** that was open. Only a personal browser keeps
+ * anything, and each owner only ever gets their own back.
+ */
+export class NoteStore extends Context.Service<
+  NoteStore,
+  {
+    /** Whether the last attempt to write failed. The text is then only here. */
+    readonly failed: () => boolean;
+    /** Writes now. Resolves when it is on the device or has failed. */
+    readonly flush: () => Promise<void>;
+    /** Keeps a record as it is now, or stops keeping it. */
+    readonly keep: (id: string, record: NoteRecord | undefined) => void;
+    readonly keepPlace: (place: LastPlace) => void;
+    readonly opened: Leftovers;
+    /** Hears about failures, recoveries and other windows' leftovers. */
+    readonly watch: (watcher: StoreWatcher) => void;
+  }
+>()("pingo/NoteStore") {
+  static readonly layer = Layer.effect(
+    NoteStore,
+    Effect.gen(function* () {
+      const { owner, personal } = yield* ThisBrowser;
+      return personal && owner !== undefined
+        ? yield* Effect.promise(() => openStore(owner))
+        : keepsNothing;
+    })
+  );
+}
+
+export interface StoreWatcher {
+  readonly found: (leftovers: Leftovers) => void;
+  readonly settled: () => void;
+}
+
+const nothing: Leftovers = { place: undefined, records: [] };
+
+const keepsNothing = NoteStore.of({
+  failed: () => false,
+  flush: () => Promise.resolve(),
+  keep: () => undefined,
+  keepPlace: () => undefined,
+  opened: nothing,
+  watch: () => undefined,
+});
+
+const lockOf = (page: string) => `pingo-page-${page}`;
+
+/** Runs alone among the open windows. An old browser without locks just runs. */
+const alone = <A>(work: () => Promise<A>): Promise<A> =>
+  "locks" in navigator ? navigator.locks.request("pingo-claim", work) : work();
+
+/** The open windows of this browser, told apart by the lock each one holds. */
+const openPages = async () => {
+  if (!("locks" in navigator)) {
+    return new Set<string | undefined>();
+  }
+  const { held = [] } = await navigator.locks.query();
+  return new Set(held.map(({ name }) => name));
+};
+
+/**
+ * Takes over what closed windows left. Two open windows never answer for the
+ * same record, or both would send it as different writes.
+ */
+const claim = async (
+  database: IDBPDatabase<NoteDatabase>,
+  owner: string,
+  page: string
+) => {
+  const others = await openPages();
+  const change = database.transaction(["notes", "places"], "readwrite");
+  const notes = change.objectStore("notes");
+  const places = change.objectStore("places");
+  const busy = new Set<string>();
+  const isFree = (row: { readonly page: string }) => {
+    if (row.page === page) {
+      return false;
+    }
+    const left = !others.has(lockOf(row.page));
+    if (!left) {
+      busy.add(row.page);
+    }
+    return left;
+  };
+  const [kept, where] = await Promise.all([
+    notes.index("owner").getAll(owner),
+    places.get(owner),
+  ]);
+  const free = kept.filter(isFree);
+  const place = where && isFree(where) ? where.place : undefined;
+  await Promise.all([
+    ...free.map((row) => notes.put({ ...row, page })),
+    change.done,
+  ]);
+  return {
+    busy,
+    leftovers: { place, records: free.map(({ record }) => record) },
+  };
+};
+
+const openStore = async (owner: string): Promise<typeof NoteStore.Service> => {
+  const page = crypto.randomUUID();
+  const watchers = new Set<StoreWatcher>();
+  /** What the next write changes. `undefined` removes the record. */
+  let waiting = new Map<string, NoteRecord | undefined>();
+  let waitingPlace: LastPlace | undefined;
+  /** What may be on the device, so only that is ever removed. */
+  const stored = new Set<string>();
+  let failed = false;
+  let askedToPersist = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let writing: Promise<void> = Promise.resolve();
+  let connection: Promise<IDBPDatabase<NoteDatabase>> | undefined;
+
+  const connect = () => {
+    connection ??= openDatabase(() => {
+      connection = undefined;
+    });
+    return connection;
+  };
+
+  const settled = (failure: boolean) => {
+    const changed = failed !== failure;
+    failed = failure;
+    if (failure) {
+      connection = undefined;
+    } else if (!askedToPersist) {
+      // Asks the browser not to clear this when space runs out. It may refuse.
+      askedToPersist = true;
+      navigator.storage?.persist?.().catch(() => undefined);
+    }
+    if (changed) {
+      for (const { settled: tell } of watchers) {
+        tell();
+      }
+    }
+  };
+
+  const write = async () => {
+    const records = waiting;
+    const place = waitingPlace;
+    if (records.size === 0 && !place) {
+      return;
+    }
+    waiting = new Map();
+    waitingPlace = undefined;
+    try {
+      const change = (await connect()).transaction(
+        ["notes", "places"],
+        "readwrite",
+        { durability: "strict" }
+      );
+      const notes = change.objectStore("notes");
+      const work: Promise<unknown>[] = [];
+      for (const [id, record] of records) {
+        if (record) {
+          stored.add(id);
+          work.push(notes.put({ id, owner, page, record }));
+        } else {
+          work.push(notes.delete([owner, id]));
+        }
+      }
+      if (place) {
+        work.push(change.objectStore("places").put({ owner, page, place }));
+      }
+      await Promise.all([...work, change.done]);
+      settled(false);
+    } catch {
+      // Newer text may be waiting already. What failed goes back under it.
+      waiting = new Map([...records, ...waiting]);
+      waitingPlace ??= place;
+      settled(true);
+    }
+  };
+
+  const flush = () => {
+    clearTimeout(timer);
+    timer = undefined;
+    writing = writing.then(write);
+    return writing;
+  };
+
+  // Not a pause after the last key: dictation may not pause for minutes.
+  const schedule = () => {
+    timer ??= setTimeout(flush, THROTTLE_MILLIS);
+  };
+
+  const take = async () => {
+    const database = await connect();
+    const { busy, leftovers } = await alone(() => claim(database, owner, page));
+    for (const { id } of leftovers.records) {
+      stored.add(id);
+    }
+    return { busy, leftovers };
+  };
+
+  let opened = nothing;
+  if ("locks" in navigator) {
+    // Held until this window is gone, however it goes.
+    await new Promise<void>((resolve) => {
+      navigator.locks.request(lockOf(page), () => {
+        resolve();
+        return new Promise(() => undefined);
+      });
+    });
+  }
+  /** Waits for another window to close, then takes what it left. */
+  const inherit = async (from: string) => {
+    // Granted when that window is gone, and given back so it counts as closed.
+    await navigator.locks.request(lockOf(from), () => undefined);
+    const { leftovers } = await take();
+    for (const { found } of watchers) {
+      found(leftovers);
+    }
+  };
+  try {
+    const { busy, leftovers } = await take();
+    opened = leftovers;
+    for (const other of busy) {
+      inherit(other).catch(() => undefined);
+    }
+  } catch {
+    failed = true;
+    connection = undefined;
+  }
+
+  return NoteStore.of({
+    failed: () => failed,
+    flush,
+    keep: (id, record) => {
+      if (record) {
+        waiting.set(id, record);
+        schedule();
+      } else if (stored.has(id) || waiting.has(id)) {
+        waiting.set(id, undefined);
+        schedule();
+      }
+    },
+    keepPlace: (place) => {
+      waitingPlace = place;
+      schedule();
+    },
+    opened,
+    watch: (watcher) => watchers.add(watcher),
+  });
+};

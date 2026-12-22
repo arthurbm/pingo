@@ -1,7 +1,9 @@
 import { Effect, Schema, Stream } from "effect";
 import { Mount } from "effect/ui";
+import { LateText } from "./late-text.ts";
 import { NoteSync } from "./note-sync.ts";
 import { moveOffset } from "./text-change.ts";
+import { Whereabouts } from "./whereabouts.ts";
 
 /** Shows another browser's text without moving the caret or what is in view. */
 const adopt = (node: HTMLTextAreaElement, text: string) => {
@@ -16,11 +18,10 @@ const adopt = (node: HTMLTextAreaElement, text: string) => {
     scrollTop + (grewAbove ? node.scrollHeight - scrollHeight : 0);
 };
 
-const focusBody = (title: HTMLTextAreaElement) =>
-  title
+const sibling = (node: HTMLTextAreaElement, field: "body" | "title") =>
+  node
     .closest("form")
-    ?.querySelector<HTMLTextAreaElement>("textarea[name=body]")
-    ?.focus();
+    ?.querySelector<HTMLTextAreaElement>(`textarea[name=${field}]`);
 
 /**
  * Owns the native text area of a **Note**'s title or body. What is typed goes
@@ -32,22 +33,60 @@ export const NoteField = Mount.makeStream(
   {
     args: {
       field: Schema.Literals(["body", "title"]),
-      /** Whether this field holds the cursor when its editor is on screen. */
-      focused: Schema.Boolean,
+      /** Each new number above zero gives this field the cursor. */
+      focus: Schema.Number,
       id: Schema.String,
     },
   },
   (node: HTMLTextAreaElement, { field, id }, changes) =>
     Stream.unwrap(
       Effect.gen(function* () {
+        const late = yield* LateText;
         const sync = yield* NoteSync;
+        const whereabouts = yield* Whereabouts;
         const show = () => {
           const text = sync.get(id)?.[field];
           if (text !== undefined && text !== node.value) {
             adopt(node, text);
           }
         };
-        const onInput = () => sync.edit(id, { [field]: node.value });
+        const onInput = (event: Event) => {
+          const before = sync.get(id)?.[field] ?? "";
+          if (before === "" && late.repeats(event, node.value)) {
+            node.value = "";
+            return;
+          }
+          sync.edit(id, { [field]: node.value });
+        };
+        const onCompositionEnd = ({ data }: CompositionEvent) => {
+          // Only a word this note really kept can be a repetition elsewhere.
+          if (data !== "" && node.value.includes(data)) {
+            late.finished(data);
+          }
+        };
+        const onMoved = () => {
+          if (document.activeElement === node) {
+            whereabouts.moveCaret(id, {
+              end: node.selectionEnd,
+              field,
+              scroll: node.scrollTop,
+              start: node.selectionStart,
+            });
+          }
+        };
+        /** The first focus gives back the caret of an editor that was closed. */
+        const takeCursor = () => {
+          const caret = whereabouts.caretOf(id);
+          const target =
+            caret?.field === "title" ? sibling(node, "title") : node;
+          if (caret && target) {
+            target.setSelectionRange(caret.start, caret.end);
+          }
+          (target ?? node).focus({ preventScroll: caret !== undefined });
+          if (caret && target) {
+            target.scrollTop = caret.scroll;
+          }
+        };
         const onKeyDown = (event: KeyboardEvent) => {
           // The Enter that ends a composition belongs to the keyboard.
           if (
@@ -56,7 +95,7 @@ export const NoteField = Mount.makeStream(
             !event.isComposing
           ) {
             event.preventDefault();
-            focusBody(node);
+            sibling(node, "body")?.focus();
           }
         };
 
@@ -64,12 +103,18 @@ export const NoteField = Mount.makeStream(
           Effect.sync(() => {
             show();
             node.addEventListener("input", onInput);
+            node.addEventListener("compositionend", onCompositionEnd);
             node.addEventListener("keydown", onKeyDown);
+            node.addEventListener("scroll", onMoved);
+            document.addEventListener("selectionchange", onMoved);
           }),
           () =>
             Effect.sync(() => {
               node.removeEventListener("input", onInput);
+              node.removeEventListener("compositionend", onCompositionEnd);
               node.removeEventListener("keydown", onKeyDown);
+              node.removeEventListener("scroll", onMoved);
+              document.removeEventListener("selectionchange", onMoved);
               sync.flush(id);
             })
         );
@@ -80,15 +125,19 @@ export const NoteField = Mount.makeStream(
           Effect.forkScoped
         );
 
+        let opened = false;
         return changes.pipe(
-          Stream.map(({ focused }) => focused),
+          Stream.map(({ focus }) => focus),
           Stream.changes,
-          Stream.tap((focused) =>
+          Stream.tap((focus) =>
             Effect.sync(() => {
-              if (focused) {
+              if (focus === 0) {
+                sync.flush(id);
+              } else if (opened) {
                 node.focus({ preventScroll: true });
               } else {
-                sync.flush(id);
+                opened = true;
+                takeCursor();
               }
             })
           ),
