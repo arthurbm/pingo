@@ -1,6 +1,10 @@
 import { env, exports } from "cloudflare:workers";
 import { CloudflareTracer } from "@effect/platform-cloudflare";
-import { Unauthenticated } from "@pingo/domain";
+import {
+  OWNER_HEADER,
+  OWNER_PARAMETER,
+  Unauthenticated,
+} from "@pingo/domain";
 import { Effect, Schema } from "effect";
 import type { Identify } from "./identity.ts";
 import { SESSION_HEADER } from "./identity.ts";
@@ -33,6 +37,11 @@ const PAGE_HEADERS = {
 const needsOrigin = (request: Request) =>
   !SAFE_METHODS.has(request.method) || request.headers.has("upgrade");
 
+/** The owner the sender believes is signed in, if it says so. */
+const expectedOwner = (request: Request) =>
+  request.headers.get(OWNER_HEADER) ??
+  new URL(request.url).searchParams.get(OWNER_PARAMETER);
+
 /** The Worker. `identify` is how a request proves whose it is. */
 export const makeWorker = (identify: Identify) => {
   /**
@@ -42,6 +51,9 @@ export const makeWorker = (identify: Identify) => {
   const forward = Effect.fn("Worker.forward")(
     function* (request: Request) {
       const { cookies, owner, session } = yield* identify(request);
+      if ((expectedOwner(request) ?? owner) !== owner) {
+        return yield* new Unauthenticated();
+      }
       const forwarded = new Request(request);
       // Credentials stop here. The object only needs to know the session.
       forwarded.headers.delete("cookie");

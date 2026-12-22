@@ -2,7 +2,7 @@ import { Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import {
   AlreadyActivated,
-  BrowserStatus,
+  CurrentBrowser,
   RecoveryCode,
   RecoveryCodeReplaced,
   Unapproved,
@@ -27,9 +27,9 @@ export const PingoApi = HttpApi.make("pingo")
   .add(
     HttpApiGroup.make("browser")
       .add(
-        HttpApiEndpoint.get("status", "/", {
+        HttpApiEndpoint.get("current", "/", {
           error: Unauthenticated,
-          success: BrowserStatus,
+          success: CurrentBrowser,
         })
       )
       .add(

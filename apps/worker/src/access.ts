@@ -8,9 +8,15 @@ export interface NoteAccess {
   readonly mayRead: (note: Note) => boolean;
   /** `undefined` asks about creating one. */
   readonly mayWrite: (saved: Note | undefined) => boolean;
+  /** Whether it is a trusted personal browser, which may keep notes offline. */
+  readonly personal: boolean;
 }
 
-const everything: NoteAccess = { mayRead: () => true, mayWrite: () => true };
+const everything: NoteAccess = {
+  mayRead: () => true,
+  mayWrite: () => true,
+  personal: true,
+};
 
 /**
  * The one place that decides what a **Session** may read and write. Every

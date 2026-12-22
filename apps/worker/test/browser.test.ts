@@ -13,6 +13,9 @@ const save = (body: string): NoteWrite => ({
   title: "",
 });
 
+const statusOf = (client: ReturnType<typeof makeClient>) =>
+  Effect.map(client.api.browser.current(), ({ status }) => status);
+
 const write = (client: ReturnType<typeof makeClient>, body: string) =>
   client.api.notes.write({
     params: { id: crypto.randomUUID() },
@@ -22,13 +25,13 @@ const write = (client: ReturnType<typeof makeClient>, body: string) =>
 it("lets an invited person in only after activating the browser", async () => {
   await invite("ana@example.com");
   const phone = makeClient();
-  expect(await run(Effect.flip(phone.api.browser.status()))).toMatchObject({
+  expect(await run(Effect.flip(statusOf(phone)))).toMatchObject({
     _tag: "Unauthenticated",
   });
 
   expect(await phone.signIn("ana@example.com")).toBe("/");
 
-  expect(await run(phone.api.browser.status())).toEqual({
+  expect(await run(statusOf(phone))).toEqual({
     _tag: "AwaitingActivation",
   });
   expect(await run(Effect.flip(write(phone, "cedo demais")))).toMatchObject({
@@ -38,14 +41,14 @@ it("lets an invited person in only after activating the browser", async () => {
 
   const { recoveryCode } = await run(phone.api.browser.activate());
 
-  expect(await run(phone.api.browser.status())).toEqual({
+  expect(await run(statusOf(phone))).toEqual({
     _tag: "Trusted",
     recoveryCodeStored: false,
   });
   await run(
     phone.api.browser.confirmRecoveryCode({ payload: { recoveryCode } })
   );
-  expect(await run(phone.api.browser.status())).toEqual({
+  expect(await run(statusOf(phone))).toEqual({
     _tag: "Trusted",
     recoveryCodeStored: true,
   });
@@ -96,7 +99,7 @@ it("trusts one browser when several activate at once", async () => {
     "refused",
   ]);
   const statuses = await Promise.all(
-    clients.map((client) => run(client.api.browser.status()))
+    clients.map((client) => run(statusOf(client)))
   );
   expect(statuses.filter(({ _tag }) => _tag === "Trusted")).toHaveLength(1);
 });
@@ -108,8 +111,12 @@ it("keeps a later browser waiting without any data", async () => {
 
   expect(await laptop.signIn("carla@example.com")).toBe("/");
 
-  const status = await laptop.fetch("/api/browser");
-  expect(await status.text()).toBe('{"_tag":"AwaitingApproval"}');
+  // Nothing about the notes, not even how many there are.
+  expect(await run(laptop.api.browser.current())).toEqual({
+    owner: expect.any(String),
+    personal: false,
+    status: { _tag: "AwaitingApproval" },
+  });
   expect(
     await run(Effect.flip(laptop.api.browser.activate()))
   ).toMatchObject({ _tag: "AlreadyActivated" });
@@ -160,14 +167,14 @@ it("keeps trusting the browser after its login expires", async () => {
 
   vi.useFakeTimers({ now: Date.now() + 31 * DAY, toFake: ["Date"] });
   try {
-    expect(await run(Effect.flip(phone.api.browser.status()))).toMatchObject({
+    expect(await run(Effect.flip(statusOf(phone)))).toMatchObject({
       _tag: "Unauthenticated",
     });
     await expect(phone.connect()).rejects.toThrow("HTTP 401");
 
     await phone.signIn("elisa@example.com");
 
-    expect(await run(phone.api.browser.status())).toEqual({
+    expect(await run(statusOf(phone))).toEqual({
       _tag: "Trusted",
       recoveryCodeStored: true,
     });
@@ -184,9 +191,9 @@ it("renews the login of a browser in use", async () => {
   const phone = await activated("fabio@example.com");
   vi.useFakeTimers({ now: Date.now() + 20 * DAY, toFake: ["Date"] });
   try {
-    await run(phone.api.browser.status());
+    await run(statusOf(phone));
     vi.setSystemTime(Date.now() + 20 * DAY);
-    expect(await run(phone.api.browser.status())).toMatchObject({
+    expect(await run(statusOf(phone))).toMatchObject({
       _tag: "Trusted",
     });
   } finally {

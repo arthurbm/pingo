@@ -64,25 +64,37 @@ const NoteHandlers = HttpApiBuilder.group(
   })
 );
 
-const BrowserHandlers = HttpApiBuilder.group(
-  PingoApi,
-  "browser",
-  Effect.fn(function* (handlers) {
-    const browsers = yield* Browsers;
-    return handlers.handleAll({
-      activate: () =>
-        Effect.map(
-          Effect.flatMap(currentSession, browsers.activate),
-          (recoveryCode) => ({ recoveryCode })
-        ),
-      confirmRecoveryCode: ({ payload }) =>
-        Effect.flatMap(currentSession, (browser) =>
-          browsers.confirmRecoveryCode(browser, payload.recoveryCode)
-        ),
-      status: () => Effect.flatMap(currentSession, browsers.status),
-    });
-  })
-);
+const BrowserHandlers = (owner: string) =>
+  HttpApiBuilder.group(
+    PingoApi,
+    "browser",
+    Effect.fn(function* (handlers) {
+      const access = yield* Access;
+      const browsers = yield* Browsers;
+      return handlers.handleAll({
+        activate: () =>
+          Effect.map(
+            Effect.flatMap(currentSession, browsers.activate),
+            (recoveryCode) => ({ recoveryCode })
+          ),
+        confirmRecoveryCode: ({ payload }) =>
+          Effect.flatMap(currentSession, (browser) =>
+            browsers.confirmRecoveryCode(browser, payload.recoveryCode)
+          ),
+        current: Effect.fn(function* () {
+          const session = yield* currentSession;
+          const { personal } = yield* access
+            .of(session)
+            .pipe(
+              Effect.catchTag("Unapproved", () =>
+                Effect.succeed({ personal: false })
+              )
+            );
+          return { owner, personal, status: yield* browsers.status(session) };
+        }),
+      });
+    })
+  );
 
 const LiveRoute = HttpRouter.add(
   "GET",
@@ -102,10 +114,13 @@ const LiveRoute = HttpRouter.add(
   )
 );
 
-const routes = Layer.mergeAll(
-  HttpApiBuilder.layer(PingoApi).pipe(Layer.provide([NoteHandlers, BrowserHandlers])),
-  LiveRoute
-);
+const routes = (owner: string) =>
+  Layer.mergeAll(
+    HttpApiBuilder.layer(PingoApi).pipe(
+      Layer.provide([BrowserHandlers(owner), NoteHandlers])
+    ),
+    LiveRoute
+  );
 
 /**
  * Everything one owner has, and the only place their data is served from. The
@@ -118,7 +133,8 @@ export class OwnerObject extends DurableObject {
     super(state, env);
     const database = SqliteClient.layer({ storage: state.storage });
     const http = HttpRouter.toWebHandler(
-      routes.pipe(
+      // The Worker addresses every owner's object by name.
+      routes(state.id.name ?? "").pipe(
         Layer.provideMerge(
           Layer.merge(Notes.layer, LiveSockets.layer(state)).pipe(
             Layer.provideMerge(Access.layer),
