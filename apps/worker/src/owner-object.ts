@@ -30,6 +30,7 @@ import { CURRENT, routeOf } from "./identity.ts";
 import { connectionOf, LiveSockets } from "./live-sockets.ts";
 import { migrations } from "./migrations.ts";
 import { Notes } from "./notes.ts";
+import { isForThisObject, otherVersion, signed } from "./object-contract.ts";
 import type { Session } from "./session.ts";
 import { isRestricted } from "./session.ts";
 
@@ -200,6 +201,12 @@ export class OwnerObject extends DurableObject {
   }
 
   override async fetch(request: Request): Promise<Response> {
+    return isForThisObject(request)
+      ? signed(await this.#answer(request))
+      : otherVersion();
+  }
+
+  async #answer(request: Request): Promise<Response> {
     const stage = await this.#departure();
     // Until its sign is in D1, a browser still learns here that access ended.
     return stage === "staying" ||

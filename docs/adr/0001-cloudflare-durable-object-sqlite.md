@@ -10,3 +10,5 @@ We chose Cloudflare Workers with the `cf` CLI. One Durable Object per owner stor
 ## Consequences
 
 [Output gates](https://developers.cloudflare.com/durable-objects/best-practices/rules-of-durable-objects/) hold outgoing messages until pending writes succeed. A device can still miss an update. On reconnect, clients must refresh from persisted state.
+
+After a deployment, a Worker of one version can reach an object of the other for up to half a minute. Each leaves some checks to the other, so neither accepts the other's version: the page gets a 503, keeps its text and tries again. `apps/worker/src/object-contract.ts` holds the number to raise when they start to rely on something new from each other.
