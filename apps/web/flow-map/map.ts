@@ -41,26 +41,12 @@ interface Screen {
 }
 
 export const screens = {
-  "sign-in": {
+  start: {
     about:
-      "A porta de entrada no celular. Só entra quem recebeu convite, com a conta do Google.",
+      "O Pingo pergunta de quem é o aparelho. No que é seu, basta a conta Google convidada para abrir todas as suas notas.",
     door: "Primeira vez",
     row: "phone",
-    title: "Entrar",
-    x: 0,
-  },
-  activate: {
-    about:
-      "O Pingo confirma que o aparelho é seu. O primeiro aparelho ativado é quem libera os outros depois.",
-    row: "phone",
-    title: "Este aparelho é seu?",
-    x: 309,
-  },
-  "recovery-code": {
-    about:
-      "Um código para guardar fora do Pingo. Ele devolve seu acesso se você perder todos os aparelhos, e só aparece uma vez.",
-    row: "phone",
-    title: "Código de recuperação",
+    title: "De quem é este aparelho?",
     x: 618,
   },
   editor: {
@@ -99,19 +85,19 @@ export const screens = {
     title: "Continuar ou separar?",
     x: 990,
   },
-  waiting: {
+  "start-computer": {
     about:
-      "O computador novo mostra um número e espera. Nenhuma nota aparece nele antes de você aprovar pelo celular.",
+      "A mesma pergunta em outro aparelho seu. Ele não precisa de aprovação: entra com o Google e já mostra tudo.",
     door: "Computador novo",
     row: "computer",
-    title: "À espera do celular",
+    title: "Outro aparelho seu",
     x: 1080,
   },
-  "approve-computer": {
+  arrival: {
     about:
-      "O pedido chega ao celular com o mesmo número. Se os números batem, você permite, e o computador passa a ver tudo.",
+      "Seus outros aparelhos avisam que este entrou, na hora ou na próxima vez que abrirem. Se não for seu, você encerra o acesso ali mesmo.",
     row: "phone",
-    title: "Liberar o computador",
+    title: "Este aparelho é seu?",
     x: 1853,
   },
   "computer-notes": {
@@ -121,31 +107,31 @@ export const screens = {
     title: "Notas no computador",
     x: 1620,
   },
-  "work-email": {
+  "start-work": {
     about:
-      "No trabalho não é preciso entrar no Google nem instalar nada. Basta o e-mail da sua conta.",
+      "No trabalho você não entra em conta nenhuma nem instala nada. Escolha “Computador do trabalho”.",
     door: "No trabalho",
     row: "work",
-    title: "Entrar com o e-mail",
-    x: 0,
-  },
-  "work-pin": {
-    about:
-      "Um código de 6 números chega ao seu e-mail. Leia no celular e digite aqui.",
-    row: "work",
-    title: "Código do e-mail",
+    title: "Computador do trabalho",
     x: 540,
   },
-  "work-waiting": {
+  "work-qr": {
     about:
-      "O código do e-mail não basta: o computador do trabalho também mostra um número e espera sua aprovação.",
+      "O QR code é só um pedido, que vale uma vez e por 10 minutos. Nada seu aparece aqui antes de você liberar.",
     row: "work",
-    title: "À espera do celular",
+    title: "QR code do pedido",
     x: 1080,
+  },
+  "type-code": {
+    about:
+      "O celular não leu o QR code? No menu do Pingo, digite o código curto que aparece no computador.",
+    row: "phone-2",
+    title: "Digitar o código",
+    x: 309,
   },
   "approve-work": {
     about:
-      "Aqui você decide o que o trabalho vê e por quanto tempo: 8 horas, 30 dias ou 90 dias. O resto das notas nunca chega lá.",
+      "Confira o número na tela do computador e decida o que ele vê e por quanto tempo. O resto das notas nunca chega lá.",
     row: "phone-2",
     title: "Liberar o trabalho",
     x: 1310,
@@ -194,30 +180,16 @@ export const screens = {
   },
   browsers: {
     about:
-      "A lista dos navegadores que têm acesso. Você encerra qualquer um deles pelo celular, mesmo de longe.",
+      "A lista dos aparelhos que têm acesso. Você encerra qualquer um deles pelo celular, mesmo de longe.",
     row: "phone-2",
     title: "Encerrar acesso",
     x: 0,
   },
   ended: {
     about:
-      "As notas somem do computador do trabalho quando o prazo acaba ou quando você encerra pelo celular. Para voltar, é preciso pedir de novo.",
+      "As notas somem do computador do trabalho quando o prazo acaba ou quando você encerra pelo celular. Para voltar, é preciso liberar de novo.",
     row: "work-2",
     title: "Acesso encerrado",
-    x: 0,
-  },
-  recover: {
-    about:
-      "Perdeu todos os aparelhos? Depois de entrar com o Google, digite o código que você guardou no primeiro uso.",
-    row: "computer",
-    title: "Recuperar o acesso",
-    x: 540,
-  },
-  "new-code": {
-    about:
-      "O código usado deixa de valer e um novo aparece para guardar. Os aparelhos perdidos ficam sem acesso.",
-    row: "computer",
-    title: "Código novo",
     x: 0,
   },
 } as const satisfies Record<string, Screen>;
@@ -274,27 +246,15 @@ export const flows: readonly Flow[] = [
     arrows: [
       {
         ...right(0.5),
-        from: "sign-in",
+        from: "start",
         label: "Entra com o Google",
-        to: "activate",
-      },
-      {
-        ...right(0.5),
-        from: "activate",
-        label: "Ativa o aparelho",
-        to: "recovery-code",
-      },
-      {
-        ...right(0.5),
-        from: "recovery-code",
-        label: "Guarda o código",
         to: "editor",
       },
     ],
     name: "Primeiro uso",
-    start: "sign-in",
-    steps: ["sign-in", "activate", "recovery-code", "editor"],
-    summary: "Do convite à primeira folha em branco, no celular.",
+    start: "start",
+    steps: ["start", "editor"],
+    summary: "Do convite à primeira folha em branco, em um toque.",
   },
   {
     arrows: [
@@ -360,47 +320,56 @@ export const flows: readonly Flow[] = [
   {
     arrows: [
       {
-        enter: ["top", 0.2],
-        from: "waiting",
-        label: "Pedido chega ao celular",
-        leave: ["bottom", 0.85],
-        to: "approve-computer",
-        turn: 0.52,
-      },
-      {
-        enter: ["bottom", 0.853],
-        from: "approve-computer",
-        label: "Permite",
-        leave: ["top", 0.65],
+        ...right(0.5),
+        from: "start-computer",
+        label: "Entra com o Google",
         to: "computer-notes",
       },
+      {
+        enter: ["top", 0.5],
+        from: "computer-notes",
+        label: "O celular avisa",
+        leave: ["bottom", 0.791],
+        to: "arrival",
+      },
     ],
-    name: "Liberar seu computador",
-    start: "waiting",
-    steps: ["waiting", "approve-computer", "computer-notes"],
+    name: "Usar em outro aparelho seu",
+    start: "start-computer",
+    steps: ["start-computer", "computer-notes", "arrival"],
     summary:
-      "O computador pede, o celular aprova, e os dois passam a mostrar as mesmas notas.",
+      "A mesma conta Google abre as mesmas notas, e os outros aparelhos ficam sabendo.",
   },
   {
     arrows: [
       {
         ...right(0.5),
-        from: "work-email",
-        label: "Recebe um código",
-        to: "work-pin",
-      },
-      {
-        ...right(0.5),
-        from: "work-pin",
-        label: "Digita o código",
-        to: "work-waiting",
+        from: "start-work",
+        label: "Mostra o QR code",
+        to: "work-qr",
       },
       {
         enter: ["bottom", 0.15],
-        from: "work-waiting",
-        label: "Pedido chega ao celular",
+        from: "work-qr",
+        label: "Lê com a câmera do celular",
         labelWidth: 190,
         leave: ["top", 0.6375],
+        to: "approve-work",
+      },
+      {
+        enter: ["bottom", 0.5],
+        from: "work-qr",
+        label: "Sem câmera",
+        leave: ["top", 0.2],
+        side: true,
+        to: "type-code",
+        turn: 0.35,
+      },
+      {
+        enter: ["top", 0.3],
+        from: "type-code",
+        label: "Digita o código",
+        leave: ["top", 0.5],
+        side: true,
         to: "approve-work",
       },
       {
@@ -413,16 +382,10 @@ export const flows: readonly Flow[] = [
       },
     ],
     name: "Compartilhar com o trabalho",
-    start: "work-email",
-    steps: [
-      "work-email",
-      "work-pin",
-      "work-waiting",
-      "approve-work",
-      "work-notes",
-    ],
+    start: "start-work",
+    steps: ["start-work", "work-qr", "type-code", "approve-work", "work-notes"],
     summary:
-      "O computador do trabalho pede acesso, e o celular decide o que ele vê e até quando.",
+      "O computador do trabalho mostra um pedido, e o celular decide o que ele vê e até quando.",
   },
   {
     arrows: [
@@ -493,7 +456,7 @@ export const flows: readonly Flow[] = [
       {
         enter: ["top", 0.5],
         from: "editor",
-        label: "Abre o menu, Navegadores",
+        label: "Abre o menu, Aparelhos",
         leave: ["bottom", 0.1],
         side: true,
         to: "browsers",
@@ -509,10 +472,10 @@ export const flows: readonly Flow[] = [
       {
         enter: ["bottom", 0.4],
         from: "ended",
-        label: "Pede de novo",
+        label: "Libera de novo",
         leave: ["top", 0.7],
         side: true,
-        to: "work-waiting",
+        to: "work-qr",
         turn: 0.78,
       },
     ],
@@ -521,28 +484,5 @@ export const flows: readonly Flow[] = [
     steps: ["work-notes", "ending", "browsers", "ended"],
     summary:
       "O acesso do trabalho acaba sozinho na hora marcada, ou antes, quando você quiser.",
-  },
-  {
-    arrows: [
-      {
-        ...left(0.5),
-        from: "waiting",
-        label: "Perdeu os aparelhos",
-        to: "recover",
-      },
-      { ...left(0.5), from: "recover", label: "Usa o código", to: "new-code" },
-      {
-        enter: ["top", 0.75],
-        from: "new-code",
-        label: "Guarda o código novo e volta às notas",
-        leave: ["top", 0.6],
-        to: "computer-notes",
-      },
-    ],
-    name: "Recuperar o acesso",
-    start: "recover",
-    steps: ["waiting", "recover", "new-code", "computer-notes"],
-    summary:
-      "Sem nenhum aparelho à mão, o código guardado no primeiro uso traz tudo de volta.",
   },
 ];

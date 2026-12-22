@@ -9,6 +9,9 @@ const { defaultBrowserType: _, ...phoneDevice } = devices["Pixel 7"];
 /** A phone-sized touch browser in Brazilian Portuguese. */
 export const PHONE = { ...phoneDevice, locale: "pt-BR" };
 
+/** A headless browser gives itself a name that the app does not know. */
+export const CHROME = devices["Desktop Chrome"].userAgent;
+
 /**
  * How many times slower than this computer the pages run. A larger number finds
  * what only goes wrong on a slow machine: `PINGO_E2E_SLOWER=4 pnpm test:e2e`.
