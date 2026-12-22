@@ -326,7 +326,13 @@ test("pending text waits for the owner who wrote it", async ({
   await phone.setOffline(false);
   await expect(statusWith(app, "Pendente. Entre de novo")).toBeVisible();
   const theirs = await phone.newPage();
+  // It opens for whoever was here before, and again once the server says who
+  // signed in. A tap in between is lost with the first page.
+  const connected = theirs.waitForEvent("websocket", (socket) =>
+    socket.url().endsWith(`owner=${other}`)
+  );
   await theirs.goto("/");
+  await connected;
   await expect(bodyOf(theirs)).toHaveValue("");
   await openList(theirs);
   await expect(theirs.getByText("Nenhuma nota aqui")).toBeVisible();
