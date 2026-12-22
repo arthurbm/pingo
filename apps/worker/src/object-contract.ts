@@ -1,6 +1,9 @@
 /**
- * For up to half a minute after a deployment, Cloudflare runs the old and the
- * new version at once, and a Worker of one can reach an object of the other.
+ * After a deployment, Cloudflare runs the old and the new version at once for a
+ * while: about a minute at most when measured, and up to 5 minutes for an active
+ * object by its documentation. See ADR 0001. A Worker of one version can then
+ * reach an object of the other.
+ *
  * Each would miss a check that the other one leaves to it. So neither uses what
  * comes from another contract, and the page gets a 503. It takes that for a lost
  * connection: it keeps its text and sends the same request again. Every request
