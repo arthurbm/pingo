@@ -1,5 +1,6 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./browsers.ts";
+import { atOnce } from "./keys.ts";
 import { seed } from "./people.ts";
 
 const LONG = `${"palavra comum ".repeat(800)}o Trem das onze ${"depois disso ".repeat(200)}`;
@@ -154,6 +155,39 @@ test("the highlight stays on its note while others arrive, and opens it", async 
   await expect(page.getByRole("article")).toContainText("nota três");
   await expect(page.locator("[data-scroller]")).toBeFocused();
   expect(await clipboard(page)).toBe("de antes");
+});
+
+test("no key is lost on the way to another field or back", async ({
+  desktop,
+}) => {
+  const page = await open(desktop, ["um", "dois"]);
+  const body = bodyOf(page);
+  const field = fieldOf(page);
+  await body.fill("velha ");
+
+  await atOnce(page, "^k", "a", "b");
+  await expect(field).toHaveValue("ab");
+  await atOnce(page, "Escape", "c", "d");
+  await expect(body).toHaveValue("velha cd");
+  await expect(body).toBeFocused();
+
+  // Before the last one is gone, a search opens with the cursor in its field.
+  await atOnce(page, "^k", "x", "Escape", "^k", "d", "o", "i", "s");
+  await expect(field).toHaveValue("dois");
+  await expect(field).toBeFocused();
+  await expect(highlighted(page)).toContainText("dois");
+  await atOnce(page, "Enter", "e", "f");
+  await expect(body).toHaveValue("velha cdef");
+  expect(await clipboard(page)).toBe("dois");
+
+  // Another window that takes the cursor from the text.
+  await page.getByRole("button", { name: "Destination:" }).click();
+  await expect(page.getByRole("dialog", { name: "Keep in" })).toBeVisible();
+  await atOnce(page, "Enter", "g", "h");
+  await expect(body).toHaveValue("velha cdefgh");
+  await atOnce(page, "^Enter", "n", "o", "v", "a");
+  await expect(body).toHaveValue("nova");
+  await expect(page.getByRole("link", { name: "velha cdefgh" })).toBeVisible();
 });
 
 test("a copy the browser refuses never looks like success", async ({

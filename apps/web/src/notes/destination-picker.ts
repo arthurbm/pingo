@@ -8,6 +8,7 @@ import { Icon } from "#icons";
 import { sheet } from "#sheet";
 import { TakeCursor } from "#take-cursor";
 import { text } from "#text";
+import { LeaveText, ReturnToText } from "#way-back";
 import type { Destination } from "./destination.ts";
 import {
   destinationOf,
@@ -30,6 +31,8 @@ const PickerMessage = UiSchema.TaggedEnum({
   RequestedClose: {},
   SubmittedNew: { name: Schema.String },
 });
+
+const backToText = ReturnToText.make().pipe(Command.asNoop);
 
 /** Sends a **Note** to its destination, creating a **Collection** first. */
 class Choose extends Command.Service<Choose>()("notes/Choose", {
@@ -108,15 +111,18 @@ export const DestinationPicker = Html.component({
   .make({
     init: () => ({ failed: false, naming: false, open: false }),
     update: {
-      Chosen: ($) => $.evolve({ open: false }),
+      Chosen: ($) => $.evolve({ open: false }).run(backToText),
       ClickedChoose: ($, { collection }) =>
         $.run(
           Choose.make({ id: $.props.id, to: { _tag: "Known", collection } })
         ),
       ClickedNew: ($) => $.evolve({ naming: true }),
-      ClickedOpen: () => ({ failed: false, naming: false, open: true }),
+      ClickedOpen: ($) =>
+        $.set({ failed: false, naming: false, open: true }).run(
+          LeaveText.make().pipe(Command.asNoop)
+        ),
       FailedCreate: ($) => $.evolve({ failed: true }),
-      RequestedClose: ($) => $.evolve({ open: false }),
+      RequestedClose: ($) => $.evolve({ open: false }).run(backToText),
       SubmittedNew: ($, { name }) =>
         $.evolve({ failed: false }).run(
           Choose.make({ id: $.props.id, to: { _tag: "New", name } })

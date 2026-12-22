@@ -9,7 +9,9 @@ import { bookOf, LiveNotes } from "#notes/live-notes";
 import type { LocalNote } from "#notes/note-record";
 import type { NoteBook } from "#notes/note-sync";
 import { PingoFace } from "#pingo";
+import { TakeCursor } from "#take-cursor";
 import { listOf, text, whenOf } from "#text";
+import { ReturnToText, StayInDialog } from "#way-back";
 import type { Passage } from "./find.ts";
 import { find, passage, readable } from "./find.ts";
 import { chosenFrom, hitsIn, shownFrom, stepFrom } from "./results.ts";
@@ -154,7 +156,7 @@ export const SearchPanel = Html.component({
       ClickedClose: ($) => $.emit(SearchPanelEvents.Closed()),
       Copied: ($, { id, outcome }) => {
         if (outcome === "gone") {
-          return $.model;
+          return $.run(StayInDialog.make().pipe(Command.asNoop));
         }
         return $.emit(
           outcome === "copied"
@@ -163,7 +165,9 @@ export const SearchPanel = Html.component({
         );
       },
       PickedCopy: ($, { id }) =>
+        // Whoever goes on typing is already writing the note again.
         $.run(
+          ReturnToText.make().pipe(Command.asNoop),
           CopyBody.make({ id }).pipe(
             Command.map((outcome) => SearchPanelMessage.Copied({ id, outcome }))
           )
@@ -226,6 +230,7 @@ export const SearchPanel = Html.component({
                 spellcheck: "false",
                 type: "text",
               })
+              .onMount(TakeCursor())
               .class(
                 "h-full min-w-0 flex-1 bg-transparent text-fg text-lg caret-accent outline-none"
               )
@@ -238,6 +243,10 @@ export const SearchPanel = Html.component({
                 ({ alt, composing, ctrl, key, meta, repeat, shift }) => {
                   if (composing || alt || shift) {
                     return;
+                  }
+                  // The dialog would hear it too, but only after the next key.
+                  if (key === "Escape") {
+                    return SearchPanelMessage.ClickedClose();
                   }
                   const step = steps[key];
                   if (step && !(ctrl || meta)) {

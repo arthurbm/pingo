@@ -6,6 +6,7 @@ import { CopyNotice, copyNotice } from "#notes/copy-notice";
 import { AppRoute } from "#routes";
 import { text } from "#text";
 import { Toast, toast } from "#toast";
+import { ReturnToText } from "#way-back";
 import { Search, search } from "./search.ts";
 import { SearchPanel } from "./search-panel.ts";
 
@@ -38,6 +39,7 @@ const FocusReader = Command.make(
     }).pipe(Effect.timeoutOption("1 second"))
 );
 
+const backToText = ReturnToText.make().pipe(Command.asNoop);
 const Navigation = Router.navigable(AppRoute);
 
 /**
@@ -65,11 +67,12 @@ export const SearchView = Html.component({
     ]),
   ],
   update: {
-    Closed: ($) => $.send(Search, search.Closed()),
+    Closed: ($) => $.send(Search, search.Closed()).run(backToText),
     Copied: ($) =>
       $.send(Search, search.Closed())
         .send(CopyNotice, copyNotice.Copied())
-        .send(Toast, toast.Said({ words: text.copied })),
+        .send(Toast, toast.Said({ words: text.copied }))
+        .run(backToText),
     FailedCopy: ($, { id }) =>
       $.send(Search, search.Closed())
         .send(CopyNotice, copyNotice.FailedCopy({ id }))
@@ -81,7 +84,9 @@ export const SearchView = Html.component({
         FocusReader.make({ id }).pipe(Command.asNoop)
       ),
     PressedShortcut: ($) =>
-      $.send(Search, $.reads.search.open ? search.Closed() : search.Asked()),
+      $.reads.search.open
+        ? $.send(Search, search.Closed()).run(backToText)
+        : $.send(Search, search.Asked()),
   },
   view: (h) => {
     const { open, turn } = h.reads.search;
