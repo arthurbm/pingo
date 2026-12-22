@@ -35,6 +35,10 @@ const backToTrigger = () =>
 const items = [
   { label: text.allowWork, value: "allow" },
   { label: text.browsers, value: "browsers" },
+  { label: text.collections, value: "collections" },
+  { label: text.labels, value: "labels" },
+  { label: text.archive, value: "archive" },
+  { label: text.trash, value: "trash" },
   { label: text.appearance, value: "appearance" },
   { label: text.signOut, value: "signOut" },
   { label: text.deleteAccount, value: "delete" },
@@ -148,7 +152,7 @@ export const PingoMenu = Html.component({
                   menu
                     .popup(
                       h.div.class(
-                        "w-76 origin-(--transform-origin) rounded-2xl border border-line bg-panel p-1.25 text-base text-text shadow-[0_14px_36px_var(--shadow)] outline-none transition duration-swap ease-out data-ending-style:scale-97 data-starting-style:scale-97 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none"
+                        "max-h-(--available-height) w-76 origin-(--transform-origin) overflow-y-auto rounded-2xl border border-line bg-panel p-1.25 text-base text-text shadow-[0_14px_36px_var(--shadow)] outline-none transition duration-swap ease-out data-ending-style:scale-97 data-starting-style:scale-97 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none"
                       )
                     )
                     .children(
@@ -169,6 +173,41 @@ export const PingoMenu = Html.component({
                         .class(itemLook)
                         .children(Icon(h, "phone"), text.browsers),
                       menu
+                        .linkItem({
+                          closeOnClick: true,
+                          element: h.a.attr(
+                            "href",
+                            AppRoute.Collections.href()
+                          ),
+                          value: "collections",
+                        })
+                        .class(itemLook)
+                        .children(Icon(h, "collections"), text.collections),
+                      menu
+                        .linkItem({
+                          closeOnClick: true,
+                          element: h.a.attr("href", AppRoute.Labels.href()),
+                          value: "labels",
+                        })
+                        .class(itemLook)
+                        .children(Icon(h, "label"), text.labels),
+                      menu
+                        .linkItem({
+                          closeOnClick: true,
+                          element: h.a.attr("href", AppRoute.Archive.href()),
+                          value: "archive",
+                        })
+                        .class(itemLook)
+                        .children(Icon(h, "archive"), text.archive),
+                      menu
+                        .linkItem({
+                          closeOnClick: true,
+                          element: h.a.attr("href", AppRoute.Trash.href()),
+                          value: "trash",
+                        })
+                        .class(itemLook)
+                        .children(Icon(h, "trash"), text.trash),
+                      menu
                         .item({ element: h.div, value: "appearance" })
                         .class(itemLook)
                         .children(Icon(h, "drop"), text.appearance),
@@ -182,7 +221,7 @@ export const PingoMenu = Html.component({
                       menu
                         .item({ element: h.div, value: "delete" })
                         .class(itemLook)
-                        .children(Icon(h, "trash"), text.deleteAccount)
+                        .children(Icon(h, "personGone"), text.deleteAccount)
                     )
                 )
             ),
@@ -198,6 +237,7 @@ export const PingoMenu = Html.component({
         signingOut &&
           SignOut(h, {
             onEmit: { Closed: () => PingoMenuMessage.ClosedSignOut() },
+            props: { atWork: false },
           })
       );
     },

@@ -7,8 +7,31 @@ import {
   Unapproved,
   Unauthenticated,
 } from "./browser.ts";
-import { CollectionId, CollectionsFull, NewCollection } from "./collections.ts";
-import { NoteId, NoteReceipt, NoteWrite, WriteRefused } from "./notes.ts";
+import {
+  CollectionChange,
+  CollectionGone,
+  CollectionId,
+  CollectionsFull,
+  NewCollection,
+} from "./collections.ts";
+import {
+  LabelGone,
+  LabelName,
+  LabelRename,
+  LabelTaken,
+  NoteLabelChange,
+} from "./labels.ts";
+import {
+  Note,
+  NoteId,
+  NoteReceipt,
+  NoteStateChange,
+  NotesToErase,
+  NoteWrite,
+  PinPlace,
+  Pins,
+  WriteRefused,
+} from "./notes.ts";
 import {
   AccessNotAllowed,
   RequestGone,
@@ -33,6 +56,52 @@ export const PingoApi = HttpApi.make("pingo")
           success: NoteReceipt,
         })
       )
+      .add(
+        /**
+         * Answers with the **Note** as it is now, wherever it is. A **Restricted
+         * Session** only gets it to **Trash**, and what it could last read.
+         */
+        HttpApiEndpoint.put("changeState", "/notes/:id/state", {
+          error: [...Refused, Unapproved, WriteRefused],
+          params: { id: NoteId },
+          payload: NoteStateChange,
+          success: Note,
+        })
+      )
+      .add(
+        /** Answers with the **Note** as it is now. */
+        HttpApiEndpoint.put("label", "/notes/:id/labels", {
+          error: [...Refused, Unapproved, WriteRefused],
+          params: { id: NoteId },
+          payload: NoteLabelChange,
+          success: Note,
+        })
+      )
+      .add(
+        /** Pins a **Note**, or moves its pin. Only for a personal browser. */
+        HttpApiEndpoint.put("pin", "/pins/:id", {
+          error: [...Refused, Unapproved, WriteRefused],
+          params: { id: NoteId },
+          payload: PinPlace,
+          success: Pins,
+        })
+      )
+      .add(
+        /** Repeating it changes nothing. Only for a personal browser. */
+        HttpApiEndpoint.delete("unpin", "/pins/:id", {
+          error: [...Refused, Unapproved],
+          params: { id: NoteId },
+          success: Pins,
+        })
+      )
+      .add(
+        /** Only from **Trash**, and only for a personal browser. */
+        HttpApiEndpoint.post("erase", "/trash/erase", {
+          error: [...Refused, Unapproved],
+          payload: NotesToErase,
+          success: Schema.Void,
+        })
+      )
       .prefix("/api")
   )
   .add(
@@ -46,7 +115,51 @@ export const PingoApi = HttpApi.make("pingo")
           success: Schema.Void,
         })
       )
+      .add(
+        /** Repeating it changes nothing. Only for a personal browser. */
+        HttpApiEndpoint.patch("change", "/:id", {
+          error: [...Refused, Unapproved, CollectionGone],
+          params: { id: CollectionId },
+          payload: CollectionChange,
+          success: Schema.Void,
+        })
+      )
+      .add(
+        /**
+         * Deletes it and ends every access through it. Its **Notes** stay, in
+         * the **Inbox**. Repeating it changes nothing. Only for a personal
+         * browser.
+         */
+        HttpApiEndpoint.delete("remove", "/:id", {
+          error: [...Refused, Unapproved],
+          params: { id: CollectionId },
+          success: Schema.Void,
+        })
+      )
       .prefix("/api/collections")
+  )
+  .add(
+    /**
+     * Every **Label**, for a personal browser. Another one is refused before
+     * anybody looks whether the name exists.
+     */
+    HttpApiGroup.make("labels")
+      .add(
+        HttpApiEndpoint.post("rename", "/rename", {
+          error: [...Refused, Unapproved, LabelGone, LabelTaken],
+          payload: LabelRename,
+          success: Schema.Void,
+        })
+      )
+      .add(
+        /** Its **Notes** stay. Repeating it changes nothing. */
+        HttpApiEndpoint.post("remove", "/remove", {
+          error: [...Refused, Unapproved],
+          payload: Schema.Struct({ name: LabelName }),
+          success: Schema.Void,
+        })
+      )
+      .prefix("/api/labels")
   )
   .add(
     HttpApiGroup.make("browser")

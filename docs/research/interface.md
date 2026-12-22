@@ -20,7 +20,7 @@ Open [capture.html](../../prototypes/capture.html) directly in a browser. Keep t
 
 **Compare drop colors.** The [comparison](../../prototypes/palettes.html) opens on Céu. Change the drop color to compare the adjusted save and copy actions across Mel and Grafite. Changes here are temporary. The [editor](../../prototypes/capture.html) has its own [appearance preferences](#appearance-preferences).
 
-In the full editor, tap Pingo to change the palette, pick a drop color or try four empty states including a blank background. The drawing disappears when writing starts. The collection filter now opens over the results and keeps the current search. Check whether it is still easy to dismiss and inspect the matches.
+In the full editor, tap Pingo to change the palette, pick a drop color or try four empty states including a blank background. The drawing disappears when writing starts. The collection filter of the study opens over the results and keeps the current search. Check whether it is still easy to dismiss and inspect the matches.
 
 **Editor boundary.** Start with plain text and keep the existing verbatim copy check. A rich editor would require decisions about paste conversion, markup and clipboard output. If long notes become hard to scan, first test light formatting in the reading view while leaving the source untouched.
 
@@ -159,6 +159,18 @@ Cards are placed by position and size alone, so a later animation can use `trans
 | Open a **Note** | 78 ms | 182 ms | 236–295 ms |
 
 The last column goes from a quiet to a busier moment of the laptop. Without slowing, everything stays near one frame. Slowed four times on the wide window, ordinary scrolling can drop to about 36 frames per second, and dragging the scroll bar across thousands of **Notes** visibly lags. A **Note** that arrives causes no long task. No other computer, no Safari or Firefox and no screen reader was tried.
+
+**Filter, 2026-12-22.** The grid and the phone's list start with a row of places: the **Inbox** and each **Collection**, the favorites first. Choosing one leaves only that one in the row, beside “Mostrar tudo”. Three rows were compared. One that always shows every place keeps the names of everything else in sight, and on a phone the chosen one can scroll out of view. A single button that opens a list hides what there is and takes two taps every time. With more than seven places, the last button opens a list of all.
+
+**Actions of a card, 2026-12-22.** With editing, pins, **Labels**, the archive and **Trash**, a card has five actions besides Copy. Three ways to show them were compared on the same cards.
+
+- **All as icons.** One click for each, but on a narrow card they cover the date and reach its middle, where people press to open it. Six icons in a row are also hard to tell apart.
+- **All in a menu.** The calmest, but putting a **Note** away takes two clicks, and that is what people do most after copying.
+- **The archive and a menu**, the one chosen. Copy always shows. A mouse or the keyboard on a card also shows the archive and “Mais ações”, which has the rest in words. A pinned card has the grip in place of the archive. A finger always sees the menu and the grip. So a card never has more than three buttons.
+
+**Pinned Notes, 2026-12-22.** They come first, in rows of equal cards with a heading of their own. In the blocks of the rest, a card would change its size and its neighbours at every move, and somebody who puts texts in order by hand looks for them by place. The grip moves one by mouse, finger or keyboard, and pressing the grip of another one drops it there.
+
+With the same 5,000 **Notes**, 1,000 of them labelled and ten pinned, the grid was measured beside the version before it. Frames while scrolling, the arrow keys, End and Home and opening a **Note** took about as long, also with the processor slowed four times.
 
 ### Keyboard acceptance checks
 

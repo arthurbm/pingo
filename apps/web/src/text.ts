@@ -1,4 +1,160 @@
 const en = {
+  archive: "Archive",
+  archiveEmpty: "Nothing in the archive",
+  archiveEmptyHint:
+    "Archive a note to take it off the list. Search still finds it.",
+  archiveHint:
+    "These notes are off the list. Search still finds them, and who saw them at work still does.",
+  archiveNote: "Archive",
+  archived: "In the archive",
+  backToArchive: "Back to the archive",
+  createLabel: (name: string) => `Create “${name}”`,
+  deleteLabel: "Delete label",
+  deleteLabelHint:
+    "Its notes stay where they are, without this label. This cannot be undone.",
+  deleteLabelTitle: (name: string) => `Delete the label ${name}?`,
+  editLabel: "Edit label",
+  emptyLabel: (name: string) => `No notes with ${name}.`,
+  labelDeleted: "Label deleted",
+  labelField: "Find or create a label",
+  labelGone: "This label was changed or deleted on another device.",
+  labelName: "Label name",
+  labelRenamed: "Label renamed",
+  labelTaken: "Another label has this name.",
+  labelTooLong: "A label has 40 characters at most.",
+  labels: "Labels",
+  labelsEmpty: "No labels yet",
+  labelsEmptyHint: "Create one while you write, or from the menu of a note.",
+  labelsFull: "You reached the limit of labels. Use one you have.",
+  labelsHint:
+    "Labels help you find notes. They never change who can see a note.",
+  labelsMost: "A note has 20 labels at most.",
+  labelsNone: "Write a name to create the first one.",
+  labelsOf: (names: string) => `Labels: ${names}`,
+  manageLabels: "Organize labels",
+  moreActions: "More actions",
+  movePin: (name: string) => `Move: ${name}`,
+  movePinShort: "Drag to move",
+  noteArchived: "Note archived",
+  otherNotes: "Others",
+  pinCancelled: (name: string) => `${name} stays where it was.`,
+  pinDropped: (name: string, position: number, count: number) =>
+    `${name} is now ${position} of ${count}.`,
+  pinMoved: (position: number, count: number) => `${position} of ${count}`,
+  pinNote: "Pin",
+  pinPickedUp: (name: string, position: number, count: number) =>
+    `${name}, ${position} of ${count}. Arrow keys move it, Enter drops it and Escape cancels.`,
+  pinned: "Pinned",
+  unarchive: "Take out of the archive",
+  unarchiveOf: (name: string) => `Take out of the archive: ${name}`,
+  unarchiveShort: "Bring back",
+  unpinNote: "Unpin",
+  browsersChecking: "Checking which work browsers see it…",
+  browsersEnd: (names: string, count: number) =>
+    count === 1
+      ? `${names} sees nothing else, so its access ends.`
+      : `${names} see nothing else, so their access ends.`,
+  browsersLoseIt: (names: string, count: number) =>
+    `${names} ${count === 1 ? "stops" : "stop"} seeing it at once.`,
+  browsersUnknown:
+    "We could not check which work browsers see it. Check your connection.",
+  collectionCreated: "Collection created",
+  collectionDeleted: (count: number) =>
+    count === 0
+      ? "Collection deleted"
+      : `Deleted. ${count === 1 ? "1 note" : `${count} notes`} back in the Inbox`,
+  collectionGone: "This Collection was deleted on another device.",
+  collectionNotes: (count: number) => {
+    if (count === 0) {
+      return "It has no notes.";
+    }
+    return count === 1
+      ? "Its note is kept and goes to the Inbox."
+      : `Its ${count} notes are kept and go to the Inbox.`;
+  },
+  collectionSaved: "Collection saved",
+  collections: "Collections",
+  collectionsAtLimit: "You reached the limit of Collections.",
+  collectionsHint:
+    "Each note is in one Collection or in the Inbox. Favorites come first when you choose.",
+  color: "Color",
+  colorNames: {
+    blue: "Blue",
+    green: "Green",
+    olive: "Olive",
+    pink: "Pink",
+    violet: "Violet",
+  },
+  delete: "Delete",
+  deleteCollection: "Delete Collection",
+  deleteCollectionTitle: (name: string) => `Delete ${name}?`,
+  editCollection: "Edit Collection",
+  editOf: (name: string) => `Edit: ${name}`,
+  favoriteOf: (name: string) => `Favorite: ${name}`,
+  icon: "Icon",
+  manageCollections: "Organize Collections",
+  markFavorite: "Mark as favorite",
+  nameNeeded: "Write a name.",
+  nameTaken: "Another Collection has this name.",
+  save: "Save",
+  symbolNames: {
+    book: "Book",
+    briefcase: "Briefcase",
+    bulb: "Bulb",
+    cap: "Studies",
+    cart: "Shopping",
+    chat: "Conversation",
+    code: "Code",
+    globe: "Globe",
+    heart: "Heart",
+    house: "House",
+    music: "Music",
+    people: "People",
+  },
+  unmarkFavorite: "Remove from favorites",
+  emptyCollection: (name: string) => `Nothing in ${name} yet.`,
+  emptyInbox: "Nothing in the Inbox.",
+  everything: "Everything",
+  keptIn: (name: string | null) => `Note kept in ${name ?? "the Inbox"}`,
+  more: "More",
+  showEverything: "Show everything",
+  showOnly: "Show only",
+  backInArchive: "Note back in the archive",
+  backInInbox: "Note back in the Inbox",
+  backToTrash: "Back to Trash",
+  bothKept: "Both versions were kept",
+  bothKeptHint:
+    "This note changed on another device. What you wrote here is now a private copy in the Inbox.",
+  emptyTrash: "Empty Trash",
+  erase: "Erase",
+  eraseHint: "This cannot be undone.",
+  eraseManyTitle: (count: number) =>
+    count === 1 ? "Erase 1 note for good?" : `Erase ${count} notes for good?`,
+  eraseOf: (name: string) => `Erase for good: ${name}`,
+  eraseTitle: "Erase this note for good?",
+  erasedForGood: (count: number) =>
+    count === 1 ? "Note erased" : `${count} notes erased`,
+  erasesOn: (day: string) => `Will be erased on ${day}`,
+  erasesSoon: "Will be erased in less than a day",
+  gotIt: "Got it",
+  inTrash: "In Trash",
+  moveToTrash: "Move to Trash",
+  movedToTrash: "Note in Trash",
+  noLongerHere: "This note is no longer here",
+  noteBack: "Note back in place",
+  openCopy: "Open my copy",
+  openNote: "Open the note",
+  openOther: "See the other version",
+  restore: "Restore",
+  restoreOf: (name: string) => `Restore: ${name}`,
+  textKept: "Your text is a new note",
+  textKeptHint:
+    "The note was deleted on another device. What you wrote here is now a private note in the Inbox.",
+  trash: "Trash",
+  trashEditHint: "Whatever you write now becomes another note.",
+  trashEmpty: "Trash is empty",
+  trashEmptyHint: "The notes you delete stay here for 30 days.",
+  trashHint: "Notes stay here for 30 days and then are erased.",
   collectionsFull:
     "You reached the limit of Collections. Keep this note in one you have.",
   deleteAccount: "Delete account",
@@ -18,10 +174,8 @@ const en = {
     `Pending. Too many requests, it is sent in ${wait}`,
   tooMany: (wait: string) =>
     `Too many requests in a short time. Try again in ${wait}.`,
-  // True for a limit of notes and for one of text. Nothing can be erased yet:
-  // once Trash can (#15), say that it makes room.
   refusedFull:
-    "Your Pingo reached its limit of notes or of text. This text was not saved and is only here. To keep it, copy it and paste it over an old note you no longer need.",
+    "Your Pingo reached its limit of notes or of text. This text was not saved and is only here. Move old notes to Trash and then empty Trash. The text is sent by itself once there is room.",
   refusedPaused:
     "Your account saved too many times today, so Pingo took a break. This text is only here and is sent by itself, tomorrow at the latest. Copy it if you are going to close this window.",
   unsentDeleted: (count: number) =>
@@ -86,6 +240,30 @@ const en = {
   accessOver: "The access time is over",
   accessOverHint:
     "The notes left this screen. Once there is a connection, you can ask for access again.",
+  askAgain: "Ask for access again",
+  askAgainHint:
+    "With new access, the text is sent from here by itself. It opens in another tab, so that this one stays.",
+  checkingAccess: "Checking the access of this computer…",
+  chooseWhere: "Where should it go?",
+  discard: "Discard text",
+  discardHint: "It was not saved and is only in this window.",
+  discardTitle: "Discard this text?",
+  leftHint: "It is only in this window. Copy it before you close it.",
+  leftTitle: (count: number) =>
+    count === 1 ? "1 text was not sent" : `${count} texts were not sent`,
+  nextNoteWaits: "The next note waits until this one is saved.",
+  notSentText: "Text not saved",
+  openText: "Open the text",
+  preserved: "Your text was kept",
+  preservedHint:
+    "This note changed on another device, and here is its newest version. What you wrote was kept apart, on your personal devices.",
+  refusedFullAtWork:
+    "Your Pingo reached its limit of notes or of text. This text is only here and is sent by itself once there is room. Empty Trash on a personal device, or copy it.",
+  restoreElsewhere: "Already in Trash. Restore it on a personal device",
+  seenAtWork: "Seen at work and on your devices",
+  signOutWorkHint:
+    "Your notes leave this browser. To come back, ask for access with another QR code.",
+  undecided: "Choose where it goes to save it",
   goOn: "Continue",
   goOnHint: "What you write shows up at work.",
   goOnIn: (name: string) => `Go on with this note in ${name}?`,
@@ -192,7 +370,7 @@ const en = {
   saving: "Saving…",
   search: "Search",
   searchClose: "Close",
-  searchField: "Title or text",
+  searchField: "Title, text or label",
   searchFirst: (count: number) =>
     `The ${count} newest. Type more to find the others.`,
   searchNotes: "Search notes",
@@ -231,6 +409,163 @@ const en = {
 type Catalog = typeof en;
 
 const ptBR: Catalog = {
+  archive: "Arquivo",
+  archiveEmpty: "Nada no arquivo",
+  archiveEmptyHint:
+    "Arquive uma nota para tirar da lista. A busca continua encontrando.",
+  archiveHint:
+    "Estas notas saíram da lista. A busca ainda encontra todas, e quem via no trabalho continua vendo.",
+  archiveNote: "Arquivar",
+  archived: "No arquivo",
+  backToArchive: "Voltar ao arquivo",
+  createLabel: (name) => `Criar “${name}”`,
+  deleteLabel: "Excluir etiqueta",
+  deleteLabelHint:
+    "As notas ficam onde estão, só sem esta etiqueta. Não dá para desfazer.",
+  deleteLabelTitle: (name) => `Excluir a etiqueta ${name}?`,
+  editLabel: "Editar etiqueta",
+  emptyLabel: (name) => `Nenhuma nota com ${name}.`,
+  labelDeleted: "Etiqueta excluída",
+  labelField: "Buscar ou criar etiqueta",
+  labelGone: "Esta etiqueta foi mudada ou excluída em outro aparelho.",
+  labelName: "Nome da etiqueta",
+  labelRenamed: "Etiqueta renomeada",
+  labelTaken: "Outra etiqueta já tem este nome.",
+  labelTooLong: "Uma etiqueta pode ter até 40 caracteres.",
+  labels: "Etiquetas",
+  labelsEmpty: "Nenhuma etiqueta ainda",
+  labelsEmptyHint: "Crie uma enquanto escreve ou pelo menu de uma nota.",
+  labelsFull: "Você chegou ao limite de etiquetas. Use uma que já existe.",
+  labelsHint:
+    "Etiquetas ajudam a encontrar notas. Elas nunca mudam quem vê uma nota.",
+  labelsMost: "Uma nota pode ter até 20 etiquetas.",
+  labelsNone: "Escreva um nome para criar a primeira.",
+  labelsOf: (names) => `Etiquetas: ${names}`,
+  manageLabels: "Organizar etiquetas",
+  moreActions: "Mais ações",
+  movePin: (name) => `Mudar de lugar: ${name}`,
+  movePinShort: "Arraste para mudar de lugar",
+  noteArchived: "Nota arquivada",
+  otherNotes: "Outras",
+  pinCancelled: (name) => `${name} ficou onde estava.`,
+  pinDropped: (name, position, count) =>
+    `${name} agora é ${position} de ${count}.`,
+  pinMoved: (position, count) => `${position} de ${count}`,
+  pinNote: "Fixar",
+  pinPickedUp: (name, position, count) =>
+    `${name}, ${position} de ${count}. As setas movem, Enter solta e Esc cancela.`,
+  pinned: "Fixadas",
+  unarchive: "Tirar do arquivo",
+  unarchiveOf: (name) => `Tirar do arquivo: ${name}`,
+  unarchiveShort: "Trazer de volta",
+  unpinNote: "Desafixar",
+  browsersChecking: "Conferindo quais navegadores do trabalho veem…",
+  browsersEnd: (names, count) =>
+    count === 1
+      ? `${names} não vê mais nada além dela, então o acesso dele acaba.`
+      : `${names} não veem mais nada além dela, então o acesso deles acaba.`,
+  browsersLoseIt: (names, count) =>
+    `${names} ${count === 1 ? "deixa" : "deixam"} de ver esta coleção na hora.`,
+  browsersUnknown:
+    "Não deu para conferir quais navegadores do trabalho veem esta coleção. Confira sua conexão.",
+  collectionCreated: "Coleção criada",
+  collectionDeleted: (count) =>
+    count === 0
+      ? "Coleção excluída"
+      : `Excluída. ${count === 1 ? "1 nota" : `${count} notas`} na Inbox`,
+  collectionGone: "Esta coleção foi excluída em outro aparelho.",
+  collectionNotes: (count) => {
+    if (count === 0) {
+      return "Ela não tem notas.";
+    }
+    return count === 1
+      ? "A nota dela é mantida e vai para a Inbox."
+      : `As ${count} notas dela são mantidas e vão para a Inbox.`;
+  },
+  collectionSaved: "Coleção salva",
+  collections: "Coleções",
+  collectionsAtLimit: "Você chegou ao limite de coleções.",
+  collectionsHint:
+    "Cada nota fica em uma coleção ou na Inbox. As favoritas aparecem primeiro na hora de escolher.",
+  color: "Cor",
+  colorNames: {
+    blue: "Azul",
+    green: "Verde",
+    olive: "Oliva",
+    pink: "Rosa",
+    violet: "Violeta",
+  },
+  delete: "Excluir",
+  deleteCollection: "Excluir coleção",
+  deleteCollectionTitle: (name) => `Excluir ${name}?`,
+  editCollection: "Editar coleção",
+  editOf: (name) => `Editar: ${name}`,
+  favoriteOf: (name) => `Favorita: ${name}`,
+  icon: "Ícone",
+  manageCollections: "Organizar coleções",
+  markFavorite: "Marcar como favorita",
+  nameNeeded: "Escreva um nome.",
+  nameTaken: "Outra coleção já tem este nome.",
+  save: "Salvar",
+  symbolNames: {
+    book: "Livro",
+    briefcase: "Maleta",
+    bulb: "Lâmpada",
+    cap: "Estudos",
+    cart: "Compras",
+    chat: "Conversa",
+    code: "Código",
+    globe: "Globo",
+    heart: "Coração",
+    house: "Casa",
+    music: "Música",
+    people: "Pessoas",
+  },
+  unmarkFavorite: "Tirar das favoritas",
+  emptyCollection: (name) => `Nada em ${name} ainda.`,
+  emptyInbox: "Nada na Inbox.",
+  everything: "Tudo",
+  keptIn: (name) =>
+    name === null ? "Nota guardada na Inbox" : `Nota guardada em ${name}`,
+  more: "Mais",
+  showEverything: "Mostrar tudo",
+  showOnly: "Mostrar só",
+  backInArchive: "Nota de volta no arquivo",
+  backInInbox: "Nota de volta na Inbox",
+  backToTrash: "Voltar à Lixeira",
+  bothKept: "As duas versões foram guardadas",
+  bothKeptHint:
+    "Esta nota mudou em outro aparelho. O que você escreveu aqui virou uma cópia privada na Inbox.",
+  emptyTrash: "Esvaziar Lixeira",
+  erase: "Apagar",
+  eraseHint: "Não dá para desfazer.",
+  eraseManyTitle: (count) =>
+    count === 1 ? "Apagar 1 nota de vez?" : `Apagar ${count} notas de vez?`,
+  eraseOf: (name) => `Apagar de vez: ${name}`,
+  eraseTitle: "Apagar esta nota de vez?",
+  erasedForGood: (count) =>
+    count === 1 ? "Nota apagada" : `${count} notas apagadas`,
+  erasesOn: (day) => `Será apagada em ${day}`,
+  erasesSoon: "Será apagada em menos de um dia",
+  gotIt: "Entendi",
+  inTrash: "Na Lixeira",
+  moveToTrash: "Mover para a Lixeira",
+  movedToTrash: "Nota na Lixeira",
+  noLongerHere: "Esta nota não está mais aqui",
+  noteBack: "Nota de volta ao lugar",
+  openCopy: "Abrir minha cópia",
+  openNote: "Abrir a nota",
+  openOther: "Ver a outra versão",
+  restore: "Restaurar",
+  restoreOf: (name) => `Restaurar: ${name}`,
+  textKept: "Seu texto virou outra nota",
+  textKeptHint:
+    "A nota foi excluída em outro aparelho. O que você escreveu aqui virou uma nota privada na Inbox.",
+  trash: "Lixeira",
+  trashEditHint: "O que você escrever agora vira outra nota.",
+  trashEmpty: "A Lixeira está vazia",
+  trashEmptyHint: "As notas que você excluir ficam aqui por 30 dias.",
+  trashHint: "As notas ficam aqui por 30 dias e depois são apagadas.",
   collectionsFull:
     "Você chegou ao limite de coleções. Guarde esta nota em uma que já existe.",
   deleteAccount: "Apagar conta",
@@ -249,7 +584,7 @@ const ptBR: Catalog = {
   tooMany: (wait) =>
     `Foram pedidos demais em pouco tempo. Tente de novo em ${wait}.`,
   refusedFull:
-    "Seu Pingo chegou ao limite de notas ou de texto. Este texto não foi salvo e está só aqui. Para guardar, copie e cole no lugar de uma nota antiga de que você não precisa mais.",
+    "Seu Pingo chegou ao limite de notas ou de texto. Este texto não foi salvo e está só aqui. Mova notas antigas para a Lixeira e depois esvazie a Lixeira. O texto será enviado sozinho quando houver espaço.",
   refusedPaused:
     "Sua conta salvou vezes demais hoje, e o Pingo fez uma pausa. Este texto está só aqui e será enviado sozinho, no máximo amanhã. Copie se for fechar esta janela.",
   unsentDeleted: (count) =>
@@ -312,6 +647,32 @@ const ptBR: Catalog = {
   accessOver: "O prazo de acesso acabou",
   accessOverHint:
     "As notas saíram desta tela. Quando houver conexão, você pode pedir acesso de novo.",
+  askAgain: "Pedir acesso de novo",
+  askAgainHint:
+    "Com um novo acesso, o texto é enviado daqui sozinho. O pedido abre em outra aba, para esta continuar aberta.",
+  checkingAccess: "Conferindo o acesso deste computador…",
+  chooseWhere: "Onde guardar?",
+  discard: "Descartar texto",
+  discardHint: "Ele não foi salvo e está só nesta janela.",
+  discardTitle: "Descartar este texto?",
+  leftHint: "Está só nesta janela. Copie antes de fechar.",
+  leftTitle: (count) =>
+    count === 1
+      ? "1 texto não foi enviado"
+      : `${count} textos não foram enviados`,
+  nextNoteWaits: "A próxima nota espera esta ser salva.",
+  notSentText: "Texto não salvo",
+  openText: "Abrir o texto",
+  preserved: "Seu texto foi guardado",
+  preservedHint:
+    "Esta nota mudou em outro aparelho, e aqui está a versão mais nova. O que você escreveu ficou guardado à parte, nos seus aparelhos pessoais.",
+  refusedFullAtWork:
+    "Seu Pingo chegou ao limite de notas ou de texto. Este texto está só aqui e será enviado sozinho quando houver espaço. Esvazie a Lixeira em um aparelho pessoal, ou copie o texto.",
+  restoreElsewhere: "Já está na Lixeira. Restaure em um aparelho pessoal",
+  seenAtWork: "Aparece no trabalho e nos seus aparelhos",
+  signOutWorkHint:
+    "Suas notas saem deste navegador. Para voltar, peça acesso com outro QR code.",
+  undecided: "Escolha onde guardar para salvar",
   goOn: "Continuar",
   goOnHint: "O que você escrever aparece no trabalho.",
   goOnIn: (name) => `Continuar nesta nota de ${name}?`,
@@ -415,7 +776,7 @@ const ptBR: Catalog = {
   saving: "Salvando…",
   search: "Buscar",
   searchClose: "Fechar",
-  searchField: "Título ou texto",
+  searchField: "Título, texto ou etiqueta",
   searchFirst: (count) =>
     `As ${count} mais recentes. Escreva mais para achar as outras.`,
   searchNotes: "Buscar notas",
@@ -498,6 +859,16 @@ export const untilOf = (moment: number) => {
   }
   const today = new Date(moment).toDateString() === new Date().toDateString();
   return today ? timeOf(moment) : `${text.tomorrow}, ${timeOf(moment)}`;
+};
+
+/** When **Trash** erases a **Note**. `null` while the server did not say. */
+export const erasureOf = (moment: number | null) => {
+  if (moment === null) {
+    return text.pending;
+  }
+  return moment - Date.now() > DAY_MILLIS
+    ? text.erasesOn(dayAndMonth.format(moment))
+    : text.erasesSoon;
 };
 
 const shortDate = new Intl.DateTimeFormat(language, {

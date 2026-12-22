@@ -10,24 +10,35 @@ const bookOf = (bodies: readonly string[]): NoteBook => ({
   collections: [],
   complete: true,
   connection: "live",
+  labels: [],
+  labelsFull: false,
   limited: false,
   device: "kept",
+  inbox: true,
+  left: [],
   notes: new Map(
     bodies.map((body, index): [string, LocalNote] => [
       body,
       {
+        archived: false,
         body,
         collection: null,
+        copyOf: null,
         draft: false,
         editedAt: index,
+        eraseAt: null,
         held: null,
+        preserved: false,
         id: body,
+        labels: [],
         reach: [null],
         state: { _tag: "Confirmed" },
         title: "",
       },
     ])
   ),
+  pins: [],
+  trash: new Map(),
 });
 const idsOf = (notes: readonly LocalNote[]) => notes.map(({ id }) => id);
 

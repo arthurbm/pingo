@@ -24,6 +24,9 @@ const KeepingMessage = UiSchema.TaggedEnum({
 
 /** `undefined` while the answer is on its way. */
 const outcomeOf = (book: NoteBook, id: string) => {
+  if (book.trash.has(id)) {
+    return "kept" as const;
+  }
   const note = book.notes.get(id);
   if (note?.state._tag === "Confirmed") {
     return "kept" as const;

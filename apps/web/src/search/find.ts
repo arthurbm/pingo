@@ -10,13 +10,15 @@ const STARTS_WITH_ACCENT = /^[\u0300-\u036F]/u;
 export const oneLine = (text: string) => text.replace(WHITESPACE, " ").trim();
 
 /** Without case or accents. Punctuation stays: `C#` is not `C++`. */
-const fold = (text: string) =>
+export const fold = (text: string) =>
   text.normalize("NFD").replace(ACCENTS, "").toLowerCase();
 
 interface Readable {
   readonly body: string;
-  /** Title and body as they are compared. No query holds a line break. */
+  /** Title, body and **Labels** as they are compared. No query holds a line break. */
   readonly folded: string;
+  /** Its **Labels** in one line, as they are shown. */
+  readonly labels: string;
   readonly title: string;
 }
 
@@ -34,7 +36,9 @@ export const readable = (note: LocalNote): Readable => {
   }
   const body = oneLine(note.body);
   const title = oneLine(note.title);
-  const entry = { body, folded: `${fold(title)}\n${fold(body)}`, title };
+  const labels = note.labels.join(", ");
+  const folded = [title, body, ...note.labels].map(fold).join("\n");
+  const entry = { body, folded, labels, title };
   read.set(note, entry);
   return entry;
 };

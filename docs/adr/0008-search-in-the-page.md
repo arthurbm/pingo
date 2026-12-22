@@ -10,5 +10,5 @@ Matching on the server would run inside the owner's Durable Object, which handle
 
 - Search covers what the page has. Before the first snapshot it says so instead of claiming that nothing matches.
 - The snapshot decides how far this goes. It carries every body on every connection, so its size grows with all the text a person keeps. If it has to be split or shortened, search must move with it.
-- **Labels** and misspellings can be added in the page. The list of distinct words then comes from the same **Notes**, so suggestions stay inside the **Session**.
-- Archived **Notes** and versions are only found if they reach the page.
+- **Labels** are matched in the page like the text. In a work browser the list to choose from comes from the same **Notes**, so suggestions stay inside the **Session**. So would a list of distinct words for misspellings.
+- Archived **Notes** come with the snapshot, so they are found. Versions would be found only if they reached the page.

@@ -6,13 +6,17 @@ import {
   PingoApi,
   Unapproved,
   Unauthenticated,
+  WriteRefused,
 } from "@pingo/domain";
-import { Effect, Layer, ManagedRuntime, Schema } from "effect";
+import { Context, Effect, Layer, ManagedRuntime, Schema } from "effect";
 import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { Access } from "./access.ts";
+import { announceChange, announceLabels, announcePins } from "./announce.ts";
 import { BrowserHandlers, BrowsersHandlers } from "./browser-handlers.ts";
 import { Browsers } from "./browsers.ts";
+import { CollectionHandlers } from "./collection-handlers.ts";
+import { CollectionRemoval } from "./collection-removal.ts";
 import { Collections } from "./collections.ts";
 import {
   currentAccess,
@@ -22,14 +26,16 @@ import {
 import {
   announceArrivals,
   announceCollections,
+  announceErased,
   Deadlines,
 } from "./deadlines.ts";
 import { Departure } from "./departure.ts";
 import { Grants } from "./grants.ts";
 import { CURRENT, routeOf } from "./identity.ts";
+import { LabelHandlers } from "./label-handlers.ts";
 import { connectionOf, LiveSockets } from "./live-sockets.ts";
 import { migrations } from "./migrations.ts";
-import { Notes } from "./notes.ts";
+import { Notes, pinsSeen } from "./notes.ts";
 import { isForThisObject, otherVersion, signed } from "./object-contract.ts";
 import type { Session } from "./session.ts";
 import { isRestricted } from "./session.ts";
@@ -40,63 +46,109 @@ const NoteHandlers = HttpApiBuilder.group(
   PingoApi,
   "notes",
   Effect.fn(function* (handlers) {
-    const access = yield* Access;
-    const deadlines = yield* Deadlines;
-    const notes = yield* Notes;
-    const live = yield* LiveSockets;
+    const services = yield* Effect.context<
+      Access | Collections | Deadlines | LiveSockets | Notes
+    >();
+    const deadlines = Context.get(services, Deadlines);
+    const notes = Context.get(services, Notes);
     return handlers.handleAll({
-      write: Effect.fn(
+      changeState: Effect.fn(
         function* ({ params, payload }) {
-          const { before, receipt, written } = yield* notes.write(
-            yield* currentAccess,
-            params.id,
-            payload
-          );
-          if (written) {
-            yield* live.broadcast((reader) => {
-              if (reader.mayRead(written)) {
-                return { _tag: "NoteWritten", note: written.note };
-              }
-              return before && reader.mayRead(before)
-                ? { _tag: "NoteRemoved", id: written.note.id }
-                : undefined;
-            });
-            if (written.hold) {
-              yield* deadlines.schedule;
-            }
+          const access = yield* currentAccess;
+          const pins = yield* notes.pinned;
+          const changed = yield* notes.changeState(access, params.id, payload);
+          if (!changed) {
+            return yield* new WriteRefused({ reason: { _tag: "NotFound" } });
           }
-          return receipt;
+          if (changed.change) {
+            yield* announceChange(changed.change, pins);
+            yield* deadlines.schedule;
+          }
+          return changed.note;
         },
         Effect.catchTag("SqlError", Effect.die),
-        Effect.provideService(Access, access)
+        Effect.provide(services)
       ),
-    });
-  })
-);
-
-const CollectionHandlers = HttpApiBuilder.group(
-  PingoApi,
-  "collections",
-  Effect.fn(function* (handlers) {
-    const access = yield* Access;
-    const collections = yield* Collections;
-    const live = yield* LiveSockets;
-    return handlers.handleAll({
-      create: Effect.fn(
-        function* ({ params, payload }) {
+      erase: Effect.fn(
+        function* ({ payload }) {
           const { personal } = yield* currentAccess;
           if (!personal) {
             return yield* new Unapproved();
           }
-          if (yield* collections.create(params.id, payload)) {
-            yield* announceCollections.pipe(
-              Effect.provideService(Collections, collections),
-              Effect.provideService(LiveSockets, live)
-            );
-          }
+          yield* announceErased(yield* notes.erase(payload.notes));
         },
         Effect.catchTag("SqlError", Effect.die),
-        Effect.provideService(Access, access)
+        Effect.provide(services)
+      ),
+      label: Effect.fn(
+        function* ({ params, payload }) {
+          const access = yield* currentAccess;
+          const pins = yield* notes.pinned;
+          const labelled = yield* notes.changeLabels(
+            access,
+            params.id,
+            payload
+          );
+          if (!labelled) {
+            return yield* new WriteRefused({ reason: { _tag: "NotFound" } });
+          }
+          yield* Effect.forEach(labelled.news, announceLabels);
+          if (labelled.change) {
+            yield* announceChange(labelled.change, pins);
+          }
+          return labelled.note;
+        },
+        Effect.catchTag("SqlError", Effect.die),
+        Effect.provide(services)
+      ),
+      pin: Effect.fn(
+        function* ({ params: { id }, payload }) {
+          const access = yield* currentAccess;
+          if (!access.personal) {
+            return yield* new Unapproved();
+          }
+          const before = yield* notes.pinned;
+          const after = yield* notes.pin(id, payload);
+          if (!after) {
+            return yield* new WriteRefused({ reason: { _tag: "NotFound" } });
+          }
+          yield* announcePins(before, after);
+          return pinsSeen(access, after);
+        },
+        Effect.catchTag("SqlError", Effect.die),
+        Effect.provide(services)
+      ),
+      unpin: Effect.fn(
+        function* ({ params: { id } }) {
+          const access = yield* currentAccess;
+          if (!access.personal) {
+            return yield* new Unapproved();
+          }
+          const before = yield* notes.pinned;
+          const after = yield* notes.unpin(id);
+          yield* announcePins(before, after);
+          return pinsSeen(access, after);
+        },
+        Effect.catchTag("SqlError", Effect.die),
+        Effect.provide(services)
+      ),
+      write: Effect.fn(
+        function* ({ params, payload }) {
+          const access = yield* currentAccess;
+          const pins = yield* notes.pinned;
+          const outcome = yield* notes.write(access, params.id, payload);
+          if (outcome.change) {
+            yield* announceChange(outcome.change, pins);
+            if (outcome.change.after.hold) {
+              yield* deadlines.schedule;
+            }
+          }
+          return "refusal" in outcome
+            ? yield* new WriteRefused({ reason: outcome.refusal })
+            : outcome.receipt;
+        },
+        Effect.catchTag("SqlError", Effect.die),
+        Effect.provide(services)
       ),
     });
   })
@@ -134,7 +186,7 @@ const LiveRoute = HttpRouter.add(
       _tag: "Snapshot",
       arrivals: (yield* browsers.arrivals)(connection.session),
       collections: (yield* Effect.orDie(collections.seenBy))(access),
-      notes: yield* Effect.orDie(notes.list(access)),
+      ...(yield* Effect.orDie(notes.list(access))),
       requests: [],
     });
     yield* deadlines.schedule;
@@ -154,6 +206,7 @@ const routes = (owner: string) =>
         BrowserHandlers(owner),
         BrowsersHandlers(owner),
         CollectionHandlers,
+        LabelHandlers,
         NoteHandlers,
       ])
     ),
@@ -162,7 +215,11 @@ const routes = (owner: string) =>
 
 /** What the object knows and does, whoever asks: a request or its own alarm. */
 const services = (state: DurableObjectState) =>
-  Layer.merge(Deadlines.layer(state), Departure.layer(state)).pipe(
+  Layer.mergeAll(
+    CollectionRemoval.layer,
+    Deadlines.layer(state),
+    Departure.layer(state)
+  ).pipe(
     Layer.provideMerge(Layer.merge(Notes.layer, LiveSockets.layer(state))),
     Layer.provideMerge(Access.layer),
     Layer.provideMerge(Browsers.layer),
@@ -254,7 +311,7 @@ export class OwnerObject extends DurableObject {
         const live = yield* LiveSockets;
         yield* browsers.leave(session);
         yield* live.close([session]);
-        yield* isRestricted(session) ? announceCollections : announceArrivals;
+        yield* isRestricted(session) ? announceCollections() : announceArrivals;
       })
     );
   }

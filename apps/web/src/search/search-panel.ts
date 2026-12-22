@@ -55,9 +55,10 @@ const row = <M>(
   query: string,
   active: boolean,
   book: NoteBook,
-  readOnly: boolean
+  atWork: boolean
 ) => {
-  const { body, title } = readable(note);
+  const { body, labels, title } = readable(note);
+  const byLabel = passage(labels, query);
   const inBody = passage(body, query);
   const place = destinationOf(book.collections, note.collection);
   // An untitled note is its own first line, if that already shows the match.
@@ -82,7 +83,7 @@ const row = <M>(
             "ml-auto flex flex-none items-center gap-3.5 self-start font-normal text-[0.8125rem] text-soft"
           )
           .children(
-            !readOnly &&
+            !atWork &&
               place.id !== null &&
               h.span
                 .class("flex max-w-32 items-center gap-1.5 [&_svg]:size-3.5")
@@ -90,9 +91,19 @@ const row = <M>(
                   h.span.class(place.color).children(Icon(h, place.icon)),
                   h.span.class("truncate").children(place.name)
                 ),
+            note.archived && text.archived,
             whenOf(note.editedAt)
           )
       ),
+    byLabel.match !== "" &&
+      h.span
+        .class(
+          "mt-0.5 flex items-center gap-1.5 text-[0.8125rem] text-soft leading-5 [&_svg]:size-3.5"
+        )
+        .children(
+          Icon(h, "label"),
+          h.span.class("truncate").children(marked(h, byLabel))
+        ),
     !whole &&
       active &&
       body !== "" &&
@@ -135,7 +146,7 @@ export const SearchPanel = Html.component({
   name: "SearchPanel",
   props: Schema.Struct({
     /** In a **Restricted Session**, which should know where it searches. */
-    readOnly: Schema.Boolean,
+    atWork: Schema.Boolean,
   }),
   queries: {
     book: {
@@ -192,7 +203,7 @@ export const SearchPanel = Html.component({
             }),
     },
     view: (h, model) => {
-      const { readOnly } = h.props;
+      const { atWork } = h.props;
       const book = bookOf(h.queries.book);
       const { query } = model;
       const shown = book ? shownFrom(book, model) : [];
@@ -259,7 +270,7 @@ export const SearchPanel = Html.component({
                 },
                 { preventDefault: true }
               ),
-            readOnly &&
+            atWork &&
               h.span
                 .class("max-w-40 truncate text-sm text-soft max-md:hidden")
                 .children(names),
@@ -322,7 +333,7 @@ export const SearchPanel = Html.component({
                         query,
                         note.id === chosen,
                         book as NoteBook,
-                        readOnly
+                        atWork
                       )
                     )
                 )
@@ -350,7 +361,7 @@ export const SearchPanel = Html.component({
                     h.p
                       .class("text-soft")
                       .children(
-                        readOnly && names !== ""
+                        atWork && names !== ""
                           ? text.searchOnly(names)
                           : text.searchNothingHint
                       )

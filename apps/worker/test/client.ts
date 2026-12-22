@@ -251,8 +251,39 @@ export const hibernate = (owner: string) =>
 export const ring = (owner: string) =>
   runDurableObjectAlarm(exports.OwnerObject.getByName(owner));
 
+/** When the owner's alarm rings by itself. */
+export const nextRing = (owner: string) =>
+  runInDurableObject(exports.OwnerObject.getByName(owner), (_, { storage }) =>
+    storage.getAlarm()
+  );
+
 /** What undoes each later migration, the newest first. */
 const UNDO: readonly (readonly [number, readonly string[]])[] = [
+  [
+    12,
+    [
+      "DROP TABLE labels",
+      "DROP TABLE pins",
+      "ALTER TABLE notes DROP COLUMN labels",
+      "ALTER TABLE notes DROP COLUMN settled",
+    ],
+  ],
+  [
+    11,
+    [
+      "ALTER TABLE collections DROP COLUMN favorite",
+      "ALTER TABLE collections DROP COLUMN symbol",
+    ],
+  ],
+  [
+    10,
+    [
+      "DROP TABLE erased_notes",
+      "DROP INDEX notes_erase_at",
+      "ALTER TABLE notes DROP COLUMN erase_at",
+      "ALTER TABLE notes DROP COLUMN state",
+    ],
+  ],
   [9, ["DROP TABLE departure"]],
   [
     8,

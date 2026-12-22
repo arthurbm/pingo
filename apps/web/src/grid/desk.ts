@@ -24,13 +24,13 @@ export const Desk = <M, R = never>(
   {
     clickedBeside,
     over,
-    readOnly,
+    atWork,
     searching,
   }: {
     /** `undefined` where a stray click may not close anything. */
     readonly clickedBeside: M | undefined;
     readonly over: Over | null;
-    readonly readOnly: boolean;
+    readonly atWork: boolean;
     readonly searching: boolean;
   },
   content: View.Input<M, R>
@@ -40,7 +40,7 @@ export const Desk = <M, R = never>(
       .attr("inert", over ? "" : undefined)
       .class("absolute inset-0 flex flex-col")
       .children(
-        NoteGrid(h, { props: { over: over?.id ?? null, readOnly, searching } })
+        NoteGrid(h, { props: { over: over?.id ?? null, atWork, searching } })
       ),
     over &&
       h.div

@@ -2,6 +2,7 @@ import { Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
+import { LabelsButton } from "#labels/labels-button";
 import { DestinationPicker } from "./destination-picker.ts";
 import { NewNoteBy } from "./keeping.ts";
 import { NewNoteButton } from "./new-note-button.ts";
@@ -55,6 +56,7 @@ export const NoteDock = Html.component({
               props: { id },
             }),
           !paused && DestinationPicker(h, { props: { id } }),
+          !paused && LabelsButton(h, { props: { id, look: "dock" } }),
           !paused &&
             h.div
               .class("flex-none md:hidden")

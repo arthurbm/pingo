@@ -70,9 +70,13 @@ const isScreen = (pathname: string) =>
   pathname === "/" ||
   pathname === "/allow" ||
   pathname.startsWith("/allow/") ||
+  pathname === "/archive" ||
   pathname === "/browsers" ||
+  pathname === "/collections" ||
+  pathname === "/labels" ||
   pathname === "/notes" ||
-  pathname.startsWith("/notes/");
+  pathname.startsWith("/notes/") ||
+  pathname === "/trash";
 
 /** The kept file that answers a request, or `undefined` to leave it alone. */
 const shellFile = ({ method, mode, url }: Request): string | undefined => {

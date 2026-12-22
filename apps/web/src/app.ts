@@ -1,19 +1,26 @@
 import { Effect, Layer, Queue, Schema, Stream } from "effect";
 import { Command, Component, Head, Mount, Router, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
+import { ArchiveScreen } from "./archive/archive-screen.ts";
 import { AllowWork } from "./browsers/allow-work.ts";
 import { ArrivalNotice } from "./browsers/arrival-notice.ts";
 import { BrowserList } from "./browsers/browser-list.ts";
+import { CollectionsScreen } from "./collections/collections-screen.ts";
 import { SignInNotice } from "./entry/sign-in-notice.ts";
+import { Focus } from "./focus/focus.ts";
 import type { Over } from "./grid/desk.ts";
 import { Desk } from "./grid/desk.ts";
+import { LabelsScreen } from "./labels/labels-screen.ts";
+import { LetGo } from "./let-go.ts";
 import { millisOf } from "./motion.ts";
+import { CopyPill } from "./notes/both-versions.ts";
 import { CopyNotice } from "./notes/copy-notice.ts";
 import { Deliveries } from "./notes/deliveries.ts";
 import { FocusReader } from "./notes/focus-reader.ts";
 import { AwaitAnswer, Keeping, keeping, NewNoteBy } from "./notes/keeping.ts";
 import { PHONE, situation } from "./notes/last-place.ts";
 import { LateText } from "./notes/late-text.ts";
+import { LiveNotes } from "./notes/live-notes.ts";
 import { NewNoteButton } from "./notes/new-note-button.ts";
 import { NoteEditor } from "./notes/note-editor.ts";
 import { NoteList } from "./notes/note-list.ts";
@@ -23,6 +30,7 @@ import { PaperPlane } from "./notes/paper-plane.ts";
 import { mayTakeSlide } from "./notes/slide.ts";
 import { StartNote } from "./notes/start-note.ts";
 import { Visit } from "./notes/visit.ts";
+import { WatchWriting, WritingNews } from "./notes/watch-writing.ts";
 import { Whereabouts } from "./notes/whereabouts.ts";
 import { PingoMenu } from "./pingo-menu.ts";
 import { AppRoute } from "./routes.ts";
@@ -32,6 +40,8 @@ import { SearchView } from "./search/search-view.ts";
 import { Server } from "./server.ts";
 import { text } from "./text.ts";
 import { Toast, ToastView } from "./toast.ts";
+import { TrashScreen } from "./trash/trash-screen.ts";
+import { Undo } from "./undo.ts";
 
 const AppMessage = UiSchema.TaggedEnum({
   /**
@@ -57,6 +67,9 @@ const AppMessage = UiSchema.TaggedEnum({
     captureId: Schema.String,
     left: Schema.NullOr(Schema.String),
   },
+  /** The open **Note** went to **Trash**. */
+  ThrewAway: {},
+  WritingChanged: { news: WritingNews },
 });
 
 const Navigation = Router.navigable(AppRoute);
@@ -151,7 +164,14 @@ const overOn = (route: typeof AppRoute.Type): Over | null => {
     default:
       return {
         id: route._tag,
-        label: route._tag === "Browsers" ? text.browsers : text.notFound,
+        label: {
+          Archive: text.archive,
+          Browsers: text.browsers,
+          Collections: text.collections,
+          Labels: text.labels,
+          NotFound: text.notFound,
+          Trash: text.trash,
+        }[route._tag],
         takesCursor: false,
         tall: false,
       };
@@ -168,6 +188,15 @@ const follow = (route: typeof AppRoute.Type, onPhone: boolean) => {
     : [FocusReader.make({ id: over.id }).pipe(Command.asNoop)];
 };
 
+/** The editor that each copy took over, by its key. */
+type Renamed = Readonly<Record<string, string>>;
+
+/** The key of an editor. It stays when the text in it becomes a copy. */
+const keyOf = (renamed: Renamed, id: string) =>
+  renamed[id] ??
+  // The first editor of this **Note** holds its copy now.
+  (Object.values(renamed).includes(id) ? `again-${id}` : id);
+
 /**
  * A **Note** slides over the phone's list, which moves a little too. These are
  * states and not steps, so going back halfway turns around from there.
@@ -183,7 +212,10 @@ const services = Layer.mergeAll(
   AwaitAnswer.layer,
   Deliveries.layer,
   LateText.layer,
+  LetGo.layer,
+  LiveNotes.layer,
   StartNote.layer,
+  Undo.layer,
   Visit.layer
 ).pipe(
   Layer.provideMerge(Whereabouts.layer),
@@ -200,6 +232,8 @@ export const App = Html.component({
   model: Schema.Struct({
     /** The **Note** the opening editor writes. */
     captureId: Schema.String,
+    /** Whether the open **Note** was reached from the archive. */
+    fromArchive: Schema.Boolean,
     /** The **Note** that slides away over the list. */
     leaving: Schema.NullOr(Schema.String),
     onPhone: Schema.Boolean,
@@ -213,6 +247,8 @@ export const App = Html.component({
     ),
     /** Whether the **Note** being edited was open to read before. */
     reading: Schema.Boolean,
+    /** See `keyOf`. */
+    renamed: Schema.Record(Schema.String, Schema.String),
     route: AppRoute,
     /** Whether the list and a **Note** slide. False after any other move. */
     slides: Schema.Boolean,
@@ -230,10 +266,12 @@ export const App = Html.component({
       const { onPhone } = situation(0);
       return $.set({
         captureId,
+        fromArchive: false,
         leaving: null,
         onPhone,
         previous: null,
         reading: false,
+        renamed: {},
         route,
         slides: false,
         turn: 1,
@@ -307,6 +345,7 @@ export const App = Html.component({
         const closes = from._tag === "ReadNote" && route._tag === "Notes";
         const slides = onPhone && may && (opens || closes);
         const next = $.evolve({
+          fromArchive: from._tag === "Archive" || (same && $.model.fromArchive),
           leaving: slides && closes ? from.params.id : null,
           previous: (previous) =>
             onPhone || route._tag === "EditNote" ? previous : null,
@@ -319,7 +358,12 @@ export const App = Html.component({
         );
         return slides && closes ? next.run(Land.make()) : next;
       },
-      Closed: ($) => $.run(Navigation.Notes.push().pipe(Command.asNoop)),
+      Closed: ($) =>
+        $.run(
+          ($.model.fromArchive ? Navigation.Archive : Navigation.Notes)
+            .push()
+            .pipe(Command.asNoop)
+        ),
       Landed: ($) =>
         // It may be open again by now, and then nothing leaves.
         $.evolve({ leaving: null }),
@@ -373,9 +417,51 @@ export const App = Html.component({
               )
             );
       },
+      // Going back leads to what was open before, not to an open **Trash**.
+      ThrewAway: ($) => $.run(Navigation.Notes.replace().pipe(Command.asNoop)),
+      WritingChanged: ($, { news }) => {
+        const { captureId, previous, renamed, route } = $.model;
+        if (news._tag === "LostCapture") {
+          const { fresh, id } = news;
+          if (id !== captureId) {
+            return $.model;
+          }
+          const next = $.evolve({
+            captureId: fresh,
+            previous: null,
+            turn: (turn) => turn + 1,
+          });
+          return route._tag === "Capture"
+            ? next.run(Visit.make(placeOf(route, fresh)))
+            : next;
+        }
+        const { copy, of } = news;
+        const editing = route._tag === "EditNote" && route.params.id === of;
+        const params = { id: copy };
+        const next = $.evolve({
+          captureId: captureId === of ? copy : captureId,
+          previous: previous?.id === of ? { ...previous, id: copy } : previous,
+          renamed: { ...renamed, [copy]: keyOf(renamed, of) },
+          route: editing ? AppRoute.EditNote({ params }) : route,
+        });
+        return editing
+          ? next.run(
+              Navigation.EditNote.replace({ params }).pipe(Command.asNoop)
+            )
+          : next;
+      },
     },
     view: (h, model) => {
-      const { captureId, onPhone, previous, reading, route, turn } = model;
+      const {
+        captureId,
+        fromArchive,
+        onPhone,
+        previous,
+        reading,
+        renamed,
+        route,
+        turn,
+      } = model;
       const capturing = route._tag === "Capture";
       const listing = route._tag === "Notes";
 
@@ -388,16 +474,19 @@ export const App = Html.component({
       ) =>
         NoteEditor(h, {
           // The same **Note** can also be in the opening editor.
-          key: purpose === "capture" ? id : `over-${id}`,
+          key: `${purpose === "capture" ? "" : "over-"}${keyOf(renamed, id)}`,
           onEmit: {
             AskedNewNote: ({ by }) =>
               AppMessage.AskedNewNote({ by, leaving: id }),
             AskedPrivateNote: () => AppMessage.AskedFreshNote(),
           },
-          props: { active, id, purpose, turn: asked },
+          props: { active, id, purpose, turn: asked, work: null },
         });
       const reader = (id: string) =>
-        NoteReader(h, { props: { id, readOnly: false } });
+        NoteReader(h, {
+          onEmit: { ThrewAway: () => AppMessage.ThrewAway() },
+          props: { atWork: false, fromArchive, id },
+        });
 
       const allowing = (close: string) =>
         (route._tag === "Allow" || route._tag === "AllowRequest") &&
@@ -407,6 +496,16 @@ export const App = Html.component({
             id: route._tag === "AllowRequest" ? route.params.id : null,
           },
         });
+
+      /** The screens of the menu that need nothing but a way back. */
+      const menuScreens = (close: string) => [
+        ...(route._tag === "Archive"
+          ? [ArchiveScreen(h, { props: { close } })]
+          : []),
+        ...(route._tag === "Labels"
+          ? [LabelsScreen(h, { props: { close } })]
+          : []),
+      ];
 
       const phone = () => {
         const editors = [
@@ -436,7 +535,7 @@ export const App = Html.component({
             ),
           editors.map(({ current, id, leaving: flies }) =>
             h.div
-              .key(id)
+              .key(keyOf(renamed, id))
               .attr("aria-hidden", current ? undefined : "true")
               .class(
                 pane,
@@ -459,7 +558,7 @@ export const App = Html.component({
           ),
           route._tag === "EditNote" &&
             h.div
-              .key(AppRoute.printPath(route))
+              .key(`over-${keyOf(renamed, route.params.id)}`)
               .class(pane)
               .children(editor(route.params.id, "edit", true, 1)),
           (route._tag === "Allow" || route._tag === "AllowRequest") &&
@@ -467,11 +566,24 @@ export const App = Html.component({
               .key(AppRoute.printPath(route))
               .class(pane)
               .children(allowing(text.close)),
+          menuScreens(text.close).map((screen) =>
+            h.div.key(route._tag).class(pane).children(screen)
+          ),
           route._tag === "Browsers" &&
             h.div
               .key("browsers")
               .class(pane)
               .children(BrowserList(h, { props: { close: text.close } })),
+          route._tag === "Collections" &&
+            h.div
+              .key("collections")
+              .class(pane)
+              .children(CollectionsScreen(h, { props: { close: text.close } })),
+          route._tag === "Trash" &&
+            h.div
+              .key("trash")
+              .class(pane)
+              .children(TrashScreen(h, { props: { close: text.close } })),
           route._tag === "NotFound" &&
             h.p.class(pane, "p-6").children(text.notFound)
         );
@@ -482,7 +594,7 @@ export const App = Html.component({
           [...(previous && previous.id !== id ? [previous.id] : []), id].map(
             (each) =>
               h.div
-                .key(each)
+                .key(keyOf(renamed, each))
                 .attr("aria-hidden", each === id ? undefined : "true")
                 .class("absolute inset-0 flex flex-col", each !== id && hidden)
                 .children(
@@ -494,8 +606,25 @@ export const App = Html.component({
         .class("app-height flex flex-col overflow-hidden")
         .onMount(WatchReturns())
         .children(
+          h.span
+            .attr("hidden", "")
+            .onMount(
+              WatchWriting({ captureId, capturing: onPhone && capturing }).pipe(
+                Mount.map((news) => AppMessage.WritingChanged({ news }))
+              )
+            ),
           SignInNotice(h, {}),
           ArrivalNotice(h, {}),
+          CopyPill(h, {
+            props: {
+              noteId:
+                (onPhone && capturing) ||
+                route._tag === "EditNote" ||
+                route._tag === "ReadNote"
+                  ? placeOf(route, captureId).id
+                  : null,
+            },
+          }),
           !onPhone &&
             h.header
               .class(
@@ -533,25 +662,32 @@ export const App = Html.component({
                     ? undefined
                     : AppMessage.Closed(),
                   over: overOn(route),
-                  readOnly: false,
+                  atWork: false,
                   searching: h.reads.search.open,
                 },
-                h.div
-                  .class("contents")
-                  .children(
-                    route._tag === "ReadNote" && reader(route.params.id),
-                    route._tag === "EditNote" && written(route.params.id),
-                    allowing(text.backToNotes),
-                    route._tag === "Browsers" &&
-                      BrowserList(h, { props: { close: text.backToNotes } }),
-                    route._tag === "NotFound" &&
-                      h.p.class("p-6").children(text.notFound)
-                  )
+                h.div.class("contents").children(
+                  route._tag === "ReadNote" && reader(route.params.id),
+                  route._tag === "EditNote" && written(route.params.id),
+                  allowing(text.backToNotes),
+                  ...menuScreens(text.backToNotes),
+                  route._tag === "Browsers" &&
+                    BrowserList(h, { props: { close: text.backToNotes } }),
+                  route._tag === "Collections" &&
+                    CollectionsScreen(h, {
+                      props: { close: text.backToNotes },
+                    }),
+                  route._tag === "Trash" &&
+                    TrashScreen(h, { props: { close: text.backToNotes } }),
+                  route._tag === "NotFound" &&
+                    h.p.class("p-6").children(text.notFound)
+                )
               ),
-          SearchView(h, { props: { readOnly: false } }),
+          SearchView(h, { props: { atWork: false } }),
           ToastView(h, {}),
           PaperPlane(h, {})
         );
     },
   })
-  .pipe(Component.provide([CopyNotice, Keeping, Search, Toast, services]));
+  .pipe(
+    Component.provide([CopyNotice, Focus, Keeping, Search, Toast, services])
+  );

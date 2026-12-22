@@ -73,6 +73,17 @@ export const makeUsage = (sql: SqlClient.SqlClient) => {
       }
       return next;
     }),
+    /** These are erased for good, and leave room for others. */
+    release: (texts: readonly NoteText[]) =>
+      Effect.sync(() => {
+        for (const text of known ? texts : []) {
+          known = known && {
+            ...known,
+            bytes: known.bytes - bytesOf(text),
+            notes: known.notes - 1,
+          };
+        }
+      }),
     /** A save failed halfway, so nobody knows. */
     forget: Effect.sync(() => {
       known = undefined;

@@ -105,6 +105,10 @@ export class Browsers extends Context.Service<
       by: Session,
       until: number
     ) => Effect.Effect<void, Unapproved>;
+    /** The **Restricted Sessions** that see a **Collection**. */
+    readonly seeing: (
+      collection: string
+    ) => Effect.Effect<readonly Session[], SqlError.SqlError>;
     readonly status: (
       browser: Session,
       loginStartedAt: number
@@ -114,6 +118,13 @@ export class Browsers extends Context.Service<
       browser: Session,
       description?: BrowserDescription
     ) => Effect.Effect<void>;
+    /**
+     * Ends every access through a **Collection**. Returns the ones that saw
+     * nothing else, which have no access left.
+     */
+    readonly withdraw: (
+      collection: string
+    ) => Effect.Effect<readonly Session[], SqlError.SqlError>;
   }
 >()("pingo/Browsers") {
   static readonly layer = Layer.effect(
@@ -171,6 +182,12 @@ export class Browsers extends Context.Service<
         yield* recordEnd(ended);
         return ended;
       });
+
+      /** The grants that show a **Collection**. */
+      const showing = (collection: string) =>
+        Effect.map(grants.active, (all) =>
+          all.filter(({ collections: shared }) => shared.includes(collection))
+        );
 
       return {
         arrivals: personal.pipe(
@@ -318,6 +335,11 @@ export class Browsers extends Context.Service<
           Effect.catchTag("SqlError", Effect.die)
         ),
 
+        seeing: (collection) =>
+          Effect.map(showing(collection), (all) =>
+            all.map(({ session }) => session)
+          ),
+
         status: Effect.fn("Browsers.status")(function* (
           browser,
           loginStartedAt
@@ -354,6 +376,23 @@ export class Browsers extends Context.Service<
             : sql`UPDATE ${sql(table)} SET last_used_at = ${now}
                 WHERE ${id} = ${browser} AND last_used_at < ${now - MINUTE}`;
         }, Effect.orDie),
+
+        withdraw: Effect.fn("Browsers.withdraw")(function* (collection) {
+          const ended: Session[] = [];
+          for (const { collections: shared, session } of yield* showing(
+            collection
+          )) {
+            const left = shared.filter((id) => id !== collection);
+            if (left.length > 0) {
+              yield* grants.narrow(session, left);
+            } else {
+              yield* grants.end(session);
+              ended.push(session);
+            }
+          }
+          yield* recordEnd(ended);
+          return ended;
+        }, sql.withTransaction),
       };
     })
   );

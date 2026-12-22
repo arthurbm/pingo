@@ -128,5 +128,50 @@ export const migrations = SqliteMigrator.layer({
       // A row means that the account is being deleted. See `departure.ts`.
       yield* sql`CREATE TABLE departure (id INTEGER PRIMARY KEY CHECK (id = 1))`;
     }),
+    "0010_trash": Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      // `active` or `trashed`. See `LifecycleState`.
+      yield* sql`ALTER TABLE notes
+        ADD COLUMN state TEXT NOT NULL DEFAULT 'active'`;
+      yield* sql`ALTER TABLE notes ADD COLUMN erase_at INTEGER
+        CHECK ((erase_at IS NOT NULL) = (state = 'trashed'))`;
+      yield* sql`CREATE INDEX notes_erase_at ON notes (erase_at)
+        WHERE erase_at IS NOT NULL`;
+      // The mark that a note leaves when it is erased for good. It holds
+      // nothing of the note, and it stays: a browser may come back with an old
+      // write after months. For the same reason `note_writes` keeps its rows.
+      yield* sql`CREATE TABLE erased_notes (
+        id TEXT PRIMARY KEY,
+        erased_at INTEGER NOT NULL
+      ) WITHOUT ROWID`;
+    }),
+    "0011_collection_look": Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`ALTER TABLE collections
+        ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0`;
+      // `icon` keeps to what the version before this one can read. See
+      // `CollectionSymbol`.
+      yield* sql`ALTER TABLE collections ADD COLUMN symbol TEXT`;
+    }),
+    "0012_labels_and_pins": Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`CREATE TABLE labels (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL
+      ) WITHOUT ROWID`;
+      // The Labels of a note, as a JSON array of their IDs. NULL is none. One
+      // that was deleted can still be in it, and means nothing.
+      yield* sql`ALTER TABLE notes ADD COLUMN labels TEXT`;
+      // The oldest revision that a write may still be based on. See `KeptNote`.
+      // NULL is the current one.
+      yield* sql`ALTER TABLE notes ADD COLUMN settled INTEGER`;
+      // At most one row. `notes` is a JSON array of IDs, in order.
+      yield* sql`CREATE TABLE pins (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        notes TEXT NOT NULL,
+        revision INTEGER NOT NULL
+      )`;
+      // `state` can also be `archived` from now on.
+    }),
   }),
 });

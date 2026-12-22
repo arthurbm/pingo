@@ -9,6 +9,8 @@ import { makeServer, onPhone } from "./sync.ts";
 
 const ID = "3f6c1f0e-0d3c-4a2e-9d55-0a51e4f0a001";
 const OTHER = "3f6c1f0e-0d3c-4a2e-9d55-0a51e4f0a002";
+/** The server refuses it. */
+const TOO_LONG = "x".repeat(600_000);
 
 /** Everything a stream said since the test started to listen. */
 const listen = <A>(stream: Stream.Stream<A>) => {
@@ -60,7 +62,7 @@ it("says nothing of an ordinary save, nor of a note that was refused", () => {
       server.turn("off");
       sync.edit(ID, { body: "daqui" });
       yield* TestClock.adjust("3 seconds");
-      server.elsewhere(ID, { body: "de lá" });
+      sync.edit(ID, { body: TOO_LONG });
       server.turn("on");
       yield* TestClock.adjust("1 minute");
       expect(sync.get(ID)?.state._tag).toBe("Refused");
@@ -83,6 +85,13 @@ it("tells what another browser wrote, and not what was written here", () => {
       server.elsewhere(THIRD, { body: "do laptop" }, { tell: true });
       yield* TestClock.adjust(0);
       server.elsewhere(THIRD, { body: "do laptop, com mais" }, { tell: true });
+      yield* TestClock.adjust(0);
+      expect(said).toEqual([[THIRD]]);
+
+      // Nor one that comes back from Trash.
+      server.movedElsewhere(THIRD, "trashed", { tell: true });
+      yield* TestClock.adjust(0);
+      server.movedElsewhere(THIRD, "active", { tell: true });
       yield* TestClock.adjust(0);
       expect(said).toEqual([[THIRD]]);
     }).pipe(Effect.scoped)
@@ -119,7 +128,7 @@ it("tells apart what waits for a connection and what was refused", () => {
       expect(here).toEqual([null, "unreachable"]);
       expect(elsewhere).toEqual([null, "unreachable"]);
 
-      server.elsewhere(ID, { body: "de lá" });
+      sync.edit(ID, { body: TOO_LONG });
       server.turn("on");
       yield* TestClock.adjust("1 minute");
       // Only the editor of that note can say why and offer a way out.

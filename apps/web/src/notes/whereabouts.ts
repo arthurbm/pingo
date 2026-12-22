@@ -1,4 +1,5 @@
 import { Clock, Context, Effect, Layer, Queue, Stream } from "effect";
+import { ThisBrowser } from "#this-browser";
 import type { Caret, LastPlace, Return, Situation } from "./last-place.ts";
 import { returnTo, situation } from "./last-place.ts";
 import { NoteStore } from "./note-store.ts";
@@ -26,7 +27,7 @@ export class Whereabouts extends Context.Service<
     /** Hears each `goOn`, inside the click that asked for it. */
     readonly onGoOn: (hear: () => void) => () => void;
     /** `isPaused` now and whenever it changes. */
-    readonly pausedChanges: (id: string) => Stream.Stream<boolean>;
+    readonly pausedChanges: (id: () => string) => Stream.Stream<boolean>;
     readonly visit: (place: Pick<LastPlace, "id" | "kind">) => void;
     /**
      * The person changed the text or its destination, so they are no longer
@@ -38,6 +39,7 @@ export class Whereabouts extends Context.Service<
   static readonly layer = Layer.effect(
     Whereabouts,
     Effect.gen(function* () {
+      const { personal } = yield* ThisBrowser;
       const store = yield* NoteStore;
       const sync = yield* NoteSync;
       const clock = yield* Clock.Clock;
@@ -68,7 +70,12 @@ export class Whereabouts extends Context.Service<
         returnTo(
           left,
           when,
-          isVisibleAtWork(sync.current(), sync.get(left.id)?.collection ?? null)
+          // At work nothing private can be on its way there by mistake.
+          personal &&
+            isVisibleAtWork(
+              sync.current(),
+              sync.get(left.id)?.collection ?? null
+            )
         );
       const isPaused = (id: string) =>
         back?.place.id === id && whatNow(back) === "ask";
@@ -77,6 +84,19 @@ export class Whereabouts extends Context.Service<
         place = next;
         store.keepPlace(next);
       };
+
+      yield* Effect.acquireRelease(
+        Effect.sync(() =>
+          sync.onSplit(({ copy, of }) => {
+            // Whoever was writing goes on in the copy, at the same caret.
+            if (place?.id === of && place.kind !== "read") {
+              sync.keepOpen(copy);
+              keep({ ...place, id: copy });
+            }
+          })
+        ),
+        (stop) => Effect.sync(stop)
+      );
 
       yield* Effect.acquireRelease(
         Effect.sync(() => {
@@ -141,7 +161,7 @@ export class Whereabouts extends Context.Service<
             { bufferSize: 1, strategy: "sliding" }
           ).pipe(
             Stream.merge(sync.changes),
-            Stream.map(() => isPaused(id)),
+            Stream.map(() => isPaused(id())),
             Stream.changes
           ),
         visit: ({ id, kind }) => {
