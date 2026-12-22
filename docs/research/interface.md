@@ -143,14 +143,15 @@ Cards are placed by position and size alone, so a later animation can use `trans
 
 | What | 1440 × 900 | 1440 × 900, processor slowed 4× | 1920 × 1080, slowed 4× |
 | --- | --- | --- | --- |
-| First cards after navigation | 0.61 s | 2.98 s | 1.81 s |
-| Frame while scrolling 60 px each, median and p95 | 16.7 and 19.3 ms | 18.2 and 47.5 ms | 18.4 and 36.4 ms |
-| Frame while scrolling 1,200 px each, median | 21 ms | 90 ms | 114 ms |
-| Arrow key | 23–32 ms | 27–67 ms | 23–82 ms |
-| End and Home | 32 ms | 57 ms | 75 ms |
-| Open a **Note** | 91 ms | 170 ms | 295 ms |
+| First cards after navigation | 0.7 s | 2.0 s | 1.8–2.8 s |
+| Frame while scrolling 60 px each, median | 17 ms | 17 ms | 18–28 ms |
+| The same, p95 | 19 ms | 29 ms | 36–70 ms |
+| Frame while scrolling 1,200 px each, median | 22 ms | 101 ms | 114–148 ms |
+| Arrow key | 19–32 ms | 25–79 ms | 23–116 ms |
+| End and Home | 15–30 ms | 54–69 ms | 73–79 ms |
+| Open a **Note** | 78 ms | 182 ms | 236–295 ms |
 
-The first slowed column was measured before the idle work was split into one page at a time, so its first cards are not comparable with the last column. No real computer other than this laptop, no Safari or Firefox and no screen reader was tried.
+The last column goes from a quiet to a busier moment of the laptop. Without slowing, everything stays near one frame. Slowed four times on the wide window, ordinary scrolling can drop to about 36 frames per second, and dragging the scroll bar across thousands of **Notes** visibly lags. A **Note** that arrives causes no long task. No other computer, no Safari or Firefox and no screen reader was tried.
 
 ### Keyboard acceptance checks
 

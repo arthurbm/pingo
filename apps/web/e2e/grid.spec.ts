@@ -169,6 +169,21 @@ test("a narrow window with large text still has the grid and its actions", async
   await expect(cardOf(page, 11)).toBeFocused();
 });
 
+test("letting a work computer in opens over the grid, and Escape closes it", async ({
+  desktop,
+}) => {
+  const page = await desktop.newPage();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Pingo, menu" }).click();
+  await page.getByRole("menuitem", { name: "Let a work computer in" }).click();
+  const panel = page.getByRole("region", { name: "Let a work computer in" });
+  await expect(panel.getByRole("textbox").first()).toBeFocused();
+  await expect(gridOf(page)).toBeAttached();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(page).toHaveURL("/notes");
+});
+
 test("a phone turned on its side keeps open what it was writing", async ({
   phone,
 }) => {

@@ -258,7 +258,14 @@ export const App = Html.component({
               },
               ...(overOn(model.route) === null
                 ? []
-                : [{ key: "Escape", message: AppMessage.Closed() }]),
+                : [
+                    {
+                      key: "Escape",
+                      message: AppMessage.Closed(),
+                      // The code of a work computer is typed in one of them.
+                      whileTyping: true,
+                    },
+                  ]),
             ]),
           ]),
     ],
