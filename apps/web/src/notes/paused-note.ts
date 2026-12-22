@@ -70,7 +70,7 @@ export const PausedNote = Html.component({
               .attr("type", "button")
               .class(
                 answer,
-                "bg-[color-mix(in_srgb,var(--notice)_13%,var(--tools))] text-notice shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--notice)_62%,transparent)]"
+                "bg-warned text-notice shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--notice)_62%,transparent)]"
               )
               .on("click", PausedMessage.ClickedGoOn())
               .children(Icon(h, icon), text.goOn),

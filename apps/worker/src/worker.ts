@@ -17,6 +17,7 @@ import {
   START_PATH,
   serveLogin,
 } from "./login-routes.ts";
+import { PAGE_HEADERS } from "./page-headers.ts";
 import { sitePage } from "./site.ts";
 import { serveWork, WORK_PATH } from "./work-routes.ts";
 
@@ -24,15 +25,6 @@ const encodeUnauthenticated = Schema.encodeSync(Unauthenticated);
 const SAFE_METHODS = new Set(["GET", "HEAD"]);
 
 const APP = new URL(env.APP_ORIGIN);
-
-/** What a page may load and do. Everything it needs comes from its own origin. */
-const PAGE_HEADERS = {
-  "content-security-policy":
-    "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; img-src 'self' data:; object-src 'none'; style-src 'self' 'unsafe-inline'",
-  "referrer-policy": "same-origin",
-  "strict-transport-security": "max-age=31536000",
-  "x-content-type-options": "nosniff",
-};
 
 /**
  * Whether a request may only come from the app itself. A page elsewhere,

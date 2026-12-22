@@ -45,7 +45,7 @@ export const Desk = <M, R = never>(
     over &&
       h.div
         .key("beside")
-        .class("absolute inset-0 bg-[#0008] max-md:hidden")
+        .class("absolute inset-0 bg-shade max-md:hidden")
         .on("click", () => clickedBeside),
     over &&
       h.div
@@ -61,7 +61,7 @@ export const Desk = <M, R = never>(
               tabindex: "-1",
             })
             .class(
-              "pointer-events-auto relative flex max-h-full w-full flex-col overflow-hidden bg-bg outline-none max-md:h-full md:max-w-188 md:rounded-2xl md:border md:border-line md:shadow-[0_24px_70px_#0009]",
+              "pointer-events-auto relative flex max-h-full w-full flex-col overflow-hidden bg-bg outline-none max-md:h-full md:max-w-188 md:rounded-2xl md:border md:border-line md:has-[[data-scroller]:focus-visible]:border-accent/70 md:shadow-[0_24px_70px_var(--shadow)]",
               over.tall && "md:h-176"
             )
             .children(content)

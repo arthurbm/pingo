@@ -4,7 +4,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     // Read as text. Without this it arrives empty.
-    css: { include: [/styles\.css/u] },
+    css: { include: [/\.css/u] },
     include: ["test/**/*.test.ts"],
     setupFiles: ["./test/setup.ts"],
   },

@@ -24,9 +24,9 @@ const MONTH = 720;
 const DURATIONS: readonly AccessHours[] = [8, MONTH, 2160];
 
 const look = {
-  main: "min-h-12.5 flex-1 rounded-xl bg-solid px-4 font-semibold text-on disabled:opacity-60",
+  main: "min-h-12.5 flex-1 rounded-xl bg-solid px-4 font-semibold text-on disabled:opacity-70",
   plain:
-    "min-h-12.5 rounded-xl bg-control px-5 font-semibold text-fg disabled:opacity-60",
+    "min-h-12.5 rounded-xl bg-control px-5 font-semibold text-fg disabled:opacity-70",
   text: "text-pretty text-[0.9375rem] leading-5.5",
 };
 

@@ -96,9 +96,9 @@ const SERIOUS: ReadonlySet<Screen["_tag"]> = new Set([
 const Reopen = Command.make("Reopen", {}, () => reopen);
 
 const look = {
-  main: "press mt-3 flex min-h-12 w-full items-center justify-center rounded-xl bg-solid px-4 font-semibold text-on disabled:opacity-60",
+  main: "press mt-3 flex min-h-12 w-full items-center justify-center rounded-xl bg-solid px-4 font-semibold text-on disabled:opacity-70",
   plain:
-    "press mt-3 flex min-h-12 w-full items-center justify-center rounded-xl bg-control px-4 font-semibold text-fg disabled:opacity-60",
+    "press mt-3 flex min-h-12 w-full items-center justify-center rounded-xl bg-control px-4 font-semibold text-fg disabled:opacity-70",
   quiet:
     "mt-1.5 inline-flex min-h-11 items-center text-[0.9375rem] text-soft underline-offset-4 hover:underline",
 };

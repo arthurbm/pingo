@@ -3,14 +3,14 @@
  * calls these, because a restricted browser must have neither.
  */
 
-const MANIFEST = "manifest.webmanifest";
+import { appearance } from "#appearance/appearance";
 
 export const installOfflineShell = () => {
   // Without the link, a restricted browser never offers to install the app.
   if (!document.querySelector("link[rel=manifest]")) {
     const link = document.createElement("link");
     link.rel = "manifest";
-    link.href = `/${MANIFEST}`;
+    link.href = appearance.manifest();
     document.head.append(link);
   }
   // The development server has no built files to keep.

@@ -3,6 +3,7 @@ import { Effect, Layer } from "effect";
 import { Router } from "effect/ui";
 import { BrowserHost, BrowserRouter } from "effect/ui/html";
 import { App } from "./app.ts";
+import { appearance } from "./appearance/appearance.ts";
 import {
   Entry,
   scannedRequest,
@@ -26,6 +27,7 @@ if (!root) {
 
 document.documentElement.lang = language;
 followKeyboard();
+appearance.follow();
 
 const signingIn = location.pathname === SIGN_IN_PATH;
 const request = scannedRequest(location);

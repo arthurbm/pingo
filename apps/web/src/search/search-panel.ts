@@ -44,7 +44,7 @@ export const SearchPanelEvents = UiSchema.TaggedEnum({
 const marked = <M>(h: Html.H<M>, { after, before, match }: Passage) => [
   before,
   match !== "" &&
-    h.mark.class("rounded-[0.1875rem] bg-accent/26 text-fg").children(match),
+    h.mark.class("rounded-[0.1875rem] bg-marked text-fg").children(match),
   after,
 ];
 
