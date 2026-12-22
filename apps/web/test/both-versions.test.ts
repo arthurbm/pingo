@@ -120,7 +120,10 @@ it("remembers a copy nobody heard of after the app closes", () => {
         Effect.gen(function* () {
           const [copy] = copies();
           const id = copy?.id ?? "";
-          expect(sync.get(id)).toMatchObject({ body: "do celular", copyOf: ID });
+          expect(sync.get(id)).toMatchObject({
+            body: "do celular",
+            copyOf: ID,
+          });
           sync.tell(id);
           yield* TestClock.adjust(SETTLED);
           expect(copies()).toEqual([]);

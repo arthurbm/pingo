@@ -191,7 +191,9 @@ it("erases for good what is in Trash, unless it came back meanwhile", () => {
       server.movedElsewhere(other, "active");
 
       server.turn("off");
-      expect((yield* Effect.exit(sync.erase([ID, other])))._tag).toBe("Failure");
+      expect((yield* Effect.exit(sync.erase([ID, other])))._tag).toBe(
+        "Failure"
+      );
       expect(sync.current().trash.size).toBe(2);
       server.turn("on");
       expect(yield* Effect.exit(sync.erase([ID, other]))).toEqual(Exit.void);

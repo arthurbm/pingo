@@ -1,8 +1,8 @@
 import type {
   LifecycleState,
   NoteStateChange,
-  NoteText,
   NotesToErase,
+  NoteText,
   NoteWrite,
   RefusalReason,
 } from "@pingo/domain";
@@ -222,6 +222,35 @@ export class Notes extends Context.Service<
         yield* save(after);
         return { change: { after }, copy: personal ? note : null };
       });
+      /** Writes the next revision. Whoever asks checked that it may. */
+      const apply = Effect.fnUntraced(function* (
+        id: string,
+        write: NoteWrite,
+        before: KeptNote | undefined
+      ) {
+        const { body, collection: wanted, title } = write;
+        const saved = before?.note;
+        const collection =
+          wanted === undefined
+            ? (saved?.collection ?? null)
+            : yield* existing(wanted);
+        const now = yield* Clock.currentTimeMillis;
+        const hold = holdAfter(
+          before,
+          { body, collection, title },
+          write.hold,
+          now
+        );
+        const receipt = {
+          editedAt: saved && sameText(saved, write) ? saved.editedAt : now,
+          revision: write.baseRevision + 1,
+        };
+        const note = { body, collection, id, title, ...receipt };
+        const after = { hold, note };
+        yield* save(after);
+        yield* keepReceipt(id, write.operationId, note);
+        return { change: { after, before }, receipt };
+      });
       const refuse = (
         refusal: RefusalReason,
         { change, ...kept }: Effect.Success<ReturnType<typeof keepCopy>> = {}
@@ -239,7 +268,8 @@ export class Notes extends Context.Service<
           const before = yield* find(id);
           const allowed =
             before &&
-            (access.personal || (access.mayRead(before) && access.mayWrite(before)));
+            (access.personal ||
+              (access.mayRead(before) && access.mayWrite(before)));
           if (!allowed) {
             return;
           }
@@ -314,7 +344,7 @@ export class Notes extends Context.Service<
           return revealed;
         }).pipe(sql.withTransaction),
         write: Effect.fn("Notes.write")(function* (access, id, write) {
-          const { baseRevision, body, collection: wanted, title } = write;
+          const { baseRevision } = write;
           const before = yield* find(id);
           const saved = before?.note;
           const isHere = before
@@ -332,7 +362,7 @@ export class Notes extends Context.Service<
               ? { receipt: repeated }
               : refuse({ _tag: "NotFound" }, { copy: null });
           }
-          if (isTooLong({ body, title })) {
+          if (isTooLong(write)) {
             return refuse({ _tag: "TooLong" });
           }
           if (!isHere) {
@@ -347,26 +377,7 @@ export class Notes extends Context.Service<
               yield* keepCopy(access, write, saved)
             );
           }
-          const collection =
-            wanted === undefined
-              ? (saved?.collection ?? null)
-              : yield* existing(wanted);
-          const now = yield* Clock.currentTimeMillis;
-          const hold = holdAfter(
-            before,
-            { body, collection, title },
-            write.hold,
-            now
-          );
-          const receipt = {
-            editedAt: saved && sameText(saved, write) ? saved.editedAt : now,
-            revision: baseRevision + 1,
-          };
-          const note = { body, collection, id, title, ...receipt };
-          const after = { hold, note };
-          yield* save(after);
-          yield* keepReceipt(id, write.operationId, note);
-          return { change: { after, before }, receipt };
+          return yield* apply(id, write, before);
         }, sql.withTransaction),
       };
     })

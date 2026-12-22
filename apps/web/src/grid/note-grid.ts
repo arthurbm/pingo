@@ -2,6 +2,7 @@ import { Effect, Schema, Stream } from "effect";
 import { Command, Component, Mount, Router, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { missingFrom } from "#notes/absence";
+import { besideIn } from "#notes/beside";
 import { CopyBody } from "#notes/copy-body";
 import { CopyNotice, copyNotice } from "#notes/copy-notice";
 import { destinationOf } from "#notes/destination";
@@ -48,6 +49,8 @@ const NoteGridMessage = UiSchema.TaggedEnum({
   PressedCopy: {},
   PressedMove: { key: Schema.Literals(MOVE_KEYS) },
   Scrolled: { scrolled: Schema.Boolean, top: Schema.Number },
+  /** The **Note** goes to **Trash**, or just went there. */
+  ThrewAway: { id: Schema.String },
 });
 
 const Navigation = Router.navigable(AppRoute);
@@ -82,7 +85,7 @@ class BringUp extends Command.Service<BringUp>()("grid/BringUp", {
 }) {
   static readonly layer = this.toLayer(
     Effect.map(NoteSync, (sync) => ({ id }) => {
-      if (isEmpty(sync.get(id))) {
+      if (isEmpty(sync.current().notes.get(id))) {
         return Effect.succeed(false);
       }
       sync.flush(id);
@@ -137,7 +140,26 @@ const orderOf = (
 ): readonly string[] =>
   held ?? shownNotes(book, null).notes.map(({ id }) => id);
 
+/** The cursor leaves a card that goes to **Trash** for the one beside it. */
+const moveOn = (
+  book: NoteBook | undefined,
+  order: readonly string[],
+  id: string
+) => {
+  const next = besideIn(order, id, (other) => book?.notes.has(other) === true);
+  return next === undefined
+    ? { commands: [], model: { current: null, focused: false } }
+    : {
+        commands: [
+          FocusCard.make({ id: next, whole: true }).pipe(Command.asNoop),
+        ],
+        model: { current: next, focused: true, held: order },
+      };
+};
+
 const focused = (id: string) => NoteGridMessage.Focused({ id });
+const threwAway = ({ id }: { readonly id: string }) =>
+  NoteGridMessage.ThrewAway({ id });
 
 /**
  * Every **Note** as a card, newest first. Once someone scrolls, points the
@@ -211,7 +233,12 @@ export const NoteGrid = Html.component({
         if (over !== null || searching) {
           return $.evolve({ held: order });
         }
-        const { arrived, notes } = shownNotes(bookOf($.queries.book), held);
+        const book = bookOf($.queries.book);
+        const { arrived, notes } = shownNotes(book, held);
+        if (left !== null && order.includes(left) && !book?.notes.has(left)) {
+          const { commands, model } = moveOn(book, order, left);
+          return $.evolve(model).run(...commands);
+        }
         if (left !== null && !order.includes(left)) {
           return $.run(
             BringUp.make({ id: left }).pipe(
@@ -326,6 +353,15 @@ export const NoteGrid = Html.component({
           scrolled,
           top,
         }),
+      ThrewAway: ($, { id }) => {
+        const book = bookOf($.queries.book);
+        const { commands, model } = moveOn(
+          book,
+          orderOf(book, $.model.held),
+          id
+        );
+        return $.evolve(model).run(...commands);
+      },
     },
     view: (h, model) => {
       const { current, held, layout, size } = model;
@@ -465,7 +501,8 @@ export const NoteGrid = Html.component({
                         readOnly
                           ? undefined
                           : visibilityWords[visibilityOf(book, note, null)],
-                        focused
+                        focused,
+                        threwAway
                       );
                     })
                   )

@@ -22,6 +22,7 @@ const PingoMenuMessage = UiSchema.TaggedEnum({
 const items = [
   { label: text.allowWork, value: "allow" },
   { label: text.browsers, value: "browsers" },
+  { label: text.trash, value: "trash" },
   { label: text.signOut, value: "signOut" },
 ];
 
@@ -134,6 +135,14 @@ export const PingoMenu = Html.component({
                         })
                         .class(itemLook)
                         .children(Icon(h, "phone"), text.browsers),
+                      menu
+                        .linkItem({
+                          closeOnClick: true,
+                          element: h.a.attr("href", AppRoute.Trash.href()),
+                          value: "trash",
+                        })
+                        .class(itemLook)
+                        .children(Icon(h, "trash"), text.trash),
                       menu
                         .item({ element: h.div, value: "signOut" })
                         .class(itemLook)

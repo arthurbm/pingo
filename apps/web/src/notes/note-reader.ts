@@ -1,21 +1,54 @@
 import { Schema } from "effect";
-import { Component } from "effect/ui";
+import { Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Icon } from "#icons";
 import { AppRoute } from "#routes";
-import { dayOf, text, timeOf } from "#text";
+import { dayOf, erasureOf, text, timeOf } from "#text";
+import { RestoreButton } from "#trash/restore-button";
+import { TrashButton } from "#trash/trash-button";
 import { absence } from "./absence.ts";
+import { BothVersions } from "./both-versions.ts";
 import { CopyButton } from "./copy-button.ts";
 import { CopyNotice } from "./copy-notice.ts";
 import { destinationOf } from "./destination.ts";
 import { bookOf, LiveNotes } from "./live-notes.ts";
+import type { LocalNote } from "./note-record.ts";
 import { ReadingText } from "./reading-text.ts";
 import { RefusedNote } from "./refused-note.ts";
 import { WhoSees } from "./who-sees.ts";
 
-/** One **Note** to read and copy. */
+const NoteReaderMessage = UiSchema.TaggedEnum({ ThrewAway: {} });
+const NoteReaderEvents = UiSchema.TaggedEnum({
+  /** The **Note** goes to **Trash**, so there is nothing to read here. */
+  ThrewAway: {},
+});
+
+/** What the owner can do to an open **Note**, besides copying it. */
+const changes = (
+  h: Html.H<typeof NoteReaderMessage.Type>,
+  { collection, id, state }: LocalNote
+) => [
+  // Text that could not be saved has no place in Trash.
+  state._tag !== "Refused" &&
+    TrashButton(h, {
+      onEmit: { ThrewAway: () => NoteReaderMessage.ThrewAway() },
+      props: { collection, id, look: "main" },
+    }),
+  h.a
+    .attrs({
+      href: AppRoute.EditNote.href({ params: { id } }),
+      title: text.edit,
+    })
+    .class(
+      "press flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-xl font-semibold text-soft hover:bg-tint hover:text-fg max-md:min-h-12.5 max-md:bg-control max-md:px-5 max-md:text-text"
+    )
+    .children(Icon(h, "pen"), h.span.class("md:sr-only").children(text.edit)),
+];
+
+/** One **Note** to read and copy, even from **Trash**. */
 export const NoteReader = Html.component({
-  message: Schema.Never,
+  events: NoteReaderEvents,
+  message: NoteReaderMessage,
   model: Schema.Null,
   name: "NoteReader",
   props: Schema.Struct({
@@ -28,23 +61,25 @@ export const NoteReader = Html.component({
 })
   .make({
     init: () => null,
-    update: ($) => $.model,
+    update: { ThrewAway: ($) => $.emit(NoteReaderEvents.ThrewAway()) },
     view: (h) => {
       const { id, readOnly } = h.props;
       const book = bookOf(h.queries.book);
-      const note = book?.notes.get(id);
+      const thrown = book?.trash.get(id);
+      const note = book?.notes.get(id) ?? thrown;
       const { failed } = h.reads.notice;
       const byHand = failed?.id === id ? failed.attempt : 0;
       const moment =
-        note && `${dayOf(note.editedAt)}, ${timeOf(note.editedAt)}`;
+        (thrown && erasureOf(thrown.eraseAt)) ||
+        (note && `${dayOf(note.editedAt)}, ${timeOf(note.editedAt)}`);
+      const exit = thrown
+        ? { href: AppRoute.Trash.href(), label: text.backToTrash }
+        : { href: AppRoute.Notes.href(), label: text.backToNotes };
       const back = h.header
         .class("flex h-15 flex-none items-center gap-1 px-2.5 md:hidden")
         .children(
           h.a
-            .attrs({
-              "aria-label": text.backToNotes,
-              href: AppRoute.Notes.href(),
-            })
+            .attrs({ "aria-label": exit.label, href: exit.href })
             .class(
               "press grid size-11.5 place-items-center rounded-xl text-text"
             )
@@ -53,9 +88,9 @@ export const NoteReader = Html.component({
         );
       const closing = h.a
         .attrs({
-          "aria-label": text.backToNotes,
-          href: AppRoute.Notes.href(),
-          title: text.backToNotes,
+          "aria-label": exit.label,
+          href: exit.href,
+          title: exit.label,
         })
         .class(
           "ml-1 grid size-10 flex-none place-items-center rounded-xl text-soft hover:bg-tint hover:text-fg max-md:hidden"
@@ -85,6 +120,8 @@ export const NoteReader = Html.component({
                 "mr-auto min-w-0 text-[0.8125rem] text-soft leading-4.5 max-md:hidden"
               )
               .children(
+                thrown &&
+                  h.p.class("font-semibold text-fg").children(text.inTrash),
                 h.p.children(moment),
                 place.id !== null &&
                   h.p
@@ -97,20 +134,15 @@ export const NoteReader = Html.component({
                           .children(WhoSees(h, { props: { id } }))
                     )
               ),
-            !readOnly &&
-              h.a
-                .attrs({
-                  href: AppRoute.EditNote.href({ params: { id } }),
-                  title: text.edit,
-                })
-                .class(
-                  "press flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-xl font-semibold text-soft hover:bg-tint hover:text-fg max-md:min-h-12.5 max-md:bg-control max-md:px-5 max-md:text-text"
-                )
-                .children(
-                  Icon(h, "pen"),
-                  h.span.class("md:sr-only").children(text.edit)
-                ),
-            CopyButton(h, { props: { id, look: "main" } }),
+            thrown
+              ? [
+                  CopyButton(h, { key: "copy", props: { id, look: "plain" } }),
+                  RestoreButton(h, { props: { id, look: "main" } }),
+                ]
+              : [
+                  ...(readOnly ? [] : changes(h, note)),
+                  CopyButton(h, { key: "copy", props: { id, look: "main" } }),
+                ],
             closing
           ),
         byHand > 0 &&
@@ -137,6 +169,7 @@ export const NoteReader = Html.component({
               )
               .onMount(ReadingText({ body: note.body, selections: byHand }))
           ),
+        BothVersions(h, { props: { id } }),
         note.state._tag === "Refused" &&
           RefusedNote(h, { props: { id, reason: note.state.reason } })
       );

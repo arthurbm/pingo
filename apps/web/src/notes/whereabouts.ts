@@ -26,7 +26,7 @@ export class Whereabouts extends Context.Service<
     /** Hears each `goOn`, inside the click that asked for it. */
     readonly onGoOn: (hear: () => void) => () => void;
     /** `isPaused` now and whenever it changes. */
-    readonly pausedChanges: (id: string) => Stream.Stream<boolean>;
+    readonly pausedChanges: (id: () => string) => Stream.Stream<boolean>;
     readonly visit: (place: Pick<LastPlace, "id" | "kind">) => void;
     /**
      * The person changed the text or its destination, so they are no longer
@@ -77,6 +77,19 @@ export class Whereabouts extends Context.Service<
         place = next;
         store.keepPlace(next);
       };
+
+      yield* Effect.acquireRelease(
+        Effect.sync(() =>
+          sync.onSplit(({ copy, of }) => {
+            // Whoever was writing goes on in the copy, at the same caret.
+            if (place?.id === of && place.kind !== "read") {
+              sync.keepOpen(copy);
+              keep({ ...place, id: copy });
+            }
+          })
+        ),
+        (stop) => Effect.sync(stop)
+      );
 
       yield* Effect.acquireRelease(
         Effect.sync(() => {
@@ -141,7 +154,7 @@ export class Whereabouts extends Context.Service<
             { bufferSize: 1, strategy: "sliding" }
           ).pipe(
             Stream.merge(sync.changes),
-            Stream.map(() => isPaused(id)),
+            Stream.map(() => isPaused(id())),
             Stream.changes
           ),
         visit: ({ id, kind }) => {

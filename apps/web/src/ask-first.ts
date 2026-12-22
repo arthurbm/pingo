@@ -1,0 +1,78 @@
+import type { View } from "effect/ui";
+import type { Html } from "effect/ui/html";
+import { AlertDialog } from "effect/ui/kit";
+import { sheet, sheetAnswer } from "./sheet.ts";
+import { text } from "./text.ts";
+
+/**
+ * Asks before something that cannot be undone. What can be undone never asks:
+ * it offers the way back in the toast. The cursor starts on the harmless answer.
+ */
+export const askFirst = <M>(
+  h: Html.H<M>,
+  {
+    action,
+    busy,
+    cancelled,
+    confirmed,
+    failed,
+    open,
+    question,
+  }: {
+    /** The verb of the answer that does it. */
+    readonly action: string;
+    readonly busy: boolean;
+    readonly cancelled: M;
+    readonly confirmed: M;
+    /** Whether the last try failed. It stays open to try again. */
+    readonly failed: boolean;
+    readonly open: boolean;
+    /** It stays while the sheet closes. `null` before the first one. */
+    readonly question: {
+      readonly details: View.Input<M>;
+      /** More to read after the description. */
+      readonly more?: View.Input<M>;
+      readonly title: string;
+    } | null;
+  }
+) =>
+  AlertDialog(h, {
+    onEmit: {
+      RequestedClose: () => cancelled,
+      RequestedOpen: () => undefined,
+      Settled: () => undefined,
+    },
+    props: { open },
+    view: (dialog) =>
+      h.div(
+        question &&
+          sheet(h, dialog, question.title, [
+            dialog
+              .description(
+                h.p.class(
+                  "mt-1.5 mb-4 text-pretty text-[0.9375rem] leading-5.5"
+                )
+              )
+              .children(question.details),
+            question.more,
+            failed &&
+              h.p
+                .attr("role", "alert")
+                .class("mb-3 text-[0.9375rem] text-notice leading-5.5")
+                .children(text.failed),
+            h.div
+              .class("flex gap-2.5")
+              .children(
+                dialog
+                  .close(dialog.initialFocus(h.button.class(sheetAnswer.plain)))
+                  .children(text.cancel),
+                h.button
+                  .attr("type", "button")
+                  .disabled(busy)
+                  .class(sheetAnswer.main)
+                  .on("click", confirmed)
+                  .children(action)
+              ),
+          ])
+      ),
+  });

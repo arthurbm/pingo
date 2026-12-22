@@ -47,8 +47,8 @@ import {
   takenBack,
   textOf,
   thrownAway,
-  told,
   toLocalNote,
+  told,
   toWrite,
   typed,
 } from "./note-record.ts";
@@ -185,9 +185,12 @@ export class NoteSync extends Context.Service<
     /**
      * Takes a **Note** out of **Trash**. `collection` is where an undo puts it
      * back, unless someone else may see it there. Otherwise it goes to the
-     * **Inbox**.
+     * **Inbox**. Returns where it goes.
      */
-    readonly takeBack: (id: string, collection?: string | null) => void;
+    readonly takeBack: (
+      id: string,
+      collection?: string | null
+    ) => string | null;
     /** The person knows that this **Note** is a copy. */
     readonly tell: (id: string) => void;
     /** Moves a **Note** to **Trash**, with everything written in it. */
@@ -392,6 +395,14 @@ export class NoteSync extends Context.Service<
           Effect.catchCause(() => Effect.succeed(undefined))
         );
 
+      /** What is under way. The text first: nothing else leaves until then. */
+      const requestOf = ({ id, moving, sending }: NoteRecord) => {
+        if (sending) {
+          return () => attempt(id, sending);
+        }
+        return moving && (() => attemptMove(id, moving));
+      };
+
       /** Repeats the same request until the server answers it. */
       const deliver = Effect.fn("NoteSync.deliver")(function* (
         id: string,
@@ -423,17 +434,12 @@ export class NoteSync extends Context.Service<
       const sendAll = Effect.fn("NoteSync.sendAll")(function* (id: string) {
         while (true) {
           const record = records.get(id);
-          const { moving, sending } = record ?? {};
-          if (sending || moving) {
+          const request = record && requestOf(record);
+          if (request) {
             // Kept before it leaves. If the page dies before the answer, the
-            // next one repeats this very write instead of a second one.
+            // next one repeats this very request instead of a second one.
             yield* keptOnDevice;
-            // The text first. Nothing else leaves until it is there.
-            if (sending) {
-              yield* deliver(id, () => attempt(id, sending));
-            } else if (moving) {
-              yield* deliver(id, () => attemptMove(id, moving));
-            }
+            yield* deliver(id, request);
             continue;
           }
           const step = stepOf(record);
@@ -720,12 +726,10 @@ export class NoteSync extends Context.Service<
             // Some did not get to the server's Trash yet.
             return yield* Effect.fail("Failed" as const);
           }
-          yield* server.api.notes
-            .erase({ payload: { notes } })
-            .pipe(
-              Effect.timeout("15 seconds"),
-              Effect.mapError(() => "Failed" as const)
-            );
+          yield* server.api.notes.erase({ payload: { notes } }).pipe(
+            Effect.timeout("15 seconds"),
+            Effect.mapError(() => "Failed" as const)
+          );
           for (const { id, revision } of notes) {
             // It may have come back meanwhile. The server then kept it.
             if (records.get(id)?.saved?.revision === revision) {
@@ -766,8 +770,9 @@ export class NoteSync extends Context.Service<
         retry,
         takeBack: (id, collection = null) => {
           const back = isPrivateNow(collection) ? collection : null;
-          change(id, (record) => takenBack(record, back, now()));
+          const record = change(id, (before) => takenBack(before, back, now()));
           send(id);
+          return toLocalNote(record).collection;
         },
         tell: (id) => {
           change(id, told);

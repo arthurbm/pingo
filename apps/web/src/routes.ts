@@ -19,6 +19,8 @@ export const AppRoute = Route.union({
   Notes: Route.make("/notes"),
   NotFound: Route.make("/*"),
   ReadNote: Route.make("/notes/:id", { params: { id: Schema.String } }),
+  /** Deleted **Notes**, until they are erased. */
+  Trash: Route.make("/trash"),
 });
 
 /** Where a work computer shows its QR code. It has no notes, so no router. */

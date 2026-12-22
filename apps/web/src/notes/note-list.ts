@@ -8,14 +8,18 @@ import { AppRoute } from "#routes";
 import { SearchButton } from "#search/search-button";
 import { Settles } from "#settle";
 import { dayOf, text, timeOf } from "#text";
+import { TrashButton } from "#trash/trash-button";
+import { whenDrawn } from "#when-drawn";
 import { missingFrom } from "./absence.ts";
 import { Arrivals } from "./arrivals.ts";
+import { besideIn } from "./beside.ts";
 import { CopyButton } from "./copy-button.ts";
 import { RetryButton } from "./device-notice.ts";
 import { bookOf, LiveNotes } from "./live-notes.ts";
 import { newestFirst } from "./newest-first.ts";
 import type { LocalNote } from "./note-record.ts";
 import { isPending } from "./note-sync.ts";
+import { preview } from "./preview.ts";
 
 const NoteListMessage = UiSchema.TaggedEnum({
   /** Another browser wrote these. */
@@ -25,7 +29,22 @@ const NoteListMessage = UiSchema.TaggedEnum({
   Met: {},
   ReachedTop: {},
   ScrolledAway: { order: Schema.Array(Schema.String) },
+  /** The **Note** goes to **Trash**. */
+  ThrewAway: { id: Schema.String },
 });
+
+/** The cursor goes to the row that takes the place of one that leaves. */
+const FocusRow = Command.make(
+  "FocusRow",
+  { args: { id: Schema.String }, mode: "switch" },
+  ({ id }) =>
+    whenDrawn(`[data-item="${CSS.escape(id)}"] a`, (link) =>
+      link.focus({ preventScroll: true })
+    )
+);
+
+const threwAway = ({ id }: { readonly id: string }) =>
+  NoteListMessage.ThrewAway({ id });
 
 /** Long enough to look for the word after the movement caught the eye. */
 const Meet = Command.make("MeetNotes", { mode: "switch" }, () =>
@@ -33,17 +52,13 @@ const Meet = Command.make("MeetNotes", { mode: "switch" }, () =>
 );
 
 const Top = Html.ref("NoteListTop", "div");
-const WHITESPACE = /\s+/gu;
-
-/** The start of a text on one line. Never used for copying. */
-const preview = (body: string) =>
-  body.slice(0, 400).replace(WHITESPACE, " ").trim();
 
 const noteRow = <M>(
   h: Html.H<M>,
   note: LocalNote,
   pending: boolean,
-  fresh: boolean
+  fresh: boolean,
+  threw: (event: { readonly id: string }) => M
 ) => {
   const start = preview(note.body);
   const titled = note.title.trim() !== "";
@@ -108,9 +123,16 @@ const noteRow = <M>(
       h.div
         .class(
           // Beside the first line only, which leaves it room. The time is below.
-          "md:absolute md:top-1.25 md:right-1 md:opacity-0 md:focus-within:opacity-100 md:group-hover:opacity-100"
+          "flex flex-none md:absolute md:top-1.25 md:right-1 md:opacity-0 md:focus-within:opacity-100 md:group-hover:opacity-100"
         )
         .children(
+          // Text that could not be saved has no place in Trash.
+          note.state._tag !== "Refused" &&
+            TrashButton(h, {
+              key: `trash-${note.id}`,
+              onEmit: { ThrewAway: threw },
+              props: { collection: note.collection, id: note.id, look: "icon" },
+            }),
           CopyButton(h, { key: note.id, props: { id: note.id, look: "icon" } })
         )
     );
@@ -153,6 +175,16 @@ export const NoteList = Html.component({
       Met: ($) => $.evolve({ fresh: [] }),
       ReachedTop: ($) => $.evolve({ held: null }),
       ScrolledAway: ($, { order }) => $.evolve({ held: order }),
+      ThrewAway: ($, { id }) => {
+        const { notes = new Map<string, LocalNote>() } =
+          bookOf($.queries.book) ?? {};
+        const order =
+          $.model.held ?? newestFirst(notes.values()).map((note) => note.id);
+        const next = besideIn(order, id, (other) => notes.has(other));
+        return next === undefined
+          ? $.model
+          : $.run(FocusRow.make({ id: next }).pipe(Command.asNoop));
+      },
     },
     view: (h, { fresh, held }) => {
       const book = bookOf(h.queries.book);
@@ -256,10 +288,11 @@ export const NoteList = Html.component({
                     h.ul(
                       notes.map((note) =>
                         h.lazy(
-                          noteRow,
+                          noteRow<typeof NoteListMessage.Type>,
                           note,
                           book !== undefined && isPending(book, note),
-                          fresh.includes(note.id)
+                          fresh.includes(note.id),
+                          threwAway
                         )
                       )
                     )

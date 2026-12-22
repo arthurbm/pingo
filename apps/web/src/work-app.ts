@@ -17,6 +17,7 @@ import { SearchView } from "./search/search-view.ts";
 import { Server } from "./server.ts";
 import { listOf, text, timeOf, untilOf } from "./text.ts";
 import { Toast, ToastView } from "./toast.ts";
+import { Undo } from "./undo.ts";
 
 const WorkMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: AppRoute },
@@ -34,7 +35,7 @@ const follow = (route: typeof AppRoute.Type) =>
     ? [FocusReader.make({ id: route.params.id }).pipe(Command.asNoop)]
     : [];
 
-const services = LiveNotes.layer.pipe(
+const services = Layer.merge(LiveNotes.layer, Undo.layer).pipe(
   Layer.provideMerge(NoteSync.layer),
   Layer.provideMerge(Server.layer)
 );

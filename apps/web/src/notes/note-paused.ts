@@ -12,7 +12,7 @@ export class NotePaused extends Query.StreamService<NotePaused>()(
       Whereabouts,
       (whereabouts) =>
         ({ id }) =>
-          whereabouts.pausedChanges(id)
+          whereabouts.pausedChanges(() => id)
     )
   );
 }

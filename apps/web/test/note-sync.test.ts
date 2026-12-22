@@ -2,7 +2,7 @@ import type { NoteWrite } from "@pingo/domain";
 import { Effect } from "effect";
 import { TestClock } from "effect/testing";
 import { expect, it } from "vitest";
-import { FAMILY, makeServer, onPhone, WORK } from "./sync.ts";
+import { makeServer, onPhone, WORK } from "./sync.ts";
 
 const ID = "3f6c1f0e-0d3c-4a2e-9d55-0a51e4f0a001";
 /** Longer than any pause before a write leaves. */

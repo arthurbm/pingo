@@ -73,7 +73,12 @@ it("keeps the saved version and one private copy of the other", async () => {
 
   expect(answer).toMatchObject({
     _tag: "Stale",
-    copy: { body: "do computador", collection: null, revision: 1, title: "Meu" },
+    copy: {
+      body: "do computador",
+      collection: null,
+      revision: 1,
+      title: "Meu",
+    },
     current: { body: "do celular", id, revision: 2 },
   });
   // The other device hears of the copy like of any new note.

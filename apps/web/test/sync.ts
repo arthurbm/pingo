@@ -317,7 +317,11 @@ export const onPhone = (
       flush: () => Promise.resolve(),
       keep: (id, record) => {
         const at = records.findIndex((kept) => kept.id === id);
-        records.splice(at < 0 ? records.length : at, 1, ...(record ? [record] : []));
+        records.splice(
+          at < 0 ? records.length : at,
+          1,
+          ...(record ? [record] : [])
+        );
       },
       keepPlace: () => undefined,
       opened: { place: undefined, records: opened },

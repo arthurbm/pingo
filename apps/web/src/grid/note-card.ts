@@ -6,6 +6,7 @@ import type { LocalNote } from "#notes/note-record";
 import { WhoSees } from "#notes/who-sees";
 import { AppRoute } from "#routes";
 import { text, whenOf } from "#text";
+import { TrashButton } from "#trash/trash-button";
 import { FRAME_LINES } from "./arrange.ts";
 import type { Card } from "./layout.ts";
 import type { Preview } from "./shape.ts";
@@ -41,7 +42,12 @@ const bodyLook = ({ brief, start }: Preview, { lines }: Card) => {
  * goes before it, and shows once a mouse or the keyboard reaches the card. A
  * finger cannot point without pressing, so there it always shows.
  */
-const actions = <M>(h: Html.H<M>, note: LocalNote, readOnly: boolean) =>
+const actions = <M>(
+  h: Html.H<M>,
+  note: LocalNote,
+  readOnly: boolean,
+  threwAway: (event: { readonly id: string }) => M
+) =>
   h.div
     .class("relative z-1 ml-auto flex h-4.25 flex-none items-center")
     .children(
@@ -60,7 +66,18 @@ const actions = <M>(h: Html.H<M>, note: LocalNote, readOnly: boolean) =>
               .class(
                 "grid size-9 place-items-center rounded-lg text-soft hover:bg-tint hover:text-fg"
               )
-              .children(Icon(h, "pen"))
+              .children(Icon(h, "pen")),
+            // Text that could not be saved has no place in Trash.
+            note.state._tag !== "Refused" &&
+              TrashButton(h, {
+                key: `trash-${note.id}`,
+                onEmit: { ThrewAway: threwAway },
+                props: {
+                  collection: note.collection,
+                  id: note.id,
+                  look: "card",
+                },
+              })
           ),
       CopyButton(h, { key: note.id, props: { id: note.id, look: "card" } })
     );
@@ -85,7 +102,8 @@ export const noteCard = <M>(
   color: string,
   /** Who sees it there, when that is anyone else. */
   words: string | undefined,
-  focused: (id: string) => M
+  focused: (id: string) => M,
+  threwAway: (event: { readonly id: string }) => M
 ) => {
   const preview = previewOf(note);
   const { lines, span, title } = card;
@@ -161,7 +179,7 @@ export const noteCard = <M>(
                 (status || name !== undefined) && ", ",
                 whenOf(note.editedAt)
               ),
-            actions(h, note, readOnly)
+            actions(h, note, readOnly, threwAway)
           ),
           // Who sees it has a line of its own, over the actions, so that none
           // of them ever cuts it.

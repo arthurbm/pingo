@@ -1,4 +1,38 @@
 const en = {
+  backInInbox: "Note back in the Inbox",
+  backToTrash: "Back to Trash",
+  bothKept: "Both versions were kept",
+  bothKeptHint:
+    "This note changed on another device. What you wrote here is now a private copy in the Inbox.",
+  emptyTrash: "Empty Trash",
+  erase: "Erase",
+  eraseHint: "This cannot be undone.",
+  eraseManyTitle: (count: number) =>
+    count === 1 ? "Erase 1 note for good?" : `Erase ${count} notes for good?`,
+  eraseOf: (name: string) => `Erase for good: ${name}`,
+  eraseTitle: "Erase this note for good?",
+  erasedForGood: (count: number) =>
+    count === 1 ? "Note erased" : `${count} notes erased`,
+  erasesOn: (day: string) => `Will be erased on ${day}`,
+  erasesSoon: "Will be erased in less than a day",
+  gotIt: "Got it",
+  inTrash: "In Trash",
+  moveToTrash: "Move to Trash",
+  movedToTrash: "Note in Trash",
+  noteBack: "Note back in place",
+  openCopy: "Open my copy",
+  openNote: "Open the note",
+  openOther: "See the other version",
+  restore: "Restore",
+  restoreOf: (name: string) => `Restore: ${name}`,
+  textKept: "Your text is a new note",
+  textKeptHint:
+    "The note was deleted on another device. What you wrote here is now a private note in the Inbox.",
+  trash: "Trash",
+  trashEditHint: "Whatever you write now becomes another note.",
+  trashEmpty: "Trash is empty",
+  trashEmptyHint: "The notes you delete stay here for 30 days.",
+  trashHint: "Notes stay here for 30 days and then are erased.",
   addBrowserHint:
     "To use another device of yours, open Pingo there and sign in with the same Google account.",
   allowCode: "The computer's code",
@@ -191,6 +225,40 @@ const en = {
 type Catalog = typeof en;
 
 const ptBR: Catalog = {
+  backInInbox: "Nota de volta na Inbox",
+  backToTrash: "Voltar à Lixeira",
+  bothKept: "As duas versões foram guardadas",
+  bothKeptHint:
+    "Esta nota mudou em outro aparelho. O que você escreveu aqui virou uma cópia privada na Inbox.",
+  emptyTrash: "Esvaziar Lixeira",
+  erase: "Apagar",
+  eraseHint: "Não dá para desfazer.",
+  eraseManyTitle: (count) =>
+    count === 1 ? "Apagar 1 nota de vez?" : `Apagar ${count} notas de vez?`,
+  eraseOf: (name) => `Apagar de vez: ${name}`,
+  eraseTitle: "Apagar esta nota de vez?",
+  erasedForGood: (count) =>
+    count === 1 ? "Nota apagada" : `${count} notas apagadas`,
+  erasesOn: (day) => `Será apagada em ${day}`,
+  erasesSoon: "Será apagada em menos de um dia",
+  gotIt: "Entendi",
+  inTrash: "Na Lixeira",
+  moveToTrash: "Mover para a Lixeira",
+  movedToTrash: "Nota na Lixeira",
+  noteBack: "Nota de volta ao lugar",
+  openCopy: "Abrir minha cópia",
+  openNote: "Abrir a nota",
+  openOther: "Ver a outra versão",
+  restore: "Restaurar",
+  restoreOf: (name) => `Restaurar: ${name}`,
+  textKept: "Seu texto virou outra nota",
+  textKeptHint:
+    "A nota foi excluída em outro aparelho. O que você escreveu aqui virou uma nota privada na Inbox.",
+  trash: "Lixeira",
+  trashEditHint: "O que você escrever agora vira outra nota.",
+  trashEmpty: "A Lixeira está vazia",
+  trashEmptyHint: "As notas que você excluir ficam aqui por 30 dias.",
+  trashHint: "As notas ficam aqui por 30 dias e depois são apagadas.",
   addBrowserHint:
     "Para usar em outro aparelho seu, abra o Pingo nele e entre com a mesma conta Google.",
   allowCode: "Código do computador",
@@ -422,6 +490,16 @@ export const untilOf = (moment: number) => {
   }
   const today = new Date(moment).toDateString() === new Date().toDateString();
   return today ? timeOf(moment) : `${text.tomorrow}, ${timeOf(moment)}`;
+};
+
+/** When **Trash** erases a **Note**. `null` while the server did not say. */
+export const erasureOf = (moment: number | null) => {
+  if (moment === null) {
+    return text.pending;
+  }
+  return moment - Date.now() > DAY_MILLIS
+    ? text.erasesOn(dayAndMonth.format(moment))
+    : text.erasesSoon;
 };
 
 const shortDate = new Intl.DateTimeFormat(language, {

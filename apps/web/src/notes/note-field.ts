@@ -37,24 +37,28 @@ export const NoteField = Mount.makeStream(
       field: Schema.Literals(["body", "title"]),
       /** Each new number above zero gives this field the cursor. */
       focus: Schema.Number,
+      /** Read once. From then on the field follows its text by itself. */
       id: Schema.String,
     },
   },
-  (node: HTMLTextAreaElement, { field, id }, changes) =>
+  (node: HTMLTextAreaElement, { field, id: opened }, changes) =>
     Stream.unwrap(
       Effect.gen(function* () {
+        const other = field === "body" ? "title" : "body";
         const late = yield* LateText;
         const sync = yield* NoteSync;
         const whereabouts = yield* Whereabouts;
+        /** The **Note** this text is in. After a conflict, that is a copy. */
+        const here = sync.follow(opened);
         const show = () => {
-          const text = sync.get(id)?.[field];
+          const text = sync.get(here())?.[field];
           if (text !== undefined && text !== node.value) {
             adopt(node, text);
           }
         };
         const onMoved = () => {
           if (document.activeElement === node) {
-            whereabouts.moveCaret(id, {
+            whereabouts.moveCaret(here(), {
               end: node.selectionEnd,
               field,
               scroll: node.scrollTop,
@@ -63,18 +67,25 @@ export const NoteField = Mount.makeStream(
           }
         };
         const onInput = (event: Event) => {
+          const id = here();
+          const known = sync.get(id);
           if (whereabouts.isPaused(id)) {
             // Read-only already stops the keyboard. This stops anything else.
-            node.value = sync.get(id)?.[field] ?? "";
+            node.value = known?.[field] ?? "";
             return;
           }
-          const before = sync.get(id)?.[field] ?? "";
+          const before = known?.[field] ?? "";
           if (before === "" && late.repeats(event, node.value)) {
             node.value = "";
             return;
           }
           whereabouts.wrote();
-          sync.edit(id, { [field]: node.value });
+          sync.edit(id, {
+            // It may have been erased for good since this editor opened. Then
+            // only the screen still has the other field.
+            ...(known ? {} : { [other]: sibling(node, other)?.value ?? "" }),
+            [field]: node.value,
+          });
           // The browser tells of the caret later, and this editor may close first.
           onMoved();
           pingo.typed({
@@ -89,7 +100,7 @@ export const NoteField = Mount.makeStream(
         };
         /** The first focus gives back the caret of an editor that was closed. */
         const takeCursor = () => {
-          const caret = whereabouts.caretOf(id);
+          const caret = whereabouts.caretOf(here());
           const target =
             caret?.field === "title" ? sibling(node, "title") : node;
           if (caret && target) {
@@ -103,7 +114,7 @@ export const NoteField = Mount.makeStream(
         /** Whether this is the field that gets the cursor. */
         let wanted = false;
         const pause = () => {
-          const paused = whereabouts.isPaused(id);
+          const paused = whereabouts.isPaused(here());
           if (paused === node.readOnly) {
             return;
           }
@@ -149,7 +160,7 @@ export const NoteField = Mount.makeStream(
               node.removeEventListener("keydown", onKeyDown);
               node.removeEventListener("scroll", onMoved);
               document.removeEventListener("selectionchange", onMoved);
-              sync.flush(id);
+              sync.flush(here());
             })
         );
 
@@ -162,12 +173,12 @@ export const NoteField = Mount.makeStream(
           Effect.forkScoped
         );
 
-        yield* whereabouts.pausedChanges(id).pipe(
+        yield* whereabouts.pausedChanges(here).pipe(
           Stream.runForEach(() => Effect.sync(pause)),
           Effect.forkScoped
         );
 
-        let opened = false;
+        let focused = false;
         return changes.pipe(
           Stream.map(({ focus }) => focus),
           Stream.changes,
@@ -175,14 +186,14 @@ export const NoteField = Mount.makeStream(
             Effect.sync(() => {
               wanted = focus > 0;
               if (!wanted) {
-                sync.flush(id);
-              } else if (whereabouts.isPaused(id)) {
+                sync.flush(here());
+              } else if (whereabouts.isPaused(here())) {
                 // The cursor waits for the answer.
-                opened = true;
-              } else if (opened) {
+                focused = true;
+              } else if (focused) {
                 node.focus({ preventScroll: true });
               } else {
-                opened = true;
+                focused = true;
                 takeCursor();
               }
             })

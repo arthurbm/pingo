@@ -1,4 +1,4 @@
-import type { Note, NoteWrite } from "@pingo/domain";
+import type { LiveEvent, Note, NoteWrite } from "@pingo/domain";
 import { Effect } from "effect";
 import { afterEach, expect, it, vi } from "vitest";
 import { hibernate, nextRing, ring } from "./client.ts";
@@ -227,9 +227,11 @@ it("erases only what the person saw in Trash", async () => {
   const { phone } = await phoneOf("fabio@example.com");
   const laptop = await enterAs("fabio@example.com");
   const [gone, back, again] = await Promise.all(
-    ["apagada", "de volta", "de novo"].map((body) => run(write(phone, { body })))
+    ["apagada", "de volta", "de novo"].map((body) =>
+      run(write(phone, { body }))
+    )
   );
-  const seen = [];
+  const seen: LiveEvent[] = [];
   for (const id of [gone, back, again]) {
     // biome-ignore lint/performance/noAwaitInLoops: one after another, as a person does.
     seen.push(await trash(phone, id ?? ""));
@@ -309,7 +311,9 @@ it("lets no work browser restore, erase or find out about Trash", async () => {
     "409",
     "403",
   ]);
-  expect([...asked.flatMap((each) => [...each])].join("")).not.toContain("copy");
+  expect([...asked.flatMap((each) => [...each])].join("")).not.toContain(
+    "copy"
+  );
   // Until it has an editor, it changes nothing at all.
   await run(Effect.flip(move(atWork, shared, "trashed")));
   expect(await found(phone)).toMatchObject({ trash: ["velha"] });
@@ -343,7 +347,12 @@ it("tells an installed app from before that a trashed note is gone", async () =>
   // A retry still gets its receipt. New text is refused in words it knows, and
   // it keeps the text. Nothing is created that it does not know of.
   expect(await raw(phone, path, put(old))).toBe(saved);
-  const more = { ...old, baseRevision: 1, body: "mais", operationId: operation() };
+  const more = {
+    ...old,
+    baseRevision: 1,
+    body: "mais",
+    operationId: operation(),
+  };
   expect(await raw(phone, path, put(more))).toBe(
     '409 {"_tag":"WriteRefused","reason":{"_tag":"NotFound"}}'
   );
