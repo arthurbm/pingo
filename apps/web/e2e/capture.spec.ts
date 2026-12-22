@@ -37,6 +37,26 @@ const mark = (page: Page, outcome: "kept" | "pending") =>
 const openList = (page: Page) =>
   page.getByRole("link", { exact: true, name: "Notas" }).tap();
 
+/**
+ * Acts while the page's clock stands still, until the server confirmed `text`.
+ * The app waits two seconds before it says "pending", and a busy computer can
+ * take longer to answer.
+ */
+const answered = async (
+  page: Page,
+  text: string,
+  act: () => Promise<unknown>
+) => {
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+  const answer = page.waitForResponse(
+    (response) =>
+      response.ok() && Boolean(response.request().postData()?.includes(text))
+  );
+  await act();
+  await answer;
+  await page.clock.resume();
+};
+
 /** The page had its chance to show what just happened to it. */
 const drawn = (page: Page) =>
   page.evaluate(async () => {
@@ -469,6 +489,7 @@ test("Ctrl+Enter starts a private note from one being edited", async ({
   desktop,
 }) => {
   const computer = await desktop.newPage();
+  await computer.clock.install();
   await computer.goto("/");
   const body = computer.getByRole("textbox", { name: "Note text" });
   await expect(body).toBeFocused();
@@ -479,7 +500,9 @@ test("Ctrl+Enter starts a private note from one being edited", async ({
   await computer.keyboard.press("Home");
   await computer.keyboard.type("mais ");
 
-  await computer.keyboard.press("ControlOrMeta+Enter");
+  await answered(computer, "mais antiga", () =>
+    computer.keyboard.press("ControlOrMeta+Enter")
+  );
 
   await expect(body).toHaveValue("");
   await expect(body).toBeFocused();
@@ -541,8 +564,10 @@ test("+ confirms what was kept, and only calls it kept once it is", async ({
 }) => {
   const app = await openPersonal(phone, { clock: true });
   await app.keyboard.type("guardada");
-  await plus(app).tap();
-  await app.keyboard.type("já dá para escrever");
+  await answered(app, "guardada", async () => {
+    await plus(app).tap();
+    await app.keyboard.type("já dá para escrever");
+  });
   await expect(mark(app, "kept")).toBeVisible();
   await expect(bodyOf(app)).toHaveValue("já dá para escrever");
   await expect(mark(app, "kept")).toBeHidden();
