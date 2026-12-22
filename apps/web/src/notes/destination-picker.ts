@@ -214,7 +214,7 @@ export const DestinationPicker = Html.component({
             )
             .children(text.create)
         );
-      return h.div.class("min-w-32 flex-1 md:flex-none").children(
+      return h.div.class("min-w-0 flex-1 md:flex-none").children(
         h.button
           .attrs({
             "aria-haspopup": "dialog",

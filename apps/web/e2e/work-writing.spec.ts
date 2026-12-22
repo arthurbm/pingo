@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { leftOnDevice, NOTHING, openBoth } from "./at-work.ts";
 import { expect, test } from "./browsers.ts";
+import { pick } from "./card.ts";
 import { gridOf, startNote } from "./computer.ts";
 import { atRest } from "./sheet.ts";
 
@@ -111,7 +112,9 @@ test("a note at work goes where the person says, and ending access clears its te
   await expect(
     work.getByText("Escolha onde guardar para salvar")
   ).toBeVisible();
-  await work.getByRole("button", { name: "Ideias" }).click();
+  // Beside the text, and not the filter of the grid behind it.
+  const choices = work.getByRole("group", { name: "Onde guardar?" });
+  await choices.getByRole("button", { name: "Ideias" }).click();
   await expect(body).toBeFocused();
   await saved(work);
   const place = work.getByRole("button", { name: "Destino:" });
@@ -125,19 +128,17 @@ test("a note at work goes where the person says, and ending access clears its te
   await expect(place).toHaveAccessibleName(IN_IDEAS);
 
   await work.getByRole("link", { name: "Concluir" }).click();
-  await cards(work).hover();
-  await cards(work).getByRole("button", { name: "Mover para" }).click();
+  await pick(work, "rascunho", "Mover para a Lixeira");
   await expect(cards(work)).toHaveCount(0);
   await work.getByRole("button", { name: "Desfazer" }).click();
   await expect(cards(work)).toHaveCount(1);
-  await cards(work).hover();
-  await cards(work).getByRole("button", { name: "Mover para" }).click();
+  await pick(work, "rascunho", "Mover para a Lixeira");
   await work.clock.fastForward(8000);
   await app.getByRole("link", { exact: true, name: "Notas" }).click();
   await expect(app.getByText("Nenhuma nota aqui")).toBeVisible();
 
   await startNote(work);
-  await work.getByRole("button", { name: "Trabalho" }).click();
+  await choices.getByRole("button", { name: "Trabalho" }).click();
   await work.keyboard.type("não enviado");
   await saved(work);
   await work.context().setOffline(true);

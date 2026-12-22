@@ -8,7 +8,17 @@ import { LabelPicker } from "./label-picker.ts";
 
 const ButtonMessage = UiSchema.TaggedEnum({ ClickedOpen: {}, Closed: {} });
 
+/**
+ * Large text on a small phone leaves the dock no room for a third button, and
+ * **+** always stays on screen. There this is `below` the text, which scrolls.
+ */
+const places = {
+  below: "hidden flex-none pb-3 @max-[18rem]:block",
+  dock: "min-w-0 flex-none @max-[18rem]:hidden md:shrink",
+  icon: "flex-none",
+};
 const looks = {
+  below: "flex h-12.5 items-center gap-1.5 rounded-xl bg-control px-3 text-fg",
   dock: "flex h-12.5 min-w-12.5 max-w-full items-center justify-center gap-1.5 rounded-xl bg-control px-3 text-fg",
   icon: "press grid min-h-10 min-w-10 place-items-center rounded-xl hover:bg-tint",
 };
@@ -27,7 +37,7 @@ export const LabelsButton = Html.component({
   name: "LabelsButton",
   props: Schema.Struct({
     id: Schema.String,
-    look: Schema.Literals(["dock", "icon"]),
+    look: Schema.Literals(["below", "dock", "icon"]),
   }),
   queries: { book: { args: () => ({}), query: LiveNotes } },
 })
@@ -42,7 +52,7 @@ export const LabelsButton = Html.component({
       const labels = bookOf(h.queries.book)?.notes.get(id)?.labels ?? [];
       const some = labels.length > 0;
       const names = listOf(labels);
-      return h.div.class("min-w-0 flex-none md:shrink").children(
+      return h.div.class(places[look]).children(
         h.button
           .attrs({
             "aria-haspopup": "dialog",
@@ -58,7 +68,7 @@ export const LabelsButton = Html.component({
             h.span
               .class(some ? "text-accent" : "text-soft")
               .children(Icon(h, "label")),
-            look === "dock" &&
+            look !== "icon" &&
               some &&
               h.span
                 .class("font-semibold text-sm md:hidden")
