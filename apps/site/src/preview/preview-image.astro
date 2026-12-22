@@ -1,0 +1,29 @@
+---
+import type { GetStaticPaths } from "astro";
+import Pingo from "../components/pingo.astro";
+import Trail from "../components/trail.astro";
+import Word from "../components/word.astro";
+import Page from "../page.astro";
+import { en } from "../text/en.ts";
+import { pt } from "../text/pt.ts";
+import "./preview-image.css";
+
+/** 1200 by 630: what a chat shows of the page. See scripts/preview-images.ts. */
+export const getStaticPaths = (() => [
+  { params: { folder: "pt" } },
+  { params: { folder: "en" } },
+]) satisfies GetStaticPaths;
+
+const story = Astro.params.folder === "en" ? en : pt;
+---
+
+<Page isLost story={story}>
+  <main class="preview">
+    <Word word={{ lines: ["pıngo"], says: "Pingo" }}>
+      <span class="halo"></span>
+      <Trail from="turn" />
+      <Pingo gaze={[1.5, 2]} />
+    </Word>
+    <h1>{story.idea.say.join(" ")}</h1>
+  </main>
+</Page>

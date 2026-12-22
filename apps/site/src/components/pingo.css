@@ -1,0 +1,11 @@
+.pingo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.pingo svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}

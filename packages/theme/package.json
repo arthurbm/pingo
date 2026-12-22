@@ -1,0 +1,12 @@
+{
+  "name": "@pingo/theme",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./font.css": "./font.css",
+    "./mel.css": "./mel.css",
+    "./motion.css": "./motion.css",
+    "./fonts/latin.woff2": "./fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2",
+    "./fonts/latin-ext.woff2": "./fonts/atkinson-hyperlegible-next-latin-ext-wght-normal.woff2"
+  }
+}

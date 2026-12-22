@@ -9,3 +9,6 @@ playwright-report/
 test-results/
 *.log
 apps/web/flow-map/output/
+apps/site/.astro/
+apps/site/dist/
+apps/site/dist-open/

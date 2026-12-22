@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "preserve",
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "types": ["astro/client"]
+  },
+  "contentMappers": [
+    { "package": "@astrojs/ts-content-mapper", "extensions": [".astro"] }
+  ],
+  "include": [".astro/types.d.ts", "src", "test"]
+}

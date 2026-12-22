@@ -1,0 +1,33 @@
+---
+import MainButton from "../components/main-button.astro";
+import Pingo from "../components/pingo.astro";
+import Trail from "../components/trail.astro";
+import Word from "../components/word.astro";
+import { PINGO_IS_OPEN } from "../settings.ts";
+import type { Story } from "../text/story.ts";
+import "./go.css";
+
+/** First light, and one thing to do. */
+interface Props {
+  story: Story;
+}
+const { story } = Astro.props;
+const { go, play } = story;
+---
+
+<section class="scene go" data-scene="go" id="go">
+  <span aria-hidden="true" class="dawn only-moves"></span>
+  <div class="poster">
+    <div class="go-say">
+      <h2>{go.say}</h2>
+      <p>{PINGO_IS_OPEN ? go.open.text : go.closed.text}</p>
+      <MainButton story={story} />
+    </div>
+    <Word class="go-word" spot="go" word={go.word}>
+      <span class="halo" data-halo></span>
+      <Trail from="turn" />
+      <Pingo gaze={[-3, -1.5]} />
+      <span class="only-moves speech">{play.lines.go}</span>
+    </Word>
+  </div>
+</section>

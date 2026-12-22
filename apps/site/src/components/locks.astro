@@ -1,0 +1,54 @@
+---
+import "./locks.css";
+
+/** The old way in: three locks on a notepad. Only while the page moves. */
+---
+
+<svg
+  aria-hidden="true"
+  class="gag only-moves"
+  data-gag
+  fill="none"
+  viewBox="-20 -10 160 120"
+>
+  <g class="pad">
+    <path d="M24 8h54l18 18v76H24Z" fill="var(--drop-gleam)" />
+    <path d="M78 8v18h18Z" fill="var(--fold-tone, #d99a5b)" />
+    <path
+      class="idea"
+      d="M36 44c6-6 9 5 15 0s9 5 15 0 9 5 16 0M36 62c6-6 9 5 15 0s8 4 12 0"
+      stroke="#45200e"
+      stroke-linecap="round"
+      stroke-width="3.6"
+    />
+  </g>
+  {[
+    [18, 34],
+    [48, 58],
+    [80, 38],
+  ].map(([x, y]) => (
+    <g class="lock">
+      <path
+        class="shackle"
+        d={`M${(x ?? 0) + 6} ${(y ?? 0) + 4}v-6a8 8 0 0 1 16 0v6`}
+        stroke="#d8c6bb"
+        stroke-width="4.6"
+      />
+      <rect
+        fill="var(--drop)"
+        height="22"
+        rx="5"
+        width="28"
+        x={x}
+        y={(y ?? 0) + 3}
+      />
+      <circle cx={(x ?? 0) + 14} cy={(y ?? 0) + 12} fill="#49200f" r="3" />
+      <path
+        d={`M${(x ?? 0) + 14} ${(y ?? 0) + 13}v5`}
+        stroke="#49200f"
+        stroke-linecap="round"
+        stroke-width="2.6"
+      />
+    </g>
+  ))}
+</svg>

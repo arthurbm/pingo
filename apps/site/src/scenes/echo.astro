@@ -1,0 +1,46 @@
+---
+import Spot from "../components/spot.astro";
+import type { Story } from "../text/story.ts";
+import "./echo.css";
+
+/**
+ * The words of the whole page come back, each without its dot, and Pingo goes
+ * from one to the other to complete them. Only while the page moves: it tells
+ * again what the next words say.
+ */
+interface Props {
+  story: Story;
+}
+const { echo } = Astro.props.story.play;
+let word = -1;
+const lines = echo.map((line) =>
+  line.map((text) => {
+    word += 1;
+    const [before = "", ...rest] = text.split("ı");
+    return { at: word, before, rest };
+  })
+);
+---
+
+<div aria-hidden="true" class="echo" data-echo>
+  <div class="echo-screen" data-stays>
+    {lines.map((line) => (
+      <p class="echo-line">
+        {line.map(({ at, before, rest }) => (
+          <span class="echo-word" data-word={at}>
+            {before}
+            {rest.map((after, index) => (
+              <>
+                <span class="echo-i">
+                  ı<span class="echo-dot" />
+                  {index === 0 && <Spot spot={`echo-${at + 1}`} />}
+                </span>
+                {after}
+              </>
+            ))}
+          </span>
+        ))}
+      </p>
+    ))}
+  </div>
+</div>

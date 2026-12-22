@@ -1,0 +1,389 @@
+.pile {
+  --from: #231c19;
+  --to: #1e1714;
+}
+.pile .poster {
+  display: flex;
+  flex-direction: column;
+  padding-top: 4rem;
+}
+.pile-say p {
+  max-width: 34rem;
+  margin-top: 1.25rem;
+}
+.pile-word {
+  --size: 58vw;
+  --halo: 2.4em;
+  position: relative;
+  padding-top: 0.2em;
+  margin-top: auto;
+}
+.pile-word .line + .line {
+  margin-top: -0.08em;
+}
+html[lang="en"] .pile-word {
+  --size: 48vw;
+}
+html[lang="en"] .slips {
+  --rain: 50vw;
+}
+
+/* Everything else that was in there. */
+.slips {
+  /* It falls from over the word, and never over the text above that. */
+  --rain: 112vw;
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  height: 22rem;
+  margin-inline: calc(var(--gutter) * -1);
+  margin-top: -2.2rem;
+  overflow: clip;
+  overflow-clip-margin: 2rem;
+  /* There is more down there. */
+  mask-image: linear-gradient(#000 60%, transparent);
+}
+.slips li {
+  --paper: #4b3a30;
+  flex: 1 0 auto;
+  padding: 0.7rem 1.4rem 1.1rem 1.1rem;
+  margin: -0.35rem -0.5rem;
+  font-size: 1.125rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: #e3d2c5;
+  white-space: nowrap;
+  background: var(--paper);
+  box-shadow: 0 -2px 0 rgb(20 13 10 / 35%);
+}
+.slips li:nth-child(3n) {
+  --paper: #5a4538;
+  rotate: -2.2deg;
+}
+.slips li:nth-child(3n + 1) {
+  --paper: #43342b;
+  rotate: 1.6deg;
+}
+.slips li:nth-child(4n + 2) {
+  --paper: #655044;
+  color: #f0e2d6;
+  rotate: -0.8deg;
+}
+.slips li:nth-child(5n) {
+  rotate: 3deg;
+  translate: 0 0.4rem;
+}
+.slips li.wanted {
+  z-index: 1;
+  flex: 0 1 auto;
+  color: #45200e;
+  white-space: normal;
+  background: var(--drop-gleam);
+  rotate: -3deg;
+  translate: 0 -0.3rem;
+}
+
+.find {
+  padding-block: clamp(6rem, 24vw, 12rem);
+}
+.find h3 {
+  font-size: var(--say);
+}
+.find-say p {
+  max-width: 34rem;
+}
+.find h3 + p {
+  margin-top: 1.5rem;
+}
+.found {
+  position: relative;
+  margin-top: 3rem;
+}
+.typed {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  font-size: var(--say);
+  font-weight: 650;
+  line-height: 1.1;
+  color: var(--fg);
+  letter-spacing: -0.03em;
+}
+.typed svg {
+  flex: none;
+  width: 0.9em;
+  color: var(--soft);
+}
+.typed span {
+  padding-right: 0.06em;
+  border-right: 0.07em solid var(--drop-shade);
+}
+.found .paper {
+  margin-top: 1.5rem;
+  font-size: 1.375rem;
+}
+.found mark {
+  color: inherit;
+  white-space: nowrap;
+  background: var(--drop-top);
+  border-radius: 0.15em;
+}
+.copied {
+  margin-top: 1.25rem;
+  font-weight: 600;
+  color: var(--drop-shine);
+}
+.copied kbd {
+  display: inline-block;
+  padding: 0.3rem 0.85rem 0.4rem;
+  margin-right: 0.5rem;
+  font: inherit;
+  line-height: 1.2;
+  color: var(--fg);
+  background: var(--control);
+  border-bottom: 3px solid #1a1310;
+  border-radius: 0.6rem;
+}
+
+.pile .poster > .spot {
+  right: 12%;
+  bottom: 15.2rem;
+  z-index: 1;
+}
+/* It is said over other papers, so it has a dark ground of its own. */
+.pile .poster > .spot .speech {
+  right: 106%;
+  left: auto;
+  padding: 0.28em 0.5em 0.34em;
+  background: #211a17;
+  border-radius: 0.5em;
+}
+.others {
+  display: none;
+}
+.found > .spot {
+  top: calc(var(--say) * 1.1 + 1.5rem - 3.9rem);
+  right: 1.75rem;
+  bottom: auto;
+}
+.found > .spot .speech {
+  display: none;
+}
+
+/* While it moves, paper falls into the pile from far above. */
+.moves .slips {
+  overflow: visible;
+  clip-path: inset(calc(var(--rain) * -1) -10vw 1px);
+  mask-image: none;
+}
+.moves .slips::after {
+  position: absolute;
+  inset: 55% 0 0;
+  z-index: 2;
+  content: "";
+  background: linear-gradient(transparent, #211a17);
+}
+/* He digs, and what was on top of it moves over. */
+.moves .slips li {
+  transition:
+    rotate 520ms cubic-bezier(0.34, 1.4, 0.5, 1),
+    scale 520ms cubic-bezier(0.34, 1.4, 0.5, 1),
+    translate 520ms cubic-bezier(0.34, 1.4, 0.5, 1);
+}
+.moves .poster:has([data-spot="dig"][data-was]) .wanted {
+  rotate: -1.2deg;
+  scale: 1.05;
+  translate: 1.2rem -1.3rem;
+}
+.moves .poster:has([data-spot="dig"][data-was]) li:nth-child(3) {
+  rotate: -7deg;
+  translate: 2.4rem -0.9rem;
+}
+.moves .poster:has([data-spot="dig"][data-was]) li:nth-child(2) {
+  rotate: 3.5deg;
+  translate: -1.4rem -0.5rem;
+}
+.moves .poster:has([data-spot="dig"][data-was]) li:nth-child(5) {
+  rotate: 5deg;
+  translate: -1rem 1rem;
+}
+
+/* The search, as it happens. */
+.moves .typed {
+  min-height: 1.1em;
+}
+.moves .found mark {
+  background:
+    linear-gradient(0deg, var(--drop-top), var(--drop-top)) 0 0 / 100% 100%
+    no-repeat;
+}
+html[data-live] .others {
+  position: absolute;
+  top: calc(100% - 3.1rem);
+  left: 0;
+  z-index: -1;
+  display: grid;
+  width: min(100%, 25rem);
+}
+.others li {
+  padding: 0.5rem 1.1rem 0.95rem;
+  margin-bottom: -0.4rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 1.0625rem;
+  line-height: 1.3;
+  color: #e3d2c5;
+  white-space: nowrap;
+  background: #4b3a30;
+  rotate: -0.8deg;
+  transition:
+    opacity 260ms ease 60ms,
+    rotate 420ms cubic-bezier(0.4, 0, 0.7, 0.4),
+    translate 420ms cubic-bezier(0.4, 0, 0.7, 0.4);
+}
+.others li:nth-child(even) {
+  background: #5a4538;
+  rotate: 1.1deg;
+}
+.others li:nth-child(3n) {
+  background: #43342b;
+  rotate: 0.3deg;
+}
+/* On a phone the next scene is right below. */
+@media not ((min-width: 48em) and (min-aspect-ratio: 1 / 1)) {
+  .others li:nth-child(n + 5) {
+    display: none;
+  }
+}
+.others li[data-out] {
+  opacity: 0;
+  rotate: 14deg;
+  translate: 38vw 3rem;
+}
+.others li:nth-child(even)[data-out] {
+  rotate: -12deg;
+  translate: 30vw 5rem;
+}
+html[data-live] .copied {
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+html[data-live] .found[data-found] .copied {
+  opacity: 1;
+}
+.found[data-found] kbd {
+  animation: press 260ms ease-out;
+}
+@keyframes press {
+  40% {
+    border-bottom-width: 0;
+    translate: 0 3px;
+  }
+}
+
+@media (min-width: 48em) and (min-aspect-ratio: 1 / 1) {
+  .pile .poster {
+    padding-top: 5vw;
+  }
+  .pile-say {
+    display: grid;
+    grid-template-columns: 7fr 4fr;
+    gap: 5vw;
+    align-items: end;
+  }
+  .pile-say p {
+    margin: 0;
+  }
+  .pile-word {
+    --size: 36.5vw;
+    --halo: 2.6em;
+    padding-top: 0.14em;
+  }
+  html[lang="en"] .pile-word {
+    --size: 42vw;
+    margin-left: 6vw;
+  }
+  .pile-word .line + .line {
+    margin-top: 0;
+  }
+  .slips,
+  html[lang="en"] .slips {
+    --rain: 31vw;
+
+    height: 20vw;
+    margin-top: -5vw;
+    mask-image: linear-gradient(#000 50%, transparent);
+  }
+  .slips li {
+    padding: 0.9vw 2.4vw 1.4vw 1.4vw;
+    font-size: clamp(1.0625rem, 1.5vw, 2.3rem);
+  }
+  .find {
+    display: grid;
+    grid-template-columns: 5fr 7fr;
+    gap: 7vw;
+    align-items: center;
+    padding-block: 14vw 13vw;
+  }
+  .found {
+    margin: 0;
+  }
+  .typed {
+    font-size: 5vw;
+  }
+  html[data-live] .others {
+    width: 33vw;
+  }
+  .others li {
+    font-size: clamp(1.0625rem, 1.25vw, 1.9rem);
+  }
+  .found .paper {
+    max-width: 36vw;
+    margin-top: 2vw;
+    font-size: clamp(1.375rem, 1.9vw, 2.75rem);
+  }
+  .pile .poster > .spot {
+    right: auto;
+    bottom: 18.4vw;
+    left: 24vw;
+  }
+  .pile .poster > .spot .speech {
+    right: auto;
+    left: 108%;
+  }
+  .found > .spot {
+    --spot: 6.4vw;
+    top: calc(7.5vw - 5.9vw);
+    right: auto;
+    left: 31.4vw;
+  }
+  .found > .spot .speech {
+    display: block;
+  }
+}
+
+/* Only where a screen is so low that he would be gone for all of it. */
+.moves .pile-say .spot {
+  display: none;
+}
+@media (max-height: 32em) {
+  .pile-say h2 {
+    position: relative;
+  }
+  .moves .pile-say .spot {
+    --spot: 3.75rem;
+
+    right: 0;
+    display: block;
+  }
+}
+
+@media (max-width: 18em) {
+  .typed {
+    font-size: 1.5rem;
+  }
+  .found mark {
+    white-space: normal;
+  }
+}
