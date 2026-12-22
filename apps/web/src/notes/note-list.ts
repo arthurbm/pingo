@@ -106,17 +106,18 @@ const absence = (book: NoteBook): string | undefined => {
   const waiting = Array.from(book.notes.values()).some((note) =>
     isPending(book, note)
   );
-  if (book.connection === "signedOut") {
-    // `SignInNotice` already asks for the login.
-    return where[book.device];
-  }
-  if (book.connection !== "lost" || (book.complete && !waiting)) {
+  const signedOut = book.connection === "signedOut";
+  if (
+    !(signedOut || book.connection === "lost") ||
+    (book.complete && !waiting)
+  ) {
     return;
   }
   return [
-    text.offline,
+    // `SignInNotice` already asks for the login.
+    !signedOut && text.offline,
     waiting && where[book.device],
-    !book.complete && text.offlineList,
+    !book.complete && (signedOut ? text.signedOutList : text.offlineList),
   ]
     .filter(Boolean)
     .join(" ");
