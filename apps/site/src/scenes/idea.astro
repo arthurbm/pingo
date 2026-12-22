@@ -36,8 +36,13 @@ const hasLooseDot = idea.word.lines.join("").split("ı").length > 2;
         <li>
           <span class="when">{when}</span>
           <span class="thought" data-thought>
-            {text}
-            {index === 2 && <Spot spot="steps" />}
+            {text.split(" ").map((bit, at) => (
+              <>
+                {at > 0 && " "}
+                <span class="bit">{bit}</span>
+              </>
+            ))}
+            {index === 2 && <Spot says={play.lines.lost} spot="steps" />}
           </span>
         </li>
       ))}
@@ -49,7 +54,7 @@ const hasLooseDot = idea.word.lines.join("").split("ı").length > 2;
     <div class="fading-text">
       {idea.fading.text.map((text) => <p>{text}</p>)}
       <div aria-hidden="true" class="kept">
-        <p class="paper">{note}</p>
+        <p class="paper"><span class="ink">{note}</span></p>
         <Spot says={play.lines.kept} spot="kept" />
       </div>
     </div>

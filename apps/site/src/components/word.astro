@@ -38,7 +38,12 @@ const lines = word.lines.map((line) =>
           <span class="letter" data-at={item.at} data-letter={item.letter}>
             <span class="glyph">{item.letter}</span>
             {item.isPerch && (
-              <span class="perch" data-perch data-spot={spot}>
+              <span
+                class="perch"
+                data-dive={spot === "idea" ? "" : undefined}
+                data-perch
+                data-spot={spot}
+              >
                 <slot />
               </span>
             )}

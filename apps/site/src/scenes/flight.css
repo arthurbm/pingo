@@ -13,6 +13,9 @@
 html[lang="en"] .here-word {
   --size: 50vw;
 }
+.here-word .perch {
+  aspect-ratio: 1;
+}
 /* The word takes the whole line, so he speaks over it. */
 .here-word .speech {
   top: auto;
@@ -44,6 +47,7 @@ html[lang="en"] .here-word {
   background: none;
   border: 0;
   border-radius: 2px;
+  transition: color 260ms ease;
 }
 .phone textarea:focus-visible {
   outline: none;
@@ -103,6 +107,7 @@ html[lang="en"] .here-word {
 }
 .there {
   margin-top: -1.5rem;
+  scroll-margin-bottom: 9svh;
 }
 .there-word {
   --size: 46vw;
@@ -112,6 +117,10 @@ html[lang="en"] .here-word {
   justify-content: flex-end;
   /* The letters stand on the screen. */
   margin-bottom: -0.166em;
+}
+/* The one who moves comes without his plane, and all of him fits. */
+.moves .there-word {
+  --pingo: 0.5em;
 }
 .there-word .speech {
   display: none;
@@ -158,6 +167,15 @@ html[lang="en"] .here-word {
   padding: 1rem min(1.25rem, 5vw) 0.5rem;
   font-size: 1.0625rem;
   color: var(--soft);
+}
+
+/* While its text is on the way, a paper has none to show. */
+.phone .paper[data-gone] textarea {
+  color: transparent;
+  transition-duration: 0ms;
+}
+.screen .paper[data-awaited] {
+  opacity: 0;
 }
 
 .identical {
@@ -276,14 +294,15 @@ html[lang="en"] .here-word {
     align-self: end;
     margin: 0;
   }
-  .there-word {
+  .there-word,
+  .moves .there-word {
     --size: 22.9vw;
     --pingo: 0.757em;
     --halo: 3.6em;
     justify-content: flex-start;
     margin-left: 9vw;
   }
-  html[lang="en"] .there-word {
+  html[lang="en"] .there-word:nth-child(n) {
     --size: 18vw;
     --pingo: 0.94em;
     --halo: 4.4em;

@@ -3,7 +3,7 @@
 }
 .moves .echo {
   display: block;
-  height: 330svh;
+  height: 420svh;
 }
 .echo-screen {
   --word: min(12.4vw, 20svh);
@@ -36,7 +36,7 @@
 .echo-word {
   transition: color 420ms ease;
 }
-.echo-word[data-done] {
+.echo-word:has([data-was]) {
   color: var(--fg);
 }
 .echo-i {
@@ -62,18 +62,23 @@
     opacity 120ms ease,
     scale 420ms cubic-bezier(0.34, 1.7, 0.5, 1);
 }
-.echo-word[data-done] .echo-dot {
+/* The dot stays where he was, and he is the dot while he is there. */
+.echo-word:has([data-was]) .echo-dot:not(:has(+ [data-here])) {
   opacity: 1;
   scale: none;
 }
 
 @media not ((min-width: 48em) and (min-aspect-ratio: 1 / 1)) {
   .moves .echo {
-    height: 290svh;
+    height: 380svh;
   }
   .echo-screen {
     --word: min(17.6vw, 10.4svh);
     line-height: 1.16;
+  }
+  .echo-i .spot {
+    --spot: 0.64em;
+    left: calc(0.149em - 0.32em);
   }
   .echo-line,
   .echo-line:nth-child(even) {

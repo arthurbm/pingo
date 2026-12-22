@@ -129,9 +129,9 @@ html[lang="en"] .fading {
   position: relative;
   width: fit-content;
 }
-.thought .spot {
-  right: -4.5rem;
-  bottom: calc(100% - 1.9rem);
+/* On a narrow screen he only stops where the thought is gone. */
+.moves .thought .spot {
+  display: none;
 }
 .fading h2 .spot {
   right: 0;
@@ -157,6 +157,175 @@ html[lang="en"] .fading {
 }
 .kept .spot {
   left: 1.5rem;
+}
+
+/*
+ * He dives in as the page opens, before any script is here, and catches the
+ * first letter while the others are already falling.
+ */
+.moves .bit {
+  display: inline-block;
+}
+.moves .idea-word [data-dive] > [data-pingo] {
+  transform-origin: 50% 92%;
+  animation:
+    dive-down 560ms cubic-bezier(0.55, 0.06, 0.9, 0.62) 160ms backwards,
+    dive-across 560ms cubic-bezier(0.2, 0.5, 0.6, 1) 160ms backwards,
+    dive-land 760ms linear 160ms backwards;
+}
+.moves .idea-word [data-dive] > .halo {
+  animation: dive-light 620ms cubic-bezier(0.23, 1, 0.32, 1) 690ms backwards;
+}
+.moves .idea-word [data-dive] > .trail {
+  animation:
+    dive-trail 560ms cubic-bezier(0.4, 0.1, 0.8, 0.7) 180ms backwards,
+    dive-over 420ms ease 760ms forwards;
+}
+@keyframes dive-over {
+  to {
+    opacity: 0;
+  }
+}
+.moves .idea-word [data-dive] > .speech {
+  animation: dive-word 420ms var(--ease-out) 900ms backwards;
+}
+@keyframes dive-down {
+  from {
+    translate: 0 -100svh;
+  }
+}
+@keyframes dive-across {
+  from {
+    transform: translateX(52vw) rotate(38deg);
+  }
+}
+@keyframes dive-land {
+  0% {
+    scale: 0.9 1.12;
+  }
+  70% {
+    scale: 0.82 1.24;
+  }
+  79% {
+    scale: 1.26 0.68;
+  }
+  88% {
+    scale: 0.93 1.1;
+  }
+  95% {
+    scale: 1.03 0.97;
+  }
+}
+@keyframes dive-light {
+  from {
+    opacity: 0;
+    scale: 0.3;
+  }
+}
+@keyframes dive-trail {
+  from {
+    clip-path: inset(0 -40% 100% -40%);
+  }
+  to {
+    clip-path: inset(0 -40% -10% -40%);
+  }
+}
+@keyframes dive-word {
+  from {
+    opacity: 0;
+    scale: 0.9;
+    translate: -0.3em 0.4em;
+  }
+}
+/* The one he holds only gives way under him. */
+.moves .idea-word .letter:nth-child(1) {
+  animation: catch 520ms ease-out 690ms;
+}
+@keyframes catch {
+  25% {
+    translate: 0 4%;
+  }
+  60% {
+    translate: 0 -1%;
+  }
+}
+.moves .idea-word .letter:nth-child(n + 2) {
+  animation: slip 900ms
+    linear(
+      0,
+      0.03 9%,
+      0.14 20%,
+      0.42 34%,
+      0.86 46%,
+      1.08 54%,
+      1.12 59%,
+      1.04 68%,
+      0.98 77%,
+      0.99 88%,
+      1
+    )
+    var(--slips, 420ms) backwards;
+}
+.moves .idea-word .letter:nth-child(3) {
+  --slips: 300ms;
+}
+.moves .idea-word .letter:nth-child(4) {
+  --slips: 160ms;
+}
+.moves .idea-word .letter:nth-child(5) {
+  --slips: 60ms;
+}
+@keyframes slip {
+  from {
+    color: var(--fg);
+    rotate: 0deg;
+    translate: 0 0;
+  }
+}
+.moves .loose-dot {
+  animation: loose 900ms cubic-bezier(0.5, 0, 0.75, 0.6) 200ms backwards;
+}
+@keyframes loose {
+  0% {
+    background: var(--fg);
+    translate: var(--loose, -3vw -20vw);
+  }
+  30% {
+    translate: var(--looser, -2vw -22vw);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.85, 0.6);
+  }
+  62% {
+    translate: 0 0;
+    animation-timing-function: ease-out;
+  }
+  80% {
+    translate: 0 -2.4vw;
+    animation-timing-function: ease-in;
+  }
+}
+/* He writes it down as he gets there. */
+.moves .kept .ink {
+  display: block;
+  clip-path: inset(0 0 100% 0);
+  transition: clip-path 160ms ease;
+}
+.moves .kept:has([data-was]) .ink {
+  clip-path: inset(0);
+  transition: clip-path 900ms linear 120ms;
+}
+.moves .kept .paper {
+  opacity: 0;
+  rotate: -9deg;
+  translate: 0 1.2rem;
+  transition:
+    opacity 180ms ease,
+    rotate 520ms cubic-bezier(0.34, 1.5, 0.5, 1),
+    translate 420ms var(--ease-out);
+}
+.moves .kept:has([data-was]) .paper {
+  opacity: 1;
+  rotate: -2deg;
+  translate: none;
 }
 
 @media (min-width: 48em) and (min-aspect-ratio: 1 / 1) {
@@ -199,6 +368,8 @@ html[lang="en"] .fading {
     translate: 6% 38%;
   }
   .loose-dot {
+    --loose: -6.6vw 1vw;
+    --looser: -3.6vw -3.4vw;
     top: auto;
     right: auto;
     bottom: 38%;
@@ -254,12 +425,13 @@ html[lang="en"] .fading {
   .fading li:nth-child(4) {
     margin-left: 48vw;
   }
-  .thought .spot {
+  .moves .thought .spot {
     right: 0;
     bottom: calc(100% - 0.35em);
+    display: block;
   }
-  .fading h2 .spot {
-    right: 0;
+  .moves .fading h2 .spot {
+    display: none;
   }
   .moves .kept {
     top: calc(100% + 1.4vw);

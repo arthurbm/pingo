@@ -82,6 +82,9 @@ html[lang="en"] .dropped-word .line + .line {
   margin-top: -0.2em;
 }
 
+.fallen .last {
+  position: relative;
+}
 .fallen h3 .spot {
   right: 0;
   bottom: calc(100% - 0.27em);

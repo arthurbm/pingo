@@ -37,7 +37,9 @@ const hidden = { lines: ["ın"], says: work.word.hidden };
         <span class="halo" data-halo></span>
         <Trail from="right" />
         <Pingo gaze={[2.6, 2]} />
-        <span class="only-moves speech">{play.lines.work}</span>
+        <span class="only-moves speech" data-secrets={play.secrets.join("|")}
+          >{play.secrets[0]}</span
+        >
       </Word>
       <div class="seen">
         <Word spot="home" word={work.word.seen}>

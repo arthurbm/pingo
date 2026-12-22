@@ -1,4 +1,5 @@
 ---
+import Locks from "../components/locks.astro";
 import Pingo from "../components/pingo.astro";
 import Spot from "../components/spot.astro";
 import Word from "../components/word.astro";
@@ -10,19 +11,30 @@ interface Props {
   story: Story;
 }
 const { dropped, play } = Astro.props.story;
+/** He stands on the last word, so it goes with him. */
+const cut = (name: string) => {
+  const at = name.lastIndexOf(" ") + 1;
+  return { last: name.slice(at), rest: name.slice(0, at) };
+};
 ---
 
 <section class="scene dropped" data-scene="dropped" id="dropped">
   <h2>{dropped.say}</h2>
+  <Locks />
   <ul class="fallen">
     {dropped.items.map(({ name, stayed, why }, index) => (
       <li data-fallen>
-        <h3>
-          {name}
-          <Spot
-            says={index % 3 === 1 ? play.lines.dodge : undefined}
-            spot={`dropped-${index + 1}`}
-          />
+        <h3 data-tilted>
+          {cut(name).rest}
+          <span class="last">
+            {cut(name).last}
+            {index % 2 === 0 && (
+              <Spot
+                says={index === 2 ? play.lines.dodge : undefined}
+                spot={`dropped-${index + 1}`}
+              />
+            )}
+          </span>
         </h3>
         <p>{why}</p>
         <p class="stayed">

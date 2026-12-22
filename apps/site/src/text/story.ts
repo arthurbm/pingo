@@ -145,14 +145,12 @@ export interface Story {
       readonly name: string;
       readonly place: string;
       readonly same: string;
-      readonly signal: string;
-      readonly work: string;
     };
     readonly pause: string;
     readonly poke: string;
     readonly resume: string;
-    /** On the wing of the plane that carries the text. */
-    readonly wing: string;
+    /** How he keeps a secret: with a finger, looking away, asleep. */
+    readonly secrets: readonly [string, string, string];
   };
   readonly skip: string;
   readonly tag: "en" | "pt-BR";

@@ -35,12 +35,10 @@ const { off, play } = Astro.props.story;
       ))}
       <li aria-hidden="true" class="on-the-line">
         <Spot says={play.lines.day} side="right" spot="day" />
+        <span class="passed" data-passed></span>
         <span class="spot" data-spot-end="day"></span>
       </li>
     </ol>
-    <p class="no-signal">
-      {off.noSignal}
-      <Spot says={play.lines.signal} spot="signal" />
-    </p>
+    <p class="no-signal">{off.noSignal}</p>
   </div>
 </section>

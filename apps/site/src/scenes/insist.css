@@ -17,6 +17,9 @@ html[lang="en"] .insist-word {
   margin-top: -0.16em;
 }
 .insist-say {
+  /* The dots roll behind what there is to read. */
+  position: relative;
+  z-index: 1;
   margin-top: 1rem;
 }
 .insist-say p {
@@ -94,6 +97,17 @@ html[lang="en"] .insist-word {
 }
 .pusher [data-spot-end] {
   left: 62%;
+}
+
+.pusher .speech {
+  top: auto;
+  bottom: 96%;
+  left: -35%;
+}
+html[data-live] .folders li:not(.pusher) {
+  transition:
+    opacity 260ms ease,
+    transform 300ms var(--ease-out);
 }
 
 @media (min-width: 48em) and (min-aspect-ratio: 1 / 1) {

@@ -6,5 +6,6 @@
 export type { Drawing } from "../../../../packages/mascot/src/drawings.ts";
 export {
   paper,
+  paperBox,
   stillFace,
 } from "../../../../packages/mascot/src/drawings.ts";

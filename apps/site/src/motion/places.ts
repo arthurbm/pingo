@@ -3,8 +3,30 @@ import type { Place, Trip } from "./actor.ts";
 import type { Point } from "./path.ts";
 import { clamp } from "./path.ts";
 
+/** The last flight: a loop in the first light, where there is no text. */
+export const LAST_FLIGHT = {
+  narrow: [
+    { at: 0.14, x: 0.66, y: 0.3 },
+    { at: 0.3, x: 0.26, y: 0.46 },
+    { at: 0.44, x: 0.52, y: 0.62 },
+    { at: 0.57, x: 0.78, y: 0.46 },
+    { at: 0.7, x: 0.5, y: 0.34 },
+    { at: 0.83, x: 0.44, y: 0.5 },
+  ],
+  wide: [
+    { at: 0.14, x: 0.56, y: 0.16 },
+    { at: 0.3, x: 0.72, y: 0.4 },
+    { at: 0.43, x: 0.88, y: 0.24 },
+    { at: 0.56, x: 0.72, y: 0.13 },
+    { at: 0.69, x: 0.58, y: 0.3 },
+    { at: 0.83, x: 0.7, y: 0.32 },
+  ],
+} as const;
+
 /** What Pingo does in each place of the story, by the name of its `Spot`. */
 interface Role extends Trip {
+  /** How low on the screen the place is when he leaves for it. */
+  readonly calls?: number;
   /** Something he does for as long as he is there. */
   readonly holds?: Gesture;
   /** What he looks at, inside the same scene. */
@@ -13,46 +35,42 @@ interface Role extends Trip {
   readonly plays?: Gesture;
   /** Keeps a secret, with a finger on his lips. */
   readonly secret?: boolean;
+  /** For how much scroll he is not called away, in screens. */
+  readonly stays?: number;
 }
 
 export const roles: Readonly<Record<string, Role>> = {
-  "dropped-1": { looks: ".fallen li:nth-child(1) p" },
-  "dropped-2": { looks: ".fallen li:nth-child(2) p" },
+  "dropped-1": { looks: "[data-gag]", stays: 0.2 },
   "dropped-3": { looks: ".fallen li:nth-child(3) p" },
-  "dropped-4": { looks: ".fallen li:nth-child(4) p" },
   "dropped-5": { looks: ".fallen li:nth-child(5) p" },
-  "dropped-6": { looks: ".fallen li:nth-child(6) p" },
   "dropped-7": { looks: ".fallen li:nth-child(7) p" },
   "inside-1": { looks: ".made dl > div:nth-child(1) dd" },
-  "inside-2": { looks: ".made dl > div:nth-child(2) dd" },
-  "inside-3": { looks: ".made dl > div:nth-child(3) dd" },
   "inside-4": { looks: ".made dl > div:nth-child(4) dd", plays: "working" },
   day: { looks: ".day li:nth-child(3)" },
-  dig: { looks: ".wanted" },
+  dig: { looks: ".wanted", stays: 0.28 },
   dropped: { looks: ".fallen li:nth-child(7)", plays: "blocked" },
   find: { looks: ".found .paper" },
   folders: { looks: ".folders li:nth-child(6)" },
-  go: { looks: "[data-main-button]", loops: 2, seconds: 2.4 },
-  here: { looks: ".phone" },
+  go: { calls: 0.97, looks: "[data-main-button]", seconds: 2.7 },
+  here: { looks: ".phone", stays: 0.45 },
   home: { looks: ".notes", plays: "saved" },
   idea: { looks: '.letter[data-at="4"], .letter[data-at="3"]' },
-  kept: { plays: "writing" },
+  kept: { holds: "writing" },
   lost: { holds: "look" },
   maker: { looks: ".maker a" },
   name: { loops: 1, plays: "done", seconds: 1.5 },
-  nap: { holds: "nap" },
-  off: { holds: "nap", loops: 1 },
-  pile: { looks: ".slips" },
+  nap: { holds: "nap", stays: 0.4 },
+  off: { holds: "nap", loops: 1, stays: 0.42 },
+  pile: { looks: ".slips", stays: 0.3 },
   place: { secret: true },
   same: { looks: ".sheets .paper" },
-  signal: { holds: "waiting" },
-  steps: { looks: ".fading li:nth-child(4)" },
-  there: { looks: ".screen .paper" },
+  steps: { holds: "look" },
+  there: { looks: ".screen .paper", plays: "done", stays: 0.2 },
   work: { looks: ".notes" },
 };
 
 /** How low on the screen a place is when he leaves for it. */
-const CALL = 0.76;
+const CALL = 0.72;
 /** As low as it can be and still be seen when he is on his way. */
 const EDGE = 0.97;
 /** How much scroll it takes him to go along with something, in screens. */
@@ -64,6 +82,8 @@ export interface Spot extends Place {
   readonly from: number;
   readonly name: string;
   readonly scene: HTMLElement;
+  /** Where he is before the place moves. */
+  readonly start: Point;
   /** How far along he is where the place moves, from 0 to 1. */
   readonly through: () => number;
 }
@@ -118,6 +138,26 @@ const feetOf = (box: Box): Point => ({
   y: box.top + box.height * 0.92,
 });
 
+/** What is written at an angle also holds him at an angle. */
+const tilted = (feet: Point, element: HTMLElement, page: HTMLElement) => {
+  const holder = element.closest<HTMLElement>("[data-tilted]");
+  const { rotate = "none", transformOrigin = "0 0" } = holder
+    ? getComputedStyle(holder)
+    : {};
+  const angle = (Number.parseFloat(rotate) * Math.PI) / 180;
+  if (!(holder && angle)) {
+    return feet;
+  }
+  const [left = 0, top = 0] = transformOrigin.split(" ").map(Number.parseFloat);
+  const box = boxOf(holder, page);
+  const x = feet.x - box.left - left;
+  const y = feet.y - box.top - top;
+  return {
+    x: box.left + left + x * Math.cos(angle) - y * Math.sin(angle),
+    y: box.top + top + x * Math.sin(angle) + y * Math.cos(angle),
+  };
+};
+
 /**
  * Reads from the page every place where Pingo can be, in the order of the
  * story, and from what scroll on he belongs to each. Nothing else decides it,
@@ -131,7 +171,10 @@ export const readSpots = (
   const longest = document.documentElement.scrollHeight - height;
   const spots: Spot[] = [];
   const all = [...page.querySelectorAll<HTMLElement>("[data-spot]")].filter(
-    (element) => element.getClientRects().length > 0
+    (element) =>
+      element.getClientRects().length > 0 &&
+      // A letter with a common dot has no place for him.
+      !element.querySelector(".dot:not([hidden])")?.getClientRects().length
   );
   const echoes = all.filter(({ dataset }) =>
     dataset.spot?.startsWith("echo-")
@@ -143,9 +186,9 @@ export const readSpots = (
   for (const [index, element] of all.entries()) {
     const name = element.dataset.spot ?? "";
     const box = boxOf(element, page);
-    const feet = feetOf(box);
+    const feet = tilted(feetOf(box), element, page);
     const { stays } = box;
-    let from = feet.y - height * CALL;
+    let from = feet.y - height * (roles[name]?.calls ?? CALL);
     if (stays) {
       const slides = stays.length - height;
       from = stays.from + slides * echoPart(echo, echoes);
@@ -157,10 +200,11 @@ export const readSpots = (
         Math.max(lastTop - height * 0.03, feet.y - height * EDGE)
       );
     }
+    const stayed = roles[all[index - 1]?.dataset.spot ?? ""]?.stays ?? 0;
     if (index === 0) {
       from = Number.NEGATIVE_INFINITY;
     } else {
-      from = Math.max(from, last + 1);
+      from = Math.max(from, last + 1 + stayed * height);
       if (index === all.length - 1) {
         from = Math.min(from, longest - 2);
       }
@@ -200,6 +244,7 @@ export const readSpots = (
       name,
       scene: element.closest<HTMLElement>("[data-scene]") ?? page,
       size: box.width,
+      start: feet,
       stays,
       through,
     });

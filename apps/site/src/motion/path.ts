@@ -1,3 +1,5 @@
+import type { Pass } from "./route.ts";
+
 /** How Pingo gets from one place to another. Plain numbers, no page. */
 export interface Point {
   readonly x: number;
@@ -21,14 +23,18 @@ export const smooth = (t: number) => {
 /** Comes down on a place, instead of sliding into it. In pixels a second. */
 const TOUCHDOWN = 520;
 /** Where in the flight a loop begins, and how much of the flight it takes. */
-const LOOP = { begins: 0.3, takes: 0.46 };
+const LOOP = { begins: 0.26, takes: 0.52 };
 const EPSILON = 1 / 240;
 
 export interface Leg {
   readonly from: Point;
   /** How many loops he makes on the way. */
   readonly loops: number;
+  /** How much of a jump it is: one is common, and zero goes straight. */
+  readonly rise: number;
   readonly seconds: number;
+  /** A way of its own across the screen, instead of a simple jump. */
+  readonly tour?: readonly Pass[] | undefined;
   /** The speed he already has, so a change of mind bends the flight. */
   readonly velocity: Point;
 }
@@ -50,7 +56,7 @@ export const secondsFor = (from: Point, to: Point) => {
  * flies: whatever it is at that moment, he arrives exactly there.
  */
 const placeAt = (leg: Leg, to: Point, u: number) => {
-  const { from, loops, seconds, velocity } = leg;
+  const { from, loops, rise: jump, seconds, velocity } = leg;
   const u2 = u * u;
   const u3 = u2 * u;
   const along = (a: number, va: number, b: number, vb: number) =>
@@ -63,7 +69,7 @@ const placeAt = (leg: Leg, to: Point, u: number) => {
   const distance = hypot(across, to.y - from.y);
   // He rises before he comes down, and drifts to the side when he falls.
   const bump = 16 * u2 * (1 - u) * (1 - u);
-  const rise = min(210, 46 + distance * 0.2);
+  const rise = jump * min(210, 46 + distance * 0.2);
   const drift = clamp(260 - Math.abs(across), 0, 260) * 0.34;
   const side = sign(across) || 1;
 

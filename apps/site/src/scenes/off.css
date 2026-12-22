@@ -93,8 +93,6 @@
   letter-spacing: -0.035em;
 }
 .no-signal {
-  position: relative;
-  width: fit-content;
   max-width: 34rem;
   margin-top: 4rem;
   color: #d8c6bb;
@@ -121,12 +119,44 @@
 .on-the-line .speech {
   display: none;
 }
-.no-signal .spot {
-  right: 0;
+
+/* It is dark until he comes, and his light goes from letter to letter. */
+html[data-live] .off-word .letter {
+  transition: color 700ms ease var(--later, 0ms);
 }
-.no-signal .speech {
-  right: 108%;
-  left: auto;
+html[data-live]
+  .off-word:not(:has([data-here], [data-comes]), [data-lit])
+  .letter:nth-child(n) {
+  --later: 0ms;
+  color: #2f241f;
+}
+.off-word .letter:is([data-at="3"], [data-at="5"]) {
+  --later: 90ms;
+}
+.off-word .letter:is([data-at="2"], [data-at="6"]) {
+  --later: 190ms;
+}
+.off-word .letter:is([data-at="1"], [data-at="7"]) {
+  --later: 300ms;
+}
+.off-word .letter:is([data-at="0"], [data-at="8"]) {
+  --later: 420ms;
+}
+/* The way he already went with it. */
+.passed {
+  position: absolute;
+  inset: 0 -3px;
+  background: linear-gradient(var(--drop-shine), var(--drop));
+  border-radius: 3px;
+  transform: scaleY(0);
+  transform-origin: 0 0;
+}
+html:not([data-live]) .passed {
+  display: none;
+}
+html[data-live] .day li:nth-child(-n + 3) strong,
+html[data-live] .day li:nth-child(2) {
+  transition: color 300ms ease;
 }
 
 @media (min-width: 48em) and (min-aspect-ratio: 1 / 1) {
@@ -181,6 +211,11 @@
     left: 0.5rem;
     height: 0;
   }
+  .passed {
+    inset: -3px 0;
+    background: linear-gradient(90deg, var(--drop-shine), var(--drop));
+    transform: scaleX(0);
+  }
   .on-the-line .spot {
     --spot: clamp(4.5rem, 6.8vw, 11rem);
     left: 0;
@@ -194,9 +229,5 @@
   }
   .on-the-line .speech {
     display: block;
-  }
-  .no-signal .speech {
-    right: auto;
-    left: 108%;
   }
 }

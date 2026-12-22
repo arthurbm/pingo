@@ -2,6 +2,20 @@
   --from: #231c19;
   --to: #74412a;
 }
+/* The sun is not there yet, but its light is. */
+.dawn {
+  position: absolute;
+  inset: auto -10vw 0;
+  z-index: -1;
+  height: 78svh;
+  background: radial-gradient(
+    ellipse 62% 92% at 50% 100%,
+    color-mix(in srgb, var(--drop-top) 46%, transparent),
+    color-mix(in srgb, var(--drop) 26%, transparent) 42%,
+    transparent 100%
+  );
+  opacity: 0;
+}
 .go .poster {
   display: flex;
   flex-direction: column;

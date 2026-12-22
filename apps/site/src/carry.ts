@@ -22,6 +22,7 @@ if (form && field && arrived && status) {
     event.preventDefault();
     if (field.value.trim() === "") {
       field.focus();
+      form.dispatchEvent(new Event("nothing"));
       return;
     }
     arrived.textContent = field.value;
@@ -37,6 +38,8 @@ if (form && field && arrived && status) {
     requestAnimationFrame(() => {
       status.textContent = status.getAttribute("data-status");
     });
+    // It is already there. What moves only shows how it went.
+    form.dispatchEvent(new Event("carried"));
   });
 }
 

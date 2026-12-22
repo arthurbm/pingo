@@ -62,6 +62,15 @@ const keepingPlace = (change: () => void) => {
   }
 };
 
+/** The first dive is only styles, and nobody takes him over in the air. */
+const landed = async () => {
+  if (scrollY < innerHeight) {
+    const dive = document.querySelector("[data-dive]");
+    const moves = dive?.getAnimations({ subtree: true }) ?? [];
+    await Promise.allSettled(moves.map(({ finished }) => finished));
+  }
+};
+
 const update = async () => {
   turn += 1;
   const mine = turn;
@@ -82,6 +91,7 @@ const update = async () => {
   }
   try {
     const { play } = await import("./motion/index.ts");
+    await landed();
     if (mine === turn && !stop && stage) {
       stop = play(stage);
     }

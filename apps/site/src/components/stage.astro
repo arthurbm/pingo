@@ -1,5 +1,5 @@
 ---
-import { paper } from "../mascot/still.ts";
+import { paper, paperBox } from "../mascot/still.ts";
 import type { Story } from "../text/story.ts";
 import Drawing from "./drawing.astro";
 import "./stage.css";
@@ -61,14 +61,14 @@ const DOTS = 64;
               <path
                 d="M49 74.5V68.4"
                 fill="none"
-                stroke="var(--drop-mitten)"
+                stroke="var(--drop-mitten, var(--drop-top))"
                 stroke-linecap="round"
                 stroke-width="7"
               />
               <ellipse
                 cx="47.6"
                 cy="80"
-                fill="var(--drop-mitten)"
+                fill="var(--drop-mitten, var(--drop-top))"
                 rx="9.8"
                 ry="8.2"
               />
@@ -78,10 +78,12 @@ const DOTS = 64;
       </button>
     </div>
   </div>
+  <div aria-hidden="true" class="props" data-part="props"></div>
   <div aria-hidden="true" class="courier" data-part="courier" hidden>
-    <svg viewBox="174 57 136 89">
+    <div class="paper sheet" data-part="sheet"></div>
+    <svg class="glider" data-part="glider" viewBox={paperBox}>
       {paper.map((fold) => <Drawing of={fold} />)}
+      <text class="wing" data-part="wing" direction="ltr"></text>
     </svg>
-    <span class="wing" data-part="wing"></span>
   </div>
 </div>

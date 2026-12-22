@@ -38,11 +38,13 @@ const { name, play } = story;
     <dl>
       {name.inside.items.map(({ link, name: title, text }, index) => (
         <div>
-          <Spot
-            says={index === 0 ? play.lines.inside : undefined}
-            side="left"
-            spot={`inside-${index + 1}`}
-          />
+          {(index === 0 || index === 3) && (
+            <Spot
+              says={index === 0 ? play.lines.inside : undefined}
+              side="left"
+              spot={`inside-${index + 1}`}
+            />
+          )}
           <dt>{title}</dt>
           <dd>
             {text}

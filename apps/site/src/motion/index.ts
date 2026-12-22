@@ -1,13 +1,36 @@
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import type { Act, Crew } from "./act.ts";
 import { makeActor } from "./actor.ts";
 import { makeFace } from "./face.ts";
 import { clamp } from "./path.ts";
 import type { Spot } from "./places.ts";
-import { readSpots, roles, spotAt } from "./places.ts";
+import { LAST_FLIGHT, readSpots, roles, spotAt } from "./places.ts";
+import { dropped } from "./scenes/dropped.ts";
+import { flight } from "./scenes/flight.ts";
+import { go } from "./scenes/go.ts";
+import { idea } from "./scenes/idea.ts";
+import { insist } from "./scenes/insist.ts";
+import { off } from "./scenes/off.ts";
+import { pile } from "./scenes/pile.ts";
+import { work } from "./scenes/work.ts";
 import { makeTrail } from "./trail.ts";
 
 gsap.registerPlugin(ScrollTrigger);
+// The bar of a phone comes and goes as people scroll. That is no new layout.
+ScrollTrigger.config({ ignoreMobileResize: true });
+
+/** What each scene does besides having him there. */
+const scenes: readonly ((crew: Crew) => Act)[] = [
+  idea,
+  off,
+  flight,
+  pile,
+  work,
+  dropped,
+  insist,
+  go,
+];
 
 /** The same query as the wide layout in the styles. */
 const WIDE = "(min-width: 48em) and (min-aspect-ratio: 1 / 1)";
@@ -15,6 +38,8 @@ const AWAKE_EVERY_MILLIS = 4000;
 const LOOP_FROM = 380;
 /** How long a flight takes, more or less: he leaves that much ahead. */
 const LEAD_SECONDS = 0.55;
+/** From word to word, as fingers on a piano. */
+const HOP = { rise: 0.45, seconds: 0.4 };
 /** The scroll has stopped when nothing came for this long. */
 const STILL_MILLIS = 140;
 
@@ -91,10 +116,23 @@ export const play = (stage: HTMLElement) => {
     return () => seen()?.getBoundingClientRect();
   };
 
-  const leave = (spot: Spot) => {
-    for (const node of page.querySelectorAll("[data-here]")) {
-      node.removeAttribute("data-here");
+  /**
+   * Says in the page where he is, and where he has been. The styles of each
+   * scene do the rest, so that going back undoes what he did.
+   */
+  const mark = () => {
+    const now = here ? spots.indexOf(here) : -1;
+    for (const [index, { element }] of spots.entries()) {
+      const isHere = index === now && hasLanded;
+      element.toggleAttribute("data-here", isHere);
+      element.toggleAttribute("data-comes", index === now && !hasLanded);
+      element.toggleAttribute("data-was", index < now || isHere);
     }
+  };
+
+  let acts: Act[] = [];
+
+  const leave = (spot: Spot) => {
     face.keepSecret(false);
     face.hold(null);
     // Before he goes, he looks where he is going.
@@ -103,6 +141,7 @@ export const play = (stage: HTMLElement) => {
       return new DOMRect(x, y - scroll(), 1, 1);
     });
     hasLanded = false;
+    mark();
   };
 
   const land = () => {
@@ -111,7 +150,7 @@ export const play = (stage: HTMLElement) => {
     }
     const role = roles[here.name] ?? {};
     hasLanded = true;
-    here.element.dataset.here = "";
+    mark();
     actor.element.removeAttribute("data-flying");
     face.lookAt(subjectOf(here));
     face.keepSecret(role.secret === true);
@@ -121,6 +160,9 @@ export const play = (stage: HTMLElement) => {
       face.play(role.plays);
     }
     ping(here);
+    for (const act of acts) {
+      act.onLand?.(here);
+    }
   };
 
   /** A landing sends out a wave, and the letter gives way a little. */
@@ -133,7 +175,7 @@ export const play = (stage: HTMLElement) => {
       ],
       { duration: 780, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }
     );
-    const letter = spot.element.closest<HTMLElement>(".letter, .echo-i");
+    const letter = spot.element.closest<HTMLElement>(".letter, .echo-i, h3");
     for (const node of letter ? [letter, part("bob")] : []) {
       const down = spot.size * 0.055;
       node.animate(
@@ -148,24 +190,68 @@ export const play = (stage: HTMLElement) => {
     }
   };
 
-  /** Sends him to where the scroll says he belongs, if he is not going yet. */
+  const chosen = (place: Spot) => {
+    for (const act of acts) {
+      const spot = act.choose?.(place, spots);
+      if (spot) {
+        return spot;
+      }
+    }
+  };
+
+  /** Where the scroll says that he belongs. */
+  const destination = () => {
+    const now = spotAt(spots, scroll());
+    // He does not run ahead of what he is taking somewhere.
+    const isBusy = here?.moves && hasLanded && here.through() < 1;
+    const soon = isBusy && lead > 0 ? now : spotAt(spots, scroll() + lead);
+    // Where the page stays still there is nothing to run ahead of.
+    const place = soon?.stays && now?.stays ? now : soon;
+    return place && (chosen(place) ?? place);
+  };
+
+  /** A long way is worth a show, and between words he only hops. */
+  const tripTo = (spot: Spot) => {
+    const { x, y } = spot.at();
+    const from = actor.point;
+    const isFar = Math.hypot(x - from.x, y - from.y) > LOOP_FROM;
+    if (spot.stays) {
+      return HOP;
+    }
+    if (spot.name === "go") {
+      const { matches } = matchMedia(WIDE);
+      return { ...roles.go, tour: LAST_FLIGHT[matches ? "wide" : "narrow"] };
+    }
+    return isFar && !actor.isInAir ? (roles[spot.name] ?? {}) : {};
+  };
+
+  const depart = (to: Spot) => {
+    const from = here;
+    const trip = tripTo(to);
+    here = to;
+    leave(to);
+    actor.element.dataset.flying = "";
+    if (!acts.some((act) => act.onLeave?.(from, to))) {
+      actor.go(to, trip);
+    }
+  };
+
+  /** Sends him to where he belongs, if he is not going yet. */
   const update = () => {
-    const next = spotAt(spots, scroll() + lead);
+    const next = destination();
     if (!next) {
       return;
     }
     if (next.name !== here?.name) {
-      const role = roles[next.name] ?? {};
-      const { x, y } = next.at();
-      const from = actor.point;
-      const isFar =
-        Math.hypot(x - from.x, y - from.y) > LOOP_FROM && !actor.isInAir;
-      here = next;
-      leave(next);
-      actor.element.dataset.flying = "";
-      actor.go(next, isFar ? role : {});
+      depart(next);
     }
     actor.follow();
+    if (here?.moves) {
+      // What he says goes along with him.
+      const { x, y } = here.at();
+      const { element, start } = here;
+      element.style.transform = `translate(${x - start.x}px, ${y - start.y}px)`;
+    }
   };
 
   const measure = () => {
@@ -176,6 +262,7 @@ export const play = (stage: HTMLElement) => {
     if (same) {
       here = same;
       actor.settleAgain(same);
+      mark();
     }
     update();
   };
@@ -197,6 +284,34 @@ export const play = (stage: HTMLElement) => {
   }
   root.dataset.live = "";
 
+  const crew: Crew = {
+    actor,
+    face,
+    depart: (name) => {
+      const spot = spots.find((one) => one.name === name);
+      if (spot) {
+        here = spot;
+        leave(spot);
+        actor.element.dataset.flying = "";
+      }
+      return spot;
+    },
+    height: () => height,
+    here: () => (here ? { landed: hasLanded, spot: here } : null),
+    isWide: () => matchMedia(WIDE).matches,
+    measure,
+    on: (target, kind, listen) => {
+      const hear = listen as EventListener;
+      target.addEventListener(kind, hear);
+      undo.push(() => target.removeEventListener(kind, hear));
+    },
+    page,
+    part,
+    scroll,
+    toPage: (x, y) => ({ x, y: y + scroll() }),
+    update: () => update(),
+  };
+
   let asked: number | undefined;
   let last = { at: performance.now(), scroll: scroll() };
   let stopped: number | undefined;
@@ -209,7 +324,7 @@ export const play = (stage: HTMLElement) => {
     const passed = Math.max(8, now.at - last.at);
     const speed = ((now.scroll - last.scroll) * 1000) / passed;
     const recent = Math.min(1, passed / 180);
-    const wanted = clamp(speed * LEAD_SECONDS, -0.42 * height, 0.42 * height);
+    const wanted = clamp(speed * LEAD_SECONDS, -0.32 * height, 0.32 * height);
     lead = passed > STILL_MILLIS ? 0 : lead + (wanted - lead) * recent;
     last = now;
     clearTimeout(stopped);
@@ -223,6 +338,9 @@ export const play = (stage: HTMLElement) => {
     asked ??= requestAnimationFrame(() => {
       asked = undefined;
       update();
+      for (const act of acts) {
+        act.onScroll?.();
+      }
       if (hasLanded) {
         face.look();
       }
@@ -245,7 +363,15 @@ export const play = (stage: HTMLElement) => {
 
   const media = gsap.matchMedia();
   media.add({ any: "all", wide: WIDE }, () => {
+    // Each layout has its own movement, so a new one starts all of it again.
+    const mine = scenes.map((begin) => begin(crew));
+    acts = mine;
     measure();
+    return () => {
+      for (const act of mine) {
+        act.stop?.();
+      }
+    };
   });
 
   return () => {
@@ -261,8 +387,11 @@ export const play = (stage: HTMLElement) => {
     actor.stop();
     trail.clear();
     face.dispose();
-    for (const node of page.querySelectorAll("[data-here]")) {
-      node.removeAttribute("data-here");
+    for (const { element } of spots) {
+      element.removeAttribute("data-here");
+      element.removeAttribute("data-comes");
+      element.removeAttribute("data-was");
+      element.style.transform = "";
     }
     delete root.dataset.live;
     stage.hidden = true;

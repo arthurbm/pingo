@@ -1,6 +1,8 @@
 import { gsap } from "gsap";
 import type { Leg, Point, Spring } from "./path.ts";
 import { clamp, mix, momentAt, secondsFor, settle, smooth } from "./path.ts";
+import type { Pass } from "./route.ts";
+import { routeAt } from "./route.ts";
 
 /** Where Pingo can be, measured in pixels of the page. */
 export interface Place {
@@ -18,14 +20,17 @@ export interface Place {
 
 export interface Trip {
   readonly loops?: number;
+  readonly rise?: number;
   readonly seconds?: number;
+  readonly tour?: readonly Pass[];
 }
 
-type Doing = "crouches" | "flies" | "held" | "rides" | "sits" | "thrown";
+type Doing =
+  "crouches" | "flies" | "held" | "pilots" | "rides" | "sits" | "thrown";
 
 const CROUCH_SECONDS = 0.13;
 /** How far off the screen he may wait before he flies in, in screens. */
-const NEARBY = 0.22;
+const NEARBY = 0.1;
 const BODY = { damping: 15, stiffness: 300 };
 const LEAN = { damping: 17, stiffness: 170 };
 const LIGHT = { damping: 15, stiffness: 90 };
@@ -157,9 +162,28 @@ export const makeActor = (
     crouches: () => ({ lean: 0, tall: 0.76 }),
     flies: airborne,
     held: () => ({ lean: 16 * tanh(vx / 900), tall: 1.07 }),
+    pilots: () => ({ lean: 0, tall: 1 }),
     rides: () => ({ lean: 13 * tanh(vx / 700), tall: 1 }),
     sits: () => ({ lean: 0, tall: 1 }),
     thrown: airborne,
+  };
+
+  /** The screen moves on while he shows off in it. */
+  const placeOnTour = ({ from, tour = [] }: Leg, to: Point) => {
+    const { height, right, top } = screen();
+    return routeAt(
+      [
+        { at: 0, size, x: from.x, y: max(from.y, top - size * 0.3) },
+        ...tour.map((pass) => ({
+          at: pass.at,
+          size,
+          x: pass.x * right,
+          y: top + pass.y * height,
+        })),
+        { at: 1, size, ...to },
+      ],
+      along
+    );
   };
 
   const move = (seconds: number) => {
@@ -173,8 +197,13 @@ export const makeActor = (
       along = min(1, along + seconds / leg.seconds);
       hurry();
       const to = place.at();
-      const now = momentAt(leg, to, along);
-      ({ turn, vx, vy, x, y } = now);
+      if (leg.tour) {
+        ({ x, y } = placeOnTour(leg, to));
+        vx = (x - before.x) / seconds;
+        vy = (y - before.y) / seconds;
+      } else {
+        ({ turn, vx, vy, x, y } = momentAt(leg, to, along));
+      }
       size = mix(fromSize, place.size, smooth(along));
       onMove({ x, y: y - size * (FEET - MIDDLE) }, size);
       if (along >= 1) {
@@ -241,7 +270,7 @@ export const makeActor = (
 
   /** Whoever scrolls faster than he flies finds him at the edge, coming. */
   const hurry = () => {
-    if (!leg) {
+    if (!leg || leg.tour) {
       return;
     }
     const { bottom, height, top } = screen();
@@ -253,7 +282,8 @@ export const makeActor = (
       y = isBehind ? top - margin * 0.6 : bottom + margin * 0.6;
       leg = {
         from: { x, y },
-        loops: 0,
+        loops: along < 0.3 ? leg.loops : 0,
+        rise: leg.rise,
         seconds,
         velocity: { x: vx, y: isBehind ? 900 : -900 },
       };
@@ -275,7 +305,9 @@ export const makeActor = (
     leg = {
       from: { x, y },
       loops: trip.loops ?? 0,
+      rise: trip.rise ?? 1,
       seconds: trip.seconds ?? secondsFor({ x, y }, to),
+      tour: trip.tour,
       velocity: { x: vx, y: vy },
     };
     // An unfinished loop unwinds, the short way around.
@@ -348,10 +380,13 @@ export const makeActor = (
     /** The element that people see and touch. */
     element: self,
     get isInAir() {
-      return doing === "flies" || doing === "crouches" || doing === "thrown";
+      return doing !== "sits" && doing !== "rides" && doing !== "held";
     },
     get isHeld() {
       return doing === "held";
+    },
+    get size() {
+      return size;
     },
     get point(): Point {
       return { x, y: y + slid(carried) };
@@ -395,9 +430,11 @@ export const makeActor = (
         const at = screen();
         const feet = y + slid(carried);
         const isSeen = feet > at.top && feet - size < at.bottom;
-        crouched = isSeen ? 0 : CROUCH_SECONDS;
+        // A short hop needs less of it.
+        const isQuick = (how.seconds ?? 1) < 0.5;
+        crouched = isSeen && !isQuick ? 0 : CROUCH_SECONDS * 0.7;
         doing = "crouches";
-      } else if (doing === "flies") {
+      } else if (doing === "flies" || doing === "pilots") {
         takeOff();
       }
       wake();
@@ -415,6 +452,29 @@ export const makeActor = (
       vy = speed.y;
       draw();
       wake();
+    },
+    /** Takes a seat in something that flies, which says where he is. */
+    pilot: (
+      at: Point,
+      { angle, speed, wide }: { angle: number; speed: Point; wide: number }
+    ) => {
+      if (doing !== "pilots") {
+        letGo();
+        spun.value += turn;
+        doing = "pilots";
+      }
+      ({ x, y } = at);
+      vx = speed.x;
+      vy = speed.y;
+      turn = angle;
+      size = wide;
+      onMove({ x, y: y - size * (FEET - MIDDLE) }, size);
+      wake();
+    },
+    /** Draws him sharp for the largest he will be. */
+    prepare: (wide: number) => {
+      redraw(max(wide, drawnSize));
+      draw();
     },
     /** Jumps where he is, as when somebody pokes him. */
     hop: (strength = 1) => {
