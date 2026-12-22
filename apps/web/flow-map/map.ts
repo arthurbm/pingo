@@ -46,7 +46,7 @@ export const screens = {
       "O Pingo pergunta de quem é o aparelho. No que é seu, basta a conta Google convidada para abrir todas as suas notas.",
     door: "Primeira vez",
     row: "phone",
-    title: "De quem é este aparelho?",
+    title: "Primeira tela",
     x: 618,
   },
   editor: {
@@ -275,7 +275,7 @@ export const flows: readonly Flow[] = [
         leave: ["bottom", 0.3],
         side: true,
         to: "offline",
-        turn: 0.72,
+        turn: 0.48,
       },
     ],
     name: "Captura do dia a dia",
