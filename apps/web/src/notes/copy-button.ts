@@ -1,40 +1,18 @@
-import { Effect, Schema } from "effect";
+import { Schema } from "effect";
 import { Command, Component, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Icon } from "#icons";
 import { AppRoute } from "#routes";
 import { text } from "#text";
 import { Toast, toast } from "#toast";
+import { CopyBody } from "./copy-body.ts";
 import { CopyNotice, copyNotice } from "./copy-notice.ts";
-import { NoteSync } from "./note-sync.ts";
 
 const CopyButtonMessage = UiSchema.TaggedEnum({
   Clicked: {},
   FailedCopyBody: {},
   SucceededCopyBody: {},
 });
-
-class CopyBody extends Command.Service<CopyBody>()("notes/CopyBody", {
-  args: { id: Schema.String },
-  success: CopyButtonMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      NoteSync,
-      (sync) =>
-        ({ id }) =>
-          // The clipboard needs the click, so nothing may come before this.
-          Effect.tryPromise(() =>
-            navigator.clipboard.writeText(sync.get(id)?.body ?? "")
-          ).pipe(
-            Effect.match({
-              onFailure: () => CopyButtonMessage.FailedCopyBody(),
-              onSuccess: () => CopyButtonMessage.SucceededCopyBody(),
-            })
-          )
-    )
-  );
-}
 
 const Navigation = Router.navigable(AppRoute);
 
@@ -62,7 +40,16 @@ export const CopyButton = Html.component({
   .make({
     init: () => null,
     update: {
-      Clicked: ($) => $.run(CopyBody.make({ id: $.props.id })),
+      Clicked: ($) =>
+        $.run(
+          CopyBody.make({ id: $.props.id }).pipe(
+            Command.map((outcome) =>
+              outcome === "copied"
+                ? CopyButtonMessage.SucceededCopyBody()
+                : CopyButtonMessage.FailedCopyBody()
+            )
+          )
+        ),
       FailedCopyBody: ($) =>
         $.send(CopyNotice, copyNotice.FailedCopy({ id: $.props.id })).run(
           Navigation.ReadNote.push({ params: { id: $.props.id } }).pipe(

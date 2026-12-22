@@ -102,6 +102,19 @@ const en = {
   retrying: "Not saved yet. Trying again…",
   saved: "Saved",
   saving: "Saving…",
+  search: "Search",
+  searchClose: "Close",
+  searchField: "Title or text",
+  searchFirst: (count: number) =>
+    `The ${count} newest. Type more to find the others.`,
+  searchNotes: "Search notes",
+  searchNothing: (query: string) => `Nothing with “${query}”`,
+  searchNothingHint: "Try a word from the middle of the text.",
+  searchOnly: (names: string) => `This browser only searches ${names}.`,
+  searchOpen: "Open note",
+  searchRecent: "Recent",
+  searchResults: (count: number) =>
+    count === 1 ? "1 result" : `${count} results`,
   signedOut: "You need to sign in again.",
   signedOutList: "Your other notes come back when you sign in.",
   signOut: "Sign out",
@@ -231,6 +244,19 @@ const ptBR: Catalog = {
   retrying: "Ainda não salvo. Tentando de novo…",
   saved: "Salvo",
   saving: "Salvando…",
+  search: "Buscar",
+  searchClose: "Fechar",
+  searchField: "Título ou texto",
+  searchFirst: (count) =>
+    `As ${count} mais recentes. Escreva mais para achar as outras.`,
+  searchNotes: "Buscar notas",
+  searchNothing: (query) => `Nada com “${query}”`,
+  searchNothingHint: "Tente uma palavra do meio do texto.",
+  searchOnly: (names) => `Este navegador busca só em ${names}.`,
+  searchOpen: "Abrir nota",
+  searchRecent: "Recentes",
+  searchResults: (count) =>
+    count === 1 ? "1 resultado" : `${count} resultados`,
   signedOut: "É preciso entrar de novo.",
   signedOutList: "Suas outras notas voltam quando você entrar.",
   signOut: "Sair",
@@ -303,6 +329,21 @@ export const untilOf = (moment: number) => {
   }
   const today = new Date(moment).toDateString() === new Date().toDateString();
   return today ? timeOf(moment) : `${text.tomorrow}, ${timeOf(moment)}`;
+};
+
+const shortDate = new Intl.DateTimeFormat(language, {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+
+/** A past moment in few words: the time of today, or the day. */
+export const whenOf = (moment: number) => {
+  const day = dayOf(moment);
+  if (day === text.today) {
+    return timeOf(moment);
+  }
+  return day === text.yesterday ? day : shortDate.format(moment);
 };
 
 const list = new Intl.ListFormat(language);

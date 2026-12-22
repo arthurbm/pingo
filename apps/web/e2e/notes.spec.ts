@@ -1,5 +1,6 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./browsers.ts";
+import { seed } from "./people.ts";
 
 const WRITES = "**/api/notes/*";
 const BODY = /Note text|Texto da nota/u;
@@ -18,28 +19,6 @@ const open = async (browser: BrowserContext, path = "/") => {
 const bodyOf = (page: Page) => page.getByRole("textbox", { name: BODY });
 
 const saved = (page: Page) => page.getByText(SAVED);
-
-/** Saves one note per text straight through the contract, in order. */
-const seed = async (browser: BrowserContext, texts: readonly string[]) => {
-  // A write must come from the app, and a request from a test has no page.
-  const headers = { origin: test.info().project.use.baseURL ?? "" };
-  for (const body of texts) {
-    // biome-ignore lint/performance/noAwaitInLoops: the order of the notes matters.
-    const response = await browser.request.put(
-      `/api/notes/${crypto.randomUUID()}`,
-      {
-        data: {
-          baseRevision: 0,
-          body,
-          operationId: crypto.randomUUID(),
-          title: "",
-        },
-        headers,
-      }
-    );
-    expect(response.ok()).toBe(true);
-  }
-};
 
 const numbered = (count: number, word: string) =>
   Array.from({ length: count }, (_, index) => `${word} ${index}`);

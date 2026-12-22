@@ -1,0 +1,203 @@
+import type { BrowserContext, Page } from "@playwright/test";
+import { expect, test } from "./browsers.ts";
+import { seed } from "./people.ts";
+
+const LONG = `${"palavra comum ".repeat(800)}o Trem das onze ${"depois disso ".repeat(200)}`;
+
+const bodyOf = (page: Page) => page.getByRole("textbox", { name: "Note text" });
+const dialogOf = (page: Page) =>
+  page.getByRole("dialog", { name: "Search notes" });
+const fieldOf = (page: Page) =>
+  page.getByRole("combobox", { name: "Search notes" });
+const results = (page: Page) => page.getByRole("option");
+const highlighted = (page: Page) =>
+  page.getByRole("option", { selected: true });
+const clipboard = (page: Page) =>
+  page.evaluate(() => navigator.clipboard.readText());
+
+/** The computer with these notes, the last one newest, and a known clipboard. */
+const open = async (desktop: BrowserContext, texts: readonly string[]) => {
+  await desktop.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await seed(desktop, texts);
+  const page = await desktop.newPage();
+  await page.goto("/");
+  await expect(page.getByRole("listitem")).toHaveCount(texts.length);
+  await page.evaluate(() => navigator.clipboard.writeText("de antes"));
+  return page;
+};
+
+test("the keyboard finds a half-remembered text and copies it exactly", async ({
+  desktop,
+}) => {
+  const original = "Reunião:\n\n  levar  o CAFÉ\t#123 ";
+  const page = await open(desktop, [
+    original,
+    LONG,
+    "vaga de C# sênior",
+    "curso de C++",
+    "issue #1234",
+    "seis",
+    "sete",
+    "oito",
+  ]);
+  const body = bodyOf(page);
+  await body.fill("um rascunho aberto");
+  await body.evaluate((node: HTMLTextAreaElement) =>
+    node.setSelectionRange(3, 11)
+  );
+  // Saved, it is a note like the others, and the newest.
+  await expect(page.getByRole("listitem")).toHaveCount(9);
+
+  await page.keyboard.press("Control+k");
+  const field = fieldOf(page);
+  await expect(field).toBeFocused();
+  await expect(results(page)).toHaveCount(6);
+  await expect(highlighted(page)).toContainText("um rascunho aberto");
+
+  for (const [typed, found] of [
+    ["c#", "C# sênior"],
+    ["C++", "C++"],
+    ["#1234", "#1234"],
+    ["SENIOR", "C# sênior"],
+    ["trem DAS on", "Trem das onze"],
+  ] as const) {
+    // biome-ignore lint/performance/noAwaitInLoops: one field, one query at a time.
+    await field.fill(typed);
+    await expect(results(page)).toHaveCount(1);
+    await expect(highlighted(page)).toContainText(found);
+  }
+  await expect(highlighted(page).locator("mark")).toHaveText("Trem das on");
+  await expect(highlighted(page).locator("mark")).toBeInViewport();
+  await field.fill("nada disso");
+  await expect(results(page)).toHaveCount(0);
+  await expect(dialogOf(page).getByRole("status")).toHaveText(
+    "Nothing with “nada disso”"
+  );
+
+  // A phone keyboard composes each word: it searches already, and the Enter
+  // that ends the composition chooses nothing.
+  await field.fill("");
+  const ime = await desktop.newCDPSession(page);
+  await ime.send("Input.imeSetComposition", {
+    selectionEnd: 4,
+    selectionStart: 4,
+    text: "#123",
+  });
+  await expect(results(page)).toHaveCount(2);
+  await ime.send("Input.dispatchKeyEvent", {
+    code: "Enter",
+    key: "Enter",
+    type: "rawKeyDown",
+    windowsVirtualKeyCode: 229,
+  });
+  await ime.send("Input.insertText", { text: "#123" });
+  await expect(field).toHaveValue("#123");
+  await expect(dialogOf(page)).toBeVisible();
+  expect(await clipboard(page)).toBe("de antes");
+
+  await page.keyboard.press("ArrowDown");
+  await expect(highlighted(page)).toContainText("Reunião: levar o CAFÉ #123");
+  await page.keyboard.press("ArrowDown");
+  await expect(highlighted(page)).toContainText("issue #1234");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+
+  await expect(dialogOf(page)).toBeHidden();
+  await expect(page.getByText("Text copied")).toBeVisible();
+  expect(await clipboard(page)).toBe(original);
+  await expect(body).toBeFocused();
+  expect(
+    await body.evaluate((node: HTMLTextAreaElement) => [
+      node.selectionStart,
+      node.selectionEnd,
+    ])
+  ).toEqual([3, 11]);
+
+  // Each search starts empty. Space in it is a letter, and Escape only closes.
+  await page.keyboard.press("Control+k");
+  await expect(field).toHaveValue("");
+  await expect(results(page)).toHaveCount(6);
+  await page.keyboard.press("Space");
+  await expect(field).toHaveValue(" ");
+  await page.keyboard.press("Escape");
+  await expect(dialogOf(page)).toBeHidden();
+  await expect(body).toBeFocused();
+  await expect(body).toHaveValue("um rascunho aberto");
+  expect(await clipboard(page)).toBe(original);
+});
+
+test("the highlight stays on its note while others arrive, and opens it", async ({
+  desktop,
+}) => {
+  const page = await open(desktop, ["nota um", "nota dois", "nota três"]);
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(highlighted(page)).toContainText("nota três");
+  await seed(desktop, ["nota quatro"]);
+  await expect(results(page)).toHaveCount(4);
+  await expect(highlighted(page)).toContainText("nota três");
+
+  await fieldOf(page).fill("nota");
+  await expect(highlighted(page)).toContainText("nota quatro");
+  await page.keyboard.press("ArrowDown");
+  await expect(highlighted(page)).toContainText("nota três");
+  const before = await highlighted(page).boundingBox();
+  await seed(desktop, ["nota cinco", "outra coisa"]);
+  await expect(results(page)).toHaveCount(5);
+  await expect(highlighted(page)).toContainText("nota três");
+  expect(await highlighted(page).boundingBox()).toEqual(before);
+
+  await page.keyboard.press("Control+Enter");
+  await expect(dialogOf(page)).toBeHidden();
+  await expect(page.getByRole("article")).toContainText("nota três");
+  await expect(page.locator("[data-scroller]")).toBeFocused();
+  expect(await clipboard(page)).toBe("de antes");
+});
+
+test("a copy the browser refuses never looks like success", async ({
+  desktop,
+}) => {
+  const page = await open(desktop, ["copie\n  à mão"]);
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error("blocked"));
+  });
+  await bodyOf(page).focus();
+  await page.keyboard.press("Control+k");
+  await expect(highlighted(page)).toBeVisible();
+  await page.keyboard.press("Enter");
+
+  await expect(dialogOf(page)).toBeHidden();
+  await expect(page.getByRole("alert")).toContainText("did not let Pingo copy");
+  await expect(page.getByText("Text copied")).toBeHidden();
+  // The text is selected, so the keyboard alone finishes the job.
+  await expect
+    .poll(() => page.evaluate(() => document.getSelection()?.toString()))
+    .toBe("copie\n  à mão");
+  await page.keyboard.press("Control+c");
+  expect(await clipboard(page)).toBe("copie\n  à mão");
+});
+
+test("a phone searches from the list and a tap opens the note", async ({
+  phone,
+}) => {
+  await seed(phone, ["Ata da reunião", "Lista de compras"]);
+  const app = await phone.newPage();
+  await app.goto("/notes");
+  await app.getByRole("button", { name: "Buscar" }).tap();
+  const field = app.getByRole("combobox", { name: "Buscar notas" });
+  await expect(field).toBeFocused();
+  await field.fill("reuniao");
+  await app.getByRole("option", { name: "Ata da reunião" }).tap();
+  await expect(app.getByRole("article")).toContainText("Ata da reunião");
+  await expect(app.getByText("Texto copiado")).toBeHidden();
+
+  // The shortcut works over another sheet, and Escape gives it back.
+  await app.getByRole("link", { name: "Editar" }).tap();
+  await app.getByRole("button", { name: "Destino:" }).tap();
+  const picker = app.getByRole("dialog", { name: "Guardar em" });
+  await expect(picker).toBeVisible();
+  await app.keyboard.press("Control+k");
+  await expect(field).toBeFocused();
+  await app.keyboard.press("Escape");
+  await expect(field).toBeHidden();
+  await expect(picker).toBeVisible();
+});

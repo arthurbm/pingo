@@ -18,6 +18,9 @@ import { Visit } from "./notes/visit.ts";
 import { Whereabouts } from "./notes/whereabouts.ts";
 import { PingoMenu } from "./pingo-menu.ts";
 import { AppRoute } from "./routes.ts";
+import { Search } from "./search/search.ts";
+import { SearchButton } from "./search/search-button.ts";
+import { SearchView } from "./search/search-view.ts";
 import { Server } from "./server.ts";
 import { text } from "./text.ts";
 import { Toast, ToastView } from "./toast.ts";
@@ -192,8 +195,9 @@ export const App = Html.component({
             .children(
               PingoMenu(h, { props: { named: true } }),
               h.div
-                .class("ml-auto")
+                .class("ml-auto flex items-center gap-2.5")
                 .children(
+                  SearchButton(h, {}),
                   NewNoteButton(
                     h,
                     AppMessage.AskedNewNote({ by: "tap", leaving: writing })
@@ -290,9 +294,10 @@ export const App = Html.component({
                   h.p.class(place, "p-6").children(text.notFound)
               )
             ),
+          SearchView(h, { props: { readOnly: false } }),
           ToastView(h, {}),
           PaperPlane(h, {})
         );
     },
   })
-  .pipe(Component.provide([CopyNotice, Keeping, Toast, services]));
+  .pipe(Component.provide([CopyNotice, Keeping, Search, Toast, services]));

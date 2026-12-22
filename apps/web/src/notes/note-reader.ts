@@ -106,7 +106,7 @@ export const NoteReader = Html.component({
             .class("flex-none px-5.5 pt-3 text-notice md:px-14")
             .children(text.copyFailed),
         h.div
-          .attrs({ "data-scroller": "", tabindex: "0" })
+          .attrs({ "data-scroller": id, tabindex: "0" })
           .class(
             "min-h-0 flex-1 overflow-y-auto px-5.5 pt-1.5 pb-6 [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] md:pt-3.5 md:pr-10 md:pb-15 md:pl-14"
           )

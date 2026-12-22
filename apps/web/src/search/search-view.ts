@@ -1,0 +1,132 @@
+import { Effect, Schema } from "effect";
+import { Command, Router, UiSchema } from "effect/ui";
+import { Html, HtmlSubscription } from "effect/ui/html";
+import { Dialog } from "effect/ui/kit";
+import { CopyNotice, copyNotice } from "#notes/copy-notice";
+import { AppRoute } from "#routes";
+import { text } from "#text";
+import { Toast, toast } from "#toast";
+import { Search, search } from "./search.ts";
+import { SearchPanel } from "./search-panel.ts";
+
+const SearchViewMessage = UiSchema.TaggedEnum({
+  Closed: {},
+  Copied: {},
+  FailedCopy: { id: Schema.String },
+  Opened: { id: Schema.String },
+  PressedShortcut: {},
+});
+
+const nextFrame = Effect.callback<void>((resume) => {
+  const frame = requestAnimationFrame(() => resume(Effect.void));
+  return Effect.sync(() => cancelAnimationFrame(frame));
+});
+
+/** Puts the cursor in the opened **Note**, to scroll or read it by keyboard. */
+const FocusReader = Command.make(
+  "FocusReader",
+  { args: { id: Schema.String } },
+  ({ id }) =>
+    // The reader is drawn a few frames after the address changes.
+    Effect.gen(function* () {
+      let reader: HTMLElement | null = null;
+      while (!reader) {
+        yield* nextFrame;
+        reader = document.querySelector(`[data-scroller="${CSS.escape(id)}"]`);
+      }
+      reader.focus({ preventScroll: true });
+    }).pipe(Effect.timeoutOption("1 second"))
+);
+
+const Navigation = Router.navigable(AppRoute);
+
+/**
+ * The search over everything else, and the shortcut that opens it wherever the
+ * cursor is. The app hosts it once. Closing gives the cursor back.
+ */
+export const SearchView = Html.component({
+  message: SearchViewMessage,
+  model: Schema.Null,
+  name: "SearchView",
+  props: Schema.Struct({ readOnly: Schema.Boolean }),
+  reads: { search: Search },
+}).make({
+  init: () => null,
+  subscriptions: () => [
+    HtmlSubscription.shortcuts([
+      {
+        key: "k",
+        message: SearchViewMessage.PressedShortcut(),
+        mod: true,
+        shift: false,
+        whileModal: true,
+        whileTyping: true,
+      },
+    ]),
+  ],
+  update: {
+    Closed: ($) => $.send(Search, search.Closed()),
+    Copied: ($) =>
+      $.send(Search, search.Closed())
+        .send(CopyNotice, copyNotice.Copied())
+        .send(Toast, toast.Said({ words: text.copied })),
+    FailedCopy: ($, { id }) =>
+      $.send(Search, search.Closed())
+        .send(CopyNotice, copyNotice.FailedCopy({ id }))
+        .run(Navigation.ReadNote.push({ params: { id } }).pipe(Command.asNoop)),
+    Opened: ($, { id }) =>
+      $.send(Search, search.Closed()).run(
+        Navigation.ReadNote.push({ params: { id } }).pipe(Command.asNoop),
+        FocusReader.make({ id }).pipe(Command.asNoop)
+      ),
+    PressedShortcut: ($) =>
+      $.send(Search, $.reads.search.open ? search.Closed() : search.Asked()),
+  },
+  view: (h) => {
+    const { open, turn } = h.reads.search;
+    return Dialog(h, {
+      onEmit: {
+        RequestedClose: () => SearchViewMessage.Closed(),
+        RequestedOpen: () => undefined,
+        Settled: () => undefined,
+      },
+      props: { open },
+      view: (dialog) =>
+        h.div(
+          dialog.portal(h.div)?.children(
+            dialog.backdrop(h.div.class("fixed inset-0 bg-[#000a]")),
+            dialog
+              .viewport(
+                h.div.class(
+                  "fixed inset-0 flex items-start justify-center md:p-4 md:pt-18"
+                )
+              )
+              .children(
+                dialog
+                  .popup(
+                    h.div.class(
+                      "flex flex-col overflow-hidden bg-panel text-text outline-none max-md:app-height max-md:w-full max-md:pb-[env(safe-area-inset-bottom)] md:max-h-[calc(100dvh-6.25rem)] md:w-170 md:rounded-2xl md:border md:border-line md:shadow-[0_24px_70px_#0009]"
+                    )
+                  )
+                  .children(
+                    dialog
+                      .title(h.h2.class("sr-only"))
+                      .children(text.searchNotes),
+                    SearchPanel(h, {
+                      key: `${turn}`,
+                      onEmit: {
+                        Closed: () => SearchViewMessage.Closed(),
+                        Copied: () => SearchViewMessage.Copied(),
+                        FailedCopy: ({ id }) =>
+                          SearchViewMessage.FailedCopy({ id }),
+                        Opened: ({ id }) => SearchViewMessage.Opened({ id }),
+                      },
+                      props: { readOnly: h.props.readOnly },
+                    })
+                  )
+              )
+          )
+        ),
+    });
+  },
+});

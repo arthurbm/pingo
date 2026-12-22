@@ -4,10 +4,12 @@ import { Command, Component, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { Icon } from "#icons";
 import { AppRoute } from "#routes";
+import { SearchButton } from "#search/search-button";
 import { dayOf, text, timeOf } from "#text";
 import { CopyButton } from "./copy-button.ts";
 import { RetryButton } from "./device-notice.ts";
 import { LiveNotes } from "./live-notes.ts";
+import { newestFirst } from "./newest-first.ts";
 import type { LocalNote } from "./note-record.ts";
 import type { NoteBook } from "./note-sync.ts";
 import { isPending } from "./note-sync.ts";
@@ -24,11 +26,6 @@ const WHITESPACE = /\s+/gu;
 /** The start of a text on one line. Never used for copying. */
 const preview = (body: string) =>
   body.slice(0, 400).replace(WHITESPACE, " ").trim();
-
-const newestFirst = (notes: Iterable<LocalNote>) =>
-  Array.from(notes)
-    .filter(({ draft }) => !draft)
-    .sort((a, b) => b.editedAt - a.editedAt || a.id.localeCompare(b.id));
 
 const noteRow = <M>(
   h: Html.H<M>,
@@ -200,6 +197,10 @@ export const NoteList = Html.component({
                     latest.length > 0 &&
                     text.noteCount(latest.length)
                 ),
+              !h.props.readOnly &&
+                h.div
+                  .class("flex-none md:hidden")
+                  .children(SearchButton(h, {})),
               !h.props.readOnly &&
                 h.a
                   .attrs({

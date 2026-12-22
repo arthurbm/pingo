@@ -81,6 +81,10 @@ export const ReadingText = Mount.make(
           }
           if (next.selections > selections) {
             ({ selections } = next);
+            // The keys to copy act where the cursor is, such as an editor.
+            if (scroller instanceof HTMLElement) {
+              scroller.focus({ preventScroll: true });
+            }
             document.getSelection()?.selectAllChildren(node);
           }
         })

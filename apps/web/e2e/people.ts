@@ -2,8 +2,8 @@ import { execFile } from "node:child_process";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import type { Page } from "@playwright/test";
-import { expect } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { STATE } from "./state.ts";
 
 /** Google is next to the app, on the development server. */
@@ -78,4 +78,29 @@ export const readPin = async (since: number) => {
     })
     .toBeDefined();
   return pin ?? "";
+};
+
+/** Saves one note per text straight through the contract, in order. */
+export const seed = async (
+  browser: BrowserContext,
+  texts: readonly string[]
+) => {
+  // A write must come from the app, and a request from a test has no page.
+  const headers = { origin: test.info().project.use.baseURL ?? "" };
+  for (const body of texts) {
+    // biome-ignore lint/performance/noAwaitInLoops: the order of the notes matters.
+    const response = await browser.request.put(
+      `/api/notes/${crypto.randomUUID()}`,
+      {
+        data: {
+          baseRevision: 0,
+          body,
+          operationId: crypto.randomUUID(),
+          title: "",
+        },
+        headers,
+      }
+    );
+    expect(response.ok()).toBe(true);
+  }
 };

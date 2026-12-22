@@ -10,6 +10,9 @@ import { NoteReader } from "./notes/note-reader.ts";
 import { NoteSync } from "./notes/note-sync.ts";
 import { PingoFace } from "./pingo.ts";
 import { AppRoute } from "./routes.ts";
+import { Search } from "./search/search.ts";
+import { SearchButton } from "./search/search-button.ts";
+import { SearchView } from "./search/search-view.ts";
 import { Server } from "./server.ts";
 import { listOf, text, untilOf } from "./text.ts";
 import { Toast, ToastView } from "./toast.ts";
@@ -82,6 +85,7 @@ export const WorkApp = Html.component({
                     untilOf(until)
                   )
               ),
+            SearchButton(h, {}),
             h.button
               .attr("type", "button")
               .disabled(h.isRunning(SignOutNow))
@@ -112,8 +116,11 @@ export const WorkApp = Html.component({
                   NoteReader(h, { props: { id: reading, readOnly: true } })
                 )
           ),
+        SearchView(h, { props: { readOnly: true } }),
         ToastView(h, {})
       );
     },
   })
-  .pipe(Component.provide([CopyNotice, Toast, services, SignOutNow.layer]));
+  .pipe(
+    Component.provide([CopyNotice, Search, Toast, services, SignOutNow.layer])
+  );
