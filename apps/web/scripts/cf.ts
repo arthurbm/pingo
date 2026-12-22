@@ -47,7 +47,15 @@ export const findDatabase = (name: string): string | undefined =>
 export const migrateLocal = () => {
   execFileSync(
     "cf",
-    ["d1", "migrations", "apply", LOCAL_DATABASE, "--dir", MIGRATIONS, ...LOCAL],
+    [
+      "d1",
+      "migrations",
+      "apply",
+      LOCAL_DATABASE,
+      "--dir",
+      MIGRATIONS,
+      ...LOCAL,
+    ],
     { cwd: WEB, stdio: ["ignore", "ignore", "inherit"] }
   );
 };

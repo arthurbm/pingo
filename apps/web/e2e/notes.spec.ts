@@ -21,6 +21,8 @@ const saved = (page: Page) => page.getByText(SAVED);
 
 /** Saves one note per text straight through the contract, in order. */
 const seed = async (browser: BrowserContext, texts: readonly string[]) => {
+  // A write must come from the app, and a request from a test has no page.
+  const headers = { origin: test.info().project.use.baseURL ?? "" };
   for (const body of texts) {
     // biome-ignore lint/performance/noAwaitInLoops: the order of the notes matters.
     const response = await browser.request.put(
@@ -32,6 +34,7 @@ const seed = async (browser: BrowserContext, texts: readonly string[]) => {
           operationId: crypto.randomUUID(),
           title: "",
         },
+        headers,
       }
     );
     expect(response.ok()).toBe(true);

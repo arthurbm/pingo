@@ -7,9 +7,12 @@ const { defaultBrowserType: _, ...phoneDevice } = devices["Pixel 7"];
 interface Browsers {
   /** A desktop-sized browser in English. */
   readonly desktop: BrowserContext;
-  /** Opens another browser: another owner, size or language. */
+  /**
+   * Opens another browser: another owner, size or language. Without an owner
+   * it is a new browser, which has to sign in.
+   */
   readonly openBrowser: (
-    owner: string,
+    owner: string | undefined,
     options?: BrowserContextOptions
   ) => Promise<BrowserContext>;
   readonly owner: string;
@@ -31,14 +34,16 @@ export const test = base.extend<Browsers>({
     await use(async (owner, options = {}) => {
       const context = await browser.newContext(options);
       opened.push(context);
-      await context.addCookies([
-        {
-          domain: "localhost",
-          name: "pingo-dev-owner",
-          path: "/",
-          value: owner,
-        },
-      ]);
+      if (owner !== undefined) {
+        await context.addCookies([
+          {
+            domain: "localhost",
+            name: "pingo-dev-owner",
+            path: "/",
+            value: owner,
+          },
+        ]);
+      }
       return context;
     });
     await Promise.all(opened.map((context) => context.close()));

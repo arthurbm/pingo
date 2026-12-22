@@ -1,9 +1,16 @@
 import type { LiveEvent } from "@pingo/domain";
-import { LIVE_PATH, LiveFrame, PingoApi } from "@pingo/domain";
+import {
+  LIVE_PATH,
+  LiveFrame,
+  OWNER_HEADER,
+  OWNER_PARAMETER,
+  PingoApi,
+} from "@pingo/domain";
 import { Context, Effect, Layer, Schedule, Schema, Stream } from "effect";
-import { FetchHttpClient } from "effect/http";
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { Socket } from "effect/socket";
+import { ThisBrowser } from "#this-browser";
 
 const decodeFrame = Schema.decodeUnknownEffect(LiveFrame);
 
@@ -27,11 +34,19 @@ export class Server extends Context.Service<
   static readonly layer = Layer.effect(
     Server,
     Effect.gen(function* () {
-      const socket = yield* Socket.makeWebSocket(
-        `${location.origin.replace("http", "ws")}${LIVE_PATH}`
-      );
+      // Every request says whose text this page holds, so nothing reaches the
+      // account of someone who signed in since. See `OWNER_HEADER`.
+      const { owner } = yield* ThisBrowser;
+      const url = new URL(LIVE_PATH, location.origin.replace("http", "ws"));
+      url.searchParams.set(OWNER_PARAMETER, owner);
+      const socket = yield* Socket.makeWebSocket(url.href);
       return {
-        api: yield* HttpApiClient.make(PingoApi, { baseUrl: location.origin }),
+        api: yield* HttpApiClient.make(PingoApi, {
+          baseUrl: location.origin,
+          transformClient: HttpClient.mapRequest(
+            HttpClientRequest.setHeader(OWNER_HEADER, owner)
+          ),
+        }),
         live: ({ connecting, lost }) =>
           Stream.fromEffectDrain(connecting).pipe(
             Stream.concat(Socket.toStream(socket)),

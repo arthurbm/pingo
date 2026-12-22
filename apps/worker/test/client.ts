@@ -6,7 +6,7 @@ import type { EmulatedPerson } from "@pingo/emulated-google";
 import { Effect, Layer, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
-import { INVITE } from "../src/invitation.ts";
+import { INVITE } from "../src/invite.ts";
 
 export const ORIGIN = "https://pingo.test";
 const GOOGLE = "https://accounts.google.com";

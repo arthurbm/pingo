@@ -1,10 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { CloudflareTracer } from "@effect/platform-cloudflare";
-import {
-  OWNER_HEADER,
-  OWNER_PARAMETER,
-  Unauthenticated,
-} from "@pingo/domain";
+import { OWNER_HEADER, OWNER_PARAMETER, Unauthenticated } from "@pingo/domain";
 import { Effect, Schema } from "effect";
 import type { Identify } from "./identity.ts";
 import { SESSION_HEADER } from "./identity.ts";

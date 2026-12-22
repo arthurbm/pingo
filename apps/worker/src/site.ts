@@ -37,7 +37,11 @@ const languageOf = (request: Request, url: URL): keyof typeof siteText => {
   return PORTUGUESE.test(found) ? "pt-BR" : "en";
 };
 
-const names = { "/": "home", "/privacy": "privacy", "/terms": "terms" } as const;
+const names = {
+  "/": "home",
+  "/privacy": "privacy",
+  "/terms": "terms",
+} as const;
 
 const isPage = (path: string): path is keyof typeof names =>
   Object.hasOwn(names, path);

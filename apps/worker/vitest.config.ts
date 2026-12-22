@@ -1,12 +1,10 @@
-import {
-  cloudflareTest,
-  readD1Migrations,
-} from "@cloudflare/vitest-plugin";
+import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { EMULATED_CLIENT, emulatedGoogle } from "@pingo/emulated-google";
 import { defineConfig } from "vitest/config";
 
 /** Google's real addresses, which the Worker and its tests call as usual. */
-const GOOGLE_HOSTS = /^https:\/\/(?:accounts\.google|oauth2\.googleapis)\.com\//u;
+const GOOGLE_HOSTS =
+  /^https:\/\/(?:accounts\.google|oauth2\.googleapis)\.com\//u;
 const GOOGLE = "https://accounts.google.com";
 
 export default defineConfig({
@@ -60,6 +58,7 @@ export default defineConfig({
     // file in one message. Effect and Better Auth together pass the 32 MiB that
     // `workerd` accepts, and it stops.
     fsModuleCache: false,
-    maxWorkers: 2, setupFiles: ["./test/setup.ts"],
+    maxWorkers: 2,
+    setupFiles: ["./test/setup.ts"],
   },
 });

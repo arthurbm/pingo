@@ -1,6 +1,7 @@
 import { Layer, Schema } from "effect";
 import { Component, Head, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
+import { SignInNotice } from "./entry/sign-in-notice.ts";
 import { CopyNotice, CopyToast } from "./notes/copy-notice.ts";
 import { NoteEditor } from "./notes/note-editor.ts";
 import { NoteList } from "./notes/note-list.ts";
@@ -52,6 +53,7 @@ export const App = Html.component({
       const listing = route._tag === "Notes";
       const place = "absolute inset-0 flex flex-col bg-bg";
       return h.div.class("flex h-dvh flex-col overflow-hidden").children(
+        SignInNotice(h, {}),
         h.header
           .class(
             "flex h-15 flex-none items-center border-line border-b px-3.5 max-md:hidden"

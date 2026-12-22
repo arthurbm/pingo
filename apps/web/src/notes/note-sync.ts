@@ -11,6 +11,7 @@ import {
   Stream,
 } from "effect";
 import { Server } from "#server";
+import { ThisBrowser } from "#this-browser";
 import type { LocalNote as Local, NoteRecord } from "./note-record.ts";
 import {
   confirmed,
@@ -31,8 +32,12 @@ const LONGEST_RETRY_MILLIS = 30_000;
 
 /** Every **Note** this browser knows, and whether it is hearing about changes. */
 export const NoteBook = Schema.Struct({
-  /** `connecting` until the first snapshot. `lost` while reconnecting. */
-  connection: Schema.Literals(["connecting", "live", "lost"]),
+  /**
+   * `connecting` until the first snapshot. `lost` while there is no connection
+   * and `signedOut` while the owner of these notes is not the one signed in.
+   * Both keep trying.
+   */
+  connection: Schema.Literals(["connecting", "live", "lost", "signedOut"]),
   notes: Schema.ReadonlyMap(Schema.String, LocalNote),
 });
 export type NoteBook = typeof NoteBook.Type;
@@ -62,6 +67,7 @@ export class NoteSync extends Context.Service<
   static readonly layer = Layer.effect(
     NoteSync,
     Effect.gen(function* () {
+      const browser = yield* ThisBrowser;
       const server = yield* Server;
       const fork = yield* FiberSet.makeRuntime<never>();
 
@@ -213,8 +219,17 @@ export class NoteSync extends Context.Service<
       yield* server
         .live({
           connecting: Effect.sync(() => newerThanSnapshot.clear()),
-          lost: Effect.sync(() => {
+          lost: Effect.gen(function* () {
             if (book.connection === "live") {
+              publish({ ...book, connection: "lost" });
+            }
+            const signIn = yield* browser.checkSignIn;
+            if (signIn === "expired") {
+              publish({ ...book, connection: "signedOut" });
+            } else if (
+              signIn === "current" &&
+              book.connection === "signedOut"
+            ) {
               publish({ ...book, connection: "lost" });
             }
           }),

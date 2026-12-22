@@ -1,4 +1,4 @@
-import { INVITE } from "../../worker/src/invitation.ts";
+import { INVITE } from "../../worker/src/invite.ts";
 import { deployments, isDeployment } from "../deployments.ts";
 import { ask, findDatabase, LOCAL, migrateLocal } from "./cf.ts";
 import { LOCAL_DATABASE } from "./local.ts";
@@ -12,8 +12,7 @@ const fail = (message: string): never => {
 
 const [environment, email, ...rest] = process.argv.slice(2);
 if (
-  !(environment === "local" || isDeployment(environment)) ||
-  !email ||
+  !((environment === "local" || isDeployment(environment)) && email) ||
   rest.length > 0
 ) {
   fail("Usage: pnpm invite <local|development|production> <email>");

@@ -1,5 +1,9 @@
 import { createServer } from "@emulators/core";
-import { getGoogleStore, googlePlugin, seedFromConfig } from "@emulators/google";
+import {
+  getGoogleStore,
+  googlePlugin,
+  seedFromConfig,
+} from "@emulators/google";
 
 /** The OAuth client the emulator accepts. Fake on purpose. */
 export const EMULATED_CLIENT = {

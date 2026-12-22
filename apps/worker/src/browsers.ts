@@ -60,28 +60,34 @@ export class Browsers extends Context.Service<
         );
 
       return {
-        activate: Effect.fn("Browsers.activate")(function* (browser) {
-          // Hashing takes a while, so it happens before the decision is made.
-          const { code, kept } = yield* issueRecoveryCode;
-          const now = yield* Clock.currentTimeMillis;
-          yield* Effect.gen(function* () {
-            const past = yield* activation;
-            if (!past) {
-              yield* sql`INSERT INTO activation
+        activate: Effect.fn("Browsers.activate")(
+          function* (browser) {
+            // Hashing takes a while, so it happens before the decision is made.
+            const { code, kept } = yield* issueRecoveryCode;
+            const now = yield* Clock.currentTimeMillis;
+            yield* Effect.gen(function* () {
+              const past = yield* activation;
+              if (!past) {
+                yield* sql`INSERT INTO activation
                 (id, activated_at, recovery_hash, recovery_salt)
                 VALUES (1, ${now}, ${kept.hash}, ${kept.salt})`;
-              yield* sql`INSERT INTO trusted_browsers (id, trusted_at)
+                yield* sql`INSERT INTO trusted_browsers (id, trusted_at)
                 VALUES (${browser}, ${now})`;
-              return;
-            }
-            if (past.recoveryStoredAt !== null || !(yield* isTrusted(browser))) {
-              return yield* new AlreadyActivated();
-            }
-            yield* sql`UPDATE activation SET
+                return;
+              }
+              if (
+                past.recoveryStoredAt !== null ||
+                !(yield* isTrusted(browser))
+              ) {
+                return yield* new AlreadyActivated();
+              }
+              yield* sql`UPDATE activation SET
               recovery_hash = ${kept.hash}, recovery_salt = ${kept.salt}`;
-          }).pipe(sql.withTransaction);
-          return code;
-        }, Effect.catchTag("SqlError", Effect.die)),
+            }).pipe(sql.withTransaction);
+            return code;
+          },
+          Effect.catchTag("SqlError", Effect.die)
+        ),
 
         confirmRecoveryCode: Effect.fn("Browsers.confirmRecoveryCode")(
           function* (browser, code) {

@@ -117,9 +117,9 @@ it("keeps a later browser waiting without any data", async () => {
     personal: false,
     status: { _tag: "AwaitingApproval" },
   });
-  expect(
-    await run(Effect.flip(laptop.api.browser.activate()))
-  ).toMatchObject({ _tag: "AlreadyActivated" });
+  expect(await run(Effect.flip(laptop.api.browser.activate()))).toMatchObject({
+    _tag: "AlreadyActivated",
+  });
   expect(await run(Effect.flip(write(laptop, "oi")))).toMatchObject({
     _tag: "Unapproved",
   });
@@ -149,9 +149,9 @@ it("issues another code to the same browser until one is stored", async () => {
     /^[0-9A-HJKMNP-TV-Z]{5}(?:-[0-9A-HJKMNP-TV-Z]{5}){4}$/u
   );
   expect(shown.recoveryCode).not.toBe(lost.recoveryCode);
-  expect(
-    await run(Effect.flip(confirm(lost.recoveryCode)))
-  ).toMatchObject({ _tag: "RecoveryCodeReplaced" });
+  expect(await run(Effect.flip(confirm(lost.recoveryCode)))).toMatchObject({
+    _tag: "RecoveryCodeReplaced",
+  });
   // As someone would type it from paper.
   await run(confirm(shown.recoveryCode.toLowerCase().replaceAll("-", " ")));
   expect(await run(Effect.flip(phone.api.browser.activate()))).toMatchObject({
