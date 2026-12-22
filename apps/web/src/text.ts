@@ -1,4 +1,53 @@
 const en = {
+  archive: "Archive",
+  archiveEmpty: "Nothing in the archive",
+  archiveEmptyHint:
+    "Archive a note to take it off the list. Search still finds it.",
+  archiveHint:
+    "These notes are off the list. Search still finds them, and who saw them at work still does.",
+  archiveNote: "Archive",
+  archived: "In the archive",
+  backToArchive: "Back to the archive",
+  createLabel: (name: string) => `Create “${name}”`,
+  deleteLabel: "Delete label",
+  deleteLabelHint:
+    "Its notes stay where they are, without this label. This cannot be undone.",
+  deleteLabelTitle: (name: string) => `Delete the label ${name}?`,
+  editLabel: "Edit label",
+  emptyLabel: (name: string) => `No notes with ${name}.`,
+  labelDeleted: "Label deleted",
+  labelField: "Find or create a label",
+  labelGone: "This label was changed or deleted on another device.",
+  labelName: "Label name",
+  labelRenamed: "Label renamed",
+  labelTaken: "Another label has this name.",
+  labelTooLong: "A label has 40 characters at most.",
+  labels: "Labels",
+  labelsEmpty: "No labels yet",
+  labelsEmptyHint: "Create one while you write, or from the menu of a note.",
+  labelsFull: "You reached the limit of labels. Use one you have.",
+  labelsHint:
+    "Labels help you find notes. They never change who can see a note.",
+  labelsMost: "A note has 20 labels at most.",
+  labelsNone: "Write a name to create the first one.",
+  labelsOf: (names: string) => `Labels: ${names}`,
+  manageLabels: "Organize labels",
+  moreActions: "More actions",
+  movePin: (name: string) => `Move: ${name}`,
+  noteArchived: "Note archived",
+  otherNotes: "Others",
+  pinCancelled: (name: string) => `${name} stays where it was.`,
+  pinDropped: (name: string, position: number, count: number) =>
+    `${name} is now ${position} of ${count}.`,
+  pinMoved: (position: number, count: number) => `${position} of ${count}`,
+  pinNote: "Pin",
+  pinPickedUp: (name: string, position: number, count: number) =>
+    `${name}, ${position} of ${count}. Arrow keys move it, Enter drops it and Escape cancels.`,
+  pinned: "Pinned",
+  unarchive: "Take out of the archive",
+  unarchiveOf: (name: string) => `Take out of the archive: ${name}`,
+  unarchiveShort: "Bring back",
+  unpinNote: "Unpin",
   browsersChecking: "Checking which work browsers see it…",
   browsersEnd: (names: string, count: number) =>
     count === 1
@@ -294,7 +343,7 @@ const en = {
   saving: "Saving…",
   search: "Search",
   searchClose: "Close",
-  searchField: "Title or text",
+  searchField: "Title, text or label",
   searchFirst: (count: number) =>
     `The ${count} newest. Type more to find the others.`,
   searchNotes: "Search notes",
@@ -333,6 +382,55 @@ const en = {
 type Catalog = typeof en;
 
 const ptBR: Catalog = {
+  archive: "Arquivo",
+  archiveEmpty: "Nada no arquivo",
+  archiveEmptyHint:
+    "Arquive uma nota para tirar da lista. A busca continua encontrando.",
+  archiveHint:
+    "Estas notas saíram da lista. A busca ainda encontra todas, e quem via no trabalho continua vendo.",
+  archiveNote: "Arquivar",
+  archived: "No arquivo",
+  backToArchive: "Voltar ao arquivo",
+  createLabel: (name) => `Criar “${name}”`,
+  deleteLabel: "Excluir etiqueta",
+  deleteLabelHint:
+    "As notas ficam onde estão, só sem esta etiqueta. Não dá para desfazer.",
+  deleteLabelTitle: (name) => `Excluir a etiqueta ${name}?`,
+  editLabel: "Editar etiqueta",
+  emptyLabel: (name) => `Nenhuma nota com ${name}.`,
+  labelDeleted: "Etiqueta excluída",
+  labelField: "Buscar ou criar etiqueta",
+  labelGone: "Esta etiqueta foi mudada ou excluída em outro aparelho.",
+  labelName: "Nome da etiqueta",
+  labelRenamed: "Etiqueta renomeada",
+  labelTaken: "Outra etiqueta já tem este nome.",
+  labelTooLong: "Uma etiqueta pode ter até 40 caracteres.",
+  labels: "Etiquetas",
+  labelsEmpty: "Nenhuma etiqueta ainda",
+  labelsEmptyHint: "Crie uma enquanto escreve ou pelo menu de uma nota.",
+  labelsFull: "Você chegou ao limite de etiquetas. Use uma que já existe.",
+  labelsHint:
+    "Etiquetas ajudam a encontrar notas. Elas nunca mudam quem vê uma nota.",
+  labelsMost: "Uma nota pode ter até 20 etiquetas.",
+  labelsNone: "Escreva um nome para criar a primeira.",
+  labelsOf: (names) => `Etiquetas: ${names}`,
+  manageLabels: "Organizar etiquetas",
+  moreActions: "Mais ações",
+  movePin: (name) => `Mudar de lugar: ${name}`,
+  noteArchived: "Nota arquivada",
+  otherNotes: "Outras",
+  pinCancelled: (name) => `${name} ficou onde estava.`,
+  pinDropped: (name, position, count) =>
+    `${name} agora é ${position} de ${count}.`,
+  pinMoved: (position, count) => `${position} de ${count}`,
+  pinNote: "Fixar",
+  pinPickedUp: (name, position, count) =>
+    `${name}, ${position} de ${count}. As setas movem, Enter solta e Esc cancela.`,
+  pinned: "Fixadas",
+  unarchive: "Tirar do arquivo",
+  unarchiveOf: (name) => `Tirar do arquivo: ${name}`,
+  unarchiveShort: "Trazer de volta",
+  unpinNote: "Desafixar",
   browsersChecking: "Conferindo quais navegadores do trabalho veem…",
   browsersEnd: (names, count) =>
     count === 1
@@ -622,7 +720,7 @@ const ptBR: Catalog = {
   saving: "Salvando…",
   search: "Buscar",
   searchClose: "Fechar",
-  searchField: "Título ou texto",
+  searchField: "Título, texto ou etiqueta",
   searchFirst: (count) =>
     `As ${count} mais recentes. Escreva mais para achar as outras.`,
   searchNotes: "Buscar notas",

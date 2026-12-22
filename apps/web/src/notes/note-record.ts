@@ -153,7 +153,7 @@ export interface NoteRecord {
   readonly labels?: LabelEdit | undefined;
   /** The change of state under way. A retry repeats it as it is. */
   readonly moving?: NoteStateChange | undefined;
-  readonly refused: RefusalReason["_tag"] | undefined;
+  readonly refused: Refusal | undefined;
   readonly retrying: boolean;
   /** The newest revision heard from the server. */
   readonly saved: Note | undefined;

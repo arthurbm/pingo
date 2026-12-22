@@ -10,7 +10,7 @@ const STARTS_WITH_ACCENT = /^[\u0300-\u036F]/u;
 export const oneLine = (text: string) => text.replace(WHITESPACE, " ").trim();
 
 /** Without case or accents. Punctuation stays: `C#` is not `C++`. */
-const fold = (text: string) =>
+export const fold = (text: string) =>
   text.normalize("NFD").replace(ACCENTS, "").toLowerCase();
 
 interface Readable {
