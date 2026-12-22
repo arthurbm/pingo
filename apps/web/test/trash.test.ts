@@ -101,7 +101,7 @@ it("undoes with nothing to send while the last words are still leaving", () => {
       sync.edit(ID, { body: "últimas palavras" });
       yield* TestClock.adjust("2 seconds");
       sync.throwAway(ID);
-      sync.takeBack(ID, WORK);
+      sync.takeBack(ID, { collection: WORK });
       expect(place(sync)).toEqual(["notes"]);
       yield* TestClock.adjust(SETTLED);
 
@@ -121,7 +121,7 @@ it("undoes back to a private Collection, but never to a shared one", () => {
     Effect.gen(function* () {
       sync.throwAway(ID);
       yield* TestClock.adjust(SETTLED);
-      sync.takeBack(ID, FAMILY);
+      sync.takeBack(ID, { collection: FAMILY });
       expect(place(sync)).toEqual(["notes"]);
       yield* TestClock.adjust(SETTLED);
       expect(server.saved(ID)).toMatchObject({ collection: FAMILY });
@@ -131,7 +131,7 @@ it("undoes back to a private Collection, but never to a shared one", () => {
       yield* TestClock.adjust(SETTLED);
       sync.throwAway(ID);
       yield* TestClock.adjust(SETTLED);
-      sync.takeBack(ID, WORK);
+      sync.takeBack(ID, { collection: WORK });
       yield* TestClock.adjust(SETTLED);
       expect(server.saved(ID)).toMatchObject({ collection: null });
       expect(sync.get(ID)).toMatchObject({

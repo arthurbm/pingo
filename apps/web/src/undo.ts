@@ -1,3 +1,4 @@
+import { PinPlace } from "@pingo/domain";
 import { Effect, Schema } from "effect";
 import { Command, UiSchema } from "effect/ui";
 import { NoteSync } from "./notes/note-sync.ts";
@@ -9,10 +10,14 @@ import { whenDrawn } from "./when-drawn.ts";
  * sight adds a variant here and says how to undo it in `Undo`.
  */
 export const Undoable = UiSchema.TaggedEnum({
+  Archived: { id: Schema.String, pin: Schema.NullOr(PinPlace) },
   ThrewAway: {
     /** Where the **Note** was. */
+    archived: Schema.Boolean,
     collection: Schema.NullOr(Schema.String),
     id: Schema.String,
+    /** Its place among the pins, if it had one. */
+    pin: Schema.NullOr(PinPlace),
   },
 });
 export type Undoable = typeof Undoable.Type;
@@ -28,7 +33,18 @@ export class Undo extends Command.Service<Undo>()("Undo", {
       (sync) =>
         ({ what }) =>
           Effect.sync(() => {
-            const place = sync.takeBack(what.id, what.collection);
+            const { id, pin } = what;
+            if (what._tag === "Archived") {
+              sync.takeBack(id);
+              if (pin) {
+                sync.pin(id, pin);
+              }
+              return text.noteBack;
+            }
+            const place = sync.takeBack(id, what);
+            if (pin) {
+              sync.pin(id, pin);
+            }
             // Work may see where it was, so it did not go back there.
             return place === null && what.collection !== null
               ? text.backInInbox

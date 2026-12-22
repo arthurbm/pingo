@@ -1,6 +1,8 @@
 import type {
+  LabelRename,
   LifecycleState,
   Note,
+  NoteLabelChange,
   NoteReceipt,
   NoteStateChange,
   NoteText,
@@ -11,8 +13,10 @@ import {
   HOLD_MILLIS,
   isBlank,
   isTooLong,
+  isTrashed,
   lifecycleOf,
   NOT_COUNTING,
+  sameLabel,
 } from "@pingo/domain";
 import { Schema } from "effect";
 
@@ -63,6 +67,8 @@ type Held = typeof Held.Type;
 
 /** A **Note** as this browser shows it: its own unsent text wins. */
 export const LocalNote = Schema.Struct({
+  /** In the archive. Searches find it and lists leave it out. */
+  archived: Schema.Boolean,
   body: Schema.String,
   /** The **Collection** it is or will be in. `null` is the **Inbox**. */
   collection: Schema.NullOr(Schema.String),
@@ -79,6 +85,8 @@ export const LocalNote = Schema.Struct({
   /** `null` with no destination chosen lately. It may be over already. */
   held: Schema.NullOr(Held),
   id: Schema.String,
+  /** The names of its **Labels**, sorted. */
+  labels: Schema.Array(Schema.String),
   /**
    * Every place where the server has it, or may have it since a write that got
    * no answer yet. The **Inbox** if it is not on the server.
@@ -93,6 +101,9 @@ export type LocalNote = typeof LocalNote.Type;
 export interface NoteChange extends Partial<NoteText> {
   readonly collection?: string | null;
 }
+
+/** What the person did to the **Labels**, as in `NoteLabelChange`. */
+export type LabelEdit = Pick<NoteLabelChange, "add" | "remove">;
 
 interface Chosen {
   /**
@@ -133,7 +144,14 @@ export interface NoteRecord {
   /** Absent in a record from an older app too. */
   readonly held?: Held | undefined;
   readonly id: string;
-  /** The change to or from **Trash** under way. A retry repeats it as it is. */
+  /** The change of **Labels** under way. A retry repeats it as it is. */
+  readonly labelling?: NoteLabelChange | undefined;
+  /**
+   * A change of **Labels** that waits for the **Note** to be on the server. It
+   * goes apart from the text, so it never becomes part of a conflict.
+   */
+  readonly labels?: LabelEdit | undefined;
+  /** The change of state under way. A retry repeats it as it is. */
   readonly moving?: NoteStateChange | undefined;
   readonly refused: RefusalReason["_tag"] | undefined;
   readonly retrying: boolean;
@@ -161,14 +179,37 @@ const sameText = (a: NoteText, b: NoteText) =>
 const newest = (a: Note | undefined, b: Note) =>
   a && a.revision >= b.revision ? a : b;
 
+/** Whether it was in **Trash** before what the person asks for now. */
+const isLeavingTrash = ({ moving, saved, wanted }: NoteRecord) =>
+  wanted !== undefined &&
+  wanted !== "trashed" &&
+  (moving?.state === "trashed" || (saved !== undefined && isTrashed(saved)));
+
 /** Where the note is or will be. A record from an older app may not say. */
-const destinationOf = ({ saved, unconfirmed, wanted }: NoteRecord) => {
+const destinationOf = (record: NoteRecord) => {
+  const { saved, unconfirmed } = record;
   if (unconfirmed?.collection !== undefined) {
     return unconfirmed.collection;
   }
   // What comes back from **Trash** is in the **Inbox**, wherever it was.
-  return wanted === "active" ? null : (saved?.collection ?? null);
+  return isLeavingTrash(record) ? null : (saved?.collection ?? null);
 };
+
+const without = (names: readonly string[], others: readonly string[]) =>
+  names.filter((name) => !others.some((other) => sameLabel(name, other)));
+
+const edited = (names: readonly string[], edit: LabelEdit | undefined) =>
+  edit ? [...without(names, edit.remove), ...without(edit.add, names)] : names;
+
+/** The **Labels** of a **Note** as this browser shows them. */
+export const labelsOf = ({
+  labelling,
+  labels,
+  saved,
+}: NoteRecord): readonly string[] =>
+  [...edited(edited(saved?.labels ?? [], labelling), labels)].sort((a, b) =>
+    a.localeCompare(b)
+  );
 
 /** Only a chosen destination is sent, so typing never moves a note. */
 const chosen = ({
@@ -198,8 +239,11 @@ const hasUnsentText = ({ sending, unconfirmed }: NoteRecord): boolean =>
 /** Whether it holds anything the server has not confirmed, worth keeping. */
 export const isUnsent = (record: NoteRecord): boolean =>
   hasUnsentText(record) ||
+  record.labelling !== undefined ||
   record.moving !== undefined ||
-  record.wanted !== undefined;
+  record.wanted !== undefined ||
+  // Without a note yet, they are only a choice in an empty editor.
+  (record.labels !== undefined && record.saved !== undefined);
 
 /** Whether the device keeps it for the next opening, although it was sent. */
 export const isToTell = ({ copyOf }: NoteRecord): boolean =>
@@ -212,9 +256,13 @@ export const isToTell = ({ copyOf }: NoteRecord): boolean =>
 export const isInTrash = (record: NoteRecord): boolean =>
   record.wanted === undefined
     ? record.saved !== undefined &&
-      lifecycleOf(record.saved) === "trashed" &&
+      isTrashed(record.saved) &&
       !hasUnsentText(record)
     : record.wanted === "trashed";
+
+/** Whether it is in the archive for the person. */
+export const isArchived = ({ saved, wanted }: NoteRecord): boolean =>
+  wanted === undefined ? saved?.archived === true : wanted === "archived";
 
 const isRunning = (held: Held | undefined, now: number): held is Held =>
   held !== undefined && held.until > now;
@@ -315,7 +363,7 @@ const movesOut = (
 ): boolean =>
   refusal !== "NotFound" &&
   saved !== undefined &&
-  lifecycleOf(saved) === "active" &&
+  !isTrashed(saved) &&
   unconfirmed?.collection !== undefined &&
   unconfirmed.collection !== (saved.collection ?? null) &&
   isPrivate(unconfirmed.collection);
@@ -349,12 +397,17 @@ const textDueAt = (
 export const nextStep = (
   record: NoteRecord,
   isPrivate: IsPrivate
-): { readonly at: number; readonly what: "state" | "text" } | undefined => {
-  const { refused, unconfirmed, wanted } = record;
+):
+  | { readonly at: number; readonly what: "labels" | "state" | "text" }
+  | undefined => {
+  const { labels, refused, saved, sending, unconfirmed, wanted } = record;
+  if (labels && saved && !(sending || isTrashed(saved))) {
+    return { at: 0, what: "labels" };
+  }
   if (wanted) {
-    // **Trash** keeps the last words too, so they go first.
+    // **Trash** and the archive keep the last words too, so they go first.
     const last =
-      wanted === "trashed" &&
+      wanted !== "active" &&
       !(refused || unconfirmed?.moveOnly) &&
       hasUnsentText(record);
     return { at: 0, what: last ? "text" : "state" };
@@ -496,12 +549,15 @@ export const confirmed = (
       ? (saved?.collection ?? null)
       : sending.collection;
   const settled = !unconfirmed || sameText(unconfirmed, sending);
+  // The text says nothing about the archive or the Labels.
+  const { eraseAt: _, ...rest } = saved ?? {};
   const done = !unconfirmed || sameWrite(unconfirmed, sending);
   return {
     ...record,
     refused: settled ? undefined : record.refused,
     retrying: false,
     saved: newest(saved, {
+      ...rest,
       body,
       collection,
       editedAt,
@@ -537,7 +593,7 @@ const rebased = (
 ): Unconfirmed =>
   before?.revision === unconfirmed.baseRevision &&
   sameText(before, now) &&
-  lifecycleOf(now) === "active" &&
+  !isTrashed(now) &&
   (now.collection === null || now.collection === before.collection)
     ? { ...unconfirmed, baseRevision: now.revision }
     : unconfirmed;
@@ -618,7 +674,7 @@ const refusedGone = (
   const { saved, unconfirmed } = record;
   const gone = {
     ...record,
-    saved: saved && lifecycleOf(saved) === "trashed" ? saved : undefined,
+    saved: saved && isTrashed(saved) ? saved : undefined,
     wanted: undefined,
   };
   if (!unconfirmed || unconfirmed.moveOnly) {
@@ -693,6 +749,9 @@ export const refused = (
         return refusedGone(record, reason, isPrivate);
       case "Stale":
         return refusedStale(record, reason, isPrivate);
+      case "LabelsFull":
+        // Only said about Labels, which no write carries.
+        return record;
       default:
         return { ...record, refused: reason._tag, wanted: undefined };
     }
@@ -709,7 +768,7 @@ const heardWaiting = (record: NoteRecord, saved: Note) => {
   if (!unconfirmed.moveOnly) {
     return rebased(unconfirmed, record.saved, saved);
   }
-  if (lifecycleOf(saved) === "active") {
+  if (!isTrashed(saved)) {
     return movedOn(unconfirmed, saved);
   }
   // It goes back to its place after it comes out of **Trash**, if it does.
@@ -728,48 +787,143 @@ export const heard = (record: NoteRecord, note: Note): NoteRecord => {
 };
 
 /**
- * The person threw the **Note** away. Text the server cannot take has no place
- * in **Trash**, so it stays.
+ * The person moved the **Note** to **Trash** or the archive. Text the server
+ * cannot take has no place there, so it stays.
  */
-export const thrownAway = (record: NoteRecord): NoteRecord =>
+export const putAway = (
+  record: NoteRecord,
+  where: "archived" | "trashed"
+): NoteRecord =>
   record.refused ||
   isInTrash(record) ||
+  (where === "archived" && isArchived(record)) ||
   !(record.saved || hasUnsentText(record))
     ? record
-    : { ...record, copyOf: undefined, wanted: "trashed" };
+    : {
+        ...record,
+        copyOf: where === "trashed" ? undefined : record.copyOf,
+        wanted: where,
+      };
+
+/** Where a **Note** was before it was put away. */
+export interface Origin {
+  readonly archived: boolean;
+  readonly collection: string | null;
+}
 
 /**
- * The person took it back. `collection` is where it was, for an undo that shows
- * it to nobody. It never matters if the server has not heard of **Trash** yet.
+ * The person took it back. `origin` is where it was, for an undo that shows it
+ * to nobody. It never matters if the server has not heard of the move yet.
  */
 export const takenBack = (
   record: NoteRecord,
-  collection: string | null,
+  { archived, collection }: Origin,
   now: number
 ): NoteRecord => {
   const { moving, saved, unconfirmed, wanted } = record;
-  if (wanted === "trashed" && !moving) {
+  if (wanted !== undefined && wanted !== "active" && !moving) {
     return { ...record, wanted: undefined };
   }
-  if (!(moving || (saved && lifecycleOf(saved) === "trashed"))) {
+  const state = moving?.state ?? (saved && lifecycleOf(saved));
+  if (state === undefined || state === "active") {
     return record;
   }
+  const next: NoteRecord = {
+    ...record,
+    wanted: archived && state === "trashed" ? "archived" : "active",
+  };
+  return state === "archived" || unconfirmed || !saved || collection === null
+    ? next
+    : {
+        ...next,
+        unconfirmed: {
+          baseRevision: saved.revision,
+          body: saved.body,
+          collection,
+          moveOnly: true,
+          title: saved.title,
+          typedAt: now,
+          waitingSince: now,
+        },
+      };
+};
+
+/** The person changed the **Labels**. Only what differs is sent. */
+export const labelled = (record: NoteRecord, edit: LabelEdit): NoteRecord => {
+  const { labelling, saved } = record;
+  const here = labelsOf(record);
+  const next = edited(here, edit);
+  if (next.length === here.length && without(next, here).length === 0) {
+    return record;
+  }
+  const sent = edited(saved?.labels ?? [], labelling);
+  const labels = { add: without(next, sent), remove: without(sent, next) };
   return {
     ...record,
-    unconfirmed:
-      unconfirmed ??
-      (saved && collection !== null
-        ? {
-            baseRevision: saved.revision,
-            body: saved.body,
-            collection,
-            moveOnly: true,
-            title: saved.title,
-            typedAt: now,
-            waitingSince: now,
-          }
-        : undefined),
-    wanted: "active",
+    labels: labels.add.length + labels.remove.length === 0 ? undefined : labels,
+  };
+};
+
+export const startLabels = (
+  record: NoteRecord,
+  operationId: string
+): NoteRecord =>
+  record.labels
+    ? {
+        ...record,
+        labelling: { ...record.labels, operationId },
+        labels: undefined,
+        retrying: false,
+      }
+    : record;
+
+/** The server answered to `labelling`. Without a **Note**, it took none. */
+export const labelsTold = (
+  record: NoteRecord,
+  note: Note | undefined
+): NoteRecord => {
+  const next = { ...record, labelling: undefined, retrying: false };
+  return note ? heard(next, note) : next;
+};
+
+const renamedIn = (
+  names: readonly string[],
+  { from, to }: { readonly from: string; readonly to: string | undefined }
+) =>
+  names.flatMap((name) => {
+    if (!sameLabel(name, from)) {
+      return [name];
+    }
+    return to === undefined ? [] : [to];
+  });
+
+/**
+ * A **Label** has another name, or none any more. The change under way says so
+ * too. If it already arrived, the server knows it by its ID and reads no names.
+ */
+export const labelChanged = (
+  record: NoteRecord,
+  change: Pick<LabelRename, "from"> & { readonly to: string | undefined }
+): NoteRecord => {
+  const { labelling, labels, saved } = record;
+  const names = [saved?.labels, labelling?.add, labels?.add, labels?.remove];
+  if (!names.flat().some((name) => name && sameLabel(name, change.from))) {
+    return record;
+  }
+  const inEdit = <Edit extends LabelEdit>(edit: Edit | undefined) =>
+    edit && {
+      ...edit,
+      add: renamedIn(edit.add, change),
+      remove: renamedIn(edit.remove, change),
+    };
+  return {
+    ...record,
+    labelling: inEdit(labelling),
+    labels: inEdit(labels),
+    saved:
+      saved?.labels === undefined
+        ? saved
+        : { ...saved, labels: renamedIn(saved.labels, change) },
   };
 };
 
@@ -780,7 +934,8 @@ export const startMove = (
   record.wanted
     ? {
         ...record,
-        held: undefined,
+        // The archive takes it from nobody, so work still waits as before.
+        held: record.wanted === "archived" ? record.held : undefined,
         moving: { operationId, state: record.wanted },
         retrying: false,
       }
@@ -812,6 +967,8 @@ export const gone = (record: NoteRecord): NoteRecord | undefined =>
     ? {
         ...record,
         copyOf: undefined,
+        labelling: undefined,
+        labels: undefined,
         moving: undefined,
         saved: undefined,
         wanted: undefined,
@@ -865,13 +1022,20 @@ export const resumed = (
   record: NoteRecord,
   known: NoteRecord | undefined
 ): NoteRecord => {
-  const { moving, refused: refusal, saved, sending, unconfirmed } = record;
+  const {
+    labelling,
+    moving,
+    refused: refusal,
+    saved,
+    sending,
+    unconfirmed,
+  } = record;
   const again =
     unconfirmed !== undefined && refusal !== undefined && refusal !== "TooLong";
   return {
     ...record,
     refused: again ? undefined : refusal,
-    retrying: sending !== undefined || moving !== undefined,
+    retrying: (sending ?? moving ?? labelling) !== undefined,
     saved: saved ? newest(known?.saved, saved) : known?.saved,
     unconfirmed: again ? waiting(unconfirmed) : unconfirmed,
   };
@@ -900,11 +1064,14 @@ const stateOf = (record: NoteRecord): NoteState => {
   if (record.refused) {
     return { _tag: "Refused", reason: record.refused };
   }
-  if (record.sending || record.moving) {
+  if (record.sending || record.moving || record.labelling) {
     return { _tag: "Sending", retrying: record.retrying };
   }
   return {
-    _tag: record.unconfirmed || record.wanted ? "LocalOnly" : "Confirmed",
+    _tag:
+      record.unconfirmed || record.wanted || record.labels
+        ? "LocalOnly"
+        : "Confirmed",
   };
 };
 
@@ -912,6 +1079,7 @@ export const toLocalNote = (record: NoteRecord): LocalNote => {
   const { id, saved, sending, unconfirmed } = record;
   const { body, title } = textOf(record);
   return {
+    archived: isArchived(record),
     body,
     collection: destinationOf(record),
     copyOf: record.copyOf ?? null,
@@ -924,6 +1092,7 @@ export const toLocalNote = (record: NoteRecord): LocalNote => {
     eraseAt: saved?.eraseAt ?? null,
     held: record.held ?? null,
     id,
+    labels: labelsOf(record),
     reach: [
       saved?.collection ?? null,
       ...(sending?.collection === undefined ? [] : [sending.collection]),

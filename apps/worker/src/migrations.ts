@@ -153,5 +153,25 @@ export const migrations = SqliteMigrator.layer({
       // `CollectionSymbol`.
       yield* sql`ALTER TABLE collections ADD COLUMN symbol TEXT`;
     }),
+    "0012_labels_and_pins": Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`CREATE TABLE labels (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL
+      ) WITHOUT ROWID`;
+      // The Labels of a note, as a JSON array of their IDs. NULL is none. One
+      // that was deleted can still be in it, and means nothing.
+      yield* sql`ALTER TABLE notes ADD COLUMN labels TEXT`;
+      // The oldest revision that a write may still be based on. See `KeptNote`.
+      // NULL is the current one.
+      yield* sql`ALTER TABLE notes ADD COLUMN settled INTEGER`;
+      // At most one row. `notes` is a JSON array of IDs, in order.
+      yield* sql`CREATE TABLE pins (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        notes TEXT NOT NULL,
+        revision INTEGER NOT NULL
+      )`;
+      // `state` can also be `archived` from now on.
+    }),
   }),
 });

@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 import { CollectionId } from "./collections.ts";
+import { LabelName } from "./labels.ts";
 
 /** Chosen by the browser that first writes the **Note**. */
 export const NoteId = Schema.String.check(Schema.isUUID());
@@ -32,6 +33,11 @@ export const isBlank = ({ body, title }: NoteText): boolean =>
 /** A saved **Note**. */
 export const Note = Schema.Struct({
   ...noteText,
+  /**
+   * It is in the archive. Whoever sees it active sees it there too. It travels
+   * in fields that apps from before the archive do not read.
+   */
+  archived: Schema.optionalKey(Schema.Literal(true)),
   /** Where it is kept. `null` is the private **Inbox**. */
   collection: Schema.NullOr(CollectionId),
   /** When its text was last changed, in milliseconds since 1970. */
@@ -43,6 +49,8 @@ export const Note = Schema.Struct({
    */
   eraseAt: Schema.optionalKey(Schema.Number),
   id: NoteId,
+  /** Absent without any. They never change who sees it. */
+  labels: Schema.optionalKey(Schema.Array(LabelName)),
   revision: Revision,
 });
 export type Note = typeof Note.Type;
@@ -51,15 +59,27 @@ export type Note = typeof Note.Type;
 export const TRASH_MILLIS = 30 * 24 * 60 * 60 * 1000;
 
 /** Where a **Note** can be, whatever its **Collection**. */
-export const LifecycleState = Schema.Literals(["active", "trashed"]);
+export const LifecycleState = Schema.Literals([
+  "active",
+  "archived",
+  "trashed",
+]);
 export type LifecycleState = typeof LifecycleState.Type;
 export const lifecycleOf = ({
+  archived,
   eraseAt,
-}: Pick<Note, "eraseAt">): LifecycleState =>
-  eraseAt === undefined ? "active" : "trashed";
+}: Pick<Note, "archived" | "eraseAt">): LifecycleState => {
+  if (eraseAt !== undefined) {
+    return "trashed";
+  }
+  return archived ? "archived" : "active";
+};
+export const isTrashed = (note: Pick<Note, "eraseAt">): boolean =>
+  note.eraseAt !== undefined;
 
 /**
- * Moves a **Note** to **Trash**, or back out of it into the **Inbox**. A retry
+ * Moves a **Note** to the archive or **Trash**, or back. What leaves **Trash**
+ * goes to the **Inbox**. What leaves the archive never left its place. A retry
  * repeats it unchanged, so that a late one undoes nothing that came after.
  */
 export const NoteStateChange = Schema.Struct({
@@ -128,6 +148,48 @@ export const NoteWrite = Schema.Struct({
 });
 export type NoteWrite = typeof NoteWrite.Type;
 
+/**
+ * Where a pinned **Note** goes in the one order there is: right after another,
+ * or first of all with `null`. `before` is what came next on the screen, for
+ * when `after` is not pinned any more.
+ */
+export const PinPlace = Schema.Struct({
+  after: Schema.NullOr(NoteId),
+  before: Schema.NullOr(NoteId),
+});
+export type PinPlace = typeof PinPlace.Type;
+
+/** The order after `id` went to its place. Browsers show it before the answer. */
+export const placePin = (
+  order: readonly string[],
+  id: string,
+  { after, before }: PinPlace
+): readonly string[] => {
+  const others = order.filter((other) => other !== id);
+  if (after === null) {
+    return [id, ...others];
+  }
+  const above = others.indexOf(after);
+  const below = before === null ? -1 : others.indexOf(before);
+  const next = below < 0 ? others.length : below;
+  return [
+    ...others.slice(0, above < 0 ? next : above + 1),
+    id,
+    ...others.slice(above < 0 ? next : above + 1),
+  ];
+};
+
+/** The pinned **Notes** that a **Session** may see, in order. */
+export const Pins = Schema.Struct({
+  notes: Schema.Array(NoteId),
+  /**
+   * Grows with each change, so an answer and an event can come in any order.
+   * Only a personal browser is told: it counts changes others may not know of.
+   */
+  revision: Schema.optionalKey(Schema.Number),
+});
+export type Pins = typeof Pins.Type;
+
 /** What a write produced. Repeating the write returns the same receipt. */
 export const NoteReceipt = Schema.Struct({
   editedAt: Schema.Number,
@@ -150,6 +212,8 @@ export const RefusalReason = Schema.TaggedUnion({
    * text goes through, and so does this one once there is room.
    */
   Full: {},
+  /** The **Note**, or the owner, has as many **Labels** as one may have. */
+  LabelsFull: {},
   /**
    * There is no such **Note**, it is in **Trash**, or this **Session** may not
    * see it. A **Restricted Session** is never told which.
