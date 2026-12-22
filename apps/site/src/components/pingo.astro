@@ -1,9 +1,11 @@
 ---
+import { stillFace } from "../mascot/still.ts";
+import Drawing from "./drawing.astro";
 import "./pingo.css";
 
 /**
- * Pingo's still face. `packages/mascot` replaces what is inside: its living
- * face mounts on the same square element.
+ * Pingo's still face. The drop is the one of `@pingo/mascot`, and so is his
+ * face at rest. Looking somewhere and the other moods are only of this page.
  */
 interface Props {
   /** Where he looks, in units of a drawing of 100. */
@@ -19,28 +21,15 @@ const drop = `drop-${Astro.props.mood ?? "awake"}-${x}-${y}`.replaceAll(
   "_"
 );
 const isAsleep = mood === "asleep";
+const [defs, body, shine] = stillFace(drop).children;
 ---
 
 <span aria-hidden="true" class="pingo" data-mood={mood} data-pingo>
   <svg fill="none" viewBox="0 0 100 100">
-    <defs>
-      <linearGradient id={drop} x1="0" x2="0" y1=".14" y2="1">
-        <stop offset="0" stop-color="var(--drop-top)" />
-        <stop offset=".72" stop-color="var(--drop)" />
-        <stop offset="1" stop-color="var(--drop-shade)" />
-      </linearGradient>
-    </defs>
+    {defs && <Drawing of={defs} />}
     <g transform={isAsleep ? "matrix(1.2 .02 -.12 .86 -3.4 12)" : undefined}>
-      <path
-        d="M54 8C56 24 89 32 89 57C89 79 72 92 50 92C27 92 11 78 11 57C11 35 34 25 48 9C50 7 52 7 54 8Z"
-        fill={`url(#${drop})`}
-      />
-      <path
-        d="M24 43Q26 39 31 35"
-        stroke="var(--drop-shine)"
-        stroke-linecap="round"
-        stroke-width="3.6"
-      />
+      {body && <Drawing of={body} />}
+      {shine && <Drawing of={shine} />}
       <g transform={`translate(${49.13 + x} ${52.25 + y}) rotate(${tilt})`}>
         <g fill="var(--drop-blush)">
           <ellipse cx="-20.5" cy="8.5" rx="5.2" ry="2.55" />

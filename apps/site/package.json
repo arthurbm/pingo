@@ -12,8 +12,10 @@
     "typecheck": "astro sync && tsc --runExternalCode && tsc -p tsconfig.node.json"
   },
   "dependencies": {
+    "@pingo/mascot": "workspace:*",
     "@pingo/theme": "workspace:*",
-    "astro": "7.5.2"
+    "astro": "7.5.2",
+    "gsap": "3.15.1"
   },
   "devDependencies": {
     "@astrojs/ts-content-mapper": "0.2.1",

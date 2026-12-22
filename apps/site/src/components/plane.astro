@@ -1,4 +1,6 @@
 ---
+import { paper } from "../mascot/still.ts";
+import Drawing from "./drawing.astro";
 import Pingo from "./pingo.astro";
 import "./plane.css";
 
@@ -8,9 +10,6 @@ import "./plane.css";
 <span class="plane" data-plane>
   <span class="pilot"><Pingo gaze={[3, 3.5]} mood="glad" /></span>
   <svg aria-hidden="true" viewBox="170 12 144 136">
-    <path d="M174 99 310 57 256 146 225 116Z" fill="var(--drop-top)" />
-    <path d="M215 112 217 141 240 125 310 57Z" fill="var(--drop-edge)" />
-    <path d="M310 57 215 112 217 141 229 117Z" fill="var(--drop-gleam)" />
-    <path d="M310 57 256 146 229 117Z" fill="var(--drop-shade)" />
+    {paper.map((fold) => <Drawing of={fold} />)}
   </svg>
 </span>
