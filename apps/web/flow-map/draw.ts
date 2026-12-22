@@ -137,7 +137,9 @@ test("draw the map", async ({ openBrowser }) => {
   await expect(work.getByLabel(NUMBER)).toBeVisible();
   await photograph(work, "work-waiting");
   await button(phone, "Um navegador quer entrar").click();
-  const request = phone.getByRole("dialog", { name: "Novo navegador" });
+  const request = phone.getByRole("dialog", {
+    name: "Acesso só às coleções que você escolher",
+  });
   await request.getByRole("button", { name: "Trabalho" }).click();
   await request.getByRole("button", { name: "8 horas" }).click();
   await photograph(phone, "approve-work");

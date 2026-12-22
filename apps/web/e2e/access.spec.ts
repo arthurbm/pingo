@@ -38,7 +38,9 @@ test("ending a browser's access erases it, even text it never sent", async ({
     "Acesso completo"
   );
   await app.getByRole("button", { name: "Encerrar acesso" }).click();
-  const sure = app.getByRole("alertdialog");
+  const sure = app.getByRole("alertdialog", {
+    name: "Encerrar o acesso completo",
+  });
   await expect(sure).toContainText("ainda não foi enviado");
   await sure.getByRole("button", { name: "Encerrar acesso" }).click();
   await expect(app.getByRole("listitem")).toHaveCount(1);

@@ -65,23 +65,25 @@ export const PausedNote = Html.component({
                 .class("block text-sm text-soft leading-5.25")
                 .children(text.goOnHint)
             ),
-          h.div
-            .class("flex flex-wrap gap-2")
-            .children(
-              h.button
-                .attr("type", "button")
-                .class(
-                  answer,
-                  "bg-[color-mix(in_srgb,var(--notice)_13%,var(--tools))] text-notice shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--notice)_62%,transparent)]"
-                )
-                .on("click", PausedMessage.ClickedGoOn())
-                .children(Icon(h, icon), text.goOn),
-              h.button
-                .attr("type", "button")
-                .class(answer, "bg-control text-fg")
-                .on("click", PausedMessage.AskedPrivateNote())
-                .children(Icon(h, "lock"), text.privateNote)
-            )
+          h.div.class("flex flex-wrap gap-2").children(
+            h.button
+              .attr("type", "button")
+              .class(
+                answer,
+                "bg-[color-mix(in_srgb,var(--notice)_13%,var(--tools))] text-notice shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--notice)_62%,transparent)]"
+              )
+              .on("click", PausedMessage.ClickedGoOn())
+              .children(Icon(h, icon), text.goOn),
+            h.button
+              .attr("type", "button")
+              .class(
+                answer,
+                // As strong as going on: this is the choice that shows nothing.
+                "bg-control text-fg shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--fg)_62%,transparent)]"
+              )
+              .on("click", PausedMessage.AskedPrivateNote())
+              .children(Icon(h, "lock"), text.privateNote)
+          )
         );
     },
   })
