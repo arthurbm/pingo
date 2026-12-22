@@ -146,6 +146,17 @@ it("limits the requests of an address and of a person, each on its own", async (
   expect((await answer("192.0.2.10")).status).toBe(200);
 });
 
+it("gives a page, not data, to whoever reaches the limit coming back from Google", async () => {
+  const ida = makeClient(undefined, "192.0.2.11");
+  const back = await ida.authorize("ida@example.com");
+  env.ADDRESS_REQUESTS = used("192.0.2.11");
+
+  const landed = await ida.follow(back);
+
+  expect(landed.status).toBe(302);
+  expect(landed.headers.get("location")).toBe("/sign-in?error=too_many_requests");
+});
+
 it("does not let a browser without access spend what its person may ask", async () => {
   const { phone, work } = await phoneOf("lia@example.com");
   const laptop = await letIn(phone, [work]);

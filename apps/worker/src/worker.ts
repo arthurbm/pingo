@@ -4,6 +4,8 @@ import {
   CurrentBrowser,
   OWNER_HEADER,
   OWNER_PARAMETER,
+  SIGN_IN_PATH,
+  TOO_MANY_REQUESTS,
   TooManyAttempts,
   Unauthenticated,
 } from "@pingo/domain";
@@ -23,6 +25,7 @@ import {
 import {
   isFromApp,
   LOGIN_PATH,
+  RETURN_PATH,
   SIGN_OUT_PATH,
   START_PATH,
   serveLogin,
@@ -218,7 +221,16 @@ export const makeWorker = (identify: Identify) => {
     ).pipe(
       Effect.andThen(answer(request, pathname)),
       Effect.catchTag("TooManyAttempts", (error) =>
-        Effect.succeed(Response.json(encodeTooMany(error), { status: 429 }))
+        Effect.succeed(
+          pathname === RETURN_PATH
+            ? new Response(null, {
+                headers: {
+                  location: `${SIGN_IN_PATH}?error=${TOO_MANY_REQUESTS}`,
+                },
+                status: 302,
+              })
+            : Response.json(encodeTooMany(error), { status: 429 })
+        )
       ),
       Effect.catchTag("Unauthenticated", (error) =>
         Effect.succeed(

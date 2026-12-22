@@ -3,6 +3,7 @@ import {
   ALLOW_PATH,
   EMAIL_NOT_VERIFIED,
   TOO_MANY_ACCOUNTS,
+  TOO_MANY_REQUESTS,
   WorkRequestId,
 } from "@pingo/domain";
 import { Schema } from "effect";
@@ -66,6 +67,8 @@ export const signInProblem = (search: string): Screen | undefined => {
       return Screen.Unverified();
     case TOO_MANY_ACCOUNTS:
       return Screen.Crowded();
+    case TOO_MANY_REQUESTS:
+      return Screen.Busy();
     default:
       return Screen.SignInFailed();
   }

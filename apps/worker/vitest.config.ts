@@ -56,6 +56,25 @@ export default defineConfig({
   test: {
     // Read as text. Without this it arrives empty.
     css: { include: [/\.css/u] },
+    // Every test file starts a new `workerd`, which asks for each module again.
+    // Joined into a few files, these make the suite twice as fast.
+    deps: {
+      optimizer: {
+        ssr: {
+          enabled: true,
+          include: [
+            "@effect/platform-cloudflare",
+            "@effect/sql-sqlite-do",
+            "better-auth",
+            "effect",
+            "effect/http",
+            "effect/http-api",
+            "effect/sql",
+          ],
+          rolldownOptions: { external: [/^cloudflare:/u, /^node:/u] },
+        },
+      },
+    },
     // With its file cache, Vitest sends every known module to each new test
     // file in one message. Effect and Better Auth together pass the 32 MiB that
     // `workerd` accepts, and it stops.

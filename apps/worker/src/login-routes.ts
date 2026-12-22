@@ -5,6 +5,8 @@ import { login, removeLeftovers } from "./login.ts";
 
 export const LOGIN_PATH = "/api/auth/";
 export const SIGN_OUT_PATH = `${LOGIN_PATH}sign-out`;
+/** Where Google sends the person back. A page has to answer, never data. */
+export const RETURN_PATH = `${LOGIN_PATH}callback/google`;
 export const START_PATH = `${LOGIN_PATH}sign-in/social`;
 
 /** Hands a request to Better Auth with a body of our own, never the caller's. */

@@ -12,6 +12,8 @@ export const EMAIL_NOT_VERIFIED = "email_not_verified";
 export const ACCOUNTS_FULL = "accounts_full";
 /** The `error` of somebody new after many others from the same address. */
 export const TOO_MANY_ACCOUNTS = "too_many_accounts";
+/** The `error` of somebody whose address asked for too much in a minute. */
+export const TOO_MANY_REQUESTS = "too_many_requests";
 
 /**
  * Signing in and out. The Worker answers these from Better Auth and serves no
