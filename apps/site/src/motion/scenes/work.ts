@@ -1,12 +1,13 @@
 import type { Act, Crew } from "../act.ts";
 import { all } from "../act.ts";
 
-const SPRING = "cubic-bezier(0.3, 1.45, 0.45, 1)";
+const MOVES_MILLIS = 230;
+const HIDES_MILLIS = 300;
 const OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
 
 /** Pingo hides what work may not see, and keeps the secret in his own ways. */
 export const work = (crew: Crew): Act => {
-  const { face, measure, on, page, part, scroll } = crew;
+  const { face, life, measure, page, part, scroll } = crew;
   const [scene] = all(page, '[data-scene="work"]');
   const [word] = scene ? all(scene, ".work-word > .word") : [];
   const [seen] = scene ? all(scene, ".seen") : [];
@@ -28,7 +29,6 @@ export const work = (crew: Crew): Act => {
 
   /** The hidden ones go behind his back, and come out from there. */
   const pass = (isHiding: boolean) => {
-    props.replaceChildren();
     const him = crew.here()?.spot.at();
     if (!him) {
       return;
@@ -64,46 +64,74 @@ export const work = (crew: Crew): Act => {
         },
       ];
       const moving = copy.animate(isHiding ? way : way.toReversed(), {
-        delay: index * 70 + (isHiding ? 0 : 60),
-        duration: 460,
+        delay: index * 50,
+        duration: HIDES_MILLIS,
         easing: "cubic-bezier(0.5, 0, 0.3, 1)",
         fill: "both",
       });
-      moving.onfinish = () => copy.remove();
+      life.runs(moving).onfinish = () => copy.remove();
       if (!isHiding) {
-        paper.animate([{ opacity: 0 }, { opacity: 0 }], {
-          duration: 500 + index * 70,
-        });
+        life.runs(
+          paper.animate([{ opacity: 0 }, { opacity: 0 }], {
+            duration: HIDES_MILLIS + index * 50,
+          })
+        );
       }
     }
   };
 
-  const change = () => {
+  let sliding: Animation | undefined;
+  let coming: Animation | undefined;
+  const change = (choice: HTMLElement) => {
     const isWork = word.getClientRects().length > 0;
     remember();
-    const isAcross = crew.isWide();
-    const gap = isAcross
-      ? `${isWork ? -size.width : size.width}px 0`
-      : `0 ${isWork ? -size.height * 0.76 : size.height * 0.76}px`;
-    seen.animate([{ translate: gap }, { translate: "0 0" }], {
-      duration: 520,
-      easing: SPRING,
-    });
+    // From where it is on the screen now, also in the middle of the last time.
+    const [x = 0, y = 0] = getComputedStyle(seen)
+      .translate.split(" ")
+      .map((length) => Number.parseFloat(length) || 0);
+    sliding?.cancel();
+    coming?.cancel();
+    for (const paper of hidden) {
+      for (const animation of paper.getAnimations()) {
+        animation.cancel();
+      }
+    }
+    props.replaceChildren();
+    measure();
+    if (choice.matches(":focus-visible")) {
+      // A key asks for an answer, and not for a show.
+      return;
+    }
+    const way = isWork ? -1 : 1;
+    const gap = crew.isWide()
+      ? { x: x + way * size.width, y }
+      : { x, y: y + way * size.height * 0.76 };
+    sliding = life.runs(
+      seen.animate(
+        [{ translate: `${gap.x}px ${gap.y}px` }, { translate: "0px 0px" }],
+        { duration: MOVES_MILLIS, easing: OUT }
+      )
+    );
     if (isWork) {
-      word.animate(
-        [
-          { opacity: 0, translate: isAcross ? "-60% 0" : "-70% 0" },
-          { opacity: 1, translate: "0 0" },
-        ],
-        { duration: 440, easing: OUT }
+      coming = life.runs(
+        word.animate(
+          [
+            { opacity: 0, translate: "-24% 0" },
+            { opacity: 1, translate: "0 0" },
+          ],
+          { duration: MOVES_MILLIS, easing: OUT }
+        )
       );
     }
-    measure();
     pass(isWork);
   };
   for (const choice of all(scene, 'input[name="view"]')) {
-    on(choice, "change", change);
+    life.on(choice, "change", () => change(choice));
   }
+  life.onEnd(() => {
+    props.replaceChildren();
+    says.textContent = secrets[0] ?? "";
+  });
   remember();
 
   return {
@@ -121,10 +149,6 @@ export const work = (crew: Crew): Act => {
       } else {
         face.hold(way === 1 ? "look" : "nap");
       }
-    },
-    stop: () => {
-      props.replaceChildren();
-      says.textContent = secrets[0] ?? "";
     },
   };
 };

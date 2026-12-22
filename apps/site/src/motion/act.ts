@@ -1,31 +1,31 @@
 import type { Actor } from "./actor.ts";
 import type { Face } from "./face.ts";
-import type { Point } from "./path.ts";
-import type { Spot } from "./places.ts";
+import type { Ink } from "./ink.ts";
+import type { Life } from "./life.ts";
+import type { Role, Spot, SpotName } from "./places.ts";
+import type { Reader } from "./reader.ts";
 
 /** What a scene can use to move its own things around Pingo. */
 export interface Crew {
   readonly actor: Actor;
   /** He belongs to another place now, and something will take him there. */
-  readonly depart: (name: string) => Spot | undefined;
+  readonly depart: (name: SpotName) => Spot | undefined;
   readonly face: Face;
   readonly height: () => number;
   /** Where he belongs now, and whether he is there already. */
   readonly here: () => { readonly landed: boolean; readonly spot: Spot } | null;
+  readonly ink: Ink;
   readonly isWide: () => boolean;
+  /** What lasts as long as this layout, and what it listens to. */
+  readonly life: Life;
   /** Reads the places again, because the page changed. */
   readonly measure: () => void;
-  readonly on: <Kind extends keyof HTMLElementEventMap>(
-    target: EventTarget,
-    kind: Kind,
-    listen: (event: HTMLElementEventMap[Kind]) => void
-  ) => void;
   readonly page: HTMLElement;
   readonly part: (name: string) => HTMLElement;
+  readonly reader: Reader;
   /** How far down the page the top of the screen is. */
   readonly scroll: () => number;
-  readonly toPage: (x: number, y: number) => Point;
-  /** Where a point of the screen is in the page. */
+  /** Sends him to where he belongs now, because a scene changed its mind. */
   readonly update: () => void;
 }
 
@@ -36,8 +36,11 @@ export interface Act {
   readonly onLand?: (spot: Spot) => void;
   /** He goes from one place to another. True when the scene takes him. */
   readonly onLeave?: (from: Spot | undefined, to: Spot) => boolean;
+  /** Boxes that it remembers are somewhere else now. */
+  readonly onMeasure?: () => void;
   readonly onScroll?: () => void;
-  readonly stop?: () => void;
+  /** Something else that he does in a place, for as long as it is so. */
+  readonly roleAt?: (spot: Spot) => Role | undefined;
 }
 
 export const all = <Kind extends HTMLElement = HTMLElement>(

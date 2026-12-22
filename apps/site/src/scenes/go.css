@@ -54,6 +54,13 @@ html[lang="en"] .go-word {
   right: 108%;
   left: auto;
 }
+/* All of him, and of what he carries, is on the screen. */
+@media not ((min-width: 48em) and (min-aspect-ratio: 1 / 1)) {
+  html[lang="pt-BR"] .go-word {
+    --size: 60vw;
+    margin-left: -0.04em;
+  }
+}
 
 @media (min-width: 48em) and (min-aspect-ratio: 1 / 1) {
   .go .poster {
@@ -90,5 +97,13 @@ html[lang="en"] .go-word {
 @media (max-height: 32em) {
   .go-word .trail {
     display: none;
+  }
+  /* The button is over him, so he speaks to the other side. */
+  .go-word .speech {
+    right: auto;
+    left: 108%;
+  }
+  html[lang="pt-BR"] .go-word:nth-child(n) {
+    --size: min(61vw, 84svh);
   }
 }

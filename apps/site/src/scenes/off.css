@@ -17,19 +17,19 @@
 }
 /* Only what is near him gets light. */
 .off-word .letter {
-  color: #57453a;
+  color: #8b6d5b;
 }
 .off-word .letter[data-at="1"],
 .off-word .letter[data-at="7"] {
-  color: #6b5344;
+  color: #977764;
 }
 .off-word .letter[data-at="2"],
 .off-word .letter[data-at="6"] {
-  color: #8d6e5c;
+  color: #b08d77;
 }
 .off-word .letter[data-at="3"],
 .off-word .letter[data-at="5"] {
-  color: #c4a38d;
+  color: #d2b09a;
 }
 .off-word .letter[data-at="4"] {
   color: #ffe9cf;
@@ -129,7 +129,7 @@ html[data-live]
   .off-word:not(:has([data-here], [data-comes]), [data-lit])
   .letter:nth-child(n) {
   --later: 0ms;
-  color: #2f241f;
+  color: #8b6d5b;
 }
 .off-word .letter:is([data-at="3"], [data-at="5"]) {
   --later: 90ms;

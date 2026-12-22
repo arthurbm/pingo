@@ -88,7 +88,7 @@ test("a keyboard reaches everything, in reading order @path", async ({
 }) => {
   await page.goto("/pt/");
   // The one who moves only comes after the text.
-  await expect(page.getByLabel("Cutucar o Pingo")).toBeVisible();
+  await expect(page.locator("[data-stage] canvas")).toBeVisible();
   // Safari only stops at links with Option, unless the reader asks for them.
   const key = browserName === "webkit" ? "Alt+Tab" : "Tab";
   const seen: string[] = [];
@@ -114,6 +114,7 @@ test("a keyboard reaches everything, in reading order @path", async ({
     "Pingo",
     "English",
     "Parar o movimento",
+    "Mudar a cor do Pingo",
     "Ver o código",
     "Sua ideia",
     "Levar para o computador",
@@ -123,7 +124,6 @@ test("a keyboard reaches everything, in reading order @path", async ({
     "Por que Durable Objects",
     "Por que a busca roda na página",
     "Ver o código",
-    "Cutucar o Pingo",
     "Código aberto",
     "Privacidade",
     "Termos",

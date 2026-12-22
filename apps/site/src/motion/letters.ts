@@ -1,4 +1,5 @@
 import { all } from "./act.ts";
+import type { Life } from "./life.ts";
 import type { Point } from "./path.ts";
 
 const AGAIN_MILLIS = 260;
@@ -8,7 +9,7 @@ const SPRING =
   "linear(0, 0.35 8%, 0.9 18%, 1.12 26%, 1.06 34%, 0.97 46%, 0.99 60%, 1)";
 
 /** Letters give way when something touches them, and dots wake up. */
-export const makeSoft = (page: HTMLElement) => {
+export const makeSoft = (life: Life, page: HTMLElement) => {
   const touchedAt = new WeakMap<Element, number>();
 
   /** `push` is where the hand was going, in pixels. */
@@ -24,7 +25,7 @@ export const makeSoft = (page: HTMLElement) => {
     const x = (push.x / length) * far;
     const y = (push.y / length) * far;
     const turn = (push.x / length) * 3.2;
-    node.animate(
+    const gives = node.animate(
       [
         { transform: "translate(0, 0) rotate(0deg)" },
         {
@@ -36,6 +37,7 @@ export const makeSoft = (page: HTMLElement) => {
       ],
       { composite: "add", duration: 820, easing: "ease-out" }
     );
+    life.runs(gives);
   };
 
   /** A dot opens its eyes, jumps, and goes back to sleep. */
@@ -45,23 +47,25 @@ export const makeSoft = (page: HTMLElement) => {
     }
     dot.dataset.awake = "";
     const size = dot.offsetHeight;
-    const jump = dot.animate(
-      [
-        { transform: "none" },
-        { offset: 0.1, transform: "scale(1.16, 0.8)" },
-        {
-          easing: "ease-in",
-          offset: 0.32,
-          transform: `translateY(${-size * 0.9}px) scale(0.94, 1.08)`,
-        },
-        { offset: 0.52, transform: "scale(1.18, 0.78)" },
-        { offset: 0.66, transform: "scale(0.97, 1.05)" },
-        { transform: "none" },
-      ],
-      { composite: "add", duration: 760, easing: "ease-out" }
+    const jump = life.runs(
+      dot.animate(
+        [
+          { transform: "none" },
+          { offset: 0.1, transform: "scale(1.16, 0.8)" },
+          {
+            easing: "ease-in",
+            offset: 0.32,
+            transform: `translateY(${-size * 0.9}px) scale(0.94, 1.08)`,
+          },
+          { offset: 0.52, transform: "scale(1.18, 0.78)" },
+          { offset: 0.66, transform: "scale(0.97, 1.05)" },
+          { transform: "none" },
+        ],
+        { composite: "add", duration: 760, easing: "ease-out" }
+      )
     );
     jump.onfinish = () => {
-      setTimeout(() => dot.removeAttribute("data-awake"), 1400);
+      life.later(1400, () => dot.removeAttribute("data-awake"));
     };
   };
 
@@ -83,8 +87,13 @@ export const makeSoft = (page: HTMLElement) => {
       touch(node, event.type === "pointerdown" ? { x: 0, y: 1 } : push);
     }
   };
-  page.addEventListener("pointerover", onMove, { passive: true });
-  page.addEventListener("pointerdown", onMove, { passive: true });
+  life.on(page, "pointerover", onMove, { passive: true });
+  life.on(page, "pointerdown", onMove, { passive: true });
+  life.onEnd(() => {
+    for (const dot of all(page, "[data-awake]")) {
+      dot.removeAttribute("data-awake");
+    }
+  });
 
   return {
     /** Something as large as him goes through, at a point of the screen. */
@@ -98,13 +107,6 @@ export const makeSoft = (page: HTMLElement) => {
         wake(dot);
       } else if (soft) {
         touch(soft, push);
-      }
-    },
-    stop: () => {
-      page.removeEventListener("pointerover", onMove);
-      page.removeEventListener("pointerdown", onMove);
-      for (const dot of all(page, "[data-awake]")) {
-        dot.removeAttribute("data-awake");
       }
     },
   };

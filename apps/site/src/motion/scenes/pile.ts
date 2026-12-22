@@ -7,24 +7,32 @@ import { cue, drop } from "../cue.ts";
 const plain = (text: string) =>
   text.normalize("NFD").replaceAll(/\p{M}/gu, "").toLowerCase();
 
-const SECONDS_A_LETTER = 0.15;
+/** For someone who stopped to look, and for someone who reads on. */
+const READS_ON = 0.25;
+const SECONDS_A_LETTER = { quick: 0.06, slow: 0.15 };
 
 /** Everything falls on the one idea, and three letters bring it back. */
-export const pile = ({ face, height, here, page }: Crew): Act => {
+export const pile = (crew: Crew): Act => {
+  const { face, height, here, life, page, reader } = crew;
   const [slips] = all(page, ".slips");
   const [found] = all(page, ".found");
   if (!(slips && found)) {
     return {};
   }
   const papers = all(slips, "li");
-  const endRain = cue(
+  const [word] = all(page, ".pile-word");
+  cue(
+    life,
     slips,
     () =>
       papers.map((paper, index) =>
         drop(paper, {
           // What is at the bottom got there first.
           delay: (papers.length - 1 - index) * 36 + ((index * 37) % 50),
-          from: height() * (0.75 + ((index * 5) % 4) * 0.07),
+          // Out of the air right over the word, and not over what it says.
+          from:
+            Math.min((word?.offsetHeight ?? height()) * 0.82, height() * 0.8) +
+            ((index * 5) % 4) * 24,
           turn: ((index * 7) % 5) * 5 - 10,
         })
       ),
@@ -35,7 +43,7 @@ export const pile = ({ face, height, here, page }: Crew): Act => {
   const [mark] = all(found, "mark");
   const others = all(found, ".others li");
   if (!(typed && mark)) {
-    return { stop: endRain };
+    return {};
   }
   const query = typed.textContent ?? "";
   const letters = [...query];
@@ -53,7 +61,7 @@ export const pile = ({ face, height, here, page }: Crew): Act => {
   const clock = { letters: 0 };
   let shown = -1;
   gsap.to(clock, {
-    duration: (letters.length + 4) * SECONDS_A_LETTER,
+    duration: (letters.length + 4) * SECONDS_A_LETTER.slow,
     ease: "none",
     letters: letters.length + 4,
     onUpdate: () => {
@@ -69,22 +77,28 @@ export const pile = ({ face, height, here, page }: Crew): Act => {
       }
     },
     scrollTrigger: {
+      onEnter: ({ animation }) => {
+        const isQuick = Math.abs(reader.speed) > height() * READS_ON;
+        const { quick, slow } = SECONDS_A_LETTER;
+        animation?.timeScale(isQuick ? slow / quick : 1);
+      },
       onLeaveBack: () => {
         shown = -1;
         show(0);
       },
-      start: "top 66%",
+      start: "top 74%",
       toggleActions: "play none none reset",
       trigger: found,
     },
   });
   show(0);
-  return {
-    stop: () => {
-      endRain();
-      typed.textContent = query;
-      mark.removeAttribute("style");
-      found.removeAttribute("data-found");
-    },
-  };
+  life.onEnd(() => {
+    typed.textContent = query;
+    mark.removeAttribute("style");
+    found.removeAttribute("data-found");
+    for (const other of others) {
+      other.removeAttribute("data-out");
+    }
+  });
+  return {};
 };

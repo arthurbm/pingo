@@ -3,10 +3,15 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import type { Act, Crew } from "./act.ts";
 import { makeActor } from "./actor.ts";
 import { makeFace } from "./face.ts";
-import { clamp } from "./path.ts";
-import type { Spot } from "./places.ts";
-import { LAST_FLIGHT, readSpots, roles, spotAt } from "./places.ts";
+import { makeInk } from "./ink.ts";
+import { makeItinerary } from "./itinerary.ts";
+import { makeLife } from "./life.ts";
+import { makeMarks } from "./marks.ts";
+import type { Role, Spot } from "./places.ts";
+import { readSpots, roleOf, spotAt } from "./places.ts";
 import { makePlay } from "./play.ts";
+import { makeReader } from "./reader.ts";
+import { makeRipple } from "./ripple.ts";
 import { dropped } from "./scenes/dropped.ts";
 import { flight } from "./scenes/flight.ts";
 import { go } from "./scenes/go.ts";
@@ -36,38 +41,29 @@ const scenes: readonly ((crew: Crew) => Act)[] = [
 /** The same query as the wide layout in the styles. */
 const WIDE = "(min-width: 48em) and (min-aspect-ratio: 1 / 1)";
 const AWAKE_EVERY_MILLIS = 4000;
-const LOOP_FROM = 380;
-/** How long a flight takes, more or less: he leaves that much ahead. */
-const LEAD_SECONDS = 0.55;
-/** From word to word, as fingers on a piano. */
-const HOP = { rise: 0.45, seconds: 0.4 };
-/** The scroll has stopped when nothing came for this long. */
-const STILL_MILLIS = 140;
+/** He looks where he goes again after this many frames in the air. */
+const LOOKS_EVERY = 5;
 
 /** Whether a pause put all of it to sleep. */
 let isAsleep = false;
 
 /**
- * Brings the page to life. Everything it does can be undone by calling what it
- * returns, and then the page is the still one again.
+ * Brings the page to life, and returns what makes it the still one again.
+ *
+ * The page has a life, and each layout has its own inside of it. Whatever
+ * begins says to which one it belongs, and a new layout ends the last one
+ * before it begins. So there is always one of everything.
  */
 export const play = (stage: HTMLElement) => {
   const root = document.documentElement;
   const page = stage.parentElement ?? document.body;
+  const life = makeLife();
   const part = (name: string) => {
     const found = stage.querySelector<HTMLElement>(`[data-part="${name}"]`);
     if (!found) {
       throw new Error(`The stage has no ${name}`);
     }
     return found;
-  };
-  const undo: (() => void)[] = [];
-  const on = <Kind extends keyof WindowEventMap>(
-    kind: Kind,
-    listen: (event: WindowEventMap[Kind]) => void
-  ) => {
-    addEventListener(kind, listen, { passive: true });
-    undo.push(() => removeEventListener(kind, listen));
   };
 
   stage.hidden = false;
@@ -76,27 +72,39 @@ export const play = (stage: HTMLElement) => {
     ScrollTrigger.enable();
   }
   gsap.ticker.wake();
+
+  // ---- The page: how large it is, and where the reader is in it.
   let height = 0;
+  let width = 0;
   let pageTop = 0;
+  const measurePage = () => {
+    height = root.clientHeight;
+    width = page.clientWidth;
+    pageTop = page.getBoundingClientRect().top + scrollY;
+  };
+  measurePage();
   const scroll = () => scrollY - pageTop;
-  const screen = () => ({
-    bottom: scroll() + height,
-    height,
-    left: 0,
-    right: page.clientWidth,
-    top: scroll(),
+  const wide = matchMedia(WIDE);
+  const isWide = () => wide.matches;
+  const ink = makeInk(page);
+  const reader = makeReader(life, {
+    height: () => height,
+    onRest: () => update(),
+    scroll,
   });
 
+  // ---- Him: where he belongs, and whether he is there.
   let spots: readonly Spot[] = [];
   let here: Spot | undefined;
-  let hasLanded = false;
-  let awakeAt = 0;
-  let lead = 0;
+  let landedAt: number | undefined;
+  let acts: readonly Act[] = [];
 
-  const face = makeFace(part("face"), part("secret"));
-  const trail = makeTrail(part("dots"));
+  const face = makeFace(life, part("face"), part("secret"));
+  const ripple = makeRipple(life, part);
+  const marks = makeMarks();
+  const trail = makeTrail(life, part("dots"), ink);
   let flown = 0;
-  const actor = makeActor(stage, {
+  const actor = makeActor({
     onFly: (from) => {
       trail.begin(from);
       flown = 0;
@@ -105,157 +113,119 @@ export const play = (stage: HTMLElement) => {
     onMove: (point, size) => {
       trail.follow(point, size);
       flown += 1;
-      if (flown % 5 === 0) {
+      if (flown % LOOKS_EVERY === 0) {
         face.look();
       }
     },
-    screen,
+    part,
+    screen: () => {
+      const top = scroll();
+      const { speed } = reader;
+      return {
+        bottom: top + height,
+        height,
+        left: 0,
+        right: width,
+        speed,
+        top,
+      };
+    },
+    under: ink.under,
   });
+  const itinerary = makeItinerary({
+    chosen: (wanted, among) => {
+      for (const act of acts) {
+        const spot = act.choose?.(wanted, among);
+        if (spot) {
+          return spot;
+        }
+      }
+    },
+    height: () => height,
+    isWide,
+    point: () => actor.point,
+    reader,
+    scroll,
+  });
+  const mark = () => marks.set(spots, here, landedAt !== undefined);
+
+  const roleAt = (spot: Spot) => {
+    for (const act of acts) {
+      const role = act.roleAt?.(spot);
+      if (role) {
+        return role;
+      }
+    }
+    return roleOf(spot.name);
+  };
 
   /** What there is to look at from a place. */
-  const subjectOf = (spot: Spot) => {
-    const { looks } = roles[spot.name] ?? {};
-    if (!looks) {
-      return;
-    }
-    const seen = () =>
-      [...spot.scene.querySelectorAll(looks)].find(
-        (node) => node.getClientRects().length > 0
-      );
-    return () => seen()?.getBoundingClientRect();
+  const subjectOf = ({ scene }: Spot, { looks }: Role) => {
+    const subject = looks
+      ? [...scene.querySelectorAll(looks)].find(
+          (node) => node.getClientRects().length > 0
+        )
+      : undefined;
+    return subject && (() => subject.getBoundingClientRect());
   };
 
-  /**
-   * Says in the page where he is, and where he has been. The styles of each
-   * scene do the rest, so that going back undoes what he did.
-   */
-  const mark = () => {
-    const now = here ? spots.indexOf(here) : -1;
-    for (const [index, { element }] of spots.entries()) {
-      const isHere = index === now && hasLanded;
-      element.toggleAttribute("data-here", isHere);
-      element.toggleAttribute("data-comes", index === now && !hasLanded);
-      element.toggleAttribute("data-was", index < now || isHere);
-    }
-  };
-
-  let acts: Act[] = [];
-
-  const leave = (spot: Spot) => {
-    // Nobody flies asleep.
-    face.awake();
+  /** He is in nobody's place: on his way, in a hand or showing off. */
+  const goes = () => {
+    landedAt = undefined;
+    mark();
     face.keepSecret(false);
     face.hold(null);
+    actor.element.dataset.flying = "";
+  };
+  const leave = (spot: Spot) => {
+    here = spot;
+    // Nobody flies asleep.
+    face.awake();
+    goes();
     // Before he goes, he looks where he is going.
     face.lookAt(() => {
       const { x, y } = spot.at();
       return new DOMRect(x, y - scroll(), 1, 1);
     });
-    hasLanded = false;
-    mark();
   };
-
-  const land = () => {
+  /** He is there. `isNews` when somebody saw him come. */
+  const land = (isNews = true) => {
     if (!here) {
       return;
     }
-    const role = roles[here.name] ?? {};
-    hasLanded = true;
+    const spot = here;
+    const role = roleAt(spot);
+    const { holds, plays, secret } = role;
+    landedAt = performance.now();
     mark();
     actor.element.removeAttribute("data-flying");
-    face.lookAt(subjectOf(here));
-    face.keepSecret(role.secret === true);
-    if (role.holds) {
-      face.hold(role.holds);
-    } else if (role.plays) {
-      face.play(role.plays);
+    face.lookAt(subjectOf(spot, role));
+    face.keepSecret(secret === true);
+    if (holds) {
+      face.hold(holds);
+    } else if (plays) {
+      face.play(plays);
     }
-    ping(here);
+    if (isNews) {
+      ripple(spot);
+    }
     for (const act of acts) {
-      act.onLand?.(here);
+      act.onLand?.(spot);
     }
-  };
-
-  /** A landing sends out a wave, and the letter gives way a little. */
-  const ping = (spot: Spot) => {
-    const size = Math.min(1, (spot.size * 5.2) / Math.max(1, spot.glow));
-    part("wave").animate(
-      [
-        { opacity: 0.9, transform: `scale(${size * 0.24})` },
-        { opacity: 0, transform: `scale(${size})` },
-      ],
-      { duration: 780, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }
-    );
-    const letter = spot.element.closest<HTMLElement>(".letter, .echo-i, h3");
-    for (const node of letter ? [letter, part("bob")] : []) {
-      const down = spot.size * 0.055;
-      node.animate(
-        [
-          { transform: "translateY(0)" },
-          { offset: 0.22, transform: `translateY(${down}px)` },
-          { offset: 0.55, transform: `translateY(${-down * 0.22}px)` },
-          { transform: "translateY(0)" },
-        ],
-        { composite: "add", duration: 460, easing: "ease-out" }
-      );
-    }
-  };
-
-  const chosen = (place: Spot) => {
-    for (const act of acts) {
-      const spot = act.choose?.(place, spots);
-      if (spot) {
-        return spot;
+    // By then somebody saw him here, and he may be late for the next place.
+    life.later(itinerary.staysFor(spot) * 1000 + 20, () => {
+      if (here === spot) {
+        update();
       }
-    }
+    });
   };
-
-  /** Where the scroll says that he belongs. */
-  const destination = () => {
-    const now = spotAt(spots, scroll());
-    // He does not run ahead of what he is taking somewhere.
-    const isBusy = here?.moves && hasLanded && here.through() < 1;
-    const soon = isBusy && lead > 0 ? now : spotAt(spots, scroll() + lead);
-    // Where the page stays still there is nothing to run ahead of.
-    const place = soon?.stays && now?.stays ? now : soon;
-    if (place && here && Math.abs(lead) > 1) {
-      // A slower scroll is still going there, and he does not turn around.
-      const isBack = lead > 0 ? place.from < here.from : place.from > here.from;
-      const isLeft = spots.includes(here) && !chosen(here);
-      if (isBack && isLeft) {
-        return here;
-      }
-    }
-    return place && (chosen(place) ?? place);
-  };
-
-  /** A long way is worth a show, and between words he only hops. */
-  const tripTo = (spot: Spot) => {
-    const { x, y } = spot.at();
-    const from = actor.point;
-    const isFar = Math.hypot(x - from.x, y - from.y) > LOOP_FROM;
-    if (spot.stays) {
-      return HOP;
-    }
-    // Whoever jumps here wants to be here, and has not followed him.
-    const isNext =
-      here !== undefined && spots.indexOf(spot) - spots.indexOf(here) === 1;
-    if (spot.name === "go") {
-      if (!isNext) {
-        return {};
-      }
-      const { matches } = matchMedia(WIDE);
-      return { ...roles.go, tour: LAST_FLIGHT[matches ? "wide" : "narrow"] };
-    }
-    return isFar && !actor.isInAir ? (roles[spot.name] ?? {}) : {};
-  };
-
   const depart = (to: Spot) => {
     const from = here;
-    const trip = tripTo(to);
-    here = to;
+    const trip = itinerary.tripTo(spots, to, {
+      from,
+      isInAir: actor.isInAir,
+    });
     leave(to);
-    actor.element.dataset.flying = "";
     if (!acts.some((act) => act.onLeave?.(from, to))) {
       actor.go(to, trip);
     }
@@ -263,11 +233,15 @@ export const play = (stage: HTMLElement) => {
 
   /** Sends him to where he belongs, if he is not going yet. */
   const update = () => {
-    const next = destination();
-    if (!next) {
-      return;
-    }
-    if (next.name !== here?.name) {
+    const next = itinerary.next(spots, {
+      arrives: actor.arrives,
+      here,
+      landed:
+        landedAt === undefined
+          ? undefined
+          : (performance.now() - landedAt) / 1000,
+    });
+    if (next && next.name !== here?.name) {
       depart(next);
     }
     actor.follow();
@@ -279,9 +253,10 @@ export const play = (stage: HTMLElement) => {
     }
   };
 
+  /** Reads the page again. He stays where he is, wherever that is now. */
   const measure = () => {
-    height = root.clientHeight;
-    pageTop = page.getBoundingClientRect().top + scrollY;
+    measurePage();
+    ink.forget();
     spots = readSpots(page, { height, scroll });
     const same = spots.find(({ name }) => name === here?.name);
     if (same) {
@@ -289,112 +264,87 @@ export const play = (stage: HTMLElement) => {
       actor.settleAgain(same);
       mark();
     }
+    for (const act of acts) {
+      act.onMeasure?.();
+    }
     update();
   };
 
-  // ---- Start. He is where the still page has him, or flies in.
-  height = root.clientHeight;
-  pageTop = page.getBoundingClientRect().top + scrollY;
-  spots = readSpots(page, { height, scroll });
-  here = spotAt(spots, scroll());
-  if (here) {
-    const still = here.element.querySelector("[data-pingo]");
-    if (still) {
-      actor.appear(here);
-      land();
-    } else {
-      leave(here);
-      actor.enter(here);
+  /** Another layout: he is in it at once, whatever he was doing. */
+  const place = () => {
+    measurePage();
+    ink.forget();
+    spots = readSpots(page, { height, scroll });
+    here = spotAt(spots, scroll());
+    if (here && actor.appear(here)) {
+      land(false);
     }
-  }
-  root.dataset.live = "";
+  };
 
-  const crew: Crew = {
+  const crew: Omit<Crew, "life"> = {
     actor,
-    face,
     depart: (name) => {
       const spot = spots.find((one) => one.name === name);
       if (spot) {
-        here = spot;
         leave(spot);
-        actor.element.dataset.flying = "";
       }
       return spot;
     },
+    face,
     height: () => height,
-    here: () => (here ? { landed: hasLanded, spot: here } : null),
-    isWide: () => matchMedia(WIDE).matches,
+    here: () => (here ? { landed: landedAt !== undefined, spot: here } : null),
+    ink,
+    isWide,
     measure,
-    on: (target, kind, listen) => {
-      const hear = listen as EventListener;
-      target.addEventListener(kind, hear);
-      undo.push(() => target.removeEventListener(kind, hear));
-    },
     page,
     part,
+    reader,
     scroll,
-    toPage: (x, y) => ({ x, y: y + scroll() }),
-    update: () => update(),
+    update,
   };
 
-  /** Out of his place, in a hand or for fun, and he will come back. */
-  const games = makePlay(crew, {
-    onTaken: () => {
-      hasLanded = false;
-      mark();
-      face.keepSecret(false);
-      face.hold(null);
-      actor.element.dataset.flying = "";
-    },
-    ping: () => {
-      if (here) {
-        ping(here);
-      }
-    },
-  });
+  // ---- Start. He is where the still page has him, or flies in.
+  spots = readSpots(page, { height, scroll });
+  here = spotAt(spots, scroll());
+  if (here?.element.querySelector("[data-pingo]")) {
+    actor.appear(here);
+    land(false);
+  } else if (here) {
+    leave(here);
+    actor.enter(here);
+  }
+  root.dataset.live = "";
+
+  const games = makePlay(
+    { ...crew, life },
+    { onTaken: goes, ping: () => here && ripple(here) }
+  );
 
   let asked: number | undefined;
-  let last = { at: performance.now(), scroll: scroll() };
-  let stopped: number | undefined;
-  /**
-   * Someone who scrolls is already on the way to the next place, and so is he.
-   * Once the scroll stops only the place itself counts.
-   */
-  const follow = () => {
-    const now = { at: performance.now(), scroll: scroll() };
-    const passed = Math.max(8, now.at - last.at);
-    const speed = ((now.scroll - last.scroll) * 1000) / passed;
-    const recent = Math.min(1, passed / 180);
-    const wanted = clamp(speed * LEAD_SECONDS, -0.32 * height, 0.32 * height);
-    lead = passed > STILL_MILLIS ? 0 : lead + (wanted - lead) * recent;
-    last = now;
-    clearTimeout(stopped);
-    stopped = window.setTimeout(() => {
-      lead = 0;
-      update();
-    }, STILL_MILLIS);
-  };
-  on("scroll", () => {
-    follow();
-    asked ??= requestAnimationFrame(() => {
-      asked = undefined;
-      update();
-      for (const act of acts) {
-        act.onScroll?.();
-      }
-      if (hasLanded) {
-        face.look();
-      }
-      games.onScroll();
-      const now = performance.now();
-      if (now - awakeAt > AWAKE_EVERY_MILLIS) {
-        awakeAt = now;
-        if (hasLanded && !roles[here?.name ?? ""]?.holds) {
-          face.awake();
+  let awakeAt = 0;
+  life.on(
+    window,
+    "scroll",
+    () => {
+      reader.follow();
+      asked ??= requestAnimationFrame(() => {
+        asked = undefined;
+        update();
+        for (const act of acts) {
+          act.onScroll?.();
         }
-      }
-    });
-  });
+        games.onScroll();
+        const now = performance.now();
+        if (now - awakeAt > AWAKE_EVERY_MILLIS) {
+          awakeAt = now;
+          if (landedAt !== undefined && !roleOf(here?.name).holds) {
+            face.awake();
+          }
+        }
+      });
+    },
+    { passive: true }
+  );
 
   const resized = new ResizeObserver(() => {
     measure();
@@ -405,41 +355,33 @@ export const play = (stage: HTMLElement) => {
   for (const box of page.querySelectorAll(".phone, .computer")) {
     resized.observe(box);
   }
-  on("resize", measure);
+  life.on(window, "resize", measure);
 
+  let isFirst = true;
   const media = gsap.matchMedia();
   media.add({ any: "all", wide: WIDE }, () => {
-    // Each layout has its own movement, so a new one starts all of it again.
-    const mine = scenes.map((begin) => begin(crew));
-    acts = mine;
+    const layout = makeLife();
+    if (!isFirst) {
+      place();
+    }
+    isFirst = false;
+    acts = scenes.map((begin) => begin({ ...crew, life: layout }));
     measure();
     return () => {
-      for (const act of mine) {
-        act.stop?.();
-      }
+      acts = [];
+      layout.end();
     };
   });
 
   return () => {
-    games.stop();
     media.revert();
     resized.disconnect();
-    for (const end of undo) {
-      end();
-    }
-    clearTimeout(stopped);
     if (asked !== undefined) {
       cancelAnimationFrame(asked);
     }
+    life.end();
     actor.stop();
-    trail.clear();
-    face.dispose();
-    for (const { element } of spots) {
-      element.removeAttribute("data-here");
-      element.removeAttribute("data-comes");
-      element.removeAttribute("data-was");
-      element.style.transform = "";
-    }
+    marks.clear();
     delete root.dataset.live;
     stage.hidden = true;
     // Nothing moves anymore, so nothing asks for frames either.

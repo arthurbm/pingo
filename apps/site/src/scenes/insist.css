@@ -83,15 +83,16 @@ html[lang="en"] .insist-word {
   color: #d0b19d;
 }
 .folders li:nth-child(5n + 2) {
-  color: #755c4e;
+  color: #8e7364;
 }
 
 .folders .pusher {
   position: absolute;
   inset: 0;
 }
+/* He walks along the first row, with room over it for what he says. */
 .pusher .spot {
-  top: 34%;
+  top: calc(1.12em - clamp(4.25rem, 6.4vw, 10rem) * 0.94);
   bottom: auto;
   left: calc(var(--gutter) * -1 - 1rem);
 }
@@ -101,8 +102,8 @@ html[lang="en"] .insist-word {
 
 .pusher .speech {
   top: auto;
-  bottom: 96%;
-  left: -35%;
+  bottom: 100%;
+  left: 20%;
 }
 html[data-live] .folders li:not(.pusher) {
   transition:
@@ -165,7 +166,7 @@ html[data-live] .folders li:not(.pusher) {
   }
   .pusher .spot {
     --spot: 7.6vw;
-    top: 36%;
+    top: calc(1.12em - 7.6vw * 0.94);
     left: -8vw;
   }
   .pusher [data-spot-end] {

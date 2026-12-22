@@ -3,6 +3,7 @@ import Locks from "../components/locks.astro";
 import Pingo from "../components/pingo.astro";
 import Spot from "../components/spot.astro";
 import Word from "../components/word.astro";
+import type { SpotName } from "../motion/places.ts";
 import type { Story } from "../text/story.ts";
 import "./dropped.css";
 
@@ -11,6 +12,13 @@ interface Props {
   story: Story;
 }
 const { dropped, play } = Astro.props.story;
+/** He stands on every other name. */
+const perches: Readonly<Record<number, SpotName>> = {
+  0: "dropped-1",
+  2: "dropped-3",
+  4: "dropped-5",
+  6: "dropped-7",
+};
 /** He stands on the last word, so it goes with him. */
 const cut = (name: string) => {
   const at = name.lastIndexOf(" ") + 1;
@@ -28,10 +36,10 @@ const cut = (name: string) => {
           {cut(name).rest}
           <span class="last">
             {cut(name).last}
-            {index % 2 === 0 && (
+            {perches[index] && (
               <Spot
                 says={index === 2 ? play.lines.dodge : undefined}
-                spot={`dropped-${index + 1}`}
+                spot={perches[index]}
               />
             )}
           </span>

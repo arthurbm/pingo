@@ -10,8 +10,10 @@ export const en: Story = {
         name: "codes, activation and a PIN",
         stayed: PINGO_IS_OPEN
           ? "the account you already have, and nothing to memorize."
-          : "signing in with the account you already have. It's on its way, in time for the opening.",
-        why: "This one was real. To get in, you activated the browser, saved a recovery code and, at work, typed a PIN from an email. Three locks on a notepad. It only took using it to see how silly that was.",
+          : "the account you already have, and nothing else. Coming before launch.",
+        why: PINGO_IS_OPEN
+          ? "This one was real. To get in, you activated the browser, saved a recovery code and, at work, typed a PIN from an email. Three locks on a notepad. It only took using it to see how silly that was."
+          : "This one is still there, on its way out. To get in, you activate the browser, save a recovery code and, at work, type a PIN from an email. Three locks on a notepad. It only took using it to see how silly that is.",
       },
       {
         name: "shared clipboard",
@@ -44,7 +46,9 @@ export const en: Story = {
         why: "A list of ideas waiting for your verdict, every week. You have bills for that.",
       },
     ],
-    say: "Pingo almost had all of this. One of them even made it out the door.",
+    say: PINGO_IS_OPEN
+      ? "Pingo nearly had all seven. The first one lasted until people tried it."
+      : "Pingo nearly had all seven. The first one is packing its bags.",
     stayed: "Instead",
     word: { lines: ["dıt", "ched"], says: "ditched" },
   },
@@ -116,7 +120,7 @@ old oven, 10 more minutes`,
       ],
       text: [
         "Find the app, pick a folder, think of a title. By the time the cursor blinks, all you remember is that it was a good one.",
-        "Pingo opens on an empty page, ready for you to write. Type or dictate, one line or five minutes of it. It saves as you go, so there's nothing left to remember. Put the phone back in your pocket.",
+        "Pingo opens ready for you to write. Type or dictate, one line or five minutes of it. It saves as you go, so there's nothing left to remember. Put the phone back in your pocket.",
       ],
     },
     say: ["The idea shows up mid-walk.", "Three steps later, it's gone."],
@@ -169,11 +173,11 @@ old oven, 10 more minutes`,
         {
           link: { href: decisions.search, text: "Why search runs in the page" },
           name: "Search that never asks the server",
-          text: "The browser already has the notes it may see, so it looks through them right there. At work, what you didn't allow never arrived, so it can't leak.",
+          text: "The browser already has the notes it may see, so it looks through them right there. Your work browser only receives the collections you choose.",
         },
         {
           name: "Effect on both sides",
-          text: "The server and the app share the same types, in Effect. When one changes the conversation, the other won't even compile.",
+          text: "The server and the app share the same types, in Effect. When one side changes what they agreed on, the other finds out before anything ships.",
         },
         {
           name: "This page",
@@ -215,7 +219,7 @@ old oven, 10 more minutes`,
       key: "Enter",
       say: "Type just the bit you remember.",
       text: [
-        "The rest steps aside. Enter copies the whole text, and you're back to what you were doing.",
+        "The rest steps aside. Enter copies the text, and you're back to what you were doing.",
         "Accents, no accents, all caps. The search doesn't mind.",
       ],
       typed: "the cake rec",
@@ -259,7 +263,7 @@ old oven, 10 more minutes`,
       folders: "Excuse me…",
       go: "Shall we?",
       here: "Go on, write.",
-      home: "It's safe here.",
+      home: "Safe here.",
       inside: "I live here.",
       kept: "Saved it.",
       lost: "What was it again?",
@@ -268,7 +272,7 @@ old oven, 10 more minutes`,
       same: "Didn't touch a thing.",
     },
     pause: "Stop the motion",
-    poke: "Poke Pingo",
+    recolor: "Change Pingo's color",
     resume: "Bring back the motion",
     secrets: ["Shhh.", "What notes?", "Zzz… saw nothing."],
   },
@@ -287,11 +291,11 @@ old oven, 10 more minutes`,
     job: { label: "At work", say: "At work, only what you allowed shows up." },
     place: {
       honest:
-        "What you write is encrypted on the way and encrypted where it's stored. It isn't end-to-end, so whoever runs the server could technically read it.",
+        "What you write is encrypted on the way and encrypted on the server. It isn't end-to-end, so whoever runs the server could technically read it.",
       link: "How Pingo looks after your data",
       say: "Your work computer is no place for everything that crosses your mind.",
       text: [
-        "And sometimes you can't install a thing on it. There, Pingo is a browser tab. It gets only the collections you picked, and never finds out there is anything else.",
+        "And sometimes you can't install a thing on it. There, Pingo is a browser tab. It gets the collections you picked, and nothing else.",
         "You choose from your own device. And you can end the access from afar.",
       ],
     },

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { defineConfig, fontProviders } from "astro/config";
+import { SITE_ADDRESS } from "./domain.ts";
 import { previewImages } from "./scripts/preview-images-route.ts";
 import { KEEP_LANGUAGE } from "./src/language.ts";
 import { START_MOVING } from "./src/moves.ts";
@@ -49,6 +50,6 @@ export default defineConfig({
       },
     },
   },
-  site: "https://pingonotes.com",
+  site: SITE_ADDRESS,
   trailingSlash: "always",
 });

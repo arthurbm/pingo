@@ -26,8 +26,8 @@ const hasLooseDot = idea.word.lines.join("").split("ı").length > 2;
       <Trail from="loop" />
       <Pingo gaze={[2.4, 1]} />
       <span class="speech">{idea.caught}</span>
+      {hasLooseDot && <span class="loose-dot" />}
     </Word>
-    {hasLooseDot && <span aria-hidden="true" class="loose-dot" />}
   </div>
 
   <div class="fading">

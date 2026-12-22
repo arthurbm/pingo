@@ -1,4 +1,5 @@
 import { MOTION_KEY, PAUSED } from "./moves.ts";
+import { goBackTo, reading } from "./reading.ts";
 
 /**
  * Brings the page to life once its text can be read, and takes life away when
@@ -13,17 +14,17 @@ const stage = document.querySelector<HTMLElement>("[data-stage]");
 let stop: (() => void) | undefined;
 let turn = 0;
 
+/** What was chosen on this page. It counts even where nothing can be kept. */
+let chosen: boolean | undefined;
 const isPaused = () => {
   try {
-    return localStorage.getItem(MOTION_KEY) === PAUSED;
+    return chosen ?? localStorage.getItem(MOTION_KEY) === PAUSED;
   } catch {
-    return pausedHere;
+    return chosen ?? false;
   }
 };
-/** Where nothing can be kept, a pause lasts as long as the page. */
-let pausedHere = false;
 const remember = (paused: boolean) => {
-  pausedHere = paused;
+  chosen = paused;
   try {
     if (paused) {
       localStorage.setItem(MOTION_KEY, PAUSED);
@@ -35,31 +36,11 @@ const remember = (paused: boolean) => {
   }
 };
 
-/** Changes the layout and keeps what the visitor is reading where it is. */
+/** Changes the page and keeps what the visitor is reading where it is. */
 const keepingPlace = (change: () => void) => {
-  const line = innerHeight * 0.4;
-  const parts = document.querySelectorAll(
-    "main h1, main h2, main h3, main p, main form, main dl > div"
-  );
-  const [nearest] = [...parts]
-    .filter((node) => node.getClientRects().length > 0)
-    .filter((node) => !node.closest("[data-echo], [data-stage]"))
-    .map((node) => {
-      const box = node.getBoundingClientRect();
-      const isAcross = box.top <= line && box.bottom >= line;
-      const distance = isAcross
-        ? 0
-        : Math.min(Math.abs(box.top - line), Math.abs(box.bottom - line));
-      return { distance, node, top: box.top };
-    })
-    .sort((one, other) => one.distance - other.distance);
+  const kept = reading();
   change();
-  if (nearest && scrollY > 0) {
-    scrollBy({
-      behavior: "instant",
-      top: nearest.node.getBoundingClientRect().top - nearest.top,
-    });
-  }
+  goBackTo(kept);
 };
 
 /** The first dive is only styles, and nobody takes him over in the air. */
@@ -95,6 +76,8 @@ const update = async () => {
     }
   } catch (problem) {
     // Without what moves it, the still page is the whole page.
+    delete root.dataset.live;
+    stage?.setAttribute("hidden", "");
     root.classList.remove("moves");
     throw problem;
   }

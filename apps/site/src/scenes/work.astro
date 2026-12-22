@@ -23,12 +23,23 @@ const hidden = { lines: ["ın"], says: work.word.hidden };
     <fieldset class="view">
       <legend class="sr-only">{work.choice}</legend>
       <label>
-        <input name="view" type="radio" value="home">
-        <span>{work.home.label}</span>
+        <input
+          aria-label={work.home.label}
+          name="view"
+          type="radio"
+          value="home"
+        >
+        <span aria-hidden="true">{work.home.label}</span>
       </label>
       <label>
-        <input checked name="view" type="radio" value="work">
-        <span>{work.job.label}</span>
+        <input
+          aria-label={work.job.label}
+          checked
+          name="view"
+          type="radio"
+          value="work"
+        >
+        <span aria-hidden="true">{work.job.label}</span>
       </label>
     </fieldset>
 
@@ -42,7 +53,7 @@ const hidden = { lines: ["ın"], says: work.word.hidden };
         >
       </Word>
       <div class="seen">
-        <Word spot="home" word={work.word.seen}>
+        <Word says="only-home" spot="home" word={work.word.seen}>
           <span class="dot only-work"></span>
           <span class="only-home">
             <span class="halo"></span>

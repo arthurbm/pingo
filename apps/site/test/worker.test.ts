@@ -3,11 +3,12 @@ import worker from "../src/worker.ts";
 
 const SITE = "https://pingonotes.com";
 
-/** The published files: a page per language and nothing else. */
+/** The published files: a page per language and the icons for the browser. */
+const icons = ["/pingo-192.png", "/pingo-touch-180.png"];
 const files = {
   fetch: (request: Request) => {
     const { pathname } = new URL(request.url);
-    const isPage = pathname === "/pt/" || pathname === "/en/";
+    const isPage = ["/pt/", "/en/", ...icons].includes(pathname);
     return Promise.resolve(
       new Response(isPage ? pathname : `lost in ${pathname}`, {
         headers: { etag: `"${pathname}"` },
@@ -45,6 +46,12 @@ test.each([
   expect(response.headers.get("content-language")).toBe(language);
   expect(response.headers.get("vary")).toBe("Accept-Language");
   expect(response.headers.get("etag")).toBe(`"${page}"`);
+});
+
+test.each(icons)("the icon %s is in no language", async (icon) => {
+  const response = await visit(icon, "en");
+  expect(response.status).toBe(200);
+  expect(await response.text()).toBe(icon);
 });
 
 test("a page asked for by its address ignores the browser's language", async () => {

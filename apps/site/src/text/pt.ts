@@ -10,8 +10,10 @@ export const pt: Story = {
         name: "código, ativação e PIN",
         stayed: PINGO_IS_OPEN
           ? "a conta que você já tem, sem nada para decorar."
-          : "entrar com a conta que você já tem. Está a caminho e chega antes da abertura.",
-        why: "Este existiu. Para entrar, você ativava o navegador, guardava um código de recuperação e, no trabalho, ainda digitava um PIN que chegava por e-mail. Três fechaduras num bloco de notas. Bastou usar de verdade para ver o exagero.",
+          : "a conta que você já tem, e só ela. Está a caminho e chega antes da abertura.",
+        why: PINGO_IS_OPEN
+          ? "Este existiu. Para entrar, você ativava o navegador, guardava um código de recuperação e, no trabalho, ainda digitava um PIN que chegava por e-mail. Três fechaduras num bloco de notas. Bastou usar de verdade para ver o exagero."
+          : "Este ainda existe, e está de saída. Para entrar, você ativa o navegador, guarda um código de recuperação e, no trabalho, ainda digita um PIN que chega por e-mail. Três fechaduras num bloco de notas. Bastou usar de verdade para ver o exagero.",
       },
       {
         name: "área de transferência",
@@ -113,7 +115,7 @@ no forno velho, 10 min a mais`,
       ],
       text: [
         "Achar o aplicativo, escolher a pasta, pensar num título. Quando o cursor finalmente pisca, você só lembra que a ideia era boa.",
-        "O Pingo abre numa página vazia, já pronta para escrever. Digite ou dite, uma linha ou cinco minutos. Ele salva enquanto você escreve, então não sobra nada para lembrar. É só pôr o celular de volta no bolso.",
+        "O Pingo já abre pronto para você escrever. Digite ou dite, uma linha ou cinco minutos. Ele salva enquanto você escreve, então não sobra nada para lembrar. É só pôr o celular de volta no bolso.",
       ],
     },
     say: ["A ideia chega no meio da caminhada.", "Três passos depois, já era."],
@@ -176,7 +178,7 @@ no forno velho, 10 min a mais`,
         },
         {
           name: "Effect dos dois lados",
-          text: "O servidor e o app dividem os mesmos tipos em Effect. Se um muda a conversa, o outro nem compila.",
+          text: "O servidor e o app dividem os mesmos tipos em Effect. Se um lado muda o combinado, o outro avisa antes de publicar.",
         },
         {
           name: "Esta página",
@@ -215,7 +217,7 @@ no forno velho, 10 min a mais`,
       key: "Enter",
       say: "Digite só o pedaço que você lembra.",
       text: [
-        "As outras saem da frente. Enter copia o texto inteiro, e você volta para o que estava fazendo.",
+        "As outras saem da frente. Enter copia o texto, e você volta para o que estava fazendo.",
         "Com acento, sem acento, tudo em maiúscula. A busca não liga.",
       ],
       typed: "receita do b",
@@ -268,7 +270,7 @@ no forno velho, 10 min a mais`,
       same: "Nem encostei.",
     },
     pause: "Parar o movimento",
-    poke: "Cutucar o Pingo",
+    recolor: "Mudar a cor do Pingo",
     resume: "Ligar o movimento",
     secrets: ["Shhh.", "Que notas?", "Zzz… não vi nada."],
   },
@@ -290,11 +292,11 @@ no forno velho, 10 min a mais`,
     },
     place: {
       honest:
-        "O que você escreve viaja criptografado e fica criptografado onde é guardado. Não é de ponta a ponta: quem cuida do servidor consegue, tecnicamente, ler.",
+        "O que você escreve viaja criptografado e fica criptografado no servidor. Não é de ponta a ponta: quem cuida do servidor consegue, tecnicamente, ler.",
       link: "Como o Pingo cuida dos seus dados",
       say: "O computador do trabalho não é lugar para tudo que passa pela sua cabeça.",
       text: [
-        "E às vezes nem dá para instalar nada nele. Lá, o Pingo é uma aba do navegador. Ela recebe só as coleções que você escolheu, e nem fica sabendo que existe mais coisa.",
+        "E às vezes nem dá para instalar nada nele. Lá, o Pingo é uma aba do navegador. Ela recebe só as coleções que você escolheu, e mais nada.",
         "Quem escolhe é você, do seu próprio aparelho. E dá para encerrar o acesso de longe.",
       ],
     },

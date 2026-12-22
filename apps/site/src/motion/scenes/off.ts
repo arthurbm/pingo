@@ -2,7 +2,7 @@ import type { Act, Crew } from "../act.ts";
 import { all } from "../act.ts";
 
 /** The text crosses the day with him, and the line keeps his way. */
-export const off = ({ here, isWide, page }: Crew): Act => {
+export const off = ({ here, isWide, life, page }: Crew): Act => {
   const [passed] = all(page, "[data-passed]");
   const isAcross = isWide();
   const draw = () => {
@@ -12,6 +12,7 @@ export const off = ({ here, isWide, page }: Crew): Act => {
       passed.style.transform = isAcross ? `scaleX(${part})` : `scaleY(${part})`;
     }
   };
+  life.onEnd(() => passed?.removeAttribute("style"));
   return {
     onLand: draw,
     onLeave: (from, to) => {
@@ -24,8 +25,5 @@ export const off = ({ here, isWide, page }: Crew): Act => {
       return false;
     },
     onScroll: draw,
-    stop: () => {
-      passed?.removeAttribute("style");
-    },
   };
 };

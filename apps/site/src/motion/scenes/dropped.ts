@@ -1,18 +1,29 @@
 import { gsap } from "gsap";
 import type { Act, Crew } from "../act.ts";
 import { all } from "../act.ts";
-import { cue, drop } from "../cue.ts";
+import { cue, drop, timeOf } from "../cue.ts";
 
-/** How far up a name comes from, in screens. */
-const FROM = 0.4;
+/** A name falls out of the space over it, this much of it, in pixels. */
+const SPACE = { narrow: 34, wide: 44 };
+/** He sees it coming, and jumps this long before it hits. */
+const SEES_MILLIS = 100;
+/** The word falls through this much of what is free above it. */
+const FREE = 0.8;
+/** The letter he will stand on is there first. */
+const LETTERS = [
+  { delay: 70, turn: -20 },
+  { delay: 150, turn: 16 },
+  { delay: 0, turn: 0 },
+  { delay: 210, turn: 26 },
+] as const;
 
 /** What Pingo almost had falls from above, one by one, and he jumps aside. */
-export const dropped = ({ actor, height, here, isWide, page }: Crew): Act => {
+export const dropped = (crew: Crew): Act => {
+  const { actor, height, here, isWide, life, page, reader } = crew;
   const [scene] = all(page, '[data-scene="dropped"]');
   if (!scene) {
     return {};
   }
-  const ends: (() => void)[] = [];
   const dodge = () => {
     if (here()?.landed && here()?.spot.scene === scene) {
       actor.hop(0.8);
@@ -20,60 +31,56 @@ export const dropped = ({ actor, height, here, isWide, page }: Crew): Act => {
   };
   for (const [index, item] of all(scene, "[data-fallen]").entries()) {
     const [name] = all(item, "h3");
-    const [first] = all(item, "p");
-    if (name && first) {
-      const lines = all(item, "p");
-      ends.push(
-        cue(
-          name,
-          () => [
-            drop(name, {
-              delay: isWide() ? ((index * 3) % 2) * 160 : 0,
-              from: height() * FROM,
-              turn: index % 2 === 0 ? -13 : 11,
+    if (name) {
+      const space = isWide() ? SPACE.wide : SPACE.narrow;
+      const fall = () => ({
+        delay: isWide() ? ((index * 3) % 2) * 160 : 0,
+        from: name.offsetHeight + space,
+        turn: index % 2 === 0 ? -9 : 8,
+      });
+      cue(
+        life,
+        item,
+        () => {
+          const how = fall();
+          // It comes out of nowhere over its own place, and not over the text
+          // of the one before.
+          const inside = `inset(${-space}px -100vw -100vh)`;
+          return [
+            drop(name, how),
+            item.animate([{ clipPath: inside }, { clipPath: inside }], {
+              delay: how.delay,
+              duration: timeOf(how).lasts,
+              fill: "backwards",
             }),
-            // The ground shakes under it.
-            ...lines.map((line, at) =>
-              line.animate(
-                [
-                  { transform: "none" },
-                  { offset: 0.35, transform: "translateY(9px)" },
-                  { offset: 0.7, transform: "translateY(-3px)" },
-                  { transform: "none" },
-                ],
-                {
-                  delay:
-                    (520 + height() * FROM * 0.62) * 0.5 +
-                    (isWide() ? ((index * 3) % 2) * 160 : 0) +
-                    at * 40,
-                  duration: 340,
-                  easing: "ease-out",
-                }
-              )
-            ),
-          ],
-          { onStart: dodge, start: "top 93%" }
-        )
+          ];
+        },
+        {
+          onStart: () => life.later(timeOf(fall()).hits - SEES_MILLIS, dodge),
+          start: "top 92%",
+        }
       );
     }
   }
 
   const [word] = all(scene, ".dropped-word");
-  if (word) {
-    const letters = all(word, ".glyph");
-    ends.push(
-      cue(
-        word,
-        () =>
-          letters.map((letter, index) =>
-            drop(letter, {
-              delay: [0, 210, 90, 330][index % 4] ?? 0,
-              from: height() * 0.8,
-              turn: [-24, 18, 0, 32][index % 4] ?? 0,
-            })
-          ),
-        { start: "top 78%" }
-      )
+  const [list] = all(scene, ".fallen");
+  if (word && list) {
+    cue(
+      life,
+      word,
+      () => {
+        const over = word.offsetTop - list.offsetTop - list.offsetHeight;
+        const from = Math.min(
+          height() * 0.35,
+          // The line of a letter is empty over it.
+          Math.max(60, (over + word.offsetHeight * 0.3) * FREE)
+        );
+        return all(word, ".glyph").map((letter, index) =>
+          drop(letter, { from, ...LETTERS[index % LETTERS.length] })
+        );
+      },
+      { start: "top 96%" }
     );
   }
 
@@ -84,7 +91,12 @@ export const dropped = ({ actor, height, here, isWide, page }: Crew): Act => {
     const pad = all<SVGGElement & HTMLElement>(gag, ".pad");
     const line = gsap.timeline({
       scrollTrigger: {
-        start: "top 80%",
+        // Whoever reads on sees all of it too, only faster.
+        onEnter: ({ animation }) => {
+          const speed = Math.abs(reader.speed) / height();
+          animation?.timeScale(1 + Math.min(1, speed / 0.6) * 1.7);
+        },
+        start: "top 84%",
         toggleActions: "play none none reset",
         trigger: gag,
       },
@@ -145,11 +157,5 @@ export const dropped = ({ actor, height, here, isWide, page }: Crew): Act => {
       3.1
     );
   }
-  return {
-    stop: () => {
-      for (const end of ends) {
-        end();
-      }
-    },
-  };
+  return {};
 };

@@ -1,5 +1,4 @@
-/** The zone in the operator's Cloudflare account. Deploy your own copy by changing it. */
-const DOMAIN = "pingonotes.com";
+import { DOMAIN } from "./domain.ts";
 
 /** The two deployments, by `cf` mode. The page stores nothing in either. */
 export const deployments = {

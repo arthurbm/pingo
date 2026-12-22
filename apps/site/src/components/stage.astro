@@ -1,6 +1,5 @@
 ---
 import { paper, paperBox } from "../mascot/still.ts";
-import type { Story } from "../text/story.ts";
 import Drawing from "./drawing.astro";
 import "./stage.css";
 
@@ -8,10 +7,6 @@ import "./stage.css";
  * The one Pingo that moves, over every scene, and what he brings along: his
  * light, the dots he leaves behind and his plane. `src/motion` moves it all.
  */
-interface Props {
-  story: Story;
-}
-const { play } = Astro.props.story;
 const DOTS = 64;
 ---
 
@@ -27,14 +22,9 @@ const DOTS = 64;
   <div aria-hidden="true" class="dots" data-part="dots">
     {Array.from({ length: DOTS }, () => <span class="trail-dot" />)}
   </div>
-  <div class="carrier front" data-part="front">
+  <div aria-hidden="true" class="carrier front" data-part="front">
     <div class="held">
-      <button
-        aria-label={play.poke}
-        class="actor"
-        data-part="actor"
-        type="button"
-      >
+      <span aria-hidden="true" class="actor" data-part="actor">
         <span class="bob" data-part="bob">
           <span class="body" data-part="body">
             <span class="face" data-part="face" data-pingo></span>
@@ -75,7 +65,7 @@ const DOTS = 64;
             </svg>
           </span>
         </span>
-      </button>
+      </span>
     </div>
   </div>
   <div aria-hidden="true" class="props" data-part="props"></div>

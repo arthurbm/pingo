@@ -118,16 +118,20 @@
 }
 /* From work there is nothing to see: no text, no title, no count. */
 .work:has([value="work"]:checked) .private {
+  visibility: hidden;
+  background: none;
+  clip-path: none;
+}
+/* Only for the eyes: nobody else is told that something is missing. */
+.work:has([value="work"]:checked) .private::after {
+  inset: 0;
+  visibility: visible;
+  width: auto;
+  height: auto;
   background: none;
   border: 2px dashed #6f5648;
   border-radius: 3px;
   clip-path: none;
-}
-.work:has([value="work"]:checked) .private::after {
-  content: none;
-}
-.work:has([value="work"]:checked) .private > span {
-  visibility: hidden;
 }
 
 .place {
@@ -147,9 +151,10 @@
   color: #d8c6bb;
 }
 .honest a {
-  display: block;
+  display: flex;
+  align-items: center;
   width: fit-content;
-  padding-block: 0.2rem;
+  min-height: 2.75rem;
 }
 
 .place h3 .spot {

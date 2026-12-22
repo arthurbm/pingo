@@ -1,4 +1,5 @@
 ---
+import type { SpotName } from "../motion/places.ts";
 import type { Word } from "../text/story.ts";
 import "./word.css";
 
@@ -11,11 +12,13 @@ interface Props {
   class?: string;
   /** The one he stands on, among the letters without a dot. */
   perch?: number | "none";
+  /** A class for what a screen reader says, where not every word counts. */
+  says?: string;
   /** What `src/motion` calls that place. */
-  spot?: string;
+  spot?: SpotName;
   word: Word;
 }
-const { class: name, perch = 0, spot, word } = Astro.props;
+const { class: name, perch = 0, says, spot, word } = Astro.props;
 let at = -1;
 let dotless = -1;
 const lines = word.lines.map((line) =>
@@ -30,7 +33,7 @@ const lines = word.lines.map((line) =>
 ---
 
 <p class:list={["word", name]}>
-  <span class="sr-only">{word.says}</span>
+  <span class:list={["sr-only", says]}>{word.says}</span>
   <span aria-hidden="true" class="letters">
     {lines.map((letters) => (
       <span class="line">

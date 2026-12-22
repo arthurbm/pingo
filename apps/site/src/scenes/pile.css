@@ -24,9 +24,14 @@
 html[lang="en"] .pile-word {
   --size: 48vw;
 }
+html[lang="en"] .slips {
+  --rain: 50vw;
+}
 
 /* Everything else that was in there. */
 .slips {
+  /* It falls from over the word, and never over the text above that. */
+  --rain: 112vw;
   position: relative;
   display: flex;
   flex-wrap: wrap;
@@ -165,7 +170,7 @@ html[lang="en"] .pile-word {
 /* While it moves, paper falls into the pile from far above. */
 .moves .slips {
   overflow: visible;
-  clip-path: inset(-110vh -10vw 1px);
+  clip-path: inset(calc(var(--rain) * -1) -10vw 1px);
   mask-image: none;
 }
 .moves .slips::after {
@@ -298,7 +303,10 @@ html[data-live] .found[data-found] .copied {
   .pile-word .line + .line {
     margin-top: 0;
   }
-  .slips {
+  .slips,
+  html[lang="en"] .slips {
+    --rain: 31vw;
+
     height: 20vw;
     margin-top: -5vw;
     mask-image: linear-gradient(#000 50%, transparent);

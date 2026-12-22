@@ -1,3 +1,5 @@
+import { APP_ADDRESS } from "../../domain.ts";
+
 /** Something Pingo almost had. */
 export interface Dropped {
   readonly name: string;
@@ -147,7 +149,8 @@ export interface Story {
       readonly same: string;
     };
     readonly pause: string;
-    readonly poke: string;
+    /** The same as poking him, for whoever has no pointer. */
+    readonly recolor: string;
     readonly resume: string;
     /** How he keeps a secret: with a finger, looking away, asleep. */
     readonly secrets: readonly [string, string, string];
@@ -177,7 +180,7 @@ export interface Word {
 
 /** Where every link outside the page goes. */
 export const links = {
-  app: "https://app.pingonotes.com",
+  app: APP_ADDRESS,
   code: "https://github.com/arthurbm/pingo",
   maker: "https://github.com/arthurbm",
 } as const;

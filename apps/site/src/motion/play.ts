@@ -4,10 +4,12 @@ import { makePaint } from "./colors.ts";
 import { makeHands } from "./hands.ts";
 import { makeSoft } from "./letters.ts";
 import type { Point } from "./path.ts";
-import { LAST_FLIGHT, roles } from "./places.ts";
+import { LAST_FLIGHT, roleOf } from "./places.ts";
 
-/** Nobody did anything for this long, so he finds something to do. */
+/** Nobody did anything for this long, so he does one thing by himself. */
 const BORED_MILLIS = 7000;
+/** And then, with nobody there, he falls asleep. */
+const SLEEPY_MILLIS = 16_000;
 /** This many pokes, one right after the other, and he goes for a spin. */
 const TOO_MANY = 5;
 const TOO_SOON_MILLIS = 900;
@@ -18,18 +20,10 @@ export const makePlay = (
   crew: Crew,
   { onTaken, ping }: { onTaken: () => void; ping: () => void }
 ) => {
-  const { actor, face, here, height, isWide, on, page, part, scroll } = crew;
+  const { actor, face, here, height, isWide, life, page, part, scroll } = crew;
   const paint = makePaint(document.documentElement);
-  const soft = makeSoft(page);
-  const timers = new Set<number>();
-  const later = (millis: number, what: () => void) => {
-    const timer = window.setTimeout(() => {
-      timers.delete(timer);
-      what();
-    }, millis);
-    timers.add(timer);
-  };
-  const roleNow = () => roles[here()?.spot.name ?? ""] ?? {};
+  const soft = makeSoft(life, page);
+  const roleNow = () => roleOf(here()?.spot.name);
 
   /** Goes back to what he does in this place, if he is still there. */
   const settle = (name: string | undefined) => {
@@ -40,7 +34,7 @@ export const makePlay = (
   };
 
   const flip = () => {
-    part("bob").animate(
+    const turn = part("bob").animate(
       [
         { easing: "cubic-bezier(0.2, 0.7, 0.4, 1)", transform: "none" },
         {
@@ -51,7 +45,8 @@ export const makePlay = (
         { transform: "translateY(0) rotate(360deg)" },
       ],
       { duration: 620 }
-    ).onfinish = () => actor.hop(0.9);
+    );
+    life.runs(turn).onfinish = () => actor.hop(0.9);
   };
 
   let pokes = 0;
@@ -77,17 +72,17 @@ export const makePlay = (
     if (roleNow().holds) {
       // Whoever sleeps or thinks wakes up, and then goes back to it.
       face.hold(null);
-      later(2100, () => settle(place.spot.name));
+      life.later(2100, () => settle(place.spot.name));
     }
     face.play(roleNow().holds === "nap" ? "blocked" : "done");
     for (const word of all(place.spot.scene, ".off-word")) {
       word.dataset.lit = "";
-      later(LIT_MILLIS, () => word.removeAttribute("data-lit"));
+      life.later(LIT_MILLIS, () => word.removeAttribute("data-lit"));
     }
   };
 
   let grip: Point = { x: 0, y: 0 };
-  const endHands = makeHands(actor.element, {
+  makeHands(life, actor.element, {
     onCarry: (at, speed) => {
       actor.hold(
         { x: at.x - grip.x, y: at.y - grip.y + scroll() },
@@ -116,7 +111,7 @@ export const makePlay = (
 
   /** Looks at something for a moment, and back at what he was looking at. */
   const glance = (what: () => DOMRect | undefined) => face.glance(what, 1600);
-  on(page, "focusin", (event) => {
+  life.on(page, "focusin", (event) => {
     const { target } = event;
     if (
       target instanceof HTMLElement &&
@@ -126,14 +121,18 @@ export const makePlay = (
       glance(() => target.getBoundingClientRect());
     }
   });
-  on(page, "pointerdown", ({ clientX, clientY, pointerType }) => {
+  life.on(page, "pointerdown", ({ clientX, clientY, pointerType }) => {
     if (pointerType !== "mouse") {
       glance(() => new DOMRect(clientX, clientY, 1, 1));
     }
   });
+  // The same as a poke, for whoever cannot catch him.
+  for (const button of all(document.body, "[data-recolor]")) {
+    life.on(button, "click", poke);
+  }
   for (const button of all(page, "[data-main-button]")) {
     for (const kind of ["pointerenter", "focus"] as const) {
-      on(button, kind, () => {
+      life.on(button, kind, () => {
         if (here()?.landed && here()?.spot.name === "go") {
           face.play("done");
           actor.hop(0.8);
@@ -142,56 +141,62 @@ export const makePlay = (
     }
   }
 
-  // ---- Alone, he does not stand there like a picture.
-  let bored: number | undefined;
+  // ---- Alone, he does not stand there like a picture, and never nags.
+  let endBored: (() => void) | undefined;
   let turn = 0;
-  const isSeen = () => {
+  let isAsleep = false;
+  const isAlone = () => {
     const feet = actor.point.y - scroll();
-    return feet > 0 && feet - actor.size < height();
+    const isSeen = feet > 0 && feet - actor.size < height();
+    return here()?.landed && !roleNow().holds && isSeen && !document.hidden;
   };
   const antics = [
     () => face.play("look"),
     flip,
     () => {
       actor.hop(0.8);
-      later(260, () => actor.hop(0.8));
-      later(520, () => actor.hop(1.1));
+      life.later(260, () => actor.hop(0.8));
+      life.later(520, () => actor.hop(1.1));
     },
     () => face.play("done"),
   ];
+  /** Somebody is there. */
   const amuse = () => {
-    clearTimeout(bored);
-    bored = window.setTimeout(() => {
-      if (here()?.landed && !roleNow().holds && isSeen() && !document.hidden) {
+    endBored?.();
+    if (isAsleep) {
+      isAsleep = false;
+      settle(here()?.spot.name);
+    }
+    endBored = life.later(BORED_MILLIS, () => {
+      if (isAlone()) {
         antics[turn % antics.length]?.();
         turn += 1;
       }
-      amuse();
-    }, BORED_MILLIS);
+      endBored = life.later(SLEEPY_MILLIS, () => {
+        if (isAlone()) {
+          isAsleep = true;
+          face.hold("nap");
+        }
+      });
+    });
   };
   for (const kind of ["pointermove", "pointerdown", "keydown"] as const) {
-    on(page, kind, (event) => {
+    life.on(page, kind, (event) => {
       if (event.isTrusted) {
         amuse();
       }
     });
   }
   amuse();
+  life.onEnd(() => {
+    paint.clear();
+    for (const word of all(page, "[data-lit]")) {
+      word.removeAttribute("data-lit");
+    }
+  });
 
   return {
     /** Somebody is there, because the page scrolls. */
     onScroll: amuse,
-    stop: () => {
-      clearTimeout(bored);
-      for (const timer of timers) {
-        clearTimeout(timer);
-      }
-      endHands();
-      soft.stop();
-      paint.clear();
-      for (const word of all(page, "[data-lit]")) {
-        word.removeAttribute("data-lit");
-      }
-    },
   };
 };

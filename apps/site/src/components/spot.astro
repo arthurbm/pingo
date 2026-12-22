@@ -1,4 +1,5 @@
 ---
+import type { SpotName } from "../motion/places.ts";
 import "./spot.css";
 
 /**
@@ -10,7 +11,7 @@ interface Props {
   says?: string | undefined;
   /** The side of him with room for his words. */
   side?: "left" | "right";
-  spot: string;
+  spot: SpotName;
 }
 const { says, side = "right", spot } = Astro.props;
 ---

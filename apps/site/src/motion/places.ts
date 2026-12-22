@@ -24,7 +24,7 @@ export const LAST_FLIGHT = {
 } as const;
 
 /** What Pingo does in each place of the story, by the name of its `Spot`. */
-interface Role extends Trip {
+export interface Role extends Trip {
   /** How low on the screen the place is when he leaves for it. */
   readonly calls?: number;
   /** Something he does for as long as he is there. */
@@ -33,13 +33,15 @@ interface Role extends Trip {
   readonly looks?: string;
   /** Something he does once, as he lands. */
   readonly plays?: Gesture;
+  /** For how long he is there at least, in seconds, while it can be seen. */
+  readonly rests?: number;
   /** Keeps a secret, with a finger on his lips. */
   readonly secret?: boolean;
   /** For how much scroll he is not called away, in screens. */
   readonly stays?: number;
 }
 
-export const roles: Readonly<Record<string, Role>> = {
+const roles = {
   "dropped-1": { looks: "[data-gag]", stays: 0.2 },
   "dropped-3": { looks: ".fallen li:nth-child(3) p" },
   "dropped-5": { looks: ".fallen li:nth-child(5) p" },
@@ -58,16 +60,32 @@ export const roles: Readonly<Record<string, Role>> = {
   kept: { holds: "writing" },
   lost: { holds: "look" },
   maker: { looks: ".maker a" },
-  name: { calls: 0.84, loops: 1, plays: "done", seconds: 1.1, stays: 0.65 },
+  name: {
+    calls: 0.95,
+    loops: 1,
+    plays: "done",
+    rests: 0.55,
+    seconds: 1,
+    stays: 0.6,
+  },
   nap: { holds: "nap", stays: 0.4 },
   off: { holds: "nap", loops: 1, stays: 0.42 },
   pile: { looks: ".slips", stays: 0.45 },
   place: { secret: true },
   same: { looks: ".sheets .paper", stays: 0.3 },
   steps: { holds: "look" },
-  there: { looks: ".screen .paper", plays: "done", stays: 0.2 },
+  there: { looks: ".screen .paper", plays: "done", rests: 0.15, stays: 0.2 },
   work: { looks: ".notes" },
-};
+} as const satisfies Readonly<Record<string, Role>>;
+
+/** Every place of the story. A name that is not here does not compile. */
+export type SpotName = keyof typeof roles | `echo-${number}`;
+
+const isRole = (name: string): name is keyof typeof roles =>
+  Object.hasOwn(roles, name);
+export const isEcho = (name: SpotName) => name.startsWith("echo-");
+export const roleOf = (name: SpotName | undefined): Role =>
+  name && isRole(name) ? roles[name] : {};
 
 /** How low on the screen a place is when he leaves for it. */
 const CALL = 0.72;
@@ -80,7 +98,7 @@ export interface Spot extends Place {
   readonly element: HTMLElement;
   /** From this scroll on, he belongs here. */
   readonly from: number;
-  readonly name: string;
+  readonly name: SpotName;
   readonly scene: HTMLElement;
   /** Where he is before the place moves. */
   readonly start: Point;
@@ -170,25 +188,27 @@ export const readSpots = (
   const { height } = screen;
   const longest = document.documentElement.scrollHeight - height;
   const spots: Spot[] = [];
+  const nameOf = (element: HTMLElement | undefined) =>
+    element?.dataset.spot as SpotName | undefined;
   const all = [...page.querySelectorAll<HTMLElement>("[data-spot]")].filter(
     (element) =>
       element.getClientRects().length > 0 &&
       // A letter with a common dot has no place for him.
       !element.querySelector(".dot:not([hidden])")?.getClientRects().length
   );
-  const echoes = all.filter(({ dataset }) =>
-    dataset.spot?.startsWith("echo-")
+  const echoes = all.filter((element) =>
+    isEcho(nameOf(element) ?? "idea")
   ).length;
   let echo = 0;
   let last = Number.NEGATIVE_INFINITY;
   let lastTop = Number.NEGATIVE_INFINITY;
 
   for (const [index, element] of all.entries()) {
-    const name = element.dataset.spot ?? "";
+    const name = nameOf(element) ?? "idea";
     const box = boxOf(element, page);
     const feet = tilted(feetOf(box), element, page);
     const { stays } = box;
-    let from = feet.y - height * (roles[name]?.calls ?? CALL);
+    let from = feet.y - height * (roleOf(name).calls ?? CALL);
     // The first word calls him as it comes up, and the others in their turn.
     const isInTurn = stays !== null && echo > 0;
     if (stays && isInTurn) {
@@ -201,7 +221,7 @@ export const readSpots = (
         Math.max(lastTop - height * 0.03, feet.y - height * EDGE)
       );
     }
-    const stayed = roles[all[index - 1]?.dataset.spot ?? ""]?.stays ?? 0;
+    const stayed = roleOf(nameOf(all[index - 1])).stays ?? 0;
     if (index === 0) {
       from = Number.NEGATIVE_INFINITY;
     } else {

@@ -42,7 +42,7 @@ const { name, play } = story;
             <Spot
               says={index === 0 ? play.lines.inside : undefined}
               side="left"
-              spot={`inside-${index + 1}`}
+              spot={index === 0 ? "inside-1" : "inside-4"}
             />
           )}
           <dt>{title}</dt>

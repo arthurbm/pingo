@@ -7,20 +7,16 @@ import { expect, test } from "@playwright/test";
  */
 const PHONE = { height: 844, width: 390 };
 const DESKTOP = { height: 900, width: 1440 };
-const PINGO = /^(?:Cutucar o Pingo|Poke Pingo)$/u;
 const ON_THE_LETTER = "on the letter";
 const SWITCH = /movimento/u;
 
 /** Opens the page and waits until Pingo is the one that moves. */
 const open = async (page: Page, address = "/pt/") => {
   await page.goto(address);
-  await expect(
-    page.getByRole("button", { name: "Cutucar o Pingo" })
-  ).toBeAttached();
   await expect(pingo(page)).toBeVisible();
 };
 
-const pingo = (page: Page) => page.getByRole("button", { name: PINGO });
+const pingo = (page: Page) => page.locator("[data-stage] [data-part=actor]");
 
 /**
  * Where Pingo is, seen from the "ı" of a word he should complete: in widths of
@@ -35,7 +31,7 @@ const offTheLetter = (page: Page, scene: string, index = 0) =>
           `[data-scene="${name}"] .letter[data-letter="ı"]`
         ),
       ].filter(seen)[at];
-      const him = document.querySelector("[data-stage] button");
+      const him = document.querySelector("[data-part=actor]");
       if (!(letter && him)) {
         return "nobody";
       }
@@ -202,6 +198,153 @@ test("what the visitor wrote is on the computer, however its trip ends @path", a
   await expect.poll(() => pingosInView(page)).toBe(1);
 });
 
+/** The visitor writes on a phone, where the computer is further down. */
+const writeOnPhone = async (page: Page, text: string) => {
+  await page.setViewportSize(PHONE);
+  await open(page);
+  await showWord(page, "flight");
+  await expect.poll(() => offTheLetter(page, "flight")).toBe(ON_THE_LETTER);
+  const field = page.getByLabel("Sua ideia");
+  await field.fill(text);
+  return {
+    computer: page.locator(".there"),
+    field,
+    send: page.getByRole("button", { name: "Levar para o computador" }),
+  };
+};
+
+/** How many times a sheet left the phone, from now on. */
+const countTrips = (page: Page) =>
+  page.locator(".phone .paper").evaluate((paper) => {
+    const counted = paper as HTMLElement;
+    counted.dataset.trips = "0";
+    new MutationObserver((changes) => {
+      const now = Number(counted.dataset.trips) + changes.length;
+      if (counted.dataset.gone !== undefined) {
+        counted.dataset.trips = String(now);
+      }
+    }).observe(counted, { attributeFilter: ["data-gone"] });
+  });
+
+test("nothing is shown as sent before the visitor sends it", async ({
+  page,
+}) => {
+  const { computer, field, send } = await writeOnPhone(page, "ainda não");
+  await countTrips(page);
+  await computer.evaluate((node) => node.scrollIntoView({ block: "end" }));
+  await expect.poll(() => offTheLetter(page, "flight", 1)).toBe(ON_THE_LETTER);
+  await expect(page.locator("[data-trips]")).toHaveAttribute("data-trips", "0");
+  expect(await isShown(page)).toBe(false);
+
+  // Sent from there, it is followed to where it lands.
+  await field.scrollIntoViewIfNeeded();
+  await send.click();
+  await expect.poll(() => isShown(page)).toBe(true);
+  await expect.poll(() => offTheLetter(page, "flight", 1)).toBe(ON_THE_LETTER);
+  await expect(page.locator("[data-arrived]")).toHaveText("ainda não");
+  await expect(page.locator("[data-arrived]")).toBeInViewport();
+  await expect(page.locator("[data-trips]")).toHaveAttribute("data-trips", "1");
+});
+
+test("whoever leaves after sending is not brought back", async ({ page }) => {
+  const { send } = await writeOnPhone(page, "tchau");
+  await send.click();
+  await page.evaluate(() => scrollTo({ behavior: "instant", top: 0 }));
+  await expect.poll(() => offTheLetter(page, "idea")).toBe(ON_THE_LETTER);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+});
+
+test("a phone that turns has one Pingo on his feet, and one who listens", async ({
+  page,
+}) => {
+  const { send } = await writeOnPhone(page, "gira");
+  const session = await page.context().newCDPSession(page);
+  const listening = async (target: string, kind: string) => {
+    const { result } = await session.send("Runtime.evaluate", {
+      expression: target,
+    });
+    const { listeners } = await session.send("DOMDebugger.getEventListeners", {
+      objectId: result.objectId ?? "",
+    });
+    return listeners.filter(({ type }) => type === kind).length;
+  };
+  const form = "document.querySelector('[data-write]')";
+  const seen = await listening("document", "visibilitychange");
+  const side = { height: PHONE.width, width: PHONE.height };
+  await send.click();
+  // Turned in the middle of the flight, he is on the new layout at once.
+  await expect(page.locator("[data-part=courier]:not([hidden])")).toHaveCount(
+    1
+  );
+  for (let turn = 0; turn < 5; turn += 1) {
+    // biome-ignore-start lint/performance/noAwaitInLoops: one turn, then back.
+    await page.setViewportSize(side);
+    await page.setViewportSize(PHONE);
+    // biome-ignore-end lint/performance/noAwaitInLoops: one turn, then back.
+  }
+  await showWord(page, "flight");
+  await expect.poll(() => offTheLetter(page, "flight")).toBe(ON_THE_LETTER);
+  expect(await listening(form, "carried")).toBe(1);
+
+  const stop = page.getByRole("button", { name: "Parar o movimento" }).last();
+  const start = page.getByRole("button", { name: "Ligar o movimento" }).last();
+  await stop.click();
+  expect(await listening(form, "carried")).toBe(0);
+  await start.click();
+  await expect(pingo(page)).toBeVisible();
+  await stop.click();
+  await start.click();
+  await expect(pingo(page)).toBeVisible();
+  expect(await listening(form, "carried")).toBe(1);
+  expect(await listening("document", "visibilitychange")).toBe(seen);
+});
+
+test("stopping the motion among the words that come back shows the name", async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  await open(page);
+  const top = () =>
+    page
+      .locator('[data-scene="name"] .poster')
+      .evaluate((poster) =>
+        Math.round((poster.getBoundingClientRect().top / innerHeight) * 100)
+      );
+  for (const part of [0.1, 0.5, 0.9]) {
+    // biome-ignore-start lint/performance/noAwaitInLoops: one place, then the next.
+    await page.locator("[data-echo]").evaluate((echo, along) => {
+      const { height, top: from } = echo.getBoundingClientRect();
+      scrollBy(0, from + (height - innerHeight) * along);
+    }, part);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(pingo(page)).toBeHidden();
+    expect(await top()).toBe(10);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await expect(pingo(page)).toBeVisible();
+    expect(await top()).toBe(10);
+    // biome-ignore-end lint/performance/noAwaitInLoops: one place, then the next.
+  }
+});
+
+test("the way to stop is near wherever the visitor is", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await open(page);
+  const stop = page.getByRole("button", { name: "Parar o movimento" }).first();
+  await showWord(page, "pile");
+  await expect(stop).not.toBeInViewport();
+  await page.mouse.wheel(0, -80);
+  await expect(stop).toBeInViewport({ ratio: 1 });
+  await page.mouse.wheel(0, 120);
+  await expect(stop).not.toBeInViewport();
+  // A key finds it without going anywhere.
+  const before = await page.evaluate(() => scrollY);
+  await page.getByRole("link", { name: "English" }).first().focus();
+  await page.keyboard.press("Tab");
+  await expect(stop).toBeFocused();
+  await expect(stop).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => scrollY)).toBe(before);
+});
+
 test("Pingo can be poked with a key, and carried without scrolling the page", async ({
   page,
 }) => {
@@ -212,7 +355,7 @@ test("Pingo can be poked with a key, and carried without scrolling the page", as
       getComputedStyle(document.documentElement).getPropertyValue("--drop")
     );
   const before = await color();
-  await pingo(page).focus();
+  await page.getByRole("button", { name: "Mudar a cor do Pingo" }).focus();
   await page.keyboard.press("Enter");
   expect(await color()).not.toBe(before);
   await page.getByRole("button", { name: "Parar o movimento" }).first().click();

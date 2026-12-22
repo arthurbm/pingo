@@ -1,13 +1,20 @@
 import type { Act, Crew } from "../act.ts";
 import { all } from "../act.ts";
-import { cue } from "../cue.ts";
+import { cue, DOWN, UP } from "../cue.ts";
+import type { Point } from "../path.ts";
 import { clamp, smooth } from "../path.ts";
 
-const DOWN = "cubic-bezier(0.45, 0, 0.9, 0.55)";
-const UP = "cubic-bezier(0.1, 0.45, 0.5, 1)";
+const ROLLS_MILLIS = 1300;
+/** They let go one after the other, and never in order. */
+const DELAYS = [170, 0, 300] as const;
+/** He only pushes what is right beside him. */
+const REACH = 105;
 
-/** Even the dots let go, roll to where he sleeps, and sleep too. */
-export const insist = ({ here, page }: Crew): Act => {
+/**
+ * Even the dots let go. They roll over the letters, fall down the side where
+ * there is no text, and go to sleep with him.
+ */
+export const insist = ({ here, isWide, life, page }: Crew): Act => {
   const [scene] = all(page, '[data-scene="insist"]');
   const [word] = scene ? all(scene, ".insist-word") : [];
   if (!(scene && word)) {
@@ -16,98 +23,113 @@ export const insist = ({ here, page }: Crew): Act => {
   const dots = all(scene, ".fallen-dot");
   const stems = all(word, '.letter[data-letter="ı"]');
 
-  const roll = () =>
-    dots.flatMap((dot, index) => {
-      const stem = stems[index];
-      if (!stem) {
+  const roll = () => {
+    const right = page.clientWidth;
+    const places = dots.map((dot) => dot.getBoundingClientRect());
+    const letters = stems.map((stem) => ({
+      box: stem.getBoundingClientRect(),
+      em: Number.parseFloat(getComputedStyle(stem).fontSize),
+    }));
+    return dots.flatMap((dot, index) => {
+      const box = places[index];
+      const letter = letters[index];
+      if (!(box && letter)) {
         return [];
       }
-      const em = Number.parseFloat(getComputedStyle(stem).fontSize);
-      const letter = stem.getBoundingClientRect();
-      const size = dot.offsetWidth;
+      const { em } = letter;
       // Where the dot of an "i" is, from where this one comes to rest.
-      const box = dot.getBoundingClientRect();
-      const x = letter.left + 0.052 * em - box.left;
-      const y = letter.top + 0.052 * em - box.top;
+      const x = letter.box.left + 0.052 * em - box.left;
+      const y = letter.box.top + 0.052 * em - box.top;
+      // The other letters are this much lower, and hold it.
+      const top = y + 0.092 * em;
+      // On a phone the text leaves only the edge of the screen free.
+      const side = isWide() ? 0 : right - box.width * 0.5 - box.left;
+      const bounce = Math.min(46, -y * 0.12);
       const at = (across: number, down: number) =>
-        `translate(${x * across}px, ${y * down}px)`;
-      const bounce = Math.min(0.12, size / Math.max(1, Math.abs(y)));
+        `translate(${across}px, ${down}px)`;
       return [
         dot.animate(
           [
-            { easing: "ease-in-out", transform: at(1, 1) },
-            { easing: "ease-in-out", offset: 0.05, transform: at(1.012, 1) },
+            { easing: "ease-in", transform: at(x, y) },
+            { easing: "ease-in", offset: 0.08, transform: at(x, top) },
+            { easing: DOWN, offset: 0.34, transform: at(side, top) },
+            { easing: UP, offset: 0.62, transform: at(side, 0) },
             {
               easing: DOWN,
-              offset: 0.1,
-              opacity: 1,
-              transform: at(0.99, 1),
+              offset: 0.73,
+              transform: at(side * 0.72, -bounce),
             },
-            // White on white cannot be read, so it dims behind the text.
-            { easing: UP, offset: 0.36, opacity: 0.3, transform: at(0.86, 0) },
-            { easing: DOWN, offset: 0.46, transform: at(0.72, bounce) },
-            { easing: UP, offset: 0.55, transform: at(0.58, 0) },
-            { easing: DOWN, offset: 0.59, transform: at(0.52, bounce * 0.2) },
+            { easing: UP, offset: 0.83, transform: at(side * 0.4, 0) },
             {
-              easing: "cubic-bezier(0.2, 0.6, 0.3, 1)",
-              offset: 0.63,
-              opacity: 0.3,
-              transform: at(0.46, 0),
+              easing: DOWN,
+              offset: 0.87,
+              transform: at(side * 0.26, -bounce * 0.16),
             },
-            { opacity: 1, transform: at(0, 0) },
+            { easing: "ease-out", offset: 0.91, transform: at(side * 0.15, 0) },
+            { transform: at(0, 0) },
           ],
           {
-            delay: [420, 0, 760][index % 3] ?? 0,
-            duration: 2300,
+            delay: DELAYS[index % DELAYS.length] ?? 0,
+            duration: ROLLS_MILLIS,
             fill: "backwards",
           }
         ),
       ];
     });
-  const end = cue(word, roll, { start: "top 56%" });
+  };
+  cue(life, word, roll, { start: "top 62%" });
 
   const names = all(scene, ".folders li:not(.pusher)");
-  /** Puts one name out of his way, more as he gets nearer. */
-  const lay = (name: HTMLElement, index: number, near: number) => {
-    const across = near * (70 + ((index * 31) % 60));
-    const down = near * (index % 2 === 0 ? -26 : 26);
-    const turn = near * (index % 2 === 0 ? -1 : 1) * (7 + (index % 3) * 4);
-    name.style.transform = near
-      ? `translate(${across}px, ${down}px) rotate(${turn}deg)`
-      : "";
-    name.style.opacity = near ? `${1 - near * 0.8}` : "";
+  const [holder] = all(scene, ".folders");
+  let boxes: { left: number; top: number }[] = [];
+  let corner = { left: 0, top: 0 };
+  const measure = () => {
+    const pageTop = page.getBoundingClientRect().top;
+    const box = holder?.getBoundingClientRect();
+    corner = { left: box?.left ?? 0, top: (box?.top ?? 0) - pageTop };
+    boxes = names.map((name) => ({
+      left: name.offsetLeft + name.offsetWidth / 2,
+      top: name.offsetTop + name.offsetHeight / 2,
+    }));
   };
-  const [pusher] = all(scene, '[data-spot="folders"]');
+  /** How much a name is in the way of someone at a point, from 0 to 1. */
+  const nearness = (index: number, { x, y }: Point, size: number) => {
+    const box = boxes[index];
+    if (!box) {
+      return 0;
+    }
+    const across = box.left + corner.left - x - size * 0.2;
+    const down = box.top + corner.top - (y - size * 0.3);
+    return Math.abs(down) < size * 0.4
+      ? smooth(clamp(1 - Math.abs(across) / REACH))
+      : 0;
+  };
+  const lay = (name: HTMLElement, index: number, near: number) => {
+    const turn = near * (index % 2 === 0 ? 11 : -9);
+    name.style.transform = near
+      ? `translate(${near * 26}px, ${near * -7}px) rotate(${turn}deg)`
+      : "";
+    name.style.opacity = near ? `${1 - near * 0.55}` : "";
+  };
   let isPushed = false;
-  /** He walks through what was tidy, and what was in the way moves. */
+  /** He walks through what was tidy, and what is in the way lets him pass. */
   const push = () => {
     const now = here();
     const him =
-      now?.landed && now.spot.name === "folders" ? now.spot.at().x : undefined;
-    // Behind him it stays as he left it, and before him it is tidy again.
-    const wasHere = pusher?.hasAttribute("data-was") ?? false;
-    if (him === undefined && (!isPushed || wasHere)) {
+      now?.landed && now.spot.name === "folders" ? now.spot : undefined;
+    if (!(him || isPushed)) {
       return;
     }
-    for (const [index, name] of names.entries()) {
-      const middle =
-        name.offsetLeft +
-        name.offsetWidth / 2 +
-        (name.offsetParent?.getBoundingClientRect().left ?? 0);
-      const near =
-        him === undefined ? 0 : smooth(clamp((him + 120 - middle) / 190));
-      lay(name, index, near);
-    }
     isPushed = him !== undefined;
+    const at = him?.at();
+    for (const [index, name] of names.entries()) {
+      lay(name, index, him && at ? nearness(index, at, him.size) : 0);
+    }
   };
-  return {
-    onLand: push,
-    onScroll: push,
-    stop: () => {
-      end();
-      for (const name of names) {
-        name.removeAttribute("style");
-      }
-    },
-  };
+  life.onEnd(() => {
+    for (const name of names) {
+      name.removeAttribute("style");
+    }
+  });
+  return { onLand: push, onMeasure: measure, onScroll: push };
 };

@@ -1,6 +1,14 @@
 import { gsap } from "gsap";
 import type { Leg, Point, Spring } from "./path.ts";
-import { clamp, mix, momentAt, secondsFor, settle, smooth } from "./path.ts";
+import {
+  clamp,
+  clearLane,
+  mix,
+  momentAt,
+  secondsFor,
+  settle,
+  smooth,
+} from "./path.ts";
 import type { Pass } from "./route.ts";
 import { routeAt } from "./route.ts";
 
@@ -29,11 +37,17 @@ type Doing =
   "crouches" | "flies" | "held" | "pilots" | "rides" | "sits" | "thrown";
 
 const CROUCH_SECONDS = 0.11;
-/** How far off the screen he may wait before he flies in, in screens. */
-const NEARBY = 0.1;
+/** Over text he goes far from the page: this wide, and as fast as ever. */
+const FAR = 34;
+/** From here on he comes down, as large as he will be. */
+const COMES_DOWN = 0.7;
+/** How long before he gets somewhere he knows what is there. */
+const FORESEES_SECONDS = 0.1;
 const BODY = { damping: 15, stiffness: 300 };
 const LEAN = { damping: 17, stiffness: 170 };
-const LIGHT = { damping: 15, stiffness: 90 };
+const GLOW = { damping: 15, stiffness: 90 };
+/** How wide his light is drawn, as in `stage.css`. It is soft, so it can grow. */
+const LIGHT = 384;
 const GRAVITY = 2600;
 /** His feet and his middle, in the 100 units of the drawing. */
 const FEET = 0.92;
@@ -46,35 +60,33 @@ const { abs, exp, hypot, max, min, tanh } = Math;
  * wherever he is: a jump, a change of mind and a new layout are all the same.
  * Nothing runs while he sits, because the browser scrolls him with the page.
  */
-export const makeActor = (
-  stage: HTMLElement,
-  {
-    onFly,
-    onLand,
-    onMove,
-    screen,
-  }: {
-    readonly onFly: (from: Point) => void;
-    readonly onLand: () => void;
-    /** Once a frame, only while he is in the air. */
-    readonly onMove: (point: Point, size: number) => void;
-    /** What part of the page is on the screen. */
-    readonly screen: () => {
-      readonly bottom: number;
-      readonly height: number;
-      readonly left: number;
-      readonly right: number;
-      readonly top: number;
-    };
-  }
-) => {
-  const find = (name: string) => {
-    const part = stage.querySelector<HTMLElement>(`[data-part="${name}"]`);
-    if (!part) {
-      throw new Error(`The stage has no ${name}`);
-    }
-    return part;
+export const makeActor = ({
+  onFly,
+  onLand,
+  onMove,
+  part: find,
+  screen,
+  under,
+}: {
+  readonly onFly: (from: Point) => void;
+  readonly onLand: () => void;
+  /** Once a frame, only while he is in the air. */
+  readonly onMove: (point: Point, size: number) => void;
+  /** Finds a part of the stage by its name. */
+  readonly part: (name: string) => HTMLElement;
+  /** What part of the page is on the screen. */
+  readonly screen: () => {
+    readonly bottom: number;
+    readonly height: number;
+    readonly left: number;
+    readonly right: number;
+    /** How fast it goes down the page, in pixels a second. */
+    readonly speed: number;
+    readonly top: number;
   };
+  /** How much of a circle is over text, in pixels. */
+  readonly under: (x: number, y: number, radius: number) => number;
+}) => {
   const self = find("actor");
   const body = find("body");
   const light = find("light");
@@ -83,6 +95,9 @@ export const makeActor = (
   let doing: Doing = "sits";
   let place: Place | undefined;
   let leg: Leg | undefined;
+  /** Where the screen was when he left. He starts from the screen, and not
+   * from the page, so that nobody scrolls away from him. */
+  let leftAt = { isMoving: false, top: 0 };
   let along = 0;
   let crouched = 0;
   let trip: Trip = {};
@@ -93,6 +108,10 @@ export const makeActor = (
   let size = 0;
   let drawnSize = 0;
   let fromSize = 0;
+  /** How large he is for how near he is to the page. */
+  let nearness = 1;
+  /** How large he would be next to it. */
+  let whole = 0;
   let turn = 0;
   let origin = 0;
   let running = false;
@@ -141,7 +160,7 @@ export const makeActor = (
     const wide = 1 / Math.sqrt(max(0.3, tall.value));
     const angle = lean.value + spun.value + turn;
     body.style.transform = `rotate(${angle}deg) scale(${wide}, ${tall.value})`;
-    light.style.transform = `translate3d(${x}px, ${top - size * (FEET - MIDDLE)}px, 0) scale(${max(0.01, glow.value) / 1000})`;
+    light.style.transform = `translate3d(${x}px, ${top - size * (FEET - MIDDLE)}px, 0) scale(${max(1, glow.value) / LIGHT})`;
   };
 
   const isCalm = () =>
@@ -168,10 +187,47 @@ export const makeActor = (
     thrown: airborne,
   };
 
+  /** The way as it is now that the screen is somewhere else. */
+  const legNow = (now: Leg): Leg => {
+    const begins = leftAt.isMoving ? 1 : smooth(along / 0.16);
+    const { x: fromX, y: fromY } = now.from;
+    const moved = (screen().top - leftAt.top) * begins;
+    return { ...now, from: { x: fromX, y: fromY + moved } };
+  };
+
+  /** Never over the edge of the screen, if both of its ends are in it. */
+  const underTheEdge = (wanted: number, from: number, to: number) => {
+    const ceiling = min(screen().top + size * 1.04, mix(from, to, along));
+    return wanted < ceiling ? ceiling - (ceiling - wanted) * 0.12 : wanted;
+  };
+
+  /** Small over text, and himself everywhere else. */
+  const grow = (seconds: number, now: Leg, to: Point) => {
+    whole = mix(fromSize, place?.size ?? size, smooth(along));
+    const next = momentAt(
+      now,
+      to,
+      min(1, along + FORESEES_SECONDS / now.seconds)
+    );
+    const isOver = [{ x, y }, next].some(
+      (point) => under(point.x, point.y - whole * 0.4, whole * 0.42) > 0
+    );
+    const wanted = isOver ? min(1, FAR / whole) : 1;
+    nearness += (wanted - nearness) * (1 - exp(-seconds * 17));
+    const lands = smooth((along - COMES_DOWN) / (1 - COMES_DOWN));
+    size = whole * mix(nearness, 1, lands);
+  };
+
   /** The screen moves on while he shows off in it. */
-  const placeOnTour = ({ from, tour = [] }: Leg, to: Point) => {
+  const placeOnTour = (
+    { from, seconds, tour = [], velocity }: Leg,
+    to: Point
+  ) => {
     const { height, right, top } = screen();
-    return routeAt(
+    // He turns into it with the speed he had.
+    const passed = along * seconds;
+    const fades = max(0, 1 - passed / 0.3) ** 2 * passed;
+    const on = routeAt(
       [
         { at: 0, size, x: from.x, y: max(from.y, top - size * 0.3) },
         ...tour.map((pass) => ({
@@ -184,6 +240,7 @@ export const makeActor = (
       ],
       along
     );
+    return { x: on.x + velocity.x * fades, y: on.y + velocity.y * fades };
   };
 
   const move = (seconds: number) => {
@@ -195,16 +252,18 @@ export const makeActor = (
       }
     } else if (doing === "flies" && leg && place) {
       along = min(1, along + seconds / leg.seconds);
-      hurry();
       const to = place.at();
       if (leg.tour) {
         ({ x, y } = placeOnTour(leg, to));
         vx = (x - before.x) / seconds;
         vy = (y - before.y) / seconds;
+        size = mix(fromSize, place.size, smooth(along));
       } else {
-        ({ turn, vx, vy, x, y } = momentAt(leg, to, along));
+        const now = legNow(leg);
+        ({ turn, vx, vy, x, y } = momentAt(now, to, along));
+        y = underTheEdge(y, now.from.y, to.y);
+        grow(seconds, now, to);
       }
-      size = mix(fromSize, place.size, smooth(along));
       onMove({ x, y: y - size * (FEET - MIDDLE) }, size);
       if (along >= 1) {
         land();
@@ -237,7 +296,7 @@ export const makeActor = (
     tall.value = clamp(tall.value, 0.55, 1.5);
     if (place) {
       const dim = isInAir ? 0.62 : 1;
-      settle(glow, place.glow * dim, seconds, LIGHT);
+      settle(glow, place.glow * dim, seconds, GLOW);
     }
     draw();
 
@@ -260,37 +319,11 @@ export const makeActor = (
     gsap.ticker.remove(tick);
   };
 
-  /** Waits just outside of the screen, on the side he comes from. */
+  /** Whoever cannot be seen comes in from the nearest edge. */
   const comeCloser = () => {
-    const { bottom, height, left, right, top } = screen();
-    const margin = height * NEARBY + size;
-    y = clamp(y, top - margin, bottom + margin);
-    x = clamp(x, left - size, right + size);
-  };
-
-  /** Whoever scrolls faster than he flies finds him at the edge, coming. */
-  const hurry = () => {
-    if (!leg || leg.tour) {
-      return;
-    }
-    const { bottom, height, top } = screen();
-    const margin = height * NEARBY + size;
-    const isBehind = y < top - margin && vy > 0;
-    const isAhead = y > bottom + margin && vy < 0;
-    if (isBehind || isAhead) {
-      const seconds = max(0.42, leg.seconds * (1 - along));
-      y = isBehind ? top - margin * 0.6 : bottom + margin * 0.6;
-      leg = {
-        from: { x, y },
-        loops: along < 0.3 ? leg.loops : 0,
-        rise: leg.rise,
-        seconds,
-        velocity: { x: vx, y: isBehind ? 900 : -900 },
-      };
-      along = 0;
-      fromSize = size;
-      onFly({ x, y });
-    }
+    const { bottom, left, right, top } = screen();
+    y = clamp(y, top - size * 0.1, bottom + size);
+    x = clamp(x, left - size * 0.4, right + size * 0.4);
   };
 
   const takeOff = () => {
@@ -299,17 +332,30 @@ export const makeActor = (
     }
     letGo();
     comeCloser();
-    fromSize = size;
+    fromSize = doing === "flies" && !leg?.tour ? whole : size;
     redraw(max(size, place.size));
     const to = place.at();
+    const { right, speed, top } = screen();
+    leftAt = { isMoving: doing === "flies", top };
     leg = {
       from: { x, y },
+      lane: 0,
       loops: trip.loops ?? 0,
       rise: trip.rise ?? 1,
       seconds: trip.seconds ?? secondsFor({ x, y }, to),
       tour: trip.tour,
       velocity: { x: vx, y: vy },
     };
+    if (!(leg.tour || leg.loops > 0)) {
+      const lane = clearLane(leg, to, {
+        right,
+        room: FAR * 0.7,
+        speed,
+        under: (point) =>
+          min(1, under(point.x, point.y - FAR * 0.4, FAR * 0.45) / FAR),
+      });
+      leg = { ...leg, lane };
+    }
     // An unfinished loop unwinds, the short way around.
     const left = (((spun.value + turn) % 360) + 540) % 360;
     spun.value = left - 180;
@@ -328,6 +374,7 @@ export const makeActor = (
     ({ size } = place);
     redraw(size);
     turn = 0;
+    nearness = 1;
     leg = undefined;
     // All of the fall goes into the squash.
     tall.speed = -7.5;
@@ -377,13 +424,17 @@ export const makeActor = (
   };
 
   return {
+    /** Seconds until he is where he goes, if he flies there by himself. */
+    get arrives() {
+      if (doing === "crouches") {
+        return CROUCH_SECONDS + (trip.seconds ?? 0.6);
+      }
+      return leg ? leg.seconds * (1 - along) : 0.6;
+    },
     /** The element that people see and touch. */
     element: self,
     get isInAir() {
       return doing !== "sits" && doing !== "rides" && doing !== "held";
-    },
-    get isHeld() {
-      return doing === "held";
     },
     get size() {
       return size;
@@ -391,9 +442,21 @@ export const makeActor = (
     get point(): Point {
       return { x, y: y + slid(carried) };
     },
-    /** Puts him somewhere without a trip, such as where he already is. */
+    /**
+     * Puts him somewhere without a trip, whatever he was doing. It is where he
+     * already is, or the page is another one now. Only a hand keeps him.
+     */
     appear: (where: Place) => {
       place = where;
+      if (doing === "held") {
+        return false;
+      }
+      leg = undefined;
+      turn = 0;
+      nearness = 1;
+      vx = 0;
+      vy = 0;
+      spun.value = 0;
       ({ size } = where);
       redraw(size);
       carry(where.stays);
@@ -401,6 +464,8 @@ export const makeActor = (
       glow.value = where.glow;
       doing = where.moves ? "rides" : "sits";
       draw();
+      wake();
+      return true;
     },
     /** He comes from outside of the screen to where he belongs. */
     enter: (where: Place) => {

@@ -178,6 +178,14 @@ html[lang="en"] .here-word {
 }
 .screen .paper[data-awaited] {
   opacity: 0;
+  translate: 0 0.6rem;
+  transition-duration: 0ms;
+}
+html[data-live] .screen .paper {
+  transition:
+    opacity 160ms ease,
+    translate 260ms var(--ease-out),
+    background-color 320ms ease;
 }
 
 .identical {

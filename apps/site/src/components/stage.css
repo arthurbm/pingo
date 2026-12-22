@@ -23,6 +23,11 @@
   position: sticky;
   top: 0;
 }
+.dots {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
 .back,
 .dots {
   z-index: -1;
@@ -45,7 +50,6 @@
   border: 0;
   /* Only the drop itself answers, not the corners around it. */
   border-radius: 50%;
-  outline-offset: 0.35rem;
   pointer-events: auto;
   touch-action: pan-y;
   -webkit-touch-callout: none;
@@ -58,12 +62,16 @@
 .actor[data-held] {
   cursor: grabbing;
 }
+/* On a small letter he is small, and a finger is not. */
+.actor::before {
+  position: absolute;
+  inset: min(0px, 50% - 22px);
+  content: "";
+  border-radius: 50%;
+}
 /* In the air he passes over links, and never takes their click. */
 .actor[data-flying] {
   pointer-events: none;
-}
-.actor:focus-visible {
-  border-radius: 50%;
 }
 .bob,
 .body {
@@ -108,14 +116,14 @@
   will-change: transform;
 }
 .light .halo {
-  --halo: 1000px;
+  --halo: 384px;
 }
 /* What a landing sends out. */
 .wave {
   position: absolute;
-  width: 1000px;
+  width: 384px;
   aspect-ratio: 1;
-  margin: -500px;
+  margin: -192px;
   background: radial-gradient(
     circle closest-side,
     transparent 78%,

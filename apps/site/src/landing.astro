@@ -29,7 +29,7 @@ interface Props {
   story: Story;
 }
 const { story } = Astro.props;
-const { footer, go } = story;
+const { footer, go, play } = story;
 const other = story.folder === "pt" ? en : pt;
 const otherName = other.folder === "pt" ? "Português" : "English";
 const inApp = (page: string) => `${links.app}/${page}?lang=${story.tag}`;
@@ -39,7 +39,7 @@ const inApp = (page: string) => `${links.app}/${page}?lang=${story.tag}`;
   <script slot="head" is:inline set:html={KEEP_LANGUAGE}></script>
   <script slot="head" is:inline set:html={START_MOVING}></script>
   <a class="skip" href="#idea">{story.skip}</a>
-  <header class="top">
+  <header class="top" data-bar="">
     <a aria-label="Pingo" class="brand" href={`/${story.folder}/`}>Pingo</a>
     <a
       data-language={other.folder}
@@ -49,6 +49,7 @@ const inApp = (page: string) => `${links.app}/${page}?lang=${story.tag}`;
       >{otherName}</a
     >
     <MotionSwitch class="compact" story={story} />
+    <button class="recolor" data-recolor type="button">{play.recolor}</button>
     {!PINGO_IS_OPEN && <span class="soon">{go.soon}</span>}
     <MainButton class="small" story={story} />
   </header>
@@ -62,7 +63,7 @@ const inApp = (page: string) => `${links.app}/${page}?lang=${story.tag}`;
     <Insist story={story} />
     <Name story={story} />
     <Go story={story} />
-    <Stage story={story} />
+    <Stage />
   </main>
   <footer class="bottom">
     <a href={links.code}>{footer.code}</a>
@@ -81,5 +82,6 @@ const inApp = (page: string) => `${links.app}/${page}?lang=${story.tag}`;
     import "./carry.ts";
     import "./start-motion.ts";
     import "./switch-language.ts";
+    import "./top-bar.ts";
   </script>
 </Page>

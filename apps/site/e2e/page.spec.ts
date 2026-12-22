@@ -11,7 +11,7 @@ const SITE = "https://pingonotes.com";
 const languages = {
   en: {
     account: {
-      closed: "It's on its way, in time for the opening.",
+      closed: "Coming before launch.",
       open: "the account you already have, and nothing to memorize.",
     },
     button: "See the code",
@@ -153,6 +153,8 @@ test.describe("a visitor whose browser is in English", () => {
     // Coming back to the root keeps the choice. An address says what it is.
     await page.goto("/");
     await expect(page).toHaveURL("/pt/");
+    await page.goto("/nada/aqui");
+    await expect(page.getByRole("heading")).toHaveText(languages.pt.lost);
     await page.goto("/en/");
     await expect(html).toHaveAttribute("lang", "en");
     expect(await page.context().cookies()).toEqual([]);
@@ -174,9 +176,7 @@ test.describe("a visitor whose browser is in Portuguese", () => {
     await page.goto("/", { waitUntil: "networkidle" });
     expect([...origins]).toEqual([new URL(page.url()).origin]);
     // What moves comes later, and his face is the last thing the page asks for.
-    await expect(
-      page.getByLabel("Cutucar o Pingo").locator("canvas")
-    ).toBeAttached();
+    await expect(page.locator("[data-stage] canvas")).toBeAttached();
     asked = 0;
 
     const idea = "  comprar  FITA\n\n\t- azul, *não* a “verde” 🐟\n<b>oi</b> ";
@@ -223,16 +223,6 @@ test("a lost address gets a friendly page in its language", async ({
   await expect(page.getByRole("heading")).toHaveText(languages.en.lost);
   await page.getByRole("link", { name: "Back to the start" }).click();
   await expect(page).toHaveURL("/en/");
-});
-
-test("Google's consent screen still finds the privacy page", async ({
-  request,
-}) => {
-  const answer = await request.get("/privacy?lang=pt-BR", { maxRedirects: 0 });
-  expect(answer.status()).toBe(302);
-  expect(answer.headers().location).toBe(
-    "https://app.pingonotes.com/privacy?lang=pt-BR"
-  );
 });
 
 test("nobody can frame the page, and a new release shows at once", async ({

@@ -13,14 +13,14 @@
 }
 .idea-say p {
   order: 1;
-  width: 50%;
+  width: 47%;
   /* The letters fall beside it, however few lines it has. */
   min-height: 42vw;
 }
 
 .idea-word {
-  --size: 80vw;
-  --halo: 2.4em;
+  --size: 66vw;
+  --halo: 2.8em;
   margin-top: max(3.5rem, calc(24svh - 7rem));
 }
 .idea-word .trail {
@@ -46,7 +46,7 @@
   translate: -42% 36%;
 }
 .idea-word .letter:nth-child(4) {
-  color: #8f6b57;
+  color: #a98470;
   rotate: -24deg;
   translate: -196% 95%;
 }
@@ -55,18 +55,19 @@ html[lang="en"] .idea-word .letter:nth-child(4) {
   translate: -138% 96%;
 }
 .idea-word .letter:nth-child(5) {
-  color: #6f4a38;
+  color: #94705c;
   rotate: 40deg;
   translate: -146% 150%;
 }
+/* Measured from where he stands, as all that belongs to the word. */
 .loose-dot {
   position: absolute;
-  top: 47%;
-  right: 4vw;
+  bottom: -0.062em;
+  left: 1.2375em;
   z-index: -1;
-  width: 15.6vw;
+  width: 0.19em;
   aspect-ratio: 1;
-  background: #8f6b57;
+  background: #94705c;
   border-radius: 50%;
 }
 
@@ -237,6 +238,25 @@ html[lang="en"] .fading {
     translate: -0.3em 0.4em;
   }
 }
+@media not ((min-width: 48em) and (min-aspect-ratio: 1 / 1)) {
+  .idea-word .letter:nth-child(2) {
+    --whole: -0.01em 0;
+  }
+  .idea-word .letter:nth-child(3) {
+    --whole: -0.035em 0;
+  }
+  .idea-word .letter:nth-child(4) {
+    --whole: -0.872em 0.78em;
+    --whole-size: 0.84;
+  }
+  html[lang="en"] .idea-word .letter:nth-child(4) {
+    --whole: -0.66em 0.78em;
+  }
+  .idea-word .letter:nth-child(5) {
+    --whole: -0.943em 0.78em;
+    --whole-size: 0.84;
+  }
+}
 /* The one he holds only gives way under him. */
 .moves .idea-word .letter:nth-child(1) {
   animation: catch 520ms ease-out 690ms;
@@ -264,34 +284,36 @@ html[lang="en"] .fading {
       0.99 88%,
       1
     )
-    var(--slips, 420ms) backwards;
+    var(--slips, 520ms) backwards;
 }
 .moves .idea-word .letter:nth-child(3) {
-  --slips: 300ms;
+  --slips: 430ms;
 }
 .moves .idea-word .letter:nth-child(4) {
-  --slips: 160ms;
+  --slips: 330ms;
 }
 .moves .idea-word .letter:nth-child(5) {
-  --slips: 60ms;
+  --slips: 260ms;
 }
+/* First the whole word is there. On a phone its end is on a second line. */
 @keyframes slip {
   from {
     color: var(--fg);
     rotate: 0deg;
-    translate: 0 0;
+    scale: var(--whole-size, 1);
+    translate: var(--whole, 0 0);
   }
 }
 .moves .loose-dot {
-  animation: loose 900ms cubic-bezier(0.5, 0, 0.75, 0.6) 200ms backwards;
+  animation: loose 900ms cubic-bezier(0.5, 0, 0.75, 0.6) 280ms backwards;
 }
 @keyframes loose {
   0% {
     background: var(--fg);
-    translate: var(--loose, -3vw -20vw);
+    translate: var(--loose, -0.495em 0.683em);
   }
   30% {
-    translate: var(--looser, -2vw -22vw);
+    translate: var(--looser, -0.36em 0.02em);
     animation-timing-function: cubic-bezier(0.5, 0, 0.85, 0.6);
   }
   62% {
@@ -299,7 +321,7 @@ html[lang="en"] .fading {
     animation-timing-function: ease-out;
   }
   80% {
-    translate: 0 -2.4vw;
+    translate: 0 -0.04em;
     animation-timing-function: ease-in;
   }
 }
@@ -368,13 +390,10 @@ html[lang="en"] .fading {
     translate: 6% 38%;
   }
   .loose-dot {
-    --loose: -6.6vw 1vw;
-    --looser: -3.6vw -3.4vw;
-    top: auto;
-    right: auto;
-    bottom: 38%;
-    left: 76.5vw;
-    width: calc(min(41vw, 76svh) * 0.19);
+    --loose: -0.298em -0.038em;
+    --looser: -0.12em -0.12em;
+    bottom: 0.054em;
+    left: 1.9085em;
   }
   .idea-say span {
     display: block;
@@ -434,7 +453,7 @@ html[lang="en"] .fading {
     display: none;
   }
   .moves .kept {
-    top: calc(100% + 1.4vw);
+    top: calc(100% + 3.4vw);
     right: auto;
     left: 0;
     width: 21vw;

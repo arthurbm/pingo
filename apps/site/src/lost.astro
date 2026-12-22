@@ -1,6 +1,7 @@
 ---
 import Pingo from "./components/pingo.astro";
 import Word from "./components/word.astro";
+import { KEEP_LANGUAGE } from "./language.ts";
 import "./lost.css";
 import Page from "./page.astro";
 import type { Story } from "./text/story.ts";
@@ -14,6 +15,7 @@ const { lost } = story;
 ---
 
 <Page isLost story={story}>
+  <script slot="head" is:inline set:html={KEEP_LANGUAGE}></script>
   <main class="lost">
     <div>
       <h1>{lost.say}</h1>

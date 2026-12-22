@@ -1,4 +1,4 @@
-const APP = "https://app.pingonotes.com";
+import { APP_ADDRESS } from "../domain.ts";
 
 interface Files {
   readonly fetch: (request: Request) => Promise<Response>;
@@ -37,6 +37,9 @@ const redirect = (location: string, status: 301 | 302) =>
 /** Google's consent screen points here, and the app has the pages. */
 const IN_THE_APP = /^\/(?:privacy|terms)(?=\/?$)/u;
 
+/** Icons are for the browser, and speak no language. */
+const ICON = /^\/pingo-[a-z0-9-]+\.png$/u;
+
 const IN_A_LANGUAGE = /^\/(?:pt|en)(?:\/|$)/u;
 
 /** Chooses the page. Files under `/_astro/` never come through here. */
@@ -49,9 +52,9 @@ export default {
     }
     const [inTheApp] = IN_THE_APP.exec(url.pathname) ?? [];
     if (inTheApp) {
-      return redirect(`${APP}${inTheApp}${url.search}`, 302);
+      return redirect(`${APP_ADDRESS}${inTheApp}${url.search}`, 302);
     }
-    if (IN_A_LANGUAGE.test(url.pathname)) {
+    if (IN_A_LANGUAGE.test(url.pathname) || ICON.test(url.pathname)) {
       return env.ASSETS.fetch(request);
     }
 

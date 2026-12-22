@@ -59,9 +59,15 @@
   max-width: 38rem;
 }
 .made dd a {
-  display: table;
-  padding-block: 0.35rem;
-  margin-top: 0.4rem;
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 2.75rem;
+  margin-top: 0.25rem;
+}
+/* A finger finds it without more room between the lines. */
+.maker a {
+  padding-block: 0.35em;
 }
 
 .maker .spot {
