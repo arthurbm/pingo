@@ -7,6 +7,7 @@
     "deploy:development": "pnpm --filter @pingo/web run deploy development",
     "deploy:dry-run": "turbo run deploy:dry-run",
     "deploy:production": "pnpm --filter @pingo/web run deploy production",
+    "deploy:site": "pnpm --filter @pingo/site run deploy",
     "dev": "pnpm --filter @pingo/web dev",
     "dev:site": "pnpm --filter @pingo/site dev",
     "fix": "biome check --write",

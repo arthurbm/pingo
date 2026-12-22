@@ -17,7 +17,10 @@ export default defineConfig(({ mode }) => {
       compatibilityDate: "2026-12-10",
       domains,
       entrypoint,
-      env: { ASSETS: bindings.assets() },
+      env: {
+        ASSETS: bindings.assets(),
+        VERSION: bindings.versionMetadata(),
+      },
       name,
       previewUrls: false,
       workersDev: false,

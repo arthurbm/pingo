@@ -22,7 +22,7 @@ const visit = (address: string, languages?: string) =>
     new Request(new URL(address, SITE), {
       headers: languages === undefined ? {} : { "accept-language": languages },
     }),
-    { ASSETS: files }
+    { ASSETS: files, VERSION: { tag: "a1b2c3" } }
   );
 
 test.each([
@@ -78,4 +78,9 @@ test("www leads to the same address without it", async () => {
   const response = await visit("https://www.pingonotes.com/en/?a=1", "en");
   expect(response.status).toBe(301);
   expect(response.headers.get("location")).toBe(`${SITE}/en/?a=1`);
+});
+
+test("the root says which commit is online", async () => {
+  const response = await visit("/");
+  expect(response.headers.get("x-pingo-commit")).toBe("a1b2c3");
 });

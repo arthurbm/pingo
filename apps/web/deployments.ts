@@ -15,8 +15,7 @@ export const deployments = {
   production: {
     app: `app.${DOMAIN}`,
     database: "pingo-identity",
-    // The root holds the public pages, which the same Worker serves.
-    domains: [`app.${DOMAIN}`, DOMAIN],
+    domains: [`app.${DOMAIN}`],
     name: "pingo",
   },
 };

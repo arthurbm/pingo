@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/build.ts production",
+    "build": "node scripts/build.ts",
+    "check-live": "node scripts/check-live.ts",
+    "deploy": "node scripts/deploy.ts",
     "deploy:dry-run": "node scripts/dry-run.ts",
     "dev": "astro dev",
     "preview-images": "node scripts/preview-images.ts",

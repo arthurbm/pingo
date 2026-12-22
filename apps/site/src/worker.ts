@@ -4,6 +4,12 @@ interface Files {
   readonly fetch: (request: Request) => Promise<Response>;
 }
 
+interface Env {
+  readonly ASSETS: Files;
+  /** The tag is the commit. See scripts/upload.ts. */
+  readonly VERSION: { readonly tag: string };
+}
+
 /** Every language of the page, by the first folder of its address. */
 const TAGS = { en: "en", pt: "pt-BR" } as const;
 
@@ -35,7 +41,7 @@ const IN_A_LANGUAGE = /^\/(?:pt|en)(?:\/|$)/u;
 
 /** Chooses the page. Files under `/_astro/` never come through here. */
 export default {
-  async fetch(request: Request, env: { readonly ASSETS: Files }) {
+  async fetch(request: Request, env: Env) {
     const url = new URL(request.url);
     if (url.hostname.startsWith("www.")) {
       url.hostname = url.hostname.slice("www.".length);
@@ -57,6 +63,8 @@ export default {
     const response = new Response(page.body, page);
     response.headers.set("content-language", TAGS[folder]);
     response.headers.set("vary", "Accept-Language");
+    // How a publication proves that it is the one online.
+    response.headers.set("x-pingo-commit", env.VERSION.tag);
     return response;
   },
 };
