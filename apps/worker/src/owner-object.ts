@@ -3,27 +3,54 @@ import { CloudflareTracer } from "@effect/platform-cloudflare";
 import { SqliteClient } from "@effect/sql-sqlite-do";
 import { LIVE_PATH, PingoApi } from "@pingo/domain";
 import { Effect, Layer } from "effect";
-import { HttpRouter, HttpServer } from "effect/http";
+import { HttpRouter, HttpServer, HttpServerRequest } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
+import { Access } from "./access.ts";
+import { SESSION_HEADER } from "./identity.ts";
 import { LiveSockets } from "./live-sockets.ts";
 import { migrations } from "./migrations.ts";
-import { PingStore } from "./pings.ts";
+import { Notes } from "./notes.ts";
 
-const PingHandlers = HttpApiBuilder.group(
+/** What the **Session** behind this request may access, as of now. */
+const currentAccess = Effect.gen(function* () {
+  const request = yield* HttpServerRequest.HttpServerRequest;
+  const session = request.headers[SESSION_HEADER];
+  if (session === undefined) {
+    return yield* Effect.die(
+      "The Worker forwards every request with a session"
+    );
+  }
+  const access = yield* Access;
+  return { access: yield* access.of(session), session };
+});
+
+const NoteHandlers = HttpApiBuilder.group(
   PingoApi,
-  "pings",
+  "notes",
   Effect.fn(function* (handlers) {
-    const pings = yield* PingStore;
+    const access = yield* Access;
+    const notes = yield* Notes;
     const live = yield* LiveSockets;
     return handlers.handleAll({
-      read: () => Effect.orDie(pings.read),
-      record: () =>
-        pings.record.pipe(
-          Effect.orDie,
-          Effect.tap((recorded) =>
-            live.broadcast({ _tag: "PingRecorded", pings: recorded })
-          )
-        ),
+      write: Effect.fn(
+        function* ({ params, payload }) {
+          const session = yield* currentAccess;
+          const { receipt, written } = yield* notes.write(
+            session.access,
+            params.id,
+            payload
+          );
+          if (written) {
+            yield* live.broadcast(
+              { _tag: "NoteWritten", note: written },
+              (reader) => reader.mayRead(written)
+            );
+          }
+          return receipt;
+        },
+        Effect.catchTag("SqlError", Effect.die),
+        Effect.provideService(Access, access)
+      ),
     });
   })
 );
@@ -32,17 +59,18 @@ const LiveRoute = HttpRouter.add(
   "GET",
   LIVE_PATH,
   Effect.gen(function* () {
-    const pings = yield* PingStore;
+    const { access, session } = yield* currentAccess;
+    const notes = yield* Notes;
     const live = yield* LiveSockets;
-    return yield* live.accept({
+    return yield* live.accept(session, {
       _tag: "Snapshot",
-      pings: yield* Effect.orDie(pings.read),
+      notes: yield* Effect.orDie(notes.list(access)),
     });
   })
 );
 
 const routes = Layer.mergeAll(
-  HttpApiBuilder.layer(PingoApi).pipe(Layer.provide(PingHandlers)),
+  HttpApiBuilder.layer(PingoApi).pipe(Layer.provide(NoteHandlers)),
   LiveRoute
 );
 
@@ -59,7 +87,9 @@ export class OwnerObject extends DurableObject {
     const http = HttpRouter.toWebHandler(
       routes.pipe(
         Layer.provideMerge(
-          Layer.mergeAll(PingStore.layer, LiveSockets.layer(state))
+          Layer.merge(Notes.layer, LiveSockets.layer(state)).pipe(
+            Layer.provideMerge(Access.layer)
+          )
         ),
         Layer.provide(migrations),
         Layer.provide(database),

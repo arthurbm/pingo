@@ -1,9 +1,6 @@
 import { Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
-
-/** How many times the owner has pinged Pingo. A placeholder for **Notes**. */
-export const Pings = Schema.Struct({ count: Schema.Int });
-export type Pings = typeof Pings.Type;
+import { NoteId, NoteReceipt, NoteWrite, WriteRefused } from "./notes.ts";
 
 /** The request carries no identity this deployment accepts. */
 export class Unauthenticated extends Schema.TaggedError<Unauthenticated>()(
@@ -14,15 +11,13 @@ export class Unauthenticated extends Schema.TaggedError<Unauthenticated>()(
 
 /** The HTTP contract. The web app derives its client from it. */
 export const PingoApi = HttpApi.make("pingo").add(
-  HttpApiGroup.make("pings")
+  HttpApiGroup.make("notes")
     .add(
-      HttpApiEndpoint.get("read", "/pings", {
-        error: Unauthenticated,
-        success: Pings,
-      }),
-      HttpApiEndpoint.post("record", "/pings", {
-        error: Unauthenticated,
-        success: Pings,
+      HttpApiEndpoint.put("write", "/notes/:id", {
+        error: [Unauthenticated, WriteRefused],
+        params: { id: NoteId },
+        payload: NoteWrite,
+        success: NoteReceipt,
       })
     )
     .prefix("/api")

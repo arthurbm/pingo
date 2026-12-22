@@ -2,6 +2,12 @@ import { Unauthenticated } from "@pingo/domain";
 import { Effect } from "effect";
 import { Cookies } from "effect/http";
 
+/**
+ * Tells the owner's object which **Session** a request belongs to. The Worker
+ * always overwrites it, so a browser cannot choose its own.
+ */
+export const SESSION_HEADER = "x-pingo-session";
+
 const DEV_OWNER_COOKIE = "pingo-dev-owner";
 
 /**
@@ -14,13 +20,11 @@ const developmentOwner = (request: Request): string | undefined => {
   return cookies[DEV_OWNER_COOKIE] ?? "dev";
 };
 
-/** Resolves the owner whose data a request may reach. */
-export const identifyOwner = Effect.fn("identifyOwner")(function* (
-  request: Request
-) {
+/** Resolves whose data a request may reach, and through which **Session**. */
+export const identify = Effect.fn("identify")(function* (request: Request) {
   const owner = __PINGO_DEV_SERVER__ ? developmentOwner(request) : undefined;
   if (!owner) {
     return yield* new Unauthenticated();
   }
-  return owner;
+  return { owner, session: "dev" };
 });

@@ -2,7 +2,7 @@ import { exports } from "cloudflare:workers";
 import { CloudflareTracer } from "@effect/platform-cloudflare";
 import { Unauthenticated } from "@pingo/domain";
 import { Effect, Schema } from "effect";
-import { identifyOwner } from "./identity.ts";
+import { identify, SESSION_HEADER } from "./identity.ts";
 
 export { OwnerObject } from "./owner-object.ts";
 
@@ -14,9 +14,11 @@ const encodeUnauthenticated = Schema.encodeSync(Unauthenticated);
  */
 const handle = Effect.fn("Worker.handle")(
   function* (request: Request) {
-    const owner = yield* identifyOwner(request);
+    const { owner, session } = yield* identify(request);
+    const forwarded = new Request(request);
+    forwarded.headers.set(SESSION_HEADER, session);
     return yield* Effect.promise(() =>
-      exports.OwnerObject.getByName(owner).fetch(request)
+      exports.OwnerObject.getByName(owner).fetch(forwarded)
     );
   },
   Effect.catchTag("Unauthenticated", (error) =>

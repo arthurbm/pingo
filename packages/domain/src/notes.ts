@@ -1,0 +1,79 @@
+import { Schema } from "effect";
+
+/** Chosen by the browser that first writes the **Note**. */
+export const NoteId = Schema.String.check(Schema.isUUID());
+
+/** How many writes a **Note** has had. Zero means it was never saved. */
+export const Revision = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
+
+/** What a person writes. Kept exactly as entered. */
+const noteText = { body: Schema.String, title: Schema.String };
+export interface NoteText {
+  readonly body: string;
+  readonly title: string;
+}
+
+const MAX_BODY_BYTES = 500_000;
+const MAX_TITLE_CHARACTERS = 200;
+const encoder = new TextEncoder();
+
+/** Whether the text is over a limit. It is then refused whole, never cut. */
+export const isTooLong = ({ body, title }: NoteText): boolean =>
+  title.length > MAX_TITLE_CHARACTERS ||
+  // No UTF-16 unit takes more than three bytes, so most text needs no encoding.
+  (body.length * 3 > MAX_BODY_BYTES &&
+    encoder.encode(body).length > MAX_BODY_BYTES);
+
+/** Whether there is nothing worth creating a **Note** for. */
+export const isBlank = ({ body, title }: NoteText): boolean =>
+  title.trim() === "" && body.trim() === "";
+
+/** A saved **Note**. */
+export const Note = Schema.Struct({
+  ...noteText,
+  /** When its text was last changed, in milliseconds since 1970. */
+  editedAt: Schema.Number,
+  id: NoteId,
+  revision: Revision,
+});
+export type Note = typeof Note.Type;
+
+/**
+ * One automatic save. A retry repeats it unchanged, `operationId` included, and
+ * the server applies it once. Later typing is a new operation.
+ */
+export const NoteWrite = Schema.Struct({
+  ...noteText,
+  /** The revision this text was based on. Zero creates the **Note**. */
+  baseRevision: Revision,
+  operationId: Schema.String.check(Schema.isUUID()),
+});
+export type NoteWrite = typeof NoteWrite.Type;
+
+/** What a write produced. Repeating the write returns the same receipt. */
+export const NoteReceipt = Schema.Struct({
+  editedAt: Schema.Number,
+  revision: Revision,
+});
+export type NoteReceipt = typeof NoteReceipt.Type;
+
+/** Why a write was not applied. The browser keeps its text either way. */
+export const RefusalReason = Schema.TaggedUnion({
+  /**
+   * There is no such **Note**, or this **Session** may not see it. The two are
+   * never told apart.
+   */
+  NotFound: {},
+  /** The **Note** changed since `baseRevision`. */
+  Stale: { current: Note },
+  /** The text is over a limit. See `isTooLong`. */
+  TooLong: {},
+});
+export type RefusalReason = typeof RefusalReason.Type;
+
+/** The write changed nothing, and repeating it will not help. */
+export class WriteRefused extends Schema.TaggedError<WriteRefused>()(
+  "WriteRefused",
+  { reason: RefusalReason },
+  { httpApiStatus: 409 }
+) {}
