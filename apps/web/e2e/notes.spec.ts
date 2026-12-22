@@ -77,7 +77,13 @@ test("an edit from an old revision is refused and its text is kept", async ({
   }
   await computer.route(WRITES, (route) => route.abort());
   await bodyOf(computer).fill("do computador");
-  await bodyOf(app).fill("do celular");
+  // "Salvo" is already on the screen for "base", so it cannot tell when the
+  // phone's text arrived. Its own answer can.
+  const [answer] = await Promise.all([
+    app.waitForResponse(WRITES),
+    bodyOf(app).fill("do celular"),
+  ]);
+  expect(answer.status()).toBe(200);
   await expect(saved(app)).toBeVisible();
   await computer.unroute(WRITES);
 

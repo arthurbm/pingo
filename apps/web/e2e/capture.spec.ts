@@ -418,10 +418,14 @@ test("text the device refuses to keep can be copied and tried again", async ({
     "não cabe"
   );
 
-  await app.evaluate(() =>
-    (window as unknown as { freeSpace: () => void }).freeSpace()
-  );
-  await app.getByRole("button", { name: "Tentar de novo" }).tap();
+  // The app also tries again by itself, and the notice then leaves with its
+  // button. With nothing in between, it is the button that keeps the text.
+  await app
+    .getByRole("button", { name: "Tentar de novo" })
+    .evaluate((button: HTMLElement) => {
+      (window as unknown as { freeSpace: () => void }).freeSpace();
+      button.click();
+    });
   await expect(notice).toBeHidden();
   await killed(app);
   const again = await phone.newPage();
