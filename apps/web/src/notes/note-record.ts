@@ -1,11 +1,19 @@
 import type {
+  LifecycleState,
   Note,
   NoteReceipt,
+  NoteStateChange,
   NoteText,
   NoteWrite,
   RefusalReason,
 } from "@pingo/domain";
-import { HOLD_MILLIS, isBlank, isTooLong, NOT_COUNTING } from "@pingo/domain";
+import {
+  HOLD_MILLIS,
+  isBlank,
+  isTooLong,
+  lifecycleOf,
+  NOT_COUNTING,
+} from "@pingo/domain";
 import { Schema } from "effect";
 
 /** Text is sent after this long without typing. */
@@ -58,9 +66,16 @@ export const LocalNote = Schema.Struct({
   body: Schema.String,
   /** The **Collection** it is or will be in. `null` is the **Inbox**. */
   collection: Schema.NullOr(Schema.String),
+  /**
+   * The **Note** it was split from, because this browser's text did not fit
+   * there. `null` once the person knows of it, and for any other note.
+   */
+  copyOf: Schema.NullOr(Schema.String),
   /** Not a **Note** yet: its first automatic save has not happened. */
   draft: Schema.Boolean,
   editedAt: Schema.Number,
+  /** When **Trash** erases it. `null` outside, and until the server says. */
+  eraseAt: Schema.NullOr(Schema.Number),
   /** `null` with no destination chosen lately. It may be over already. */
   held: Schema.NullOr(Held),
   id: Schema.String,
@@ -113,9 +128,13 @@ export type IsPrivate = (collection: string | null) => boolean;
  * only transitions, so storage can keep a record and resume it as it was.
  */
 export interface NoteRecord {
+  /** See `LocalNote`. */
+  readonly copyOf?: string | undefined;
   /** Absent in a record from an older app too. */
   readonly held?: Held | undefined;
   readonly id: string;
+  /** The change to or from **Trash** under way. A retry repeats it as it is. */
+  readonly moving?: NoteStateChange | undefined;
   readonly refused: RefusalReason["_tag"] | undefined;
   readonly retrying: boolean;
   /** The newest revision heard from the server. */
@@ -123,6 +142,8 @@ export interface NoteRecord {
   /** The one write under way. A retry repeats it as it is. */
   readonly sending: Sending | undefined;
   readonly unconfirmed: Unconfirmed | undefined;
+  /** Where the person put it, until the server did the same. */
+  readonly wanted?: LifecycleState | undefined;
 }
 
 export const emptyRecord = (id: string): NoteRecord => ({
@@ -141,10 +162,13 @@ const newest = (a: Note | undefined, b: Note) =>
   a && a.revision >= b.revision ? a : b;
 
 /** Where the note is or will be. A record from an older app may not say. */
-const destinationOf = ({ saved, unconfirmed }: NoteRecord) =>
-  unconfirmed?.collection === undefined
-    ? (saved?.collection ?? null)
-    : unconfirmed.collection;
+const destinationOf = ({ saved, unconfirmed, wanted }: NoteRecord) => {
+  if (unconfirmed?.collection !== undefined) {
+    return unconfirmed.collection;
+  }
+  // What comes back from **Trash** is in the **Inbox**, wherever it was.
+  return wanted === "active" ? null : (saved?.collection ?? null);
+};
 
 /** Only a chosen destination is sent, so typing never moves a note. */
 const chosen = ({
@@ -165,11 +189,32 @@ const sameWrite = (a: NoteText & NoteChange, b: NoteText & NoteChange) =>
 export const textOf = ({ saved, unconfirmed }: NoteRecord): NoteText =>
   unconfirmed ?? saved ?? { body: "", title: "" };
 
-/** Whether it holds text the server has not confirmed, worth keeping. */
-export const isUnsent = ({ sending, unconfirmed }: NoteRecord): boolean =>
+/** Whether it holds text, or a move, that the server has not confirmed. */
+const hasUnsentText = ({ sending, unconfirmed }: NoteRecord): boolean =>
   sending !== undefined ||
   (unconfirmed !== undefined &&
     !(unconfirmed.baseRevision === 0 && isBlank(unconfirmed)));
+
+/** Whether it holds anything the server has not confirmed, worth keeping. */
+export const isUnsent = (record: NoteRecord): boolean =>
+  hasUnsentText(record) ||
+  record.moving !== undefined ||
+  record.wanted !== undefined;
+
+/** Whether the device keeps it for the next opening, although it was sent. */
+export const isToTell = ({ copyOf }: NoteRecord): boolean =>
+  copyOf !== undefined;
+
+/**
+ * Whether it is in **Trash** for the person. Text written for a **Note** that
+ * another device threw away stays in sight until it has a place of its own.
+ */
+export const isInTrash = (record: NoteRecord): boolean =>
+  record.wanted === undefined
+    ? record.saved !== undefined &&
+      lifecycleOf(record.saved) === "trashed" &&
+      !hasUnsentText(record)
+    : record.wanted === "trashed";
 
 const isRunning = (held: Held | undefined, now: number): held is Held =>
   held !== undefined && held.until > now;
@@ -214,7 +259,8 @@ export const typed = (
   const untouched = sameText({ body, title }, textOf(record));
   const here = destinationOf(record);
   const collection = change.collection === undefined ? here : change.collection;
-  if (untouched && collection === here) {
+  // Nothing in **Trash** has a destination.
+  if (untouched && (collection === here || isInTrash(record))) {
     return record;
   }
   const { saved, sending, unconfirmed } = record;
@@ -269,12 +315,13 @@ const movesOut = (
 ): boolean =>
   refusal !== "NotFound" &&
   saved !== undefined &&
+  lifecycleOf(saved) === "active" &&
   unconfirmed?.collection !== undefined &&
   unconfirmed.collection !== (saved.collection ?? null) &&
   isPrivate(unconfirmed.collection);
 
-/** When the next write should leave, or `undefined` with nothing to send. */
-export const dueAt = (
+/** When the next text or move should leave. */
+const textDueAt = (
   record: NoteRecord,
   isPrivate: IsPrivate
 ): number | undefined => {
@@ -296,6 +343,24 @@ export const dueAt = (
     unconfirmed.typedAt + QUIET_MILLIS,
     unconfirmed.waitingSince + LONGEST_WAIT_MILLIS
   );
+};
+
+/** What leaves next, and when. `undefined` with nothing to send. */
+export const nextStep = (
+  record: NoteRecord,
+  isPrivate: IsPrivate
+): { readonly at: number; readonly what: "state" | "text" } | undefined => {
+  const { refused, unconfirmed, wanted } = record;
+  if (wanted) {
+    // **Trash** keeps the last words too, so they go first.
+    const last =
+      wanted === "trashed" &&
+      !(refused || unconfirmed?.moveOnly) &&
+      hasUnsentText(record);
+    return { at: 0, what: last ? "text" : "state" };
+  }
+  const at = textDueAt(record, isPrivate);
+  return at === undefined ? undefined : { at, what: "text" };
 };
 
 /**
@@ -326,9 +391,10 @@ export const startWrite = (
       : record;
   }
   if (isTooLong(unconfirmed)) {
-    return { ...record, refused: "TooLong" };
+    // It would not fit in **Trash** either.
+    return { ...record, refused: "TooLong", wanted: undefined };
   }
-  const { baseRevision, body, title } = unconfirmed;
+  const { baseRevision, body, moveOnly, title } = unconfirmed;
   return {
     ...record,
     retrying: false,
@@ -337,7 +403,9 @@ export const startWrite = (
       body,
       operationId,
       title,
-      ...chosen(unconfirmed),
+      ...(moveOnly ? {} : { keepBoth: true }),
+      // On its way to **Trash**, it must not pass by a place that work sees.
+      ...(record.wanted === "trashed" ? {} : chosen(unconfirmed)),
     },
     unconfirmed: { ...unconfirmed, waitingSince: undefined },
   };
@@ -352,9 +420,11 @@ export const toWrite = (
   if (revealAt === undefined) {
     return write;
   }
-  // The person already chose another place, and the write that says so comes
+  // The person already chose another place, or **Trash**, and what says so comes
   // right after this one. Nobody may see the note here in between.
-  const passing = record && destinationOf(record) !== write.collection;
+  const passing =
+    record &&
+    (record.wanted === "trashed" || destinationOf(record) !== write.collection);
   return {
     ...write,
     hold: passing
@@ -456,41 +526,194 @@ export const triedAgain = (record: NoteRecord): NoteRecord => {
     : record;
 };
 
-/** The server applied nothing. Whatever was typed stays. */
+/**
+ * Text typed on a revision goes on from a newer one that says the same. Only a
+ * move changed the note, and it did not put it where someone else may see it.
+ */
+const rebased = (
+  unconfirmed: Unconfirmed,
+  before: Note | undefined,
+  now: Note
+): Unconfirmed =>
+  before?.revision === unconfirmed.baseRevision &&
+  sameText(before, now) &&
+  lifecycleOf(now) === "active" &&
+  (now.collection === null || now.collection === before.collection)
+    ? { ...unconfirmed, baseRevision: now.revision }
+    : unconfirmed;
+
+/** Sends text again that no write carries any more. */
+const waiting = (unconfirmed: Unconfirmed): Unconfirmed => ({
+  ...unconfirmed,
+  waitingSince: unconfirmed.waitingSince ?? unconfirmed.typedAt,
+});
+
+/** What was typed since `sending` left. */
+const laterText = ({ sending, unconfirmed }: NoteRecord) =>
+  unconfirmed && sending && !sameText(unconfirmed, sending)
+    ? unconfirmed
+    : undefined;
+
+/**
+ * The private **Note** that the server made of text its own note could not
+ * take. What was typed since goes there too.
+ */
+export const splitOff = (
+  record: NoteRecord,
+  copy: Note,
+  /** What this browser already knows of it. */
+  known: NoteRecord | undefined
+): NoteRecord => {
+  const later = laterText(record);
+  const thrown = record.wanted === "trashed";
+  return {
+    ...emptyRecord(copy.id),
+    // Whoever throws a note away means all of their text.
+    ...(thrown ? { wanted: "trashed" } : { copyOf: record.id }),
+    saved: newest(known?.saved, copy),
+    unconfirmed: later && {
+      // A copy starts with exactly the text of that write.
+      baseRevision: 1,
+      body: later.body,
+      moveOnly: false,
+      title: later.title,
+      typedAt: later.typedAt,
+      waitingSince: later.typedAt,
+    },
+  };
+};
+
+/** The text of the write is safe elsewhere. What is left for this **Note**? */
+const leftHere = (
+  record: NoteRecord,
+  saved: Note | undefined,
+  { copy }: { readonly copy: Note | null },
+  isPrivate: IsPrivate
+): Unconfirmed | undefined => {
+  const { unconfirmed } = record;
+  const later = copy ? undefined : laterText(record);
+  if (later) {
+    return waiting(later);
+  }
+  const move =
+    saved && unconfirmed && movesOut({ ...record, saved }, isPrivate)
+      ? movedOn(unconfirmed, saved)
+      : undefined;
+  // It waited its turn already, and work sees the note until it leaves.
+  return move && { ...move, typedAt: move.typedAt - QUIET_MILLIS };
+};
+
+type Refused<Tag> = Extract<RefusalReason, { readonly _tag: Tag }>;
+
+/** The write said nothing about copies, so its text goes once more. */
+const asksNow = ({ sending }: NoteRecord) =>
+  sending !== undefined && !sending.keepBoth;
+
+/** The **Note** is in **Trash**, or gone for good. */
+const refusedGone = (
+  record: NoteRecord,
+  { copy }: Refused<"NotFound">,
+  isPrivate: IsPrivate
+): NoteRecord => {
+  const { saved, unconfirmed } = record;
+  const gone = {
+    ...record,
+    saved: saved && lifecycleOf(saved) === "trashed" ? saved : undefined,
+    wanted: undefined,
+  };
+  if (!unconfirmed || unconfirmed.moveOnly) {
+    return { ...gone, unconfirmed: undefined };
+  }
+  if (copy !== undefined) {
+    return {
+      ...gone,
+      unconfirmed: leftHere(record, undefined, { copy }, isPrivate),
+    };
+  }
+  return asksNow(record)
+    ? { ...gone, unconfirmed: waiting(unconfirmed) }
+    : { ...gone, refused: "NotFound" };
+};
+
+/** Another browser changed the **Note** first. */
+const refusedStale = (
+  record: NoteRecord,
+  { copy, current }: Refused<"Stale">,
+  isPrivate: IsPrivate
+): NoteRecord => {
+  const { unconfirmed } = record;
+  const saved = newest(record.saved, current);
+  const next = { ...record, saved };
+  if (record.refused) {
+    // Only the move was sent. It is due again on the newer revision.
+    return next;
+  }
+  if (unconfirmed && (unconfirmed.moveOnly || sameText(unconfirmed, saved))) {
+    return { ...next, unconfirmed: movedOn(unconfirmed, saved) };
+  }
+  if (copy !== undefined) {
+    return {
+      ...next,
+      unconfirmed: leftHere(record, saved, { copy }, isPrivate),
+    };
+  }
+  return asksNow(record) && unconfirmed
+    ? {
+        ...next,
+        unconfirmed: rebased(waiting(unconfirmed), record.saved, saved),
+      }
+    : { ...next, refused: "Stale" };
+};
+
+/** Whether the server already has what `sending` would do. */
+const isThere = (sending: Sending, current: Note) =>
+  sameWrite(current, {
+    ...sending,
+    ...chosen({ collection: current.collection }),
+    ...chosen(sending),
+  });
+
+/**
+ * The server did not apply the write. `splitOff` takes the text with it if the
+ * server made a copy. Otherwise whatever was typed stays.
+ */
 export const refused = (
   record: NoteRecord,
-  reason: RefusalReason
+  reason: RefusalReason,
+  isPrivate: IsPrivate
 ): NoteRecord => {
-  if (reason._tag === "Stale") {
-    const { current } = reason;
-    // Both sides wrote the same thing, so there is nothing to lose.
-    if (
-      record.sending &&
-      sameWrite(current, {
-        ...record.sending,
-        ...chosen({ collection: current.collection }),
-        ...chosen(record.sending),
-      })
-    ) {
-      return confirmed(record, current);
-    }
-    const saved = newest(record.saved, current);
-    const next = { ...record, retrying: false, saved, sending: undefined };
-    if (record.refused) {
-      // Only the move was sent. It is due again on the newer revision.
-      return next;
-    }
-    const { unconfirmed } = record;
-    return unconfirmed && (unconfirmed.moveOnly || sameText(unconfirmed, saved))
-      ? { ...next, unconfirmed: movedOn(unconfirmed, saved) }
-      : { ...next, refused: "Stale" };
+  const { sending } = record;
+  // Both sides did the same thing, so there is nothing to lose.
+  if (reason._tag === "Stale" && sending && isThere(sending, reason.current)) {
+    return confirmed(record, reason.current);
   }
-  return {
-    ...record,
-    refused: reason._tag,
-    retrying: false,
-    sending: undefined,
+  const answered = (): NoteRecord => {
+    switch (reason._tag) {
+      case "NotFound":
+        return refusedGone(record, reason, isPrivate);
+      case "Stale":
+        return refusedStale(record, reason, isPrivate);
+      default:
+        return { ...record, refused: reason._tag, wanted: undefined };
+    }
   };
+  return { ...answered(), retrying: false, sending: undefined };
+};
+
+/** What a move that waits turns into once the server says where the note is. */
+const heardWaiting = (record: NoteRecord, saved: Note) => {
+  const { refused: refusal, sending, unconfirmed, wanted } = record;
+  if (!unconfirmed || sending || refusal) {
+    return unconfirmed;
+  }
+  if (!unconfirmed.moveOnly) {
+    return rebased(unconfirmed, record.saved, saved);
+  }
+  if (lifecycleOf(saved) === "active") {
+    return movedOn(unconfirmed, saved);
+  }
+  // It goes back to its place after it comes out of **Trash**, if it does.
+  return wanted === "active" ? unconfirmed : undefined;
 };
 
 /**
@@ -498,17 +721,159 @@ export const refused = (
  * move that waits goes on from it.
  */
 export const heard = (record: NoteRecord, note: Note): NoteRecord => {
-  const { refused: refusal, sending, unconfirmed } = record;
   // At the same revision the server's word wins: an older app kept less of it.
   const saved =
     record.saved && record.saved.revision > note.revision ? record.saved : note;
+  return { ...record, saved, unconfirmed: heardWaiting(record, saved) };
+};
+
+/**
+ * The person threw the **Note** away. Text the server cannot take has no place
+ * in **Trash**, so it stays.
+ */
+export const thrownAway = (record: NoteRecord): NoteRecord =>
+  record.refused ||
+  isInTrash(record) ||
+  !(record.saved || hasUnsentText(record))
+    ? record
+    : { ...record, copyOf: undefined, wanted: "trashed" };
+
+/**
+ * The person took it back. `collection` is where it was, for an undo that shows
+ * it to nobody. It never matters if the server has not heard of **Trash** yet.
+ */
+export const takenBack = (
+  record: NoteRecord,
+  collection: string | null,
+  now: number
+): NoteRecord => {
+  const { moving, saved, unconfirmed, wanted } = record;
+  if (wanted === "trashed" && !moving) {
+    return { ...record, wanted: undefined };
+  }
+  if (!(moving || (saved && lifecycleOf(saved) === "trashed"))) {
+    return record;
+  }
   return {
     ...record,
-    saved,
     unconfirmed:
-      unconfirmed?.moveOnly && !sending && !refusal
-        ? movedOn(unconfirmed, saved)
-        : unconfirmed,
+      unconfirmed ??
+      (saved && collection !== null
+        ? {
+            baseRevision: saved.revision,
+            body: saved.body,
+            collection,
+            moveOnly: true,
+            title: saved.title,
+            typedAt: now,
+            waitingSince: now,
+          }
+        : undefined),
+    wanted: "active",
+  };
+};
+
+export const startMove = (
+  record: NoteRecord,
+  operationId: string
+): NoteRecord =>
+  record.wanted
+    ? {
+        ...record,
+        held: undefined,
+        moving: { operationId, state: record.wanted },
+        retrying: false,
+      }
+    : record;
+
+/** The server did what `moving` asked, and this is the **Note** now. */
+export const moved = (record: NoteRecord, note: Note): NoteRecord => {
+  const { moving, wanted } = record;
+  return moving
+    ? heard(
+        {
+          ...record,
+          moving: undefined,
+          retrying: false,
+          // The person may have changed their mind since.
+          wanted: wanted === moving.state ? undefined : wanted,
+        },
+        note
+      )
+    : record;
+};
+
+/**
+ * The server has no such **Note**, in **Trash** or out of it. Only text it never
+ * got is left. `undefined` without any.
+ */
+export const gone = (record: NoteRecord): NoteRecord | undefined =>
+  record.unconfirmed && !record.unconfirmed.moveOnly && hasUnsentText(record)
+    ? {
+        ...record,
+        copyOf: undefined,
+        moving: undefined,
+        saved: undefined,
+        wanted: undefined,
+      }
+    : undefined;
+
+/**
+ * Its **Collection** was deleted. The server put what it had there in the
+ * **Inbox**, and does the same with a write that is on its way, which stays as
+ * it is because a retry repeats it.
+ */
+export const detached = (
+  record: NoteRecord,
+  collection: string
+): NoteRecord => {
+  const { held, saved, sending, unconfirmed } = record;
+  const wasThere = saved?.collection === collection;
+  const waits =
+    unconfirmed?.collection === collection &&
+    sending?.collection !== collection;
+  if (!(wasThere || waits || held?.back === collection)) {
+    return record;
+  }
+  const undoable = held?.back === collection ? { ...held, back: null } : held;
+  const next = {
+    ...record,
+    // With nowhere to show it, there is nothing to undo.
+    held: destinationOf(record) === collection ? undefined : undoable,
+    saved: wasThere ? { ...saved, collection: null } : saved,
+  };
+  if (!waits) {
+    return next;
+  }
+  const done =
+    unconfirmed.moveOnly && !sending && next.saved?.collection === null;
+  return {
+    ...next,
+    unconfirmed: done ? undefined : { ...unconfirmed, collection: null },
+  };
+};
+
+/** The person knows that it is a copy. */
+export const told = (record: NoteRecord): NoteRecord =>
+  record.copyOf === undefined ? record : { ...record, copyOf: undefined };
+
+/**
+ * A record from an earlier window. Text that was refused before there were
+ * copies is sent once more, to become one. So is what a limit refused.
+ */
+export const resumed = (
+  record: NoteRecord,
+  known: NoteRecord | undefined
+): NoteRecord => {
+  const { moving, refused: refusal, saved, sending, unconfirmed } = record;
+  const again =
+    unconfirmed !== undefined && refusal !== undefined && refusal !== "TooLong";
+  return {
+    ...record,
+    refused: again ? undefined : refusal,
+    retrying: sending !== undefined || moving !== undefined,
+    saved: saved ? newest(known?.saved, saved) : known?.saved,
+    unconfirmed: again ? waiting(unconfirmed) : unconfirmed,
   };
 };
 
@@ -535,10 +900,12 @@ const stateOf = (record: NoteRecord): NoteState => {
   if (record.refused) {
     return { _tag: "Refused", reason: record.refused };
   }
-  if (record.sending) {
+  if (record.sending || record.moving) {
     return { _tag: "Sending", retrying: record.retrying };
   }
-  return { _tag: record.unconfirmed ? "LocalOnly" : "Confirmed" };
+  return {
+    _tag: record.unconfirmed || record.wanted ? "LocalOnly" : "Confirmed",
+  };
 };
 
 export const toLocalNote = (record: NoteRecord): LocalNote => {
@@ -547,8 +914,14 @@ export const toLocalNote = (record: NoteRecord): LocalNote => {
   return {
     body,
     collection: destinationOf(record),
+    copyOf: record.copyOf ?? null,
     draft: !(saved || sending || unconfirmed?.baseRevision),
-    editedAt: unconfirmed?.typedAt ?? saved?.editedAt ?? 0,
+    // A move is no edit.
+    editedAt:
+      (unconfirmed?.moveOnly ? saved?.editedAt : unconfirmed?.typedAt) ??
+      saved?.editedAt ??
+      0,
+    eraseAt: saved?.eraseAt ?? null,
     held: record.held ?? null,
     id,
     reach: [

@@ -2,20 +2,27 @@ import { Effect, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
+import { FilterBar } from "#focus/filter-bar";
+import { Focus, isInFocus } from "#focus/focus";
+import { nothingInFocus } from "#focus/nothing-in-focus";
 import { Icon } from "#icons";
 import { Plane } from "#pingo";
 import { AppRoute } from "#routes";
 import { SearchButton } from "#search/search-button";
 import { Settles } from "#settle";
 import { dayOf, text, timeOf } from "#text";
+import { TrashButton } from "#trash/trash-button";
+import { whenDrawn } from "#when-drawn";
 import { missingFrom } from "./absence.ts";
 import { Arrivals } from "./arrivals.ts";
+import { besideIn } from "./beside.ts";
 import { CopyButton } from "./copy-button.ts";
 import { RetryButton } from "./device-notice.ts";
 import { bookOf, LiveNotes } from "./live-notes.ts";
 import { newestFirst } from "./newest-first.ts";
 import type { LocalNote } from "./note-record.ts";
 import { isPending } from "./note-sync.ts";
+import { preview } from "./preview.ts";
 
 const NoteListMessage = UiSchema.TaggedEnum({
   /** Another browser wrote these. */
@@ -23,9 +30,25 @@ const NoteListMessage = UiSchema.TaggedEnum({
   ClickedShowNew: {},
   /** They are not new anymore. */
   Met: {},
+  /** At the top, or with something else in focus, nothing has to stay. */
   ReachedTop: {},
   ScrolledAway: { order: Schema.Array(Schema.String) },
+  /** The **Note** goes to **Trash**. */
+  ThrewAway: { id: Schema.String },
 });
+
+/** The cursor goes to the row that takes the place of one that leaves. */
+const FocusRow = Command.make(
+  "FocusRow",
+  { args: { id: Schema.String }, mode: "switch" },
+  ({ id }) =>
+    whenDrawn(`[data-item="${CSS.escape(id)}"] a`, (link) =>
+      link.focus({ preventScroll: true })
+    )
+);
+
+const threwAway = ({ id }: { readonly id: string }) =>
+  NoteListMessage.ThrewAway({ id });
 
 /** Long enough to look for the word after the movement caught the eye. */
 const Meet = Command.make("MeetNotes", { mode: "switch" }, () =>
@@ -33,17 +56,13 @@ const Meet = Command.make("MeetNotes", { mode: "switch" }, () =>
 );
 
 const Top = Html.ref("NoteListTop", "div");
-const WHITESPACE = /\s+/gu;
-
-/** The start of a text on one line. Never used for copying. */
-const preview = (body: string) =>
-  body.slice(0, 400).replace(WHITESPACE, " ").trim();
 
 const noteRow = <M>(
   h: Html.H<M>,
   note: LocalNote,
   pending: boolean,
-  fresh: boolean
+  fresh: boolean,
+  threw: (event: { readonly id: string }) => M
 ) => {
   const start = preview(note.body);
   const titled = note.title.trim() !== "";
@@ -108,9 +127,16 @@ const noteRow = <M>(
       h.div
         .class(
           // Beside the first line only, which leaves it room. The time is below.
-          "md:absolute md:top-1.25 md:right-1 md:opacity-0 md:focus-within:opacity-100 md:group-hover:opacity-100"
+          "flex flex-none md:absolute md:top-1.25 md:right-1 md:opacity-0 md:focus-within:opacity-100 md:group-hover:opacity-100"
         )
         .children(
+          // Text that could not be saved has no place in Trash.
+          note.state._tag !== "Refused" &&
+            TrashButton(h, {
+              key: `trash-${note.id}`,
+              onEmit: { ThrewAway: threw },
+              props: { collection: note.collection, id: note.id, look: "icon" },
+            }),
           CopyButton(h, { key: note.id, props: { id: note.id, look: "icon" } })
         )
     );
@@ -140,6 +166,9 @@ export const NoteList = Html.component({
     },
     book: { args: () => ({}), query: LiveNotes },
   },
+  reads: {
+    focus: { onChange: () => NoteListMessage.ReachedTop(), provider: Focus },
+  },
 })
   .make({
     init: () => ({ fresh: [], held: null }),
@@ -153,13 +182,28 @@ export const NoteList = Html.component({
       Met: ($) => $.evolve({ fresh: [] }),
       ReachedTop: ($) => $.evolve({ held: null }),
       ScrolledAway: ($, { order }) => $.evolve({ held: order }),
+      ThrewAway: ($, { id }) => {
+        const { focus } = $.reads;
+        const shown = new Set(
+          newestFirst(bookOf($.queries.book)?.notes.values() ?? [])
+            .filter((note) => isInFocus(focus, note))
+            .map((note) => note.id)
+        );
+        const order = $.model.held ?? [...shown];
+        const next = besideIn(order, id, (other) => shown.has(other));
+        return next === undefined
+          ? $.model
+          : $.run(FocusRow.make({ id: next }).pipe(Command.asNoop));
+      },
     },
     view: (h, { fresh, held }) => {
       const book = bookOf(h.queries.book);
-      const latest = newestFirst(book?.notes.values() ?? []);
+      const { focus } = h.reads;
+      const shows = (note: LocalNote) => isInFocus(focus, note);
+      const latest = newestFirst(book?.notes.values() ?? []).filter(shows);
       const kept = new Set(held);
       const shown = held
-        ? held.flatMap((id) => book?.notes.get(id) ?? [])
+        ? held.flatMap((id) => book?.notes.get(id) ?? []).filter(shows)
         : latest;
       const arrived = held
         ? latest.filter(({ id }) => !kept.has(id)).length
@@ -211,7 +255,10 @@ export const NoteList = Html.component({
                 )
                 .children(Icon(h, "close"))
             ),
+          h.div.class("flex-none").children(FilterBar(h, {})),
           h.div
+            // Another focus starts at the top, and is no movement of its rows.
+            .key(focus ? `only-${focus.collection}` : "everything")
             .class(
               "min-h-0 flex-1 overflow-y-auto pb-6 [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] md:px-2.5"
             )
@@ -242,8 +289,11 @@ export const NoteList = Html.component({
                 h.div
                   .class("px-5.5 py-6 md:px-2.5")
                   .children(
-                    h.p.class("font-semibold text-fg").children(text.noNotes),
-                    h.p.class("text-soft").children(text.emptyListHint)
+                    focus && nothingInFocus(h, book, focus),
+                    focus === null && [
+                      h.p.class("font-semibold text-fg").children(text.noNotes),
+                      h.p.class("text-soft").children(text.emptyListHint),
+                    ]
                   ),
               days.map(({ day, notes }) =>
                 h.section
@@ -257,10 +307,11 @@ export const NoteList = Html.component({
                     h.ul(
                       notes.map((note) =>
                         h.lazy(
-                          noteRow,
+                          noteRow<typeof NoteListMessage.Type>,
                           note,
                           book !== undefined && isPending(book, note),
-                          fresh.includes(note.id)
+                          fresh.includes(note.id),
+                          threwAway
                         )
                       )
                     )

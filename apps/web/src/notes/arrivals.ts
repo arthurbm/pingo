@@ -18,11 +18,16 @@ export const arrivals = (
         if (!(before || book.complete)) {
           return [];
         }
-        known = new Set(book.notes.keys());
+        // What comes back from **Trash** was here all along.
+        known = new Set([...book.notes.keys(), ...book.trash.keys()]);
         return Array.from(book.notes.values())
           .filter(
-            ({ id, state }) =>
-              before && !before.has(id) && state._tag === "Confirmed"
+            ({ copyOf, id, state }) =>
+              before &&
+              !before.has(id) &&
+              state._tag === "Confirmed" &&
+              // This browser wrote it, and says so in its own words.
+              copyOf === null
           )
           .map(({ id }) => id);
       }),

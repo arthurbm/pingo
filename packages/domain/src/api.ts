@@ -7,8 +7,22 @@ import {
   Unapproved,
   Unauthenticated,
 } from "./browser.ts";
-import { CollectionId, CollectionsFull, NewCollection } from "./collections.ts";
-import { NoteId, NoteReceipt, NoteWrite, WriteRefused } from "./notes.ts";
+import {
+  CollectionChange,
+  CollectionGone,
+  CollectionId,
+  CollectionsFull,
+  NewCollection,
+} from "./collections.ts";
+import {
+  Note,
+  NoteId,
+  NoteReceipt,
+  NoteStateChange,
+  NotesToErase,
+  NoteWrite,
+  WriteRefused,
+} from "./notes.ts";
 import {
   AccessNotAllowed,
   RequestGone,
@@ -33,6 +47,23 @@ export const PingoApi = HttpApi.make("pingo")
           success: NoteReceipt,
         })
       )
+      .add(
+        /** Answers with the **Note** as it is now, wherever it is. */
+        HttpApiEndpoint.put("changeState", "/notes/:id/state", {
+          error: [...Refused, Unapproved, WriteRefused],
+          params: { id: NoteId },
+          payload: NoteStateChange,
+          success: Note,
+        })
+      )
+      .add(
+        /** Only from **Trash**, and only for a personal browser. */
+        HttpApiEndpoint.post("erase", "/trash/erase", {
+          error: [...Refused, Unapproved],
+          payload: NotesToErase,
+          success: Schema.Void,
+        })
+      )
       .prefix("/api")
   )
   .add(
@@ -43,6 +74,27 @@ export const PingoApi = HttpApi.make("pingo")
           error: [...Refused, Unapproved, CollectionsFull],
           params: { id: CollectionId },
           payload: NewCollection,
+          success: Schema.Void,
+        })
+      )
+      .add(
+        /** Repeating it changes nothing. Only for a personal browser. */
+        HttpApiEndpoint.patch("change", "/:id", {
+          error: [...Refused, Unapproved, CollectionGone],
+          params: { id: CollectionId },
+          payload: CollectionChange,
+          success: Schema.Void,
+        })
+      )
+      .add(
+        /**
+         * Deletes it and ends every access through it. Its **Notes** stay, in
+         * the **Inbox**. Repeating it changes nothing. Only for a personal
+         * browser.
+         */
+        HttpApiEndpoint.delete("remove", "/:id", {
+          error: [...Refused, Unapproved],
+          params: { id: CollectionId },
           success: Schema.Void,
         })
       )

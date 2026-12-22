@@ -53,6 +53,11 @@ export class Grants extends Context.Service<
         readonly hours: number;
       }
     ) => Sql<void>;
+    /** Leaves a grant with these **Collections** and as much time as it had. */
+    readonly narrow: (
+      session: Session,
+      collections: readonly string[]
+    ) => Sql<void>;
     /** When the next one expires. */
     readonly nextExpiry: Sql<number | undefined>;
     /** The grant of a **Session**, unless it expired. */
@@ -100,6 +105,11 @@ export class Grants extends Context.Service<
             VALUES (${session}, ${encodeCollections(collections)}, ${now},
               ${now + hours * HOUR}, ${name}, ${system}, ${now})`;
         }),
+        narrow: (session, collections) =>
+          Effect.asVoid(
+            sql`UPDATE grants SET collections = ${encodeCollections(collections)}
+              WHERE session = ${session}`
+          ),
         nextExpiry: Effect.map(active, (grants) =>
           earliest(grants.map(({ expiresAt }) => expiresAt))
         ),

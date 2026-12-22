@@ -97,7 +97,7 @@ export const BrowsersHandlers = (owner: string) =>
         function* (sessions: readonly Session[]) {
           yield* live.close(sessions);
           if (sessions.some(isRestricted)) {
-            yield* announceCollections;
+            yield* announceCollections();
           }
           if (!sessions.every(isRestricted)) {
             yield* announceArrivals;

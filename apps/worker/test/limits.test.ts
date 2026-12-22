@@ -256,6 +256,30 @@ it("limits how much text a person has, and lets them make room", async () => {
   expect(await notesOf(iris)).toHaveLength(22);
 });
 
+it("makes room for the copy of a conflict once a note is erased for good", async () => {
+  const joao = await signedIn("joao@example.com");
+  const id = await run(write(joao, { body: "do laptop" }));
+  const old = await run(write(joao, { body: "antiga" }));
+  env.LIMITS = { ...env.LIMITS, person: { ...person, notes: 2 } };
+  const late = { baseRevision: 5, body: "do celular", keepBoth: true };
+
+  expect(await refusal(joao, late, id)).toBe("Full");
+  // Trash still holds it, so it still counts.
+  const { revision } = await run(
+    joao.api.notes.changeState({
+      params: { id: old },
+      payload: { operationId: crypto.randomUUID(), state: "trashed" },
+    })
+  );
+  expect(await refusal(joao, late, id)).toBe("Full");
+  await run(
+    joao.api.notes.erase({ payload: { notes: [{ id: old, revision }] } })
+  );
+  expect(await refusal(joao, late, id)).toBe("Stale");
+  expect(await notesOf(joao)).toHaveLength(2);
+  expect(await refusal(joao, { body: "uma a mais" })).toBe("Full");
+});
+
 it("limits how many collections a person has", async () => {
   const { phone, work } = await phoneOf("kelly@example.com");
   await age(

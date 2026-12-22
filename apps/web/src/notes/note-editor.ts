@@ -8,10 +8,12 @@ import { PingoFlight } from "#mascot/scene";
 import { PingoMenu } from "#pingo-menu";
 import { AppRoute } from "#routes";
 import { text, waitOf } from "#text";
+import { BothVersions } from "./both-versions.ts";
 import { DeviceNotice, OfflineNotice } from "./device-notice.ts";
 import { Keeping } from "./keeping.ts";
 import { NoteDock, noteDockEvents } from "./note-dock.ts";
 import { NoteField } from "./note-field.ts";
+import { NoteInTrash } from "./note-in-trash.ts";
 import { NoteTrouble } from "./note-trouble.ts";
 import { RefusedNote, refusalOf } from "./refused-note.ts";
 import type { SaveStatus } from "./save-status.ts";
@@ -31,6 +33,15 @@ const words: Record<SaveStatus, string | undefined> = {
   saving: text.saving,
   signedOut: text.pendingSignIn,
   TooLong: text.notSaved,
+  trashed: text.inTrash,
+};
+
+/** What an empty editor says of the other notes. Its own words win over it. */
+const newsOf = (others: number, slow: boolean) => {
+  if (others > 0) {
+    return text.pendingNotes(others);
+  }
+  return slow ? text.saving : undefined;
 };
 
 const Purpose = Schema.Literals(["capture", "edit", "grid"]);
@@ -50,7 +61,11 @@ const NoteEditorMessage = UiSchema.TaggedEnum(noteDockEvents);
 /** The person asked for another **Note** while this one is open. */
 const NoteEditorEvents = UiSchema.TaggedEnum(noteDockEvents);
 
-/** Writes one **Note**, new or existing. It saves by itself. */
+/**
+ * Writes one **Note**, new or existing. It saves by itself. If the text becomes
+ * a copy, the same editor gets the copy's ID and keeps its key, so that the
+ * caret and the keyboard stay.
+ */
 export const NoteEditor = Html.component({
   events: NoteEditorEvents,
   message: NoteEditorMessage,
@@ -113,12 +128,10 @@ export const NoteEditor = Html.component({
       const refusal = refusalOf(status);
       const blank = status === "blank";
       const mark = outcome ?? (others > 0 ? "pending" : null);
-      // The words of the note being written win over news of the last one.
-      const news = [
-        outcome === "kept" && text.keptNotes(kept),
-        outcome !== "kept" && others > 0 && text.pendingNotes(others),
-        outcome !== "kept" && trouble === "slow" && text.saving,
-      ].find((line) => line !== false);
+      const news =
+        outcome === "kept"
+          ? text.keptNotes(kept)
+          : newsOf(others, trouble === "slow");
 
       return h.form
         .on("submit", () => undefined, { preventDefault: "always" })
@@ -212,7 +225,7 @@ export const NoteEditor = Html.component({
             )
             .children(
               h.textarea
-                .key(`title-${id}`)
+                .key("title")
                 .attrs({
                   "aria-label": text.title,
                   autocomplete: "off",
@@ -225,7 +238,7 @@ export const NoteEditor = Html.component({
                 )
                 .onMount(NoteField({ field: "title", focus: 0, id })),
               h.textarea
-                .key(`body-${id}`)
+                .key("body")
                 .attrs({
                   "aria-label": text.body,
                   autocomplete: "off",
@@ -254,16 +267,20 @@ export const NoteEditor = Html.component({
                       )
                   )
             ),
+          BothVersions(h, { props: { id } }),
           refusal && RefusedNote(h, { props: { id, reason: refusal } }),
           atRisk && DeviceNotice(h, { props: { id } }),
           trouble === "unreachable" && !atRisk && OfflineNotice(h, {}),
-          NoteDock(h, {
-            onEmit: {
-              AskedNewNote: ({ by }) => NoteEditorMessage.AskedNewNote({ by }),
-              AskedPrivateNote: () => NoteEditorMessage.AskedPrivateNote(),
-            },
-            props: { id },
-          })
+          status === "trashed"
+            ? NoteInTrash(h, { props: { id } })
+            : NoteDock(h, {
+                onEmit: {
+                  AskedNewNote: ({ by }) =>
+                    NoteEditorMessage.AskedNewNote({ by }),
+                  AskedPrivateNote: () => NoteEditorMessage.AskedPrivateNote(),
+                },
+                props: { id },
+              })
         );
     },
   })

@@ -3,6 +3,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, Router, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { SignOutNow } from "./browsers/sign-out-now.ts";
+import { Focus } from "./focus/focus.ts";
 import { Desk } from "./grid/desk.ts";
 import { MovingPingo } from "./mascot/face.ts";
 import { CopyNotice } from "./notes/copy-notice.ts";
@@ -17,6 +18,7 @@ import { SearchView } from "./search/search-view.ts";
 import { Server } from "./server.ts";
 import { listOf, text, timeOf, untilOf } from "./text.ts";
 import { Toast, ToastView } from "./toast.ts";
+import { Undo } from "./undo.ts";
 
 const WorkMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: AppRoute },
@@ -34,10 +36,11 @@ const follow = (route: typeof AppRoute.Type) =>
     ? [FocusReader.make({ id: route.params.id }).pipe(Command.asNoop)]
     : [];
 
-const services = Layer.merge(LiveNotes.layer, SignOutNow.layer).pipe(
-  Layer.provideMerge(NoteSync.layer),
-  Layer.provideMerge(Server.layer)
-);
+const services = Layer.mergeAll(
+  LiveNotes.layer,
+  SignOutNow.layer,
+  Undo.layer
+).pipe(Layer.provideMerge(NoteSync.layer), Layer.provideMerge(Server.layer));
 
 /**
  * The root for a **Restricted Session**: what it may see, and reading it. The
@@ -163,4 +166,4 @@ export const WorkApp = Html.component({
       );
     },
   })
-  .pipe(Component.provide([CopyNotice, Search, Toast, services]));
+  .pipe(Component.provide([CopyNotice, Focus, Search, Toast, services]));

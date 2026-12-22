@@ -6,13 +6,16 @@ import {
   PingoApi,
   Unapproved,
   Unauthenticated,
+  WriteRefused,
 } from "@pingo/domain";
-import { Effect, Layer, ManagedRuntime, Schema } from "effect";
+import { Context, Effect, Layer, ManagedRuntime, Schema } from "effect";
 import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { Access } from "./access.ts";
 import { BrowserHandlers, BrowsersHandlers } from "./browser-handlers.ts";
 import { Browsers } from "./browsers.ts";
+import { CollectionHandlers } from "./collection-handlers.ts";
+import { CollectionRemoval } from "./collection-removal.ts";
 import { Collections } from "./collections.ts";
 import {
   currentAccess,
@@ -22,6 +25,7 @@ import {
 import {
   announceArrivals,
   announceCollections,
+  announceErased,
   Deadlines,
 } from "./deadlines.ts";
 import { Departure } from "./departure.ts";
@@ -29,73 +33,88 @@ import { Grants } from "./grants.ts";
 import { CURRENT, routeOf } from "./identity.ts";
 import { connectionOf, LiveSockets } from "./live-sockets.ts";
 import { migrations } from "./migrations.ts";
+import type { Change } from "./notes.ts";
 import { Notes } from "./notes.ts";
 import type { Session } from "./session.ts";
 import { isRestricted } from "./session.ts";
 
+/** Tells each open browser what a change means for what it may see. */
+const announceChange = ({ after, before }: Change) =>
+  Effect.flatMap(LiveSockets, (live) =>
+    live.broadcast((reader) => {
+      const { id } = after.note;
+      if (reader.mayRead(after)) {
+        return { _tag: "NoteWritten", note: after.note };
+      }
+      if (reader.personal) {
+        return { _tag: "NoteRemoved", id, trashed: after.note };
+      }
+      return before && reader.mayRead(before)
+        ? { _tag: "NoteRemoved", id }
+        : undefined;
+    })
+  );
 const encodeUnauthenticated = Schema.encodeSync(Unauthenticated);
 
 const NoteHandlers = HttpApiBuilder.group(
   PingoApi,
   "notes",
   Effect.fn(function* (handlers) {
-    const access = yield* Access;
-    const deadlines = yield* Deadlines;
-    const notes = yield* Notes;
-    const live = yield* LiveSockets;
+    const services = yield* Effect.context<
+      Access | Deadlines | LiveSockets | Notes
+    >();
+    const deadlines = Context.get(services, Deadlines);
+    const notes = Context.get(services, Notes);
     return handlers.handleAll({
-      write: Effect.fn(
+      changeState: Effect.fn(
         function* ({ params, payload }) {
-          const { before, receipt, written } = yield* notes.write(
+          const changed = yield* notes.changeState(
             yield* currentAccess,
             params.id,
             payload
           );
-          if (written) {
-            yield* live.broadcast((reader) => {
-              if (reader.mayRead(written)) {
-                return { _tag: "NoteWritten", note: written.note };
-              }
-              return before && reader.mayRead(before)
-                ? { _tag: "NoteRemoved", id: written.note.id }
-                : undefined;
-            });
-            if (written.hold) {
-              yield* deadlines.schedule;
-            }
+          if (!changed) {
+            return yield* new WriteRefused({ reason: { _tag: "NotFound" } });
           }
-          return receipt;
+          if (changed.change) {
+            yield* announceChange(changed.change);
+            yield* deadlines.schedule;
+          }
+          return changed.note;
         },
         Effect.catchTag("SqlError", Effect.die),
-        Effect.provideService(Access, access)
+        Effect.provide(services)
       ),
-    });
-  })
-);
-
-const CollectionHandlers = HttpApiBuilder.group(
-  PingoApi,
-  "collections",
-  Effect.fn(function* (handlers) {
-    const access = yield* Access;
-    const collections = yield* Collections;
-    const live = yield* LiveSockets;
-    return handlers.handleAll({
-      create: Effect.fn(
-        function* ({ params, payload }) {
+      erase: Effect.fn(
+        function* ({ payload }) {
           const { personal } = yield* currentAccess;
           if (!personal) {
             return yield* new Unapproved();
           }
-          if (yield* collections.create(params.id, payload)) {
-            yield* announceCollections.pipe(
-              Effect.provideService(Collections, collections),
-              Effect.provideService(LiveSockets, live)
-            );
-          }
+          yield* announceErased(yield* notes.erase(payload.notes));
         },
         Effect.catchTag("SqlError", Effect.die),
-        Effect.provideService(Access, access)
+        Effect.provide(services)
+      ),
+      write: Effect.fn(
+        function* ({ params, payload }) {
+          const outcome = yield* notes.write(
+            yield* currentAccess,
+            params.id,
+            payload
+          );
+          if (outcome.change) {
+            yield* announceChange(outcome.change);
+            if (outcome.change.after.hold) {
+              yield* deadlines.schedule;
+            }
+          }
+          return "refusal" in outcome
+            ? yield* new WriteRefused({ reason: outcome.refusal })
+            : outcome.receipt;
+        },
+        Effect.catchTag("SqlError", Effect.die),
+        Effect.provide(services)
       ),
     });
   })
@@ -133,7 +152,7 @@ const LiveRoute = HttpRouter.add(
       _tag: "Snapshot",
       arrivals: (yield* browsers.arrivals)(connection.session),
       collections: (yield* Effect.orDie(collections.seenBy))(access),
-      notes: yield* Effect.orDie(notes.list(access)),
+      ...(yield* Effect.orDie(notes.list(access))),
       requests: [],
     });
     yield* deadlines.schedule;
@@ -161,7 +180,11 @@ const routes = (owner: string) =>
 
 /** What the object knows and does, whoever asks: a request or its own alarm. */
 const services = (state: DurableObjectState) =>
-  Layer.merge(Deadlines.layer(state), Departure.layer(state)).pipe(
+  Layer.mergeAll(
+    CollectionRemoval.layer,
+    Deadlines.layer(state),
+    Departure.layer(state)
+  ).pipe(
     Layer.provideMerge(Layer.merge(Notes.layer, LiveSockets.layer(state))),
     Layer.provideMerge(Access.layer),
     Layer.provideMerge(Browsers.layer),
@@ -247,7 +270,7 @@ export class OwnerObject extends DurableObject {
         const live = yield* LiveSockets;
         yield* browsers.leave(session);
         yield* live.close([session]);
-        yield* isRestricted(session) ? announceCollections : announceArrivals;
+        yield* isRestricted(session) ? announceCollections() : announceArrivals;
       })
     );
   }

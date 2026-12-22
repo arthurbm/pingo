@@ -1,6 +1,6 @@
 # Pingo
 
-A private, real-time inbox for thoughts, prompts and snippets across your devices. Pingo is under construction. Today anyone with a Google account can sign in on any device of theirs, write, read and copy **Notes**, see them live in every open window, keep capturing without a connection, share chosen **Collections** with a work computer by QR code, find and copy a **Note** by keyboard, and delete the account with everything in it. Read the [product brief](docs/product.md) for where it is going.
+A private, real-time inbox for thoughts, prompts and snippets across your devices. Pingo is under construction. Today anyone with a Google account can sign in on any device of theirs, write, read and copy **Notes**, see them live in every open window, keep capturing without a connection, share chosen **Collections** with a work computer by QR code, find and copy a **Note** by keyboard, look at one **Collection** at a time, and delete the account with everything in it. Read the [product brief](docs/product.md) for where it is going.
 
 ## Run it locally
 

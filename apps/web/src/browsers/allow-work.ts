@@ -193,9 +193,13 @@ export const AllowWork = Html.component({
             )
           : $.evolve({ problem: text.requestNotFound }),
     },
-    view: (h, { chosen, hours, problem, step }) => {
+    view: (h, { chosen: picked, hours, problem, step }) => {
       const book = bookOf(h.queries.book);
       const collections = book?.collections ?? [];
+      // One of them may have been deleted on another device since.
+      const chosen = picked.filter((id) =>
+        collections.some((known) => known.id === id)
+      );
       const busy =
         h.isRunning(FindRequest) ||
         h.isRunning(Decide) ||

@@ -1,5 +1,9 @@
-import type { NewCollection } from "@pingo/domain";
-import { Collection } from "@pingo/domain";
+import type {
+  NewCollection,
+  NoteStateChange,
+  RefusalReason,
+} from "@pingo/domain";
+import { Collection, lifecycleOf } from "@pingo/domain";
 import {
   Clock,
   Context,
@@ -24,17 +28,28 @@ import type {
 } from "./note-record.ts";
 import {
   confirmed,
+  detached,
   discarded,
-  dueAt,
   emptyRecord,
+  gone,
   heard,
+  isInTrash,
+  isToTell,
   isUnsent,
   LocalNote,
+  moved,
+  nextStep,
   refused,
+  resumed,
+  splitOff,
   stalled,
+  startMove,
   startWrite,
+  takenBack,
   textOf,
+  thrownAway,
   toLocalNote,
+  told,
   toWrite,
   triedAgain,
   typed,
@@ -60,7 +75,7 @@ export const NoteBook = Schema.Struct({
    * left here. A personal browser is always `open`.
    */
   access: Schema.Literals(["open", "ending", "over"]),
-  /** Every **Collection** this browser may know, in the order of creation. */
+  /** Every **Collection** this browser may know, the favorites first. */
   collections: Schema.Array(Collection),
   /** Whether the server's notes ever arrived, or this is only what was here. */
   complete: Schema.Boolean,
@@ -76,12 +91,17 @@ export const NoteBook = Schema.Struct({
    * moment ago, so code that leaves the page asks `keepAll` first.
    */
   device: Schema.Literals(["kept", "failed", "unused"]),
+  /** Whether there is an **Inbox** here. A work browser is told of none. */
+  inbox: Schema.Boolean,
   /**
    * Whether the server answered that too many requests came. It is there, and
    * takes text again within `LIMIT_SECONDS`.
    */
   limited: Schema.Boolean,
+  /** What a person finds in lists and by searching. */
   notes: Schema.ReadonlyMap(Schema.String, LocalNote),
+  /** What is in **Trash**. Always empty in a work browser. */
+  trash: Schema.ReadonlyMap(Schema.String, LocalNote),
 });
 export type NoteBook = typeof NoteBook.Type;
 
@@ -120,6 +140,12 @@ export const isPending = ({ connection }: NoteBook, note: Local): boolean => {
   );
 };
 
+/** Text that did not fit in its **Note** became one of its own. */
+export interface Split {
+  readonly copy: string;
+  readonly of: string;
+}
+
 /**
  * The browser's copy of the owner's **Notes**, and the only code that speaks the
  * write protocol. An editor says what was typed. Saving, retrying, merging what
@@ -144,10 +170,21 @@ export class NoteSync extends Context.Service<
      */
     readonly edit: (id: string, change: NoteChange) => void;
     /**
+     * Erases these from **Trash** for good, as they are now. It needs a
+     * connection. All or none count as erased.
+     */
+    readonly erase: (ids: readonly string[]) => Effect.Effect<void, "Failed">;
+    /**
      * Keeps on the device and sends what is waiting, without the usual pauses.
      * All notes by default.
      */
     readonly flush: (id?: string) => void;
+    /**
+     * Says at any time which **Note** holds the text of an editor that opened
+     * `id` now. It changes the moment that text becomes a copy.
+     */
+    readonly follow: (id: string) => () => string;
+    /** One **Note**, even from **Trash**. */
     readonly get: (id: string) => Local | undefined;
     /**
      * Keeps everything on the device now. Only if it says `true` can the page
@@ -156,8 +193,23 @@ export class NoteSync extends Context.Service<
     readonly keepAll: Effect.Effect<boolean>;
     /** Keeps this **Note** on the device while it is the open one. */
     readonly keepOpen: (id: string) => void;
+    /** Hears each text that became a copy, at once. Returns how to stop. */
+    readonly onSplit: (hear: (split: Split) => void) => () => void;
     /** Tries the device, the connection and every waiting write again now. */
     readonly retry: () => void;
+    /**
+     * Takes a **Note** out of **Trash**. `collection` is where an undo puts it
+     * back, unless someone else may see it there. Otherwise it goes to the
+     * **Inbox**. Returns where it goes.
+     */
+    readonly takeBack: (
+      id: string,
+      collection?: string | null
+    ) => string | null;
+    /** The person knows that this **Note** is a copy. */
+    readonly tell: (id: string) => void;
+    /** Moves a **Note** to **Trash**, with everything written in it. */
+    readonly throwAway: (id: string) => void;
   }
 >()("pingo/NoteSync") {
   static readonly layer = Layer.effect(
@@ -183,8 +235,10 @@ export class NoteSync extends Context.Service<
         complete: false,
         connection: "connecting",
         device: deviceState(),
+        inbox: browser.personal,
         limited: false,
         notes: new Map(),
+        trash: new Map(),
       };
       let openId: string | undefined;
       const watchers = new Set<(current: NoteBook) => void>();
@@ -218,21 +272,37 @@ export class NoteSync extends Context.Service<
           collections: [],
           complete: false,
           notes: new Map(),
+          trash: new Map(),
         });
       };
 
       const persist = (record: NoteRecord) =>
         store.keep(
           record.id,
-          isUnsent(record) || record.id === openId ? record : undefined
+          isUnsent(record) || isToTell(record) || record.id === openId
+            ? record
+            : undefined
         );
+
+      /** Shows one note as it is now: in the lists, in **Trash** or nowhere. */
+      const show = (id: string) => {
+        const record = records.get(id);
+        const notes = new Map(book.notes);
+        const trash = new Map(book.trash);
+        const thrown = record !== undefined && isInTrash(record);
+        (thrown ? notes : trash).delete(id);
+        if (record) {
+          (thrown ? trash : notes).set(id, toLocalNote(record));
+        } else {
+          notes.delete(id);
+        }
+        publish({ ...book, notes, trash });
+      };
 
       const put = (record: NoteRecord) => {
         records.set(record.id, record);
         persist(record);
-        const notes = new Map(book.notes);
-        notes.set(record.id, toLocalNote(record));
-        publish({ ...book, notes });
+        show(record.id);
       };
 
       const change = (
@@ -248,8 +318,8 @@ export class NoteSync extends Context.Service<
       };
 
       const isPrivateNow = (id: string | null) => isPrivate(book, id);
-      const dueOf = (record: NoteRecord | undefined) =>
-        record && dueAt(record, isPrivateNow);
+      const stepOf = (record: NoteRecord | undefined) =>
+        record && nextStep(record, isPrivateNow);
 
       /** Confirmed since this connection attempt began, so its snapshot may lack them. */
       const newerThanSnapshot = new Set<string>();
@@ -262,11 +332,62 @@ export class NoteSync extends Context.Service<
       const wait = (millis: number) =>
         Effect.raceFirst(Effect.sleep(millis), nudge.await);
 
+      const splits: Split[] = [];
+      const splitWatchers = new Set<(split: Split) => void>();
+
+      /** The server no longer has it, or no longer shows it here. */
+      const drop = (id: string) => {
+        const record = records.get(id);
+        const left = record && gone(record);
+        // Text the server never got stays here.
+        if (left) {
+          records.set(id, left);
+          persist(left);
+        } else {
+          records.delete(id);
+          store.keep(id, undefined);
+        }
+      };
+
       /**
-       * One attempt. A number is how many seconds to wait because of a limit, and
-       * `undefined` means that nobody knows whether it was applied.
+       * What the server's answer to a write or a move changes here. A number is
+       * how many seconds to wait because of a limit, and `undefined` means that
+       * nobody knows whether it was applied.
        */
-      const attempt = (id: string, write: Sending) =>
+      type Settle = (() => void) | number | undefined;
+
+      const settleWrite = (id: string, reason: RefusalReason) => {
+        const record = records.get(id);
+        if (!record?.sending) {
+          return;
+        }
+        const copy = "copy" in reason && reason.copy ? reason.copy : undefined;
+        if (copy) {
+          const made = splitOff(record, copy, records.get(copy.id));
+          put(made);
+          if (made.wanted === undefined) {
+            const split = { copy: copy.id, of: id };
+            splits.push(split);
+            for (const hear of splitWatchers) {
+              hear(split);
+            }
+          }
+          newerThanSnapshot.add(copy.id);
+          send(copy.id);
+        }
+        const left = refused(record, reason, isPrivateNow);
+        if (left.saved || left.unconfirmed) {
+          put(left);
+        } else {
+          // Nothing of it is left, here or on the server.
+          records.delete(id);
+          store.keep(id, undefined);
+          show(id);
+        }
+      };
+
+      /** One attempt to write. */
+      const attempt = (id: string, write: Sending): Effect.Effect<Settle> =>
         server.api.notes
           .write({
             params: { id },
@@ -274,11 +395,11 @@ export class NoteSync extends Context.Service<
           })
           .pipe(
             Effect.timeout("30 seconds"),
-            Effect.map(
-              (receipt) => (record: NoteRecord) => confirmed(record, receipt)
-            ),
+            Effect.map((receipt) => () => {
+              change(id, (record) => confirmed(record, receipt));
+            }),
             Effect.catchTag("WriteRefused", ({ reason }) =>
-              Effect.succeed((record: NoteRecord) => refused(record, reason))
+              Effect.succeed(() => settleWrite(id, reason))
             ),
             Effect.catchTag("TooManyAttempts", ({ seconds }) =>
               Effect.succeed(seconds)
@@ -286,17 +407,47 @@ export class NoteSync extends Context.Service<
             Effect.catchCause(() => Effect.succeed(undefined))
           );
 
+      const attemptMove = (
+        id: string,
+        payload: NoteStateChange
+      ): Effect.Effect<Settle> =>
+        server.api.notes.changeState({ params: { id }, payload }).pipe(
+          Effect.timeout("30 seconds"),
+          Effect.map((note) => () => {
+            change(id, (record) => moved(record, note));
+          }),
+          Effect.catchTag("WriteRefused", () =>
+            Effect.succeed(() => {
+              drop(id);
+              show(id);
+            })
+          ),
+          Effect.catchTag("TooManyAttempts", ({ seconds }) =>
+            Effect.succeed(seconds)
+          ),
+          Effect.catchCause(() => Effect.succeed(undefined))
+        );
+
+      /** What is under way. The text first: nothing else leaves until then. */
+      const requestOf = ({ id, moving, sending }: NoteRecord) => {
+        if (sending) {
+          return () => attempt(id, sending);
+        }
+        return moving && (() => attemptMove(id, moving));
+      };
+
+      /** Repeats the same request until the server answers it. */
       const deliver = Effect.fn("NoteSync.deliver")(function* (
         id: string,
-        write: Sending
+        request: () => Effect.Effect<Settle>
       ) {
         let retryIn = FIRST_RETRY_MILLIS;
         while (true) {
-          const settle = yield* attempt(id, write);
+          const settle = yield* request();
           setLimited(typeof settle === "number");
           if (typeof settle === "function") {
             newerThanSnapshot.add(id);
-            change(id, settle);
+            settle();
             return;
           }
           change(id, stalled);
@@ -321,26 +472,28 @@ export class NoteSync extends Context.Service<
       const sendAll = Effect.fn("NoteSync.sendAll")(function* (id: string) {
         while (true) {
           const record = records.get(id);
-          if (record?.sending) {
+          const request = record && requestOf(record);
+          if (request) {
             // Kept before it leaves. If the page dies before the answer, the
-            // next one repeats this very write instead of a second one.
+            // next one repeats this very request instead of a second one.
             yield* keptOnDevice;
-            yield* deliver(id, record.sending);
+            yield* deliver(id, request);
             continue;
           }
-          const due = dueOf(record);
-          if (due === undefined) {
+          const step = stepOf(record);
+          if (step === undefined) {
             urgent.delete(id);
             senders.delete(id);
             return;
           }
-          const pause = due - (yield* Clock.currentTimeMillis);
+          const pause = step.at - (yield* Clock.currentTimeMillis);
           if (pause > 0 && !urgent.has(id)) {
             yield* wait(pause);
             continue;
           }
           urgent.delete(id);
-          change(id, (current) => startWrite(current, crypto.randomUUID()));
+          const start = step.what === "text" ? startWrite : startMove;
+          change(id, (current) => start(current, crypto.randomUUID()));
         }
       });
 
@@ -355,7 +508,7 @@ export class NoteSync extends Context.Service<
         for (const waiting of id === undefined ? records.keys() : [id]) {
           const record = records.get(waiting);
           // What was typed during a write leaves right after it.
-          if (record?.sending || dueOf(record) !== undefined) {
+          if (record?.sending || stepOf(record) !== undefined) {
             urgent.add(waiting);
           }
         }
@@ -363,22 +516,30 @@ export class NoteSync extends Context.Service<
         fork(nudge.release);
       };
 
-      /** The server no longer has it, or no longer shows it here. */
-      const drop = (id: string) => {
-        const record = records.get(id);
-        // Text the server never got stays here.
-        if (record?.unconfirmed) {
-          records.set(id, { ...record, saved: undefined });
-        } else {
-          records.delete(id);
-          store.keep(id, undefined);
+      /** Shows everything as it is now, after more than one note changed. */
+      const everything = () => {
+        const notes = new Map<string, Local>();
+        const trash = new Map<string, Local>();
+        for (const [id, record] of records) {
+          (isInTrash(record) ? trash : notes).set(id, toLocalNote(record));
         }
+        return { notes, trash };
       };
 
-      const everyNote = () =>
-        new Map(
-          Array.from(records, ([id, record]) => [id, toLocalNote(record)])
-        );
+      /** A **Collection** is gone, if any. `learn` shows it. */
+      const detachAll = (collection: string | undefined) => {
+        if (collection === undefined) {
+          return;
+        }
+        for (const record of records.values()) {
+          const left = detached(record, collection);
+          if (left !== record) {
+            records.set(left.id, left);
+            persist(left);
+          }
+        }
+        book = { ...book, ...everything() };
+      };
 
       const receive = (event: NoteEvent) => {
         if (event._tag === "NoteWritten") {
@@ -386,12 +547,20 @@ export class NoteSync extends Context.Service<
           return;
         }
         if (event._tag === "CollectionsChanged") {
+          detachAll(event.removed);
           learn(event.collections);
           return;
         }
         if (event._tag === "NoteRemoved") {
-          drop(event.id);
-          publish({ ...book, notes: everyNote() });
+          const { id, trashed } = event;
+          if (trashed) {
+            change(id, (record) => heard(record, trashed));
+            // Text for it that waited has to find another place now.
+            send(id);
+          } else {
+            drop(id);
+            show(id);
+          }
           return;
         }
         if (event._tag === "SessionChanged") {
@@ -403,13 +572,14 @@ export class NoteSync extends Context.Service<
           return;
         }
         learn(event.collections);
-        const present = new Set(event.notes.map(({ id }) => id));
+        const all = [...event.notes, ...(event.trash ?? [])];
+        const present = new Set(all.map(({ id }) => id));
         for (const id of [...records.keys()]) {
           if (!(present.has(id) || newerThanSnapshot.has(id))) {
             drop(id);
           }
         }
-        for (const note of event.notes) {
+        for (const note of all) {
           const record = records.get(note.id) ?? emptyRecord(note.id);
           const updated = heard(record, note);
           records.set(note.id, updated);
@@ -420,7 +590,7 @@ export class NoteSync extends Context.Service<
           complete: true,
           connection: "live",
           limited: false,
-          notes: everyNote(),
+          ...everything(),
         });
         fork(nudge.release);
       };
@@ -429,7 +599,7 @@ export class NoteSync extends Context.Service<
       const resume = (kept: readonly NoteRecord[]) => {
         for (const record of kept) {
           const here = records.get(record.id);
-          if (here && isUnsent(here)) {
+          if (here && isUnsent(here) && record.unconfirmed) {
             // Both windows changed the same note. This one's text goes on and
             // the other becomes a note of its own, so neither is lost.
             const id = crypto.randomUUID();
@@ -437,9 +607,9 @@ export class NoteSync extends Context.Service<
             send(id);
             continue;
           }
-          change(record.id, () =>
-            record.sending ? stalled(record) : triedAgain(record)
-          );
+          if (!(here && isUnsent(here))) {
+            put(resumed(record, here));
+          }
           send(record.id);
         }
       };
@@ -622,8 +792,42 @@ export class NoteSync extends Context.Service<
           change(id, (record) => typed(record, what, now()));
           send(id);
         },
+        erase: Effect.fn("NoteSync.erase")(function* (ids) {
+          const notes = ids.flatMap((id) => {
+            const { saved } = records.get(id) ?? {};
+            return saved && lifecycleOf(saved) === "trashed"
+              ? [{ id, revision: saved.revision }]
+              : [];
+          });
+          if (notes.length < ids.length) {
+            // Some did not get to the server's Trash yet.
+            return yield* Effect.fail("Failed" as const);
+          }
+          yield* server.api.notes.erase({ payload: { notes } }).pipe(
+            Effect.timeout("15 seconds"),
+            Effect.mapError(() => "Failed" as const)
+          );
+          for (const { id, revision } of notes) {
+            // It may have come back meanwhile. The server then kept it.
+            if (records.get(id)?.saved?.revision === revision) {
+              drop(id);
+            }
+          }
+          publish({ ...book, ...everything() });
+        }),
         flush,
-        get: (id) => book.notes.get(id),
+        follow: (id) => {
+          let next = splits.length;
+          let here = id;
+          return () => {
+            for (const { copy, of } of splits.slice(next)) {
+              here = of === here ? copy : here;
+            }
+            next = splits.length;
+            return here;
+          };
+        },
+        get: (id) => book.notes.get(id) ?? book.trash.get(id),
         keepAll,
         keepOpen: (id) => {
           const before = openId;
@@ -636,7 +840,24 @@ export class NoteSync extends Context.Service<
             }
           }
         },
+        onSplit: (hear) => {
+          splitWatchers.add(hear);
+          return () => splitWatchers.delete(hear);
+        },
         retry,
+        takeBack: (id, collection = null) => {
+          const back = isPrivateNow(collection) ? collection : null;
+          const record = change(id, (before) => takenBack(before, back, now()));
+          send(id);
+          return toLocalNote(record).collection;
+        },
+        tell: (id) => {
+          change(id, told);
+        },
+        throwAway: (id) => {
+          change(id, thrownAway);
+          send(id);
+        },
       };
     })
   );

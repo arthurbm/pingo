@@ -128,6 +128,7 @@ test("a page left open does nothing to whoever signed in after it", async ({
   // Her login ends, and somebody else signs in from another window.
   await tablet.clearCookies();
   const bruno = await tablet.newPage();
+  // Before Google lists the accounts, or his may be missing there.
   const email = await newPerson(bruno);
   await bruno.goto("/sign-in");
   // The browser remembers her, so his window opens as hers until it hears who

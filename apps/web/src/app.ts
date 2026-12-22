@@ -4,16 +4,20 @@ import { Html, HtmlSubscription } from "effect/ui/html";
 import { AllowWork } from "./browsers/allow-work.ts";
 import { ArrivalNotice } from "./browsers/arrival-notice.ts";
 import { BrowserList } from "./browsers/browser-list.ts";
+import { CollectionsScreen } from "./collections/collections-screen.ts";
 import { SignInNotice } from "./entry/sign-in-notice.ts";
+import { Focus } from "./focus/focus.ts";
 import type { Over } from "./grid/desk.ts";
 import { Desk } from "./grid/desk.ts";
 import { millisOf } from "./motion.ts";
+import { CopyPill } from "./notes/both-versions.ts";
 import { CopyNotice } from "./notes/copy-notice.ts";
 import { Deliveries } from "./notes/deliveries.ts";
 import { FocusReader } from "./notes/focus-reader.ts";
 import { AwaitAnswer, Keeping, keeping, NewNoteBy } from "./notes/keeping.ts";
 import { PHONE, situation } from "./notes/last-place.ts";
 import { LateText } from "./notes/late-text.ts";
+import { LiveNotes } from "./notes/live-notes.ts";
 import { NewNoteButton } from "./notes/new-note-button.ts";
 import { NoteEditor } from "./notes/note-editor.ts";
 import { NoteList } from "./notes/note-list.ts";
@@ -23,6 +27,7 @@ import { PaperPlane } from "./notes/paper-plane.ts";
 import { mayTakeSlide } from "./notes/slide.ts";
 import { StartNote } from "./notes/start-note.ts";
 import { Visit } from "./notes/visit.ts";
+import { WatchWriting, WritingNews } from "./notes/watch-writing.ts";
 import { Whereabouts } from "./notes/whereabouts.ts";
 import { PingoMenu } from "./pingo-menu.ts";
 import { AppRoute } from "./routes.ts";
@@ -32,6 +37,8 @@ import { SearchView } from "./search/search-view.ts";
 import { Server } from "./server.ts";
 import { text } from "./text.ts";
 import { Toast, ToastView } from "./toast.ts";
+import { TrashScreen } from "./trash/trash-screen.ts";
+import { Undo } from "./undo.ts";
 
 const AppMessage = UiSchema.TaggedEnum({
   /**
@@ -57,6 +64,9 @@ const AppMessage = UiSchema.TaggedEnum({
     captureId: Schema.String,
     left: Schema.NullOr(Schema.String),
   },
+  /** The open **Note** went to **Trash**. */
+  ThrewAway: {},
+  WritingChanged: { news: WritingNews },
 });
 
 const Navigation = Router.navigable(AppRoute);
@@ -151,7 +161,12 @@ const overOn = (route: typeof AppRoute.Type): Over | null => {
     default:
       return {
         id: route._tag,
-        label: route._tag === "Browsers" ? text.browsers : text.notFound,
+        label: {
+          Browsers: text.browsers,
+          Collections: text.collections,
+          NotFound: text.notFound,
+          Trash: text.trash,
+        }[route._tag],
         takesCursor: false,
         tall: false,
       };
@@ -168,6 +183,15 @@ const follow = (route: typeof AppRoute.Type, onPhone: boolean) => {
     : [FocusReader.make({ id: over.id }).pipe(Command.asNoop)];
 };
 
+/** The editor that each copy took over, by its key. */
+type Renamed = Readonly<Record<string, string>>;
+
+/** The key of an editor. It stays when the text in it becomes a copy. */
+const keyOf = (renamed: Renamed, id: string) =>
+  renamed[id] ??
+  // The first editor of this **Note** holds its copy now.
+  (Object.values(renamed).includes(id) ? `again-${id}` : id);
+
 /**
  * A **Note** slides over the phone's list, which moves a little too. These are
  * states and not steps, so going back halfway turns around from there.
@@ -183,7 +207,9 @@ const services = Layer.mergeAll(
   AwaitAnswer.layer,
   Deliveries.layer,
   LateText.layer,
+  LiveNotes.layer,
   StartNote.layer,
+  Undo.layer,
   Visit.layer
 ).pipe(
   Layer.provideMerge(Whereabouts.layer),
@@ -213,6 +239,8 @@ export const App = Html.component({
     ),
     /** Whether the **Note** being edited was open to read before. */
     reading: Schema.Boolean,
+    /** See `keyOf`. */
+    renamed: Schema.Record(Schema.String, Schema.String),
     route: AppRoute,
     /** Whether the list and a **Note** slide. False after any other move. */
     slides: Schema.Boolean,
@@ -234,6 +262,7 @@ export const App = Html.component({
         onPhone,
         previous: null,
         reading: false,
+        renamed: {},
         route,
         slides: false,
         turn: 1,
@@ -373,9 +402,43 @@ export const App = Html.component({
               )
             );
       },
+      // Going back leads to what was open before, not to an open **Trash**.
+      ThrewAway: ($) => $.run(Navigation.Notes.replace().pipe(Command.asNoop)),
+      WritingChanged: ($, { news }) => {
+        const { captureId, previous, renamed, route } = $.model;
+        if (news._tag === "LostCapture") {
+          const { fresh, id } = news;
+          if (id !== captureId) {
+            return $.model;
+          }
+          const next = $.evolve({
+            captureId: fresh,
+            previous: null,
+            turn: (turn) => turn + 1,
+          });
+          return route._tag === "Capture"
+            ? next.run(Visit.make(placeOf(route, fresh)))
+            : next;
+        }
+        const { copy, of } = news;
+        const editing = route._tag === "EditNote" && route.params.id === of;
+        const params = { id: copy };
+        const next = $.evolve({
+          captureId: captureId === of ? copy : captureId,
+          previous: previous?.id === of ? { ...previous, id: copy } : previous,
+          renamed: { ...renamed, [copy]: keyOf(renamed, of) },
+          route: editing ? AppRoute.EditNote({ params }) : route,
+        });
+        return editing
+          ? next.run(
+              Navigation.EditNote.replace({ params }).pipe(Command.asNoop)
+            )
+          : next;
+      },
     },
     view: (h, model) => {
-      const { captureId, onPhone, previous, reading, route, turn } = model;
+      const { captureId, onPhone, previous, reading, renamed, route, turn } =
+        model;
       const capturing = route._tag === "Capture";
       const listing = route._tag === "Notes";
 
@@ -388,7 +451,7 @@ export const App = Html.component({
       ) =>
         NoteEditor(h, {
           // The same **Note** can also be in the opening editor.
-          key: purpose === "capture" ? id : `over-${id}`,
+          key: `${purpose === "capture" ? "" : "over-"}${keyOf(renamed, id)}`,
           onEmit: {
             AskedNewNote: ({ by }) =>
               AppMessage.AskedNewNote({ by, leaving: id }),
@@ -397,7 +460,10 @@ export const App = Html.component({
           props: { active, id, purpose, turn: asked },
         });
       const reader = (id: string) =>
-        NoteReader(h, { props: { id, readOnly: false } });
+        NoteReader(h, {
+          onEmit: { ThrewAway: () => AppMessage.ThrewAway() },
+          props: { id, readOnly: false },
+        });
 
       const allowing = (close: string) =>
         (route._tag === "Allow" || route._tag === "AllowRequest") &&
@@ -436,7 +502,7 @@ export const App = Html.component({
             ),
           editors.map(({ current, id, leaving: flies }) =>
             h.div
-              .key(id)
+              .key(keyOf(renamed, id))
               .attr("aria-hidden", current ? undefined : "true")
               .class(
                 pane,
@@ -459,7 +525,7 @@ export const App = Html.component({
           ),
           route._tag === "EditNote" &&
             h.div
-              .key(AppRoute.printPath(route))
+              .key(`over-${keyOf(renamed, route.params.id)}`)
               .class(pane)
               .children(editor(route.params.id, "edit", true, 1)),
           (route._tag === "Allow" || route._tag === "AllowRequest") &&
@@ -472,6 +538,16 @@ export const App = Html.component({
               .key("browsers")
               .class(pane)
               .children(BrowserList(h, { props: { close: text.close } })),
+          route._tag === "Collections" &&
+            h.div
+              .key("collections")
+              .class(pane)
+              .children(CollectionsScreen(h, { props: { close: text.close } })),
+          route._tag === "Trash" &&
+            h.div
+              .key("trash")
+              .class(pane)
+              .children(TrashScreen(h, { props: { close: text.close } })),
           route._tag === "NotFound" &&
             h.p.class(pane, "p-6").children(text.notFound)
         );
@@ -482,7 +558,7 @@ export const App = Html.component({
           [...(previous && previous.id !== id ? [previous.id] : []), id].map(
             (each) =>
               h.div
-                .key(each)
+                .key(keyOf(renamed, each))
                 .attr("aria-hidden", each === id ? undefined : "true")
                 .class("absolute inset-0 flex flex-col", each !== id && hidden)
                 .children(
@@ -494,8 +570,25 @@ export const App = Html.component({
         .class("app-height flex flex-col overflow-hidden")
         .onMount(WatchReturns())
         .children(
+          h.span
+            .attr("hidden", "")
+            .onMount(
+              WatchWriting({ captureId, capturing: onPhone && capturing }).pipe(
+                Mount.map((news) => AppMessage.WritingChanged({ news }))
+              )
+            ),
           SignInNotice(h, {}),
           ArrivalNotice(h, {}),
+          CopyPill(h, {
+            props: {
+              noteId:
+                (onPhone && capturing) ||
+                route._tag === "EditNote" ||
+                route._tag === "ReadNote"
+                  ? placeOf(route, captureId).id
+                  : null,
+            },
+          }),
           !onPhone &&
             h.header
               .class(
@@ -536,17 +629,21 @@ export const App = Html.component({
                   readOnly: false,
                   searching: h.reads.search.open,
                 },
-                h.div
-                  .class("contents")
-                  .children(
-                    route._tag === "ReadNote" && reader(route.params.id),
-                    route._tag === "EditNote" && written(route.params.id),
-                    allowing(text.backToNotes),
-                    route._tag === "Browsers" &&
-                      BrowserList(h, { props: { close: text.backToNotes } }),
-                    route._tag === "NotFound" &&
-                      h.p.class("p-6").children(text.notFound)
-                  )
+                h.div.class("contents").children(
+                  route._tag === "ReadNote" && reader(route.params.id),
+                  route._tag === "EditNote" && written(route.params.id),
+                  allowing(text.backToNotes),
+                  route._tag === "Browsers" &&
+                    BrowserList(h, { props: { close: text.backToNotes } }),
+                  route._tag === "Collections" &&
+                    CollectionsScreen(h, {
+                      props: { close: text.backToNotes },
+                    }),
+                  route._tag === "Trash" &&
+                    TrashScreen(h, { props: { close: text.backToNotes } }),
+                  route._tag === "NotFound" &&
+                    h.p.class("p-6").children(text.notFound)
+                )
               ),
           SearchView(h, { props: { readOnly: false } }),
           ToastView(h, {}),
@@ -554,4 +651,6 @@ export const App = Html.component({
         );
     },
   })
-  .pipe(Component.provide([CopyNotice, Keeping, Search, Toast, services]));
+  .pipe(
+    Component.provide([CopyNotice, Focus, Keeping, Search, Toast, services])
+  );
