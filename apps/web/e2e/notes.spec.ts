@@ -196,7 +196,7 @@ test("reconnecting recovers missed notes and keeps unsent text", async ({
   phone,
 }) => {
   const computer = await desktop.newPage();
-  const network = { reachable: true };
+  const network: { reachable: boolean } = { reachable: true };
   let drop: (() => Promise<void>) | undefined;
   await computer.routeWebSocket("**/api/live", (socket) => {
     if (network.reachable) {

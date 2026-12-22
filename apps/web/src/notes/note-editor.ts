@@ -107,7 +107,7 @@ export const NoteEditor = Html.component({
                   rows: "1",
                 })
                 .class(
-                  "field-sizing-content mb-2.5 max-h-22 w-full max-w-160 flex-none resize-none font-bold text-2xl text-fg leading-tight placeholder-shown:mb-1.5 placeholder-shown:font-normal placeholder-shown:text-base placeholder-shown:leading-6 md:text-[1.625rem]"
+                  "field-sizing-content mb-2.5 max-h-22 w-full max-w-160 flex-none resize-none font-bold text-2xl text-fg leading-tight placeholder-shown:mb-1.5 placeholder-shown:font-normal placeholder-shown:text-base placeholder-shown:leading-6 md:text-[1.625rem] md:placeholder-shown:mb-2 md:placeholder-shown:text-[1.0625rem] md:placeholder-shown:leading-9"
                 )
                 .onMount(NoteField({ field: "title", focused: false, id })),
               h.textarea

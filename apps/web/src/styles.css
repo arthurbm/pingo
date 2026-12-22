@@ -91,6 +91,8 @@
   /* The caret already shows where typing goes. */
   textarea {
     caret-color: var(--accent);
+  }
+  textarea:focus-visible {
     outline: none;
   }
   ::placeholder {

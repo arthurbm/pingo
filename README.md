@@ -1,6 +1,6 @@
 # Pingo
 
-A private, real-time inbox for thoughts, prompts and snippets across your devices. Pingo is under construction: today it is the running foundation, without **Notes**. Read the [product brief](docs/product.md) for where it is going.
+A private, real-time inbox for thoughts, prompts and snippets across your devices. Pingo is under construction: today you can write, read and copy **Notes**, and see them live in every open window. Sign-in and deployment do not exist yet. Read the [product brief](docs/product.md) for where it is going.
 
 ## Run it locally
 
@@ -31,8 +31,8 @@ Install the test browser once with `pnpm --filter @pingo/web exec playwright ins
 
 ## Layout
 
-- `apps/web` is the browser app and the deployable project. It holds `cloudflare.config.ts` and `vite.config.ts` because the Cloudflare Vite plugin reads its configuration from the folder that contains `index.html`.
-- `apps/worker` is the Worker and the Durable Object that holds each owner's data.
+- `apps/web` is the browser app and the deployable project. It holds `cloudflare.config.ts` and `vite.config.ts` because the Cloudflare Vite plugin reads its configuration from the folder that contains `index.html`. `src/notes/note-sync.ts` owns saving and the live connection.
+- `apps/worker` is the Worker and the Durable Object that holds each owner's data. `src/access.ts` alone decides what a session may read and write.
 - `packages/domain` has the schemas, the HTTP contract and the live events both sides share.
 
 ## Environments

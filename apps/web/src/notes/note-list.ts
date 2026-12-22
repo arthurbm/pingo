@@ -33,7 +33,7 @@ const noteRow = <M>(h: Html.H<M>, note: LocalNote, open: boolean) => {
   return h.li
     .key(note.id)
     .class(
-      "group relative flex items-center rounded-lg max-md:rounded-none max-md:border-line max-md:border-b max-md:pr-2",
+      "group relative flex items-center rounded-lg max-md:rounded-none max-md:pr-2 max-md:not-first:before:absolute max-md:not-first:before:inset-x-5.5 max-md:not-first:before:top-0 max-md:not-first:before:h-px max-md:not-first:before:bg-line/65",
       open ? "md:bg-tint" : "md:hover:bg-panel"
     )
     .children(
