@@ -44,6 +44,8 @@ Install the test browser once with `pnpm --filter @pingo/web exec playwright ins
 | `development` | `pingo-dev` | `pingo-identity-dev` |
 | `production` | `pingo` | `pingo-identity` |
 
+To create the accounts and credentials a deployment needs, follow the [setup guide](docs/setup.md).
+
 ## Dependencies
 
 Versions are exact. Update them on purpose, together with the lockfile. Keep `effect` and every `@effect/*` package on the same version. `effect/ui` is experimental and can change in a patch release.

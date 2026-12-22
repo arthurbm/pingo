@@ -4,6 +4,7 @@ node_modules/
 .cloudflare/
 .dev.vars*
 .env*
+!.env.example
 playwright-report/
 test-results/
 *.log
