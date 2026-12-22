@@ -244,10 +244,6 @@ export const SearchPanel = Html.component({
                   if (composing || alt || shift) {
                     return;
                   }
-                  // The dialog would hear it too, but only after the next key.
-                  if (key === "Escape") {
-                    return SearchPanelMessage.ClickedClose();
-                  }
                   const step = steps[key];
                   if (step && !(ctrl || meta)) {
                     return SearchPanelMessage.PressedArrow({ step });

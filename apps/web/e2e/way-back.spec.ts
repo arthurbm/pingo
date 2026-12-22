@@ -5,15 +5,16 @@ import { seed } from "./people.ts";
 import { atRest } from "./sheet.ts";
 
 /**
- * What a person does, one letter each: `k` is Ctrl+K, `e` Escape, `c` Enter to
- * copy the first result, and `d` a press on the destination, which leaves the
- * cursor in the text.
+ * What a person does, one letter each: `k` is Ctrl+K, `e` Escape, `E` a second
+ * one before the page did anything about the first, `c` Enter to copy the first
+ * result, and `d` a press on the destination, which leaves the cursor in the
+ * text.
  */
 const TO_THE_TEXT = [
-  ["ke", "kk", "kc", "de", "keke", "kkke"],
+  ["ke", "kk", "kc", "kE", "de", "keke", "kkke"],
   ["kekk", "kekc", "kcke"],
   ["dede", "dkee", "kekeke"],
-  ["deke", "kede"],
+  ["deke", "kede", "dkE"],
 ];
 /** These end with a dialog open, the one below in the last. */
 const TO_A_DIALOG = [
@@ -84,6 +85,10 @@ const lost = (page: Page, walks: readonly string[], end: "dialog" | "text") =>
           document
             .querySelector<HTMLElement>("form button[aria-haspopup=dialog]")
             ?.click(),
+        E: () => {
+          press("Escape");
+          press("Escape");
+        },
         e: () => press("Escape"),
         k: () => press("k", true),
       };

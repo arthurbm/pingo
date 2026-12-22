@@ -6,7 +6,7 @@ import { CopyNotice, copyNotice } from "#notes/copy-notice";
 import { AppRoute } from "#routes";
 import { text } from "#text";
 import { Toast, toast } from "#toast";
-import { GoOn, WayBack } from "#way-back";
+import { GoOn, isEscape, WayBack } from "#way-back";
 import { Search, search } from "./search.ts";
 import { SearchPanel } from "./search-panel.ts";
 
@@ -101,41 +101,46 @@ export const SearchView = Html.component({
       },
       props: { finalFocus: false, open },
       view: (dialog) =>
-        h.div.onMount(WayBack({ open })).children(
-          dialog.portal(h.div)?.children(
-            dialog.backdrop(h.div.class("fixed inset-0 bg-[#000a]")),
-            dialog
-              .viewport(
-                h.div.class(
-                  "fixed inset-0 flex items-start justify-center md:p-4 md:pt-18"
-                )
-              )
-              .children(
-                dialog
-                  .popup(
-                    h.div.class(
-                      "flex flex-col overflow-hidden bg-panel text-text outline-none max-md:app-height max-md:w-full max-md:pb-[env(safe-area-inset-bottom)] md:max-h-[calc(100dvh-6.25rem)] md:w-170 md:rounded-2xl md:border md:border-line md:shadow-[0_24px_70px_#0009]"
-                    )
-                  )
-                  .children(
-                    dialog
-                      .title(h.h2.class("sr-only"))
-                      .children(text.searchNotes),
-                    SearchPanel(h, {
-                      key: `${turn}`,
-                      onEmit: {
-                        Closed: () => SearchViewMessage.Closed(),
-                        Copied: () => SearchViewMessage.Copied(),
-                        FailedCopy: ({ id }) =>
-                          SearchViewMessage.FailedCopy({ id }),
-                        Opened: ({ id }) => SearchViewMessage.Opened({ id }),
-                      },
-                      props: { readOnly: h.props.readOnly },
-                    })
-                  )
-              )
+        h.div
+          .onMount(WayBack({ open }))
+          .on("keydown", (event) =>
+            isEscape(event) ? SearchViewMessage.Closed() : undefined
           )
-        ),
+          .children(
+            dialog.portal(h.div)?.children(
+              dialog.backdrop(h.div.class("fixed inset-0 bg-[#000a]")),
+              dialog
+                .viewport(
+                  h.div.class(
+                    "fixed inset-0 flex items-start justify-center md:p-4 md:pt-18"
+                  )
+                )
+                .children(
+                  dialog
+                    .popup(
+                      h.div.class(
+                        "flex flex-col overflow-hidden bg-panel text-text outline-none max-md:app-height max-md:w-full max-md:pb-[env(safe-area-inset-bottom)] md:max-h-[calc(100dvh-6.25rem)] md:w-170 md:rounded-2xl md:border md:border-line md:shadow-[0_24px_70px_#0009]"
+                      )
+                    )
+                    .children(
+                      dialog
+                        .title(h.h2.class("sr-only"))
+                        .children(text.searchNotes),
+                      SearchPanel(h, {
+                        key: `${turn}`,
+                        onEmit: {
+                          Closed: () => SearchViewMessage.Closed(),
+                          Copied: () => SearchViewMessage.Copied(),
+                          FailedCopy: ({ id }) =>
+                            SearchViewMessage.FailedCopy({ id }),
+                          Opened: ({ id }) => SearchViewMessage.Opened({ id }),
+                        },
+                        props: { readOnly: h.props.readOnly },
+                      })
+                    )
+                )
+            )
+          ),
     });
   },
 });

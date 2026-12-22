@@ -8,7 +8,7 @@ import { Icon } from "#icons";
 import { sheet } from "#sheet";
 import { TakeCursor } from "#take-cursor";
 import { text } from "#text";
-import { WayBack } from "#way-back";
+import { isEscape, WayBack } from "#way-back";
 import type { Destination } from "./destination.ts";
 import {
   destinationOf,
@@ -210,36 +210,41 @@ export const DestinationPicker = Html.component({
           },
           props: { finalFocus: false, open },
           view: (dialog) =>
-            h.div.onMount(WayBack({ open })).children(
-              sheet(h, dialog, text.keepIn, [
-                h.div.class("-mx-2.5 mt-2").children(
-                  destinationsFrom(collections).map((place) =>
-                    option(
-                      place,
-                      place.id === here.id
-                        ? dialog.initialFocus(h.button)
-                        : h.button
-                    )
-                  ),
-                  !naming &&
-                    h.button
-                      .key("new")
-                      .attr("type", "button")
-                      .class(optionLook, "font-semibold")
-                      .on("click", PickerMessage.ClickedNew())
-                      .children(
-                        h.span.class("text-soft").children(Icon(h, "plus")),
-                        text.newCollection
+            h.div
+              .onMount(WayBack({ open }))
+              .on("keydown", (event) =>
+                isEscape(event) ? PickerMessage.RequestedClose() : undefined
+              )
+              .children(
+                sheet(h, dialog, text.keepIn, [
+                  h.div.class("-mx-2.5 mt-2").children(
+                    destinationsFrom(collections).map((place) =>
+                      option(
+                        place,
+                        place.id === here.id
+                          ? dialog.initialFocus(h.button)
+                          : h.button
                       )
-                ),
-                naming && creation,
-                failed &&
-                  h.p
-                    .attr("role", "alert")
-                    .class("mt-3 text-[0.9375rem] text-notice leading-5.5")
-                    .children(text.failed),
-              ])
-            ),
+                    ),
+                    !naming &&
+                      h.button
+                        .key("new")
+                        .attr("type", "button")
+                        .class(optionLook, "font-semibold")
+                        .on("click", PickerMessage.ClickedNew())
+                        .children(
+                          h.span.class("text-soft").children(Icon(h, "plus")),
+                          text.newCollection
+                        )
+                  ),
+                  naming && creation,
+                  failed &&
+                    h.p
+                      .attr("role", "alert")
+                      .class("mt-3 text-[0.9375rem] text-notice leading-5.5")
+                      .children(text.failed),
+                ])
+              ),
         })
       );
     },

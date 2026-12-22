@@ -13,7 +13,7 @@ import { Server } from "#server";
 import { sheet, sheetAnswer } from "#sheet";
 import { listOf, text, timeOf, untilOf } from "#text";
 import { Toast, toast } from "#toast";
-import { WayBack } from "#way-back";
+import { isEscape, WayBack } from "#way-back";
 import { BrowsersTag, nameOf } from "./list-browsers.ts";
 import { LiveRequests } from "./live-requests.ts";
 
@@ -292,87 +292,94 @@ export const RequestNotice = Html.component({
           },
           props: { finalFocus: false, open },
           view: (dialog) =>
-            h.div.onMount(WayBack({ open })).children(
-              request &&
-                sheet(h, dialog, title, [
-                  h.p
-                    .class("mt-1 text-[0.9375rem] text-soft leading-5.5")
-                    .children(
-                      text.newBrowser(
-                        nameOf(request.browser),
-                        timeOf(request.requestedAt)
-                      )
-                    ),
-                  // Not a button: someone may be typing when the sheet opens.
-                  dialog
-                    .initialFocus(h.div)
-                    .attr("tabindex", "-1")
-                    .class(
-                      "mt-3 flex items-center justify-between gap-4 rounded-xl bg-bg px-3.5 py-2.5 outline-none"
-                    )
-                    .children(
-                      h.span
-                        .class("max-w-48 text-sm text-soft leading-5")
-                        .children(text.requestNumber),
-                      h.b
-                        .class(
-                          "font-bold text-3xl text-fg tabular-nums tracking-wider"
-                        )
-                        .children(request.number)
-                    ),
-                  request?.restricted &&
-                    workChoices(h, book?.collections ?? [], chosen, hours),
-                  dialog
-                    .description(
-                      h.p.class(
-                        "my-4 text-pretty text-[0.9375rem] text-notice leading-5.5"
-                      )
-                    )
-                    .children(
-                      request.restricted
-                        ? workEffect(book, chosen, hours)
-                        : text.requestEffect
-                    ),
-                  failed &&
+            h.div
+              .onMount(WayBack({ open }))
+              .on("keydown", (event) =>
+                isEscape(event)
+                  ? RequestNoticeMessage.RequestedClose()
+                  : undefined
+              )
+              .children(
+                request &&
+                  sheet(h, dialog, title, [
                     h.p
-                      .attr("role", "alert")
-                      .class("mb-3 text-[0.9375rem] text-notice leading-5.5")
-                      .children(text.failed),
-                  h.div.class("flex gap-2.5").children(
-                    h.button
-                      .attr("type", "button")
-                      .disabled(deciding)
-                      .class(sheetAnswer.plain)
-                      .on(
-                        "click",
-                        RequestNoticeMessage.ClickedDecide({
-                          access: null,
-                          id: request.id,
-                        })
+                      .class("mt-1 text-[0.9375rem] text-soft leading-5.5")
+                      .children(
+                        text.newBrowser(
+                          nameOf(request.browser),
+                          timeOf(request.requestedAt)
+                        )
+                      ),
+                    // Not a button: someone may be typing when the sheet opens.
+                    dialog
+                      .initialFocus(h.div)
+                      .attr("tabindex", "-1")
+                      .class(
+                        "mt-3 flex items-center justify-between gap-4 rounded-xl bg-bg px-3.5 py-2.5 outline-none"
                       )
-                      .children(text.refuse),
-                    h.button
-                      .attr("type", "button")
-                      .disabled(deciding || access === null)
-                      .class(sheetAnswer.main)
-                      .on(
-                        "click",
-                        RequestNoticeMessage.ClickedDecide({
-                          access,
-                          id: request.id,
-                        })
+                      .children(
+                        h.span
+                          .class("max-w-48 text-sm text-soft leading-5")
+                          .children(text.requestNumber),
+                        h.b
+                          .class(
+                            "font-bold text-3xl text-fg tabular-nums tracking-wider"
+                          )
+                          .children(request.number)
+                      ),
+                    request?.restricted &&
+                      workChoices(h, book?.collections ?? [], chosen, hours),
+                    dialog
+                      .description(
+                        h.p.class(
+                          "my-4 text-pretty text-[0.9375rem] text-notice leading-5.5"
+                        )
                       )
-                      .children(text.allow)
-                  ),
-                  dialog
-                    .close(
-                      h.button.class(
-                        "mt-1.5 min-h-11 w-full text-[0.9375rem] text-soft underline-offset-4 hover:underline"
+                      .children(
+                        request.restricted
+                          ? workEffect(book, chosen, hours)
+                          : text.requestEffect
+                      ),
+                    failed &&
+                      h.p
+                        .attr("role", "alert")
+                        .class("mb-3 text-[0.9375rem] text-notice leading-5.5")
+                        .children(text.failed),
+                    h.div.class("flex gap-2.5").children(
+                      h.button
+                        .attr("type", "button")
+                        .disabled(deciding)
+                        .class(sheetAnswer.plain)
+                        .on(
+                          "click",
+                          RequestNoticeMessage.ClickedDecide({
+                            access: null,
+                            id: request.id,
+                          })
+                        )
+                        .children(text.refuse),
+                      h.button
+                        .attr("type", "button")
+                        .disabled(deciding || access === null)
+                        .class(sheetAnswer.main)
+                        .on(
+                          "click",
+                          RequestNoticeMessage.ClickedDecide({
+                            access,
+                            id: request.id,
+                          })
+                        )
+                        .children(text.allow)
+                    ),
+                    dialog
+                      .close(
+                        h.button.class(
+                          "mt-1.5 min-h-11 w-full text-[0.9375rem] text-soft underline-offset-4 hover:underline"
+                        )
                       )
-                    )
-                    .children(text.decideLater),
-                ])
-            ),
+                      .children(text.decideLater),
+                  ])
+              ),
         })
       );
     },

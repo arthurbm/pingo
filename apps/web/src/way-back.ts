@@ -11,6 +11,8 @@ import { Command, Mount } from "effect/ui";
 type Field = HTMLInputElement | HTMLTextAreaElement;
 
 interface Opened {
+  /** An Escape closed it, and the page shows it a moment later. */
+  escaping: boolean;
   /** What had the cursor. Nothing, if the person had left every field. */
   from: HTMLElement | undefined;
   readonly layer: HTMLElement;
@@ -106,7 +108,7 @@ const enter = (layer: HTMLElement) => {
   const from = returning?.to ?? holder();
   end();
   closed.delete(layer);
-  opened.push({ from, layer });
+  opened.push({ escaping: false, from, layer });
 };
 
 /** Where the cursor was in a dialog, or starts if it had no time to get there. */
@@ -143,7 +145,7 @@ const leave = (layer: HTMLElement) => {
   } else {
     goBack(left.from);
   }
-  // On its way out it hears no key, such as an Escape for the one below.
+  // On its way out it hears no key.
   const { activeElement } = document;
   if (activeElement instanceof HTMLElement && layer.contains(activeElement)) {
     activeElement.blur();
@@ -154,17 +156,36 @@ const afterFrames = (count: number, act: () => void) => {
   requestAnimationFrame(count > 1 ? () => afterFrames(count - 1, act) : act);
 };
 
-const onKeyDown = (event: KeyboardEvent) => {
-  const { isComposing, key } = event;
-  const dialog = opened.at(-1);
-  if (key === "Escape" && !isComposing && dialog) {
-    // It closes a moment later. If not, it has its keyboard back.
+/**
+ * Closes one dialog for each Escape. The kit looks for the one on top too, but
+ * a moment later, when the next Escape may already be there.
+ */
+const onEscape = (event: KeyboardEvent) => {
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  const dialog = opened.findLast(({ escaping }) => !escaping);
+  if (dialog) {
+    dialog.escaping = true;
     keep(dialog.from);
+    dialog.layer.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     afterFrames(2, () => {
+      // It opened again before the page drew it closed.
       if (opened.includes(dialog)) {
+        dialog.escaping = false;
         writeKept();
       }
     });
+  }
+};
+
+const onKeyDown = (event: KeyboardEvent) => {
+  const { isComposing, key, target } = event;
+  if (opened.some(({ layer }) => layer === target)) {
+    // `onEscape` sent it to the one dialog it closes.
+    return;
+  }
+  if (key === "Escape" && !isComposing && opened.length > 0) {
+    onEscape(event);
     return;
   }
   const shortcut =
@@ -215,11 +236,15 @@ const listen = () => {
   });
 };
 
+export const isEscape = (event: { composing: boolean; key: string }) =>
+  event.key === "Escape" && !event.composing;
+
 let listening = false;
 
 /**
  * Goes on the element around a dialog, which passes `finalFocus: false` to the
- * kit. It runs before the kit moves the cursor.
+ * kit and closes when this element hears `isEscape`. It runs before the kit
+ * moves the cursor.
  */
 export const WayBack = Mount.makeStream(
   "WayBack",
