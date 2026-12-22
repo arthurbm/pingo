@@ -1,10 +1,10 @@
 import { Effect, Schema, Stream } from "effect";
 import { Component, Mount } from "effect/ui";
-import type { Block, Piece } from "./reading-blocks.ts";
-import { blocksOf, piecesOf } from "./reading-blocks.ts";
+import type { Block, Piece, Sheet } from "./reading-blocks.ts";
+import { piecesOf, sheetsOf } from "./reading-blocks.ts";
 import { moveOffset } from "./text-change.ts";
 
-/** With more blocks than this, those out of sight are not laid out. */
+/** With more sheets than this, those out of sight are not laid out. */
 const FEW = 3;
 /** How wide a letter is on average, in the size of its text. */
 const LETTER = 0.47;
@@ -53,13 +53,22 @@ const codeOf = ({ first, last, text }: Block) => {
   ];
 };
 
-/** Tells links and code apart. Until then the block is only its text. */
-const format = (node: HTMLElement, block: Block) => {
+const formatBlock = (node: Element, block: Block) => {
   const parts = block.code
     ? codeOf(block)
     : piecesOf(block.text, block.cut).map(elementOf);
   if (parts.length > 1 || parts.some((part) => part instanceof HTMLElement)) {
     node.replaceChildren(...parts);
+  }
+};
+
+/** Tells links and code apart. Until then the sheet is only its text. */
+const format = (node: Element, { blocks }: Sheet) => {
+  for (const [index, block] of blocks.entries()) {
+    const part = node.children[index];
+    if (part) {
+      formatBlock(part, block);
+    }
   }
 };
 
@@ -80,53 +89,64 @@ const sameBlock = (a: Block, b: Block | undefined) =>
   a.first === b.first &&
   a.last === b.last;
 
-/** How many blocks at the start are the same. */
-const sameStart = (a: readonly Block[], b: readonly Block[]) => {
-  const changed = a.findIndex((block, index) => !sameBlock(block, b[index]));
+/** How many sheets at the start are the same. */
+const sameStart = (a: readonly Sheet[], b: readonly Sheet[]) => {
+  const changed = a.findIndex(({ blocks }, index) => {
+    const now = b[index]?.blocks ?? [];
+    return (
+      blocks.length !== now.length ||
+      !blocks.every((block, place) => sameBlock(block, now[place]))
+    );
+  });
   return changed < 0 ? a.length : changed;
 };
 
 /**
- * One block, for now only with its text. `emsWide` is the width of the text if
- * the browser may leave the block out while it is out of sight.
+ * One sheet, for now only with its text. `emsWide` is the width of the text if
+ * the browser may leave the sheet out while it is out of sight.
  */
-const nodeOf = (block: Block, emsWide: number | undefined) => {
-  const node = document.createElement("div");
-  node.textContent = block.text;
-  if (block.code) {
-    node.className = [
-      CODE,
-      "px-3",
-      block.first ? "rounded-t-xl pt-2" : "",
-      block.last ? "rounded-b-xl pb-2" : "",
-    ].join(" ");
+const nodeOf = ({ blocks }: Sheet, emsWide: number | undefined) => {
+  const sheet = document.createElement("div");
+  for (const { code, first, last, text } of blocks) {
+    const node = document.createElement("div");
+    node.textContent = text;
+    if (code) {
+      node.className = [
+        CODE,
+        "px-3",
+        first ? "rounded-t-xl pt-2" : "",
+        last ? "rounded-b-xl pb-2" : "",
+      ].join(" ");
+    }
+    sheet.append(node);
   }
   if (emsWide !== undefined) {
-    node.style.contentVisibility = "auto";
-    node.style.containIntrinsicBlockSize = `auto ${linesIn(block, emsWide)}lh`;
+    const lines = blocks.map((block) => linesIn(block, emsWide));
+    sheet.style.contentVisibility = "auto";
+    sheet.style.containIntrinsicBlockSize = `auto ${lines.reduce((all, some) => all + some, 0)}lh`;
   }
-  return node;
+  return sheet;
 };
 
 /** What is on screen, and the way between it and the text as written. */
 const makeText = (root: HTMLElement, scroller: Element) => {
   let body = "";
-  let blocks: readonly Block[] = [];
-  const pending = new Map<Element, Block>();
+  let sheets: readonly Sheet[] = [];
+  const pending = new Map<Element, Sheet>();
 
   /** The character at this position, wherever it is drawn. */
   const pointAt = (offset: number): readonly [Node, number] => {
     let left = offset;
     let index = 0;
-    for (; index < blocks.length - 1; index += 1) {
-      const { length } = blocks[index]?.text ?? "";
+    for (; index < sheets.length - 1; index += 1) {
+      const { length = 0 } = sheets[index] ?? {};
       if (left < length) {
         break;
       }
       left -= length;
     }
-    const block = root.childNodes[index] ?? root;
-    const texts = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    const sheet = root.childNodes[index] ?? root;
+    const texts = document.createTreeWalker(sheet, NodeFilter.SHOW_TEXT);
     let text = texts.nextNode();
     while (text) {
       const { length } = text.textContent ?? "";
@@ -137,7 +157,7 @@ const makeText = (root: HTMLElement, scroller: Element) => {
       left -= length;
       text = next;
     }
-    return [block, 0];
+    return [sheet, 0];
   };
 
   const offsetOf = (node: Node | null, offset: number) => {
@@ -218,15 +238,15 @@ const makeText = (root: HTMLElement, scroller: Element) => {
   /** The first character on or below the line `top`. */
   const firstVisible = (top: number) => {
     const index = firstBelow(
-      blocks.length,
+      sheets.length,
       top,
-      (block) => root.children[block]?.getBoundingClientRect().bottom ?? 0
+      (sheet) => root.children[sheet]?.getBoundingClientRect().bottom ?? 0
     );
     let start = 0;
-    for (const { text } of blocks.slice(0, index)) {
-      start += text.length;
+    for (const { length } of sheets.slice(0, index)) {
+      start += length;
     }
-    const { length } = blocks[index]?.text ?? "";
+    const { length = 0 } = sheets[index] ?? {};
     return (
       start + firstBelow(length, top, (offset) => boxAt(start + offset).bottom)
     );
@@ -240,9 +260,9 @@ const makeText = (root: HTMLElement, scroller: Element) => {
       }
       keepSelected(() => {
         for (const { target } of near) {
-          const block = pending.get(target);
-          if (block) {
-            format(target as HTMLElement, block);
+          const sheet = pending.get(target);
+          if (sheet) {
+            format(target, sheet);
           }
           pending.delete(target);
           formatNear.unobserve(target);
@@ -253,8 +273,8 @@ const makeText = (root: HTMLElement, scroller: Element) => {
     { root: scroller, rootMargin: "100% 0px" }
   );
 
-  const draw = (next: readonly Block[]) => {
-    const same = sameStart(blocks, next);
+  const draw = (next: readonly Sheet[]) => {
+    const same = sameStart(sheets, next);
     for (const node of [...root.children].slice(same)) {
       pending.delete(node);
       formatNear.unobserve(node);
@@ -269,23 +289,23 @@ const makeText = (root: HTMLElement, scroller: Element) => {
           )
         : undefined;
     const drawn = document.createDocumentFragment();
-    for (const [index, block] of next.slice(same).entries()) {
-      const node = nodeOf(block, emsWide);
+    for (const [index, sheet] of next.slice(same).entries()) {
+      const node = nodeOf(sheet, emsWide);
       if (same + index < FEW) {
-        format(node, block);
+        format(node, sheet);
       } else {
-        pending.set(node, block);
+        pending.set(node, sheet);
         formatNear.observe(node);
       }
       drawn.append(node);
     }
     root.append(drawn);
-    blocks = next;
+    sheets = next;
   };
 
   /** Shows this text, and keeps the line at the top of the view where it is. */
   const show = (next: string) => {
-    if (next === body && blocks.length > 0) {
+    if (next === body && sheets.length > 0) {
       return;
     }
     const before = body;
@@ -296,7 +316,7 @@ const makeText = (root: HTMLElement, scroller: Element) => {
     const top = reading === undefined ? 0 : boxAt(reading).top;
     const moved = (offset: number) => moveOffset(before, next, offset);
     keepSelected(() => {
-      draw(blocksOf(next));
+      draw(sheetsOf(next));
       body = next;
     }, moved);
     if (reading !== undefined) {

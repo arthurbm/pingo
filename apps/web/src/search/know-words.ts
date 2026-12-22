@@ -5,7 +5,7 @@ import { NoteSync } from "#notes/note-sync";
 import { readWords } from "./near.ts";
 
 /** How long it reads before the browser may do something else. */
-const SLICE_MILLIS = 6;
+const SLICE_MILLIS = 12;
 
 /**
  * Reads the words of the current notes while the browser is idle, for

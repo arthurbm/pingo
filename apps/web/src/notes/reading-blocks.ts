@@ -105,6 +105,30 @@ export const blocksOf = (body: string): readonly Block[] => {
     : blocks;
 };
 
+/** Blocks that follow each other, enough of them to be worth leaving out. */
+export interface Sheet {
+  readonly blocks: readonly Block[];
+  /** Of its text. */
+  readonly length: number;
+}
+
+/** A text with a hundred bits of code should not be a hundred things to skip. */
+export const sheetsOf = (body: string): readonly Sheet[] => {
+  const sheets: Sheet[] = [];
+  let blocks: Block[] = [];
+  let length = 0;
+  for (const block of blocksOf(body)) {
+    blocks.push(block);
+    length += block.text.length;
+    if (length >= BLOCK / 2) {
+      sheets.push({ blocks, length });
+      blocks = [];
+      length = 0;
+    }
+  }
+  return blocks.length > 0 ? [...sheets, { blocks, length }] : sheets;
+};
+
 export interface Piece {
   /** Where a link leads. */
   readonly href?: string;

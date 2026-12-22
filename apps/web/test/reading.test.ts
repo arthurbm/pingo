@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { blocksOf, piecesOf } from "../src/notes/reading-blocks.ts";
+import { blocksOf, piecesOf, sheetsOf } from "../src/notes/reading-blocks.ts";
 
 /** Links as `[address]` and code as `<code>`, to see them in the text. */
 const marked = (text: string) =>
@@ -77,4 +77,14 @@ it("keeps a text of ordinary length in one part", () => {
   const text = `${"Uma frase. ".repeat(500)}\n\nhttps://a.com`;
   expect(blocksOf(text)).toHaveLength(1);
   expect(blocksOf("")).toHaveLength(1);
+});
+
+it("puts many bits of code together, and loses none", () => {
+  const text = "um pouco:\n```\nconst a = 1;\n```\n".repeat(2000);
+  const sheets = sheetsOf(text);
+  expect(blocksOf(text)).toHaveLength(4000);
+  expect(sheets.length).toBeLessThan(50);
+  expect(
+    sheets.flatMap(({ blocks }) => blocks.map((block) => block.text)).join("")
+  ).toBe(text);
 });
