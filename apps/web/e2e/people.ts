@@ -105,6 +105,6 @@ export const seed = async (
         headers,
       }
     );
-    expect(response.ok()).toBe(true);
+    expect(response.ok(), await response.text()).toBe(true);
   }
 };

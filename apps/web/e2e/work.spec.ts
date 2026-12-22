@@ -315,6 +315,8 @@ test("the first real test: dictated on the phone, found and copied at work", asy
   }
   expect(traffic.api()).not.toMatch(COUNTS);
   expect(await leftOnDevice(work)).toEqual(NOTHING);
+  // An answer still on its way would be cut when this browser closes.
+  await workContext.unrouteAll({ behavior: "wait" });
 });
 
 test("text kept by an app without destinations is sent to the inbox", async ({

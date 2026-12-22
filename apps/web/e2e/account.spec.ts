@@ -128,12 +128,18 @@ test("a page left open does nothing to whoever signed in after it", async ({
   // Her login ends, and somebody else signs in from another window.
   await tablet.clearCookies();
   const bruno = await tablet.newPage();
+  // Google lists only who it knows when its page opens.
+  const email = await newPerson(bruno);
   await bruno.goto("/sign-in");
   await bruno.getByRole("button", { name: "Entrar com o Google" }).click();
-  await pickAccount(bruno, await newPerson(bruno));
+  await pickAccount(bruno, email);
   await expect(
     bruno.getByRole("textbox", { name: "Texto da nota" })
   ).toBeFocused();
+  // His window may show hers for a moment first, before the server lets him in.
+  await expect
+    .poll(async () => (await tablet.request.get("/api/browser")).json())
+    .toMatchObject({ status: { _tag: "Trusted" } });
   await seed(tablet, ["do Bruno"]);
 
   const menu = ana.getByRole("button", { name: "Pingo, menu" });
