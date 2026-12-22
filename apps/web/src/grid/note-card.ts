@@ -18,6 +18,11 @@ import { GAP, LINE, previewOf } from "./shape.ts";
 /** Few enough letters for a card with room to show them larger. */
 const LARGE = 32;
 const LARGE_LINES = 4;
+/**
+ * From this width on, in rem, a card has room for the archive. A container query
+ * would say the same, and work out every card again in each frame it moves.
+ */
+const ROOMY = 14.125;
 /** What a screen reader calls a **Note** without a title. */
 const NAME = 120;
 
@@ -61,6 +66,8 @@ const actions = <M>(
   note: LocalNote,
   grip: View.Input<M>,
   menuOpen: boolean,
+  /** Whether the archive has room beside the others. */
+  roomy: boolean,
   { archived, asked }: CardEvents<M>
 ) =>
   h.div
@@ -84,7 +91,8 @@ const actions = <M>(
                   type: "button",
                 })
                 .class(
-                  "hidden size-9 place-items-center rounded-lg text-soft hover:bg-tint hover:text-fg pointer-fine:@min-[12rem]:grid"
+                  "hidden size-9 place-items-center rounded-lg text-soft hover:bg-tint hover:text-fg",
+                  roomy && "pointer-fine:grid"
                 )
                 .on("click", archived(note.id))
                 .children(Icon(h, "archive"))),
@@ -131,6 +139,7 @@ export const noteCard = <M>(
 ) => {
   const preview = previewOf(note);
   const { lines, span, title } = card;
+  const width = span * column - GAP;
   const meta = `card-${note.id}`;
   const refused = note.state._tag === "Refused";
   const status = (refused && text.notSaved) || (pending && text.pending);
@@ -143,14 +152,14 @@ export const noteCard = <M>(
       "data-item": note.id,
     })
     .class(
-      "group @container contain-strict absolute scroll-my-4 overflow-hidden rounded-xl border border-line/70 bg-panel px-4 pt-[0.8125rem] hover:border-control has-[>a:focus-visible]:outline-2 has-[>a:focus-visible]:outline-accent has-[>a:focus-visible]:-outline-offset-2",
+      "group contain-strict absolute scroll-my-4 overflow-hidden rounded-xl border border-line/70 bg-panel px-4 pt-[0.8125rem] hover:border-control has-[>a:focus-visible]:outline-2 has-[>a:focus-visible]:outline-accent has-[>a:focus-visible]:-outline-offset-2",
       look
     )
     .style({
       height: `${(lines + FRAME_LINES) * LINE - GAP}rem`,
       left: `${card.column * column}rem`,
       top: `${card.top * LINE}rem`,
-      width: `${span * column - GAP}rem`,
+      width: `${width}rem`,
     })
     .on("focusin", events.focused(note.id))
     .children(
@@ -207,7 +216,7 @@ export const noteCard = <M>(
                 whenOf(note.editedAt),
                 note.labels.length > 0 && ` · ${note.labels.join(", ")}`
               ),
-            actions(h, note, grip, menuOpen, events)
+            actions(h, note, grip, menuOpen, width >= ROOMY, events)
           ),
           // Who sees it has a line of its own, over the actions, so that none
           // of them ever cuts it.

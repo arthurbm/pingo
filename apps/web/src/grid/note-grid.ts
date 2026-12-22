@@ -765,6 +765,7 @@ export const NoteGrid = Html.component({
                   pinnedCards(
                     h,
                     {
+                      above: HEADING,
                       atWork,
                       // The cursor may be on its way to one far above.
                       isDrawn: (row) =>
@@ -805,12 +806,14 @@ export const NoteGrid = Html.component({
                 ],
               book &&
                 all &&
+                places &&
                 notes.length > 0 &&
                 h.ul
                   .attr(
                     "aria-label",
                     pinned.length > 0 ? text.otherNotes : undefined
                   )
+                  .attr("data-above", `${places.below * LINE}`)
                   .class("relative")
                   .style({ height: `${all.lines * LINE - GAP}rem` })
                   .on("keydown", pressed, { preventDefault: true })

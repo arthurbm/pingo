@@ -45,10 +45,17 @@ export const stop = (element: HTMLElement) => {
   element.style.removeProperty("z-index");
 };
 
-const frameOf = ({ opacity, scale, x, y }: Look): Keyframe => ({
-  opacity,
-  transform: `translate(${x}px, ${y}px) scale(${scale})`,
-});
+const moveOf = ({ scale, x, y }: Look) =>
+  `translate(${x}px, ${y}px)${scale === 1 ? "" : ` scale(${scale})`}`;
+
+/** Only what changes, or each card would become a picture to blend. */
+const framesOf = (from: Look, to: Look): Keyframe[] => {
+  const fades = from.opacity !== 1 || to.opacity !== 1;
+  return [from, to].map((look) => ({
+    ...(fades && { opacity: look.opacity }),
+    transform: moveOf(look),
+  }));
+};
 
 /** With reduced motion an element may fade and does not move. */
 const inPlace = ({ opacity }: Look): Look => ({ ...HOME, opacity });
@@ -82,7 +89,7 @@ export const glide = (
     stop(element);
     return;
   }
-  const animation = element.animate([frameOf(start), frameOf(end)], {
+  const animation = element.animate(framesOf(start, end), {
     delay,
     duration: millisOf(duration),
     easing: curveOf(curve),

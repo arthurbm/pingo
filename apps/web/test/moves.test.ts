@@ -1,8 +1,8 @@
 import { Effect } from "effect";
 import { TestClock } from "effect/testing";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { shownNotes } from "#grid/shown-notes";
-import { firstOfBurst } from "#moves/burst";
+import { afterBurst } from "#moves/burst";
 import { Moves } from "#moves/moves";
 import type { Drawn } from "#moves/plan-moves";
 import { planMoves } from "#moves/plan-moves";
@@ -86,13 +86,24 @@ it("shows a note thrown away at work go at once, and lets it fade at home", asyn
   expect(seen).toEqual([[], [{ id: ID, toward: 0 }]]);
 });
 
-it("reacts once to many notes put away in a row", () => {
-  const isFirst = firstOfBurst(1000);
-  expect([0, 300, 900, 1800, 2900].map(isFirst)).toEqual([
-    true,
-    false,
-    false,
-    false,
-    true,
-  ]);
+it("reacts once to many notes put away in a row, when the last one is gone", () => {
+  vi.useFakeTimers();
+  const seen: number[] = [];
+  const react = afterBurst<string>(() => seen.push(performance.now()));
+  const start = performance.now();
+  for (let count = 0; count < 10; count += 1) {
+    react("glance");
+    vi.advanceTimersByTime(250);
+  }
+  expect(seen).toEqual([]);
+  vi.advanceTimersByTime(1000);
+  // Another one soon after belongs to the same burst.
+  react("glance");
+  vi.advanceTimersByTime(3000);
+  expect(seen.map((time) => time - start)).toEqual([9 * 250 + 320]);
+
+  react("glance");
+  vi.advanceTimersByTime(1000);
+  expect(seen).toHaveLength(2);
+  vi.useRealTimers();
 });

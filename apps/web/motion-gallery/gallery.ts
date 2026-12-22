@@ -161,7 +161,10 @@ const handsOn = (page: Page): Device => {
       await wait(50);
       element = find(name);
     }
-    if (element) {
+    if (element?.matches("[aria-haspopup=menu], [role=menuitem]")) {
+      // The kit opens a menu for the first of these, and closes it for the next.
+      element.click();
+    } else if (element) {
       pointer("pointerdown", element);
       pointer("pointerup", element, { buttons: 0 });
       pointer("click", element, { buttons: 0, detail: 1 });
@@ -302,7 +305,9 @@ const playMoment = async (moment: (typeof moments)[number]) => {
   playing += 1;
   const turn = playing;
   said.textContent = moment.what;
-  const ready = await restart(moment);
+  const starting = restart(moment);
+  frame.scrollIntoView({ block: "center" });
+  const ready = await starting;
   await wait(500);
   if (turn === playing) {
     await moment.play(ready);

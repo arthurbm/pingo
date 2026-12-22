@@ -13,7 +13,7 @@ export interface Device {
   readonly tap: (name: string) => Promise<void>;
   readonly type: (text: string) => Promise<void>;
   readonly wait: (millis: number) => Promise<void>;
-  readonly window: Window & { readonly world: World };
+  readonly window: Window & typeof globalThis & { readonly world: World };
 }
 
 interface Moment {
@@ -246,16 +246,22 @@ export const moments: readonly Moment[] = [
   {
     device: "computer",
     label: "Duas versões de uma nota",
-    play: async ({ click, press, type, wait, window: { world } }) => {
+    play: async ({ click, type, wait, window: page }) => {
       await click("[data-item]:nth-child(4) [data-card]");
       await wait(500);
       await click("[data-panel] [title='Editar']");
       await wait(500);
-      world.turn("conflicting");
+      page.world.turn("off");
       await type(" e mais isto");
-      await press("textarea[name=body]", "Escape");
-      await wait(100);
-      await click("[data-panel] [aria-label='Voltar às notas']");
+      await click("Concluir");
+      await wait(400);
+      await click("[data-panel] [title='Voltar às notas']");
+      await wait(500);
+      // With the cursor on a card, the grid would only count it.
+      if (page.document.activeElement instanceof page.HTMLElement) {
+        page.document.activeElement.blur();
+      }
+      page.world.turn("conflicting");
     },
     what: "A cópia sai de trás da original, e o Pingo confirma que nada se perdeu.",
   },
@@ -274,7 +280,7 @@ export const moments: readonly Moment[] = [
     label: "Esvaziar a lixeira",
     play: async ({ click, wait, window: { world } }) => {
       world.throwAway(world.notes().slice(0, 5));
-      await click("Pingo");
+      await click("Pingo, menu");
       await wait(400);
       await click("Lixeira");
       await wait(700);
@@ -298,7 +304,7 @@ export const moments: readonly Moment[] = [
     device: "computer",
     label: "Trocar a cor da gota",
     play: async ({ click, wait }) => {
-      await click("Pingo");
+      await click("Pingo, menu");
       await wait(400);
       await click("Aparência");
       await wait(700);
@@ -314,7 +320,7 @@ export const moments: readonly Moment[] = [
     device: "computer",
     label: "Trocar o tema",
     play: async ({ click, wait }) => {
-      await click("Pingo");
+      await click("Pingo, menu");
       await wait(400);
       await click("Aparência");
       await wait(700);

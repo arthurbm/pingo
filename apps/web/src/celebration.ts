@@ -9,6 +9,7 @@ import { Arrivals } from "#notes/arrivals";
 import { firstDelivery } from "#notes/first-delivery";
 import { bookOf, LiveNotes } from "#notes/live-notes";
 import { text } from "#text";
+import { whenDrawn } from "#when-drawn";
 
 /** Something rare enough for Pingo to jump for joy. */
 const Occasion = Schema.Literals(["connected", "firstDelivery"]);
@@ -37,14 +38,9 @@ const Clear = Command.make("ClearCelebration", { mode: "switch" }, () =>
 );
 
 /** Brings a plane to the card that just came. */
-const bring = (id: string) => {
-  const card = document
-    .querySelector(`[data-item="${CSS.escape(id)}"]`)
-    ?.getBoundingClientRect();
-  if (card) {
-    const to = middleOf(card);
-    flyPlane({ x: to.x - 280, y: -40 }, to, "lands");
-  }
+const bring = (card: Element) => {
+  const to = middleOf(card.getBoundingClientRect());
+  flyPlane({ x: to.x - 280, y: -40 }, to, "lands");
 };
 
 /** The notes are on screen, where the code of the computer was. */
@@ -52,18 +48,24 @@ const Uncover = Command.make("UncoverNotes", {}, () => Effect.sync(clearCode))
   .make()
   .pipe(Command.asNoop);
 
-/** Whether this is the first delivery, which happens once in a browser. */
+/**
+ * Whether this is the first delivery, which happens once in a browser. A card
+ * that waits behind the counter is no moment yet, so the next one can be it.
+ */
 const Welcome = Command.make(
   "WelcomeFirst",
   { args: { id: Schema.String } },
-  ({ id }) =>
-    Effect.sync(() => {
-      if (!firstDelivery.isFirst()) {
-        return CelebrationMessage.Passed();
-      }
-      bring(id);
-      return CelebrationMessage.Began({ occasion: "firstDelivery" });
-    })
+  Effect.fnUntraced(function* ({ id }) {
+    let card: HTMLElement | undefined;
+    yield* whenDrawn(`[data-item="${CSS.escape(id)}"]`, (drawn) => {
+      card = drawn;
+    });
+    if (!(card && firstDelivery.isFirst())) {
+      return CelebrationMessage.Passed();
+    }
+    bring(card);
+    return CelebrationMessage.Began({ occasion: "firstDelivery" });
+  })
 );
 
 const words = {

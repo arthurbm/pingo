@@ -63,7 +63,8 @@ export const makePictures = (list: HTMLElement) => {
       { id, toward }: Leave,
       element: HTMLElement,
       place: Place,
-      from = lookOf(element)
+      /** Where the places of the list are counted from. */
+      origin: { readonly x: number; readonly y: number }
     ) => {
       drop(id);
       const picture = pictureOf(element, place);
@@ -71,6 +72,7 @@ export const makePictures = (list: HTMLElement) => {
         // Before the rest, so that what closes the gap goes over it.
         list.prepend(layer);
       }
+      layer.style.translate = `${origin.x}px ${origin.y}px`;
       layer.append(picture);
       shown.set(id, { picture, place });
       const to =
@@ -82,7 +84,7 @@ export const makePictures = (list: HTMLElement) => {
           drop(id);
         }
       };
-      const fade = glide(picture, from, {
+      const fade = glide(picture, lookOf(element), {
         duration: toward === 0 ? "swap" : "move",
         to,
       });
