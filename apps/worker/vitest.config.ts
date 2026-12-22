@@ -1,8 +1,65 @@
-import { cloudflareTest } from "@cloudflare/vitest-plugin";
+import {
+  cloudflareTest,
+  readD1Migrations,
+} from "@cloudflare/vitest-plugin";
+import { EMULATED_CLIENT, emulatedGoogle } from "@pingo/emulated-google";
 import { defineConfig } from "vitest/config";
 
+/** Google's real addresses, which the Worker and its tests call as usual. */
+const GOOGLE_HOSTS = /^https:\/\/(?:accounts\.google|oauth2\.googleapis)\.com\//u;
+const GOOGLE = "https://accounts.google.com";
+
 export default defineConfig({
-  define: { __PINGO_DEV_SERVER__: "true" },
-  plugins: [cloudflareTest({ config: "../web/cloudflare.config.ts" })],
-  test: { maxWorkers: 2 },
+  plugins: [
+    cloudflareTest(async () => {
+      const google = emulatedGoogle({
+        baseUrl: GOOGLE,
+        redirectUri: "https://pingo.test/api/auth/callback/google",
+      });
+      return {
+        config: "../web/cloudflare.config.ts",
+        main: "./src/dev/index.ts",
+        miniflare: {
+          bindings: {
+            APP_ORIGIN: "https://pingo.test",
+            BETTER_AUTH_SECRET: "only-for-tests-0123456789abcdefghij",
+            GOOGLE_CLIENT_ID: EMULATED_CLIENT.id,
+            GOOGLE_CLIENT_SECRET: EMULATED_CLIENT.secret,
+            MIGRATIONS: await readD1Migrations("./migrations"),
+          },
+          /** The Worker's whole internet. Nothing real can be reached. */
+          outboundService: async (request) => {
+            const answer = GOOGLE_HOSTS.test(request.url)
+              ? await google(
+                  // Google serves the token endpoint from another host and path.
+                  new Request(
+                    request.url.replace(
+                      "https://oauth2.googleapis.com/token",
+                      `${GOOGLE}/oauth2/token`
+                    ),
+                    {
+                      body:
+                        request.method === "GET" ? null : await request.text(),
+                      headers: [...request.headers],
+                      method: request.method,
+                    }
+                  )
+                )
+              : undefined;
+            return new Response(await answer?.arrayBuffer(), {
+              headers: [...(answer?.headers ?? [])],
+              status: answer?.status ?? 599,
+            });
+          },
+        },
+      };
+    }),
+  ],
+  test: {
+    // With its file cache, Vitest sends every known module to each new test
+    // file in one message. Effect and Better Auth together pass the 32 MiB that
+    // `workerd` accepts, and it stops.
+    fsModuleCache: false,
+    maxWorkers: 2, setupFiles: ["./test/setup.ts"],
+  },
 });

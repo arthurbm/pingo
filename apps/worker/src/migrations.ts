@@ -26,5 +26,20 @@ export const migrations = SqliteMigrator.layer({
         PRIMARY KEY (note_id, operation_id)
       ) WITHOUT ROWID`;
     }),
+    "0003_trusted_browsers": Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      // At most one row, which outlives every browser.
+      yield* sql`CREATE TABLE activation (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        activated_at INTEGER NOT NULL,
+        recovery_hash TEXT NOT NULL,
+        recovery_salt TEXT NOT NULL,
+        recovery_stored_at INTEGER
+      )`;
+      yield* sql`CREATE TABLE trusted_browsers (
+        id TEXT PRIMARY KEY,
+        trusted_at INTEGER NOT NULL
+      ) WITHOUT ROWID`;
+    }),
   }),
 });

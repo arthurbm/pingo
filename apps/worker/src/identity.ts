@@ -1,6 +1,7 @@
 import { Unauthenticated } from "@pingo/domain";
 import { Effect } from "effect";
 import { Cookies } from "effect/http";
+import { login } from "./login.ts";
 
 /**
  * Tells the owner's object which **Session** a request belongs to. The Worker
@@ -8,23 +9,69 @@ import { Cookies } from "effect/http";
  */
 export const SESSION_HEADER = "x-pingo-session";
 
-const DEV_OWNER_COOKIE = "pingo-dev-owner";
+/** Whose data a request may reach, and through which **Session**. */
+export interface Identity {
+  /** `Set-Cookie` values for the answer. */
+  readonly cookies: readonly string[];
+  /** Names the owner's object. */
+  readonly owner: string;
+  /**
+   * Identifies the browser, not the login, because trust outlives a login. It
+   * is a hash, so it can be stored and shown without giving access.
+   */
+  readonly session: string;
+}
+
+export type Identify = (
+  request: Request
+) => Effect.Effect<Identity, Unauthenticated>;
 
 /**
- * Local identity: whoever the cookie names, `dev` without the cookie, nobody
- * when it is empty. The build removes this branch from every deployable Worker,
- * whatever its mode, and `pnpm deploy:dry-run` fails if it is still there.
+ * The browser's own credential, apart from the login. The owner's object trusts
+ * it by hash. Without a login it opens nothing.
  */
-const developmentOwner = (request: Request): string | undefined => {
-  const cookies = Cookies.parseHeader(request.headers.get("cookie") ?? "");
-  return cookies[DEV_OWNER_COOKIE] ?? "dev";
+const BROWSER_COOKIE = "__Host-pingo-browser";
+/** The longest a browser keeps a cookie. Every start of the app renews it. */
+const BROWSER_COOKIE_SECONDS = 400 * 24 * 60 * 60;
+const CREDENTIAL = /^[\w-]{43}$/u;
+
+const newCredential = () =>
+  crypto.getRandomValues(new Uint8Array(32)).toBase64({
+    alphabet: "base64url",
+    omitPadding: true,
+  });
+
+const hashOf = async (credential: string) => {
+  const bytes = new TextEncoder().encode(credential);
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)).toHex();
 };
 
-/** Resolves whose data a request may reach, and through which **Session**. */
-export const identify = Effect.fn("identify")(function* (request: Request) {
-  const owner = __PINGO_DEV_SERVER__ ? developmentOwner(request) : undefined;
-  if (!owner) {
-    return yield* new Unauthenticated();
+/** Requires a login, and gives a browser that has none its credential. */
+export const signedInBrowser: Identify = Effect.fn("signedInBrowser")(
+  function* (request) {
+    const { headers, response } = yield* Effect.promise(() =>
+      login().api.getSession({
+        headers: request.headers,
+        // A live connection cannot answer with the renewed cookie.
+        query: { disableRefresh: request.headers.has("upgrade") },
+        returnHeaders: true,
+      })
+    );
+    if (!response) {
+      return yield* new Unauthenticated();
+    }
+    const saved = Cookies.parseHeader(request.headers.get("cookie") ?? "")[
+      BROWSER_COOKIE
+    ];
+    const credential =
+      saved && CREDENTIAL.test(saved) ? saved : newCredential();
+    return {
+      cookies: [
+        ...headers.getSetCookie(),
+        `${BROWSER_COOKIE}=${credential}; Max-Age=${BROWSER_COOKIE_SECONDS}; Path=/; HttpOnly; Secure; SameSite=Strict`,
+      ],
+      owner: response.user.id,
+      session: yield* Effect.promise(() => hashOf(credential)),
+    };
   }
-  return { owner, session: "dev" };
-});
+);

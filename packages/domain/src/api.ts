@@ -1,24 +1,53 @@
 import { Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
+import {
+  AlreadyActivated,
+  BrowserStatus,
+  RecoveryCode,
+  RecoveryCodeReplaced,
+  Unapproved,
+  Unauthenticated,
+} from "./browser.ts";
 import { NoteId, NoteReceipt, NoteWrite, WriteRefused } from "./notes.ts";
 
-/** The request carries no identity this deployment accepts. */
-export class Unauthenticated extends Schema.TaggedError<Unauthenticated>()(
-  "Unauthenticated",
-  {},
-  { httpApiStatus: 401 }
-) {}
-
 /** The HTTP contract. The web app derives its client from it. */
-export const PingoApi = HttpApi.make("pingo").add(
-  HttpApiGroup.make("notes")
-    .add(
-      HttpApiEndpoint.put("write", "/notes/:id", {
-        error: [Unauthenticated, WriteRefused],
-        params: { id: NoteId },
-        payload: NoteWrite,
-        success: NoteReceipt,
-      })
-    )
-    .prefix("/api")
-);
+export const PingoApi = HttpApi.make("pingo")
+  .add(
+    HttpApiGroup.make("notes")
+      .add(
+        HttpApiEndpoint.put("write", "/notes/:id", {
+          error: [Unauthenticated, Unapproved, WriteRefused],
+          params: { id: NoteId },
+          payload: NoteWrite,
+          success: NoteReceipt,
+        })
+      )
+      .prefix("/api")
+  )
+  .add(
+    HttpApiGroup.make("browser")
+      .add(
+        HttpApiEndpoint.get("status", "/", {
+          error: Unauthenticated,
+          success: BrowserStatus,
+        })
+      )
+      .add(
+        /**
+         * Trusts the owner's first browser. Until the code is confirmed as
+         * stored, the same browser may ask again and gets another one.
+         */
+        HttpApiEndpoint.post("activate", "/activation", {
+          error: [Unauthenticated, AlreadyActivated],
+          success: RecoveryCode,
+        })
+      )
+      .add(
+        HttpApiEndpoint.post("confirmRecoveryCode", "/recovery-code/stored", {
+          error: [Unauthenticated, Unapproved, RecoveryCodeReplaced],
+          payload: RecoveryCode,
+          success: Schema.Void,
+        })
+      )
+      .prefix("/api/browser")
+  );

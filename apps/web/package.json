@@ -19,6 +19,7 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.2.0",
+    "@pingo/emulated-google": "workspace:*",
     "@playwright/test": "1.66.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "24.19.5",

@@ -13,10 +13,12 @@
     "@effect/platform-cloudflare": "4.2.1",
     "@effect/sql-sqlite-do": "4.2.1",
     "@pingo/domain": "workspace:*",
+    "better-auth": "1.7.31",
     "effect": "catalog:"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.13.0",
+    "@pingo/emulated-google": "workspace:*",
     "cf": "1.2.0",
     "typescript": "catalog:",
     "vitest": "catalog:"

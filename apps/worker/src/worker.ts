@@ -1,0 +1,97 @@
+import { env, exports } from "cloudflare:workers";
+import { CloudflareTracer } from "@effect/platform-cloudflare";
+import { Unauthenticated } from "@pingo/domain";
+import { Effect, Schema } from "effect";
+import type { Identify } from "./identity.ts";
+import { SESSION_HEADER } from "./identity.ts";
+import {
+  isFromApp,
+  LOGIN_PATH,
+  SIGN_OUT_PATH,
+  serveLogin,
+} from "./login-routes.ts";
+
+const encodeUnauthenticated = Schema.encodeSync(Unauthenticated);
+const SAFE_METHODS = new Set(["GET", "HEAD"]);
+
+/**
+ * Whether a request may only come from the app itself. A page elsewhere,
+ * including another subdomain, can send these with the person's cookies.
+ */
+const needsOrigin = (request: Request) =>
+  !SAFE_METHODS.has(request.method) || request.headers.has("upgrade");
+
+/** The Worker. `identify` is how a request proves whose it is. */
+export const makeWorker = (identify: Identify) => {
+  /**
+   * Identifies the owner and hands the request to their Durable Object, which
+   * serves the whole HTTP and WebSocket contract next to its data.
+   */
+  const forward = Effect.fn("Worker.forward")(
+    function* (request: Request) {
+      const { cookies, owner, session } = yield* identify(request);
+      const forwarded = new Request(request);
+      // Credentials stop here. The object only needs to know the session.
+      forwarded.headers.delete("cookie");
+      forwarded.headers.set(SESSION_HEADER, session);
+      const answer = yield* Effect.promise(() =>
+        exports.OwnerObject.getByName(owner).fetch(forwarded)
+      );
+      if (answer.webSocket) {
+        return answer;
+      }
+      const response = new Response(answer.body, answer);
+      for (const cookie of cookies) {
+        response.headers.append("set-cookie", cookie);
+      }
+      return response;
+    },
+    Effect.catchTag("Unauthenticated", (error) =>
+      Effect.succeed(
+        Response.json(encodeUnauthenticated(error), { status: 401 })
+      )
+    )
+  );
+
+  /** Data stops flowing before the login goes, in case only one of them works. */
+  const disconnect = Effect.fn("Worker.disconnect")(
+    function* (request: Request) {
+      const { owner, session } = yield* identify(request);
+      yield* Effect.promise(() =>
+        exports.OwnerObject.getByName(owner).disconnect(session)
+      );
+    },
+    Effect.catchTag("Unauthenticated", () => Effect.void)
+  );
+
+  const serveApi = Effect.fn("Worker.serveApi")(function* (request: Request) {
+    const { pathname } = new URL(request.url);
+    if (needsOrigin(request) && !isFromApp(request)) {
+      return new Response("Forbidden", { status: 403 });
+    }
+    if (request.method === "POST" && pathname === SIGN_OUT_PATH) {
+      yield* disconnect(request);
+    }
+    const response = pathname.startsWith(LOGIN_PATH)
+      ? yield* Effect.promise(() => serveLogin(request))
+      : yield* forward(request);
+    if (!response.webSocket) {
+      response.headers.set("cache-control", "no-store");
+    }
+    return response;
+  });
+
+  const handle = (request: Request) => {
+    const { pathname } = new URL(request.url);
+    return pathname.startsWith("/api/")
+      ? serveApi(request)
+      : Effect.promise(() => env.ASSETS.fetch(request));
+  };
+
+  return {
+    fetch: (request) =>
+      Effect.runPromise(
+        handle(request).pipe(Effect.provide(CloudflareTracer.layer))
+      ),
+  } satisfies ExportedHandler;
+};

@@ -1,5 +1,7 @@
 import type { Note } from "@pingo/domain";
+import { Unapproved } from "@pingo/domain";
 import { Context, Effect, Layer } from "effect";
+import { Browsers } from "./browsers.ts";
 
 /** What one **Session** may do with **Notes**. */
 export interface NoteAccess {
@@ -17,10 +19,19 @@ const everything: NoteAccess = { mayRead: () => true, mayWrite: () => true };
  */
 export class Access extends Context.Service<
   Access,
-  { readonly of: (session: string) => Effect.Effect<NoteAccess> }
+  {
+    readonly of: (session: string) => Effect.Effect<NoteAccess, Unapproved>;
+  }
 >()("pingo/Access") {
-  /** Every **Session** belongs to a personal browser of the owner for now. */
-  static readonly layer = Layer.succeed(Access, {
-    of: () => Effect.succeed(everything),
-  });
+  /** A trusted browser sees everything, and any other nothing at all. */
+  static readonly layer = Layer.effect(
+    Access,
+    Effect.map(Browsers, (browsers) => ({
+      of: Effect.fn("Access.of")(function* (session) {
+        return (yield* browsers.isTrusted(session))
+          ? everything
+          : yield* new Unapproved();
+      }),
+    }))
+  );
 }

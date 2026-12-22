@@ -1,0 +1,34 @@
+import { Schema } from "effect";
+import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
+
+/** Where Google sends a browser that could not sign in, with `?error=`. */
+export const SIGN_IN_PATH = "/sign-in";
+
+/** The `error` of a Google account that nobody invited. */
+export const INVITATION_REQUIRED = "invitation_required";
+
+/**
+ * Signing in and out. The Worker answers these from Better Auth and serves no
+ * other route of it, besides Google's own return to `/api/auth/callback/google`.
+ */
+export const LoginApi = HttpApi.make("login").add(
+  HttpApiGroup.make("login")
+    .add(
+      /** Starts a Google sign-in. The browser must then open `url`. */
+      HttpApiEndpoint.post("start", "/sign-in/social", {
+        success: Schema.Struct({ url: Schema.String }),
+      })
+    )
+    .add(
+      /** Whose login this browser has. `null` when signed out. */
+      HttpApiEndpoint.get("current", "/get-session", {
+        success: Schema.NullOr(Schema.Struct({ email: Schema.String })),
+      })
+    )
+    .add(
+      HttpApiEndpoint.post("end", "/sign-out", {
+        success: Schema.Struct({ success: Schema.Boolean }),
+      })
+    )
+    .prefix("/api/auth")
+);

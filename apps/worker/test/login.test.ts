@@ -1,0 +1,194 @@
+import { env } from "cloudflare:workers";
+import { Effect } from "effect";
+import { expect, it } from "vitest";
+import deployed from "../src/index.ts";
+import { login } from "../src/login.ts";
+import { invite, makeClient, ORIGIN } from "./client.ts";
+
+const run = Effect.runPromise;
+
+const REFUSED = "/sign-in?error=invitation_required";
+
+/** What D1 holds about people, apart from invitations. */
+const storedPeople = async () => {
+  const tables = await env.IDENTITY.batch(
+    ["user", "account", "session"].map((table) =>
+      env.IDENTITY.prepare(`SELECT * FROM ${table}`)
+    )
+  );
+  return JSON.stringify(tables.map(({ results }) => results));
+};
+
+it("tells someone without an invitation and stores nothing about them", async () => {
+  const stranger = makeClient();
+
+  expect(await stranger.signIn("estranha@example.com")).toContain(REFUSED);
+
+  expect(await run(stranger.login.current())).toBeNull();
+  expect(await storedPeople()).not.toContain("estranha");
+  expect((await stranger.fetch("/api/browser")).status).toBe(401);
+});
+
+it("lets only the first Google identity use an invitation", async () => {
+  await invite("  Ana@Example.com ");
+  expect(await makeClient().signIn("ana@example.com")).toBe("/");
+
+  const heir = makeClient();
+  const landed = await heir.signIn("ana@example.com", { subject: "outra-ana" });
+
+  expect(landed).toContain("/sign-in?error=");
+  expect(await run(heir.login.current())).toBeNull();
+  expect(await makeClient().signIn("ana@example.com")).toBe("/");
+});
+
+it("refuses an address that Google cannot vouch for", async () => {
+  await invite("bia@example.com");
+  const bia = makeClient();
+
+  expect(await bia.signIn("bia@example.com", { workspace: null })).toContain(
+    REFUSED
+  );
+  expect(
+    await bia.signIn("bia@example.com", { emailVerified: false })
+  ).toContain(REFUSED);
+
+  expect(await storedPeople()).not.toContain("bia");
+  expect(await bia.signIn("bia@example.com")).toBe("/");
+});
+
+it("recovers when creating the account failed halfway", async () => {
+  await invite("caio@example.com");
+  const caio = makeClient();
+  await env.IDENTITY.exec(
+    "CREATE TRIGGER fail BEFORE INSERT ON account BEGIN SELECT RAISE(ABORT, 'down'); END"
+  );
+  expect(await caio.signIn("caio@example.com")).toContain("/sign-in?error=");
+  await env.IDENTITY.exec("DROP TRIGGER fail");
+
+  // The leftover is only removed once no sign-in can still be using it.
+  await env.IDENTITY.prepare(
+    "UPDATE user SET createdAt = '2026-01-01T00:00:00.000Z' WHERE email = ?1"
+  )
+    .bind("caio@example.com")
+    .run();
+
+  expect(await caio.signIn("caio@example.com")).toBe("/");
+});
+
+it("keeps Google's tokens and the session token to itself", async () => {
+  await invite("dora@example.com");
+  const dora = makeClient();
+  await dora.signIn("dora@example.com");
+
+  const current = await dora.fetch("/api/auth/get-session");
+  expect(await current.text()).toBe('{"email":"dora@example.com"}');
+  expect(current.headers.get("cache-control")).toBe("no-store");
+  const account = await env.IDENTITY.prepare(
+    `SELECT accessToken, refreshToken, idToken, name, image FROM account
+      JOIN user ON user.id = userId WHERE email = 'dora@example.com'`
+  ).first();
+  expect(account).toEqual({
+    accessToken: null,
+    idToken: null,
+    image: "",
+    name: "",
+    refreshToken: null,
+  });
+});
+
+it("sends the browser to Google with our callback and nothing else", async () => {
+  const response = await makeClient().fetch("/api/auth/sign-in/social", {
+    body: JSON.stringify({
+      additionalParams: { hd: "evil.example" },
+      callbackURL: "https://evil.example",
+      provider: "github",
+      scopes: ["https://www.googleapis.com/auth/drive"],
+    }),
+    method: "POST",
+  });
+
+  const { url } = (await response.json()) as { url: string };
+  const { origin, searchParams } = new URL(url);
+  expect(origin).toBe("https://accounts.google.com");
+  expect(searchParams.get("redirect_uri")).toBe(
+    `${ORIGIN}/api/auth/callback/google`
+  );
+  expect(searchParams.get("scope")?.split(" ").toSorted()).toEqual([
+    "email",
+    "openid",
+    "profile",
+  ]);
+  expect(searchParams.has("hd")).toBe(false);
+});
+
+it("refuses every other route of Better Auth", async () => {
+  await invite("eva@example.com");
+  const eva = makeClient();
+  await eva.signIn("eva@example.com");
+  const open = new Set([
+    "GET /callback/:id",
+    "GET /get-session",
+    "POST /sign-in/social",
+    "POST /sign-out",
+  ]);
+  const paths = Object.values(login().api).flatMap((endpoint) =>
+    "path" in endpoint && typeof endpoint.path === "string"
+      ? [endpoint.path]
+      : []
+  );
+  expect(paths.length).toBeGreaterThan(20);
+
+  const closed = [...new Set(paths)].flatMap((path) =>
+    ["GET", "POST", "PUT", "PATCH", "DELETE"]
+      .map((method) => `${method} ${path}`)
+      .filter((route) => !open.has(route))
+  );
+  const answers = await Promise.all(
+    closed.map(async (route) => {
+      const [method = "", path = ""] = route.split(" ");
+      const response = await eva.fetch(
+        `/api/auth${path.replaceAll(/:\w+/gu, "google")}`,
+        { method }
+      );
+      return `${response.status} ${route}`;
+    })
+  );
+
+  expect(answers).toEqual(closed.map((route) => `404 ${route}`));
+  expect((await eva.fetch("/api/auth/callback/github")).status).toBe(404);
+  expect((await eva.fetch("/api/auth")).status).toBe(404);
+  expect(await run(eva.login.current())).toEqual({ email: "eva@example.com" });
+});
+
+it("only acts for pages of the app", async () => {
+  await invite("fred@example.com");
+  const fred = makeClient();
+  await fred.signIn("fred@example.com");
+  await run(fred.api.browser.activate());
+  const foreign = { origin: "https://dev.pingo.test" };
+
+  await expect(fred.connect(foreign)).rejects.toThrow("HTTP 403");
+  await expect(fred.connect({ origin: "" })).rejects.toThrow("HTTP 403");
+  const answers = await Promise.all(
+    [
+      "/api/auth/sign-in/social",
+      "/api/auth/sign-out",
+      "/api/browser/activation",
+      "/api/browser/recovery-code/stored",
+    ].map((path) => fred.fetch(path, { headers: foreign, method: "POST" }))
+  );
+
+  expect(answers.map(({ status }) => status)).toEqual([403, 403, 403, 403]);
+  expect(await run(fred.login.current())).not.toBeNull();
+  await (await fred.connect()).next();
+});
+
+it("has no development identity in the deployed Worker", async () => {
+  const response = await deployed.fetch(
+    new Request(`${ORIGIN}/api/browser`, {
+      headers: { cookie: "pingo-dev-owner=ana" },
+    })
+  );
+
+  expect(response.status).toBe(401);
+});

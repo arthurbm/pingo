@@ -1,18 +1,72 @@
+import type { CloudflareConfig } from "@cloudflare/vite-plugin";
 import { cloudflare } from "@cloudflare/vite-plugin";
+import { EMULATED_CLIENT } from "@pingo/emulated-google";
 import tailwindcss from "@tailwindcss/vite";
+import { bindings } from "cf/config";
+import type { Plugin } from "vite";
 import { defineConfig } from "vite";
+import { emulatedGooglePlugin } from "./scripts/emulated-google-plugin.ts";
+import { LOCAL_DATABASE, LOCAL_STATE } from "./scripts/local.ts";
+
+const port = Number(process.env.PINGO_PORT ?? 5173);
+const origin = `http://localhost:${port}`;
+
+/**
+ * Turns the development deployment into the local one: the entry with the
+ * development identity, an emulated Google and secrets that protect nothing.
+ */
+const local = (deployed: CloudflareConfig): CloudflareConfig => {
+  const worker = deployed.worker as Record<string, unknown> & {
+    assets: object;
+    env: object;
+  };
+  return {
+    ...deployed,
+    worker: {
+      ...worker,
+      assets: {
+        ...worker.assets,
+        // Vite serves its own modules, so the Worker only gets what it answers.
+        runWorkerFirst: ["/api/*", "/privacy", "/terms"],
+      },
+      entrypoint: "../worker/src/dev/server.ts",
+      env: {
+        ...worker.env,
+        APP_ORIGIN: bindings.text(origin),
+        BETTER_AUTH_SECRET: bindings.text("only-for-this-machine-0123456789"),
+        GOOGLE_CLIENT_ID: bindings.text(EMULATED_CLIENT.id),
+        GOOGLE_CLIENT_SECRET: bindings.text(EMULATED_CLIENT.secret),
+        IDENTITY: bindings.d1({ id: LOCAL_DATABASE }),
+      },
+    } as never,
+  };
+};
+
+const LOCAL_ONLY = /\/worker\/src\/dev\/|\/emulated-google\/|\/@emulators\//u;
+
+/** No build may contain the development identity or the emulated Google. */
+const refuseLocalModules: Plugin = {
+  apply: "build",
+  enforce: "pre",
+  load(id) {
+    if (LOCAL_ONLY.test(id)) {
+      this.error(`Local-only module in a deployable build: ${id}`);
+    }
+  },
+  name: "pingo:refuse-local-modules",
+  sharedDuringBuild: true,
+};
 
 export default defineConfig(({ command }) => ({
-  define: {
-    // Enables the development identity. A build is never "serve", in any mode.
-    __PINGO_DEV_SERVER__: JSON.stringify(command === "serve"),
-  },
   plugins: [
+    refuseLocalModules,
+    emulatedGooglePlugin(origin),
     tailwindcss(),
     cloudflare({
+      ...(command === "serve" && { config: local }),
       inspectorPort: false,
-      persistState: { path: process.env.PINGO_STATE ?? ".cloudflare/state" },
+      persistState: { path: LOCAL_STATE },
     }),
   ],
-  server: { port: 5173, strictPort: true },
+  server: { port, strictPort: true },
 }));

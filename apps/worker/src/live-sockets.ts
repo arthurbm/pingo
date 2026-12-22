@@ -13,6 +13,23 @@ const encodeFrame = Schema.encodeSync(LiveFrame);
  */
 const Attachment = Schema.Struct({ session: Schema.String });
 const decodeAttachment = Schema.decodeUnknownSync(Attachment);
+const sessionOf = (socket: WebSocket) =>
+  decodeAttachment(socket.deserializeAttachment()).session;
+
+/** The **Session** behind this connection ended. */
+const SESSION_ENDED = 4401;
+
+/** Ends every live connection of a **Session**, hibernating ones included. */
+export const closeConnections = (
+  state: DurableObjectState,
+  session: string
+): void => {
+  for (const socket of state.getWebSockets()) {
+    if (sessionOf(socket) === session) {
+      socket.close(SESSION_ENDED, "Session ended");
+    }
+  }
+};
 
 /**
  * The live connections of one Durable Object, built on the WebSocket
@@ -56,13 +73,11 @@ export class LiveSockets extends Context.Service<
           function* (event, maySee) {
             const frame = encodeFrame(event);
             for (const socket of state.getWebSockets()) {
-              const { session } = decodeAttachment(
-                socket.deserializeAttachment()
+              const seen = yield* access.of(sessionOf(socket)).pipe(
+                Effect.map(maySee),
+                Effect.catchTag("Unapproved", () => Effect.succeed(false))
               );
-              if (
-                maySee(yield* access.of(session)) &&
-                socket.readyState === WebSocket.OPEN
-              ) {
+              if (seen && socket.readyState === WebSocket.OPEN) {
                 socket.send(frame);
               }
             }
