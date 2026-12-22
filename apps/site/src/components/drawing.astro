@@ -1,0 +1,11 @@
+---
+import type { Drawing } from "../mascot/still.ts";
+
+/** Draws the plain data that `@pingo/mascot` gives for its still pictures. */
+interface Props {
+  of: Drawing;
+}
+const { attrs, children, tag: Tag } = Astro.props.of;
+---
+
+<Tag {...attrs}>{children.map((child) => <Astro.self of={child} />)}</Tag>

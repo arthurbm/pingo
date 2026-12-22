@@ -1,0 +1,58 @@
+---
+import type { SpotName } from "../motion/places.ts";
+import type { Word } from "../text/story.ts";
+import "./word.css";
+
+/**
+ * A giant word whose "ı" waits for its dot. Everything inside is measured in
+ * `em`, so a scene places Pingo by choosing the size of the word and nothing
+ * else. `[data-perch]` is the spot, for whoever moves him.
+ */
+interface Props {
+  class?: string;
+  /** The one he stands on, among the letters without a dot. */
+  perch?: number | "none";
+  /** A class for what a screen reader says, where not every word counts. */
+  says?: string;
+  /** What `src/motion` calls that place. */
+  spot?: SpotName;
+  word: Word;
+}
+const { class: name, perch = 0, says, spot, word } = Astro.props;
+let at = -1;
+let dotless = -1;
+const lines = word.lines.map((line) =>
+  [...line].map((letter) => {
+    at += 1;
+    if (letter === "ı") {
+      dotless += 1;
+    }
+    return { at, isPerch: letter === "ı" && dotless === perch, letter };
+  })
+);
+---
+
+<div class:list={["word", name]}>
+  <span class:list={["sr-only", says]}>{word.says}</span>
+  <span aria-hidden="true" class="letters">
+    {lines.map((letters) => (
+      <span class="line">
+        {letters.map((item) => (
+          <span class="letter" data-at={item.at} data-letter={item.letter}>
+            <span class="glyph">{item.letter}</span>
+            {item.isPerch && (
+              <span
+                class="perch"
+                data-dive={spot === "idea" ? "" : undefined}
+                data-perch
+                data-spot={spot}
+              >
+                <slot />
+              </span>
+            )}
+          </span>
+        ))}
+      </span>
+    ))}
+  </span>
+</div>

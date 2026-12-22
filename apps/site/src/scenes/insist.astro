@@ -1,0 +1,45 @@
+---
+import Pingo from "../components/pingo.astro";
+import Spot from "../components/spot.astro";
+import Word from "../components/word.astro";
+import type { Story } from "../text/story.ts";
+import "./insist.css";
+
+/** Nothing here asks for attention: even the dots went to sleep. */
+interface Props {
+  story: Story;
+}
+const { insist, play } = Astro.props.story;
+const dots = [...insist.word.lines.join("")].filter((letter) => letter === "ı");
+---
+
+<section class="scene insist" data-scene="insist" id="insist">
+  <div class="poster">
+    <Word class="insist-word" perch="none" word={insist.word} />
+    <div class="insist-say">
+      <h2>{insist.say}</h2>
+      <p>{insist.text}</p>
+    </div>
+    <div aria-hidden="true" class="nap">
+      {dots.map(() => <span class="fallen-dot" />)}
+      <span class="napping" data-perch data-spot="nap">
+        <span class="halo" data-halo></span>
+        <Pingo mood="asleep" />
+      </span>
+    </div>
+  </div>
+
+  <div class="tidying">
+    <div class="tidying-say">
+      <h3>{insist.tidying.say}</h3>
+      {insist.tidying.text.map((text) => <p>{text}</p>)}
+    </div>
+    <ul aria-hidden="true" class="folders">
+      {insist.tidying.folders.map((name) => <li>{name}</li>)}
+      <li class="pusher">
+        <Spot says={play.lines.folders} spot="folders" />
+        <span class="spot" data-spot-end="folders"></span>
+      </li>
+    </ul>
+  </div>
+</section>

@@ -1,0 +1,51 @@
+{
+  "root": false,
+  "extends": "//",
+  "html": {
+    "experimentalFullSupportEnabled": true,
+    "formatter": { "indentScriptAndStyle": true }
+  },
+  "linter": {
+    "rules": {
+      "style": {
+        // Each scene is written from the narrow screen to the wide one, and a
+        // language can change a measure in both. Specificity goes up and down.
+        "noDescendingSpecificity": "off"
+      },
+      "suspicious": {
+        "useBaseline": {
+          "level": "error",
+          "options": {
+            // The page is complete in a browser that ignores all of these.
+            "allowProperties": [
+              "field-sizing",
+              "overflow-clip-margin",
+              "overscroll-behavior",
+              "resize",
+              "text-size-adjust",
+              "text-wrap",
+              "user-select"
+            ],
+            "allowPropertyValues": { "display": ["contents"] }
+          }
+        }
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["**/*.astro"],
+      "linter": {
+        "rules": {
+          // The drawings are decoration, hidden by what holds them.
+          "a11y": { "noSvgWithoutTitle": "off" },
+          // Biome does not see what the markup uses.
+          "correctness": {
+            "noUnusedImports": "off",
+            "noUnusedVariables": "off"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -12,5 +12,6 @@ Read the decisions that apply to the change.
 - [Concurrent edits](../adr/0006-concurrent-edits.md) governs revisions, retries and private conflict copies.
 - [Local text on personal browsers](../adr/0007-local-text-on-personal-browsers.md) governs what a browser keeps on the device, and when it goes away.
 - [Search in the page](../adr/0008-search-in-the-page.md) governs where matching runs and what it may reach.
+- [The landing page](../adr/0011-landing-page.md) governs `apps/site`: its own Worker, how Pingo moves, and what the page keeps in a browser.
 
 When a proposal conflicts with an ADR, name the decision and explain what changed. Record a new ADR for a consequential trade-off once it is settled. Keep untested options in the [relevant research note](../product.md#where-to-resume). Link each new decision here.

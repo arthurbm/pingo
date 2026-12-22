@@ -1,0 +1,19 @@
+---
+import { PINGO_IS_OPEN } from "../settings.ts";
+import type { Story } from "../text/story.ts";
+import { links } from "../text/story.ts";
+
+/** Opens the app once anyone can use it, and the source code until then. */
+interface Props {
+  class?: string;
+  story: Story;
+}
+const { class: name, story } = Astro.props;
+---
+
+<a
+  data-main-button
+  href={PINGO_IS_OPEN ? links.app : links.code}
+  class:list={["button", name]}
+  >{PINGO_IS_OPEN ? story.go.open.button : story.go.closed.button}</a
+>

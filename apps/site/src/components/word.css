@@ -1,0 +1,97 @@
+/*
+ * Atkinson 800, in em: the top of "ı" is .5 above the baseline and its middle
+ * .149 from the left. With a line of 1, the baseline is .834 from the top.
+ */
+:where(.word) {
+  --pingo: 0.383em;
+  margin: 0;
+  font-size: var(--size);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--fg);
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.letters {
+  display: flex;
+  flex-direction: column;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.line {
+  display: flex;
+}
+.letter {
+  position: relative;
+  display: inline-block;
+}
+.glyph {
+  display: inline-block;
+}
+.perch {
+  position: absolute;
+  bottom: 0.666em;
+  left: 0.149em;
+  width: var(--pingo);
+  /* His base is at 92 of the 100 units of the drawing. */
+  margin: 0 0 calc(var(--pingo) * -0.082) calc(var(--pingo) / -2);
+}
+/* What he only says while he moves. */
+:where(.perch > .speech) {
+  position: absolute;
+  top: 14%;
+  left: 108%;
+  font-size: clamp(1.25rem, 2.1vw, 3.6rem);
+}
+/* The dot of a common "i", where the page has to draw it. */
+.dot {
+  position: absolute;
+  top: 0.052em;
+  left: 0.052em;
+  width: 0.19em;
+  aspect-ratio: 1;
+  background: currentColor;
+  border-radius: 50%;
+}
+
+/* The light he brings, in bands, behind every letter. */
+.halo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: -1;
+  width: var(--halo, 86vw);
+  aspect-ratio: 1;
+  margin: calc(var(--halo, 86vw) / -2);
+  pointer-events: none;
+  background: radial-gradient(
+    circle closest-side,
+    color-mix(in srgb, var(--drop) 26%, transparent) 26.5%,
+    color-mix(in srgb, var(--drop) 15%, transparent) 26.8% 45%,
+    color-mix(in srgb, var(--drop) 7.5%, transparent) 45.3% 69%,
+    color-mix(in srgb, var(--drop) 3%, transparent) 69.3% 99.6%,
+    transparent
+  );
+}
+
+/* His way here. It fades in from the last scene and ends over his head. */
+.trail {
+  position: absolute;
+  bottom: 94%;
+  left: 50%;
+  z-index: -1;
+  /* 226 units of the drawing are one Pingo. */
+  width: 100%;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-dasharray: 0.1 13;
+}
+
+@media (min-width: 48em) and (min-aspect-ratio: 1 / 1) {
+  .letters {
+    flex-direction: row;
+  }
+}

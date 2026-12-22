@@ -1,0 +1,19 @@
+.plane {
+  position: relative;
+  display: block;
+  aspect-ratio: 144 / 136;
+  rotate: 20deg;
+}
+.plane > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.pilot {
+  position: absolute;
+  top: 8.6%;
+  left: 14.2%;
+  width: 53.7%;
+  rotate: -10deg;
+}
