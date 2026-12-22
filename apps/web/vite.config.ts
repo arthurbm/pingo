@@ -5,6 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { bindings } from "cf/config";
 import type { Plugin } from "vite";
 import { defineConfig } from "vite";
+import { firstPaint } from "./first-paint-plugin.ts";
 import { emulatedGooglePlugin } from "./scripts/emulated-google-plugin.ts";
 import { LOCAL_DATABASE, LOCAL_PORT, LOCAL_STATE } from "./scripts/local.ts";
 import { serviceWorker } from "./service-worker-plugin.ts";
@@ -66,6 +67,7 @@ export default defineConfig(({ command }) => ({
     refuseLocalModules,
     emulatedGooglePlugin(origin),
     tailwindcss(),
+    firstPaint(),
     serviceWorker(),
     cloudflare({
       // `PINGO_PROVE_REFUSAL` lets dry-run.ts check that such a build fails.

@@ -1,5 +1,7 @@
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
+import { PAGE_HEADERS } from "../../worker/src/page-headers.ts";
+import { firstPaint } from "../first-paint-plugin.ts";
 import { serviceWorker } from "../service-worker-plugin.ts";
 
 const port = Number(process.env.PINGO_E2E_PORT ?? "5199");
@@ -13,8 +15,10 @@ const outDir = ".cloudflare/e2e-app";
  */
 export default defineConfig({
   build: { emptyOutDir: true, outDir },
-  plugins: [tailwindcss(), serviceWorker()],
+  plugins: [tailwindcss(), firstPaint(), serviceWorker()],
   preview: {
+    // As the Worker sends them, so that a page it would break fails here too.
+    headers: PAGE_HEADERS,
     port: port + 1,
     proxy: {
       // Deployed, the app and the API share one origin, so say so here too.

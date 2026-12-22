@@ -99,7 +99,7 @@ export const SearchView = Html.component({
           )
           .children(
             dialog.portal(h.div)?.children(
-              dialog.backdrop(h.div.class("fixed inset-0 bg-[#000a]")),
+              dialog.backdrop(h.div.class("fixed inset-0 bg-shade")),
               dialog
                 .viewport(
                   h.div.class(
@@ -110,7 +110,7 @@ export const SearchView = Html.component({
                   dialog
                     .popup(
                       h.div.class(
-                        "flex flex-col overflow-hidden bg-panel text-text outline-none max-md:app-height max-md:w-full max-md:pb-[env(safe-area-inset-bottom)] md:max-h-[calc(100dvh-6.25rem)] md:w-170 md:rounded-2xl md:border md:border-line md:shadow-[0_24px_70px_#0009]"
+                        "flex flex-col overflow-hidden bg-panel text-text outline-none max-md:app-height max-md:w-full max-md:pb-[env(safe-area-inset-bottom)] md:max-h-[calc(100dvh-6.25rem)] md:w-170 md:rounded-2xl md:border md:border-line md:shadow-[0_24px_70px_var(--shadow)]"
                       )
                     )
                     .children(

@@ -216,6 +216,9 @@ test("a browser that stops being personal removes what it kept", async ({
   await expect
     .poll(() => leftOnDevice(app))
     .toMatchObject({ rows: [2], workers: 1 });
+  await app.evaluate(() =>
+    localStorage.setItem("pingo-appearance", '{"theme":"grafite"}')
+  );
 
   await notPersonal(phone);
   await app.reload();

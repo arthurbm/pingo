@@ -207,7 +207,7 @@ export const DestinationPicker = Html.component({
             .attr("type", "submit")
             .disabled(h.isRunning(Choose))
             .class(
-              "min-h-12.5 rounded-xl bg-solid px-4 font-semibold text-on disabled:opacity-60"
+              "min-h-12.5 rounded-xl bg-solid px-4 font-semibold text-on disabled:opacity-70"
             )
             .children(text.create)
         );
@@ -221,7 +221,7 @@ export const DestinationPicker = Html.component({
           .class(
             "flex h-12.5 w-full items-center gap-2.75 rounded-xl px-3 text-left text-fg transition-[background-color,box-shadow,scale] duration-swap ease-out md:min-w-56",
             atWork
-              ? "bg-[color-mix(in_srgb,var(--notice)_13%,var(--tools))] shadow-[inset_0_0_0_1.5px_var(--notice)]"
+              ? "bg-warned shadow-[inset_0_0_0_1.5px_var(--notice)]"
               : "bg-control"
           )
           // Leaves the cursor in the text, which gets it back afterwards.

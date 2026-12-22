@@ -22,11 +22,11 @@ export interface Destination {
 }
 
 const colors: Record<CollectionColor, string> = {
-  blue: "text-[#7db3e0]",
-  green: "text-[#6baf97]",
-  olive: "text-[#a9bd6c]",
-  pink: "text-[#d79ab6]",
-  violet: "text-[#b3a0dc]",
+  blue: "text-collection-blue",
+  green: "text-collection-green",
+  olive: "text-collection-olive",
+  pink: "text-collection-pink",
+  violet: "text-collection-violet",
 };
 
 const inbox: Destination = {

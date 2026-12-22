@@ -160,17 +160,12 @@ const restart = async (): Promise<Phone> => {
 
 const chosen = { drop: 0, theme: 0 };
 const paint = () => {
-  const colors = {
-    ...themes[chosen.theme]?.colors,
-    ...drops[chosen.drop]?.colors,
-  };
+  const drop = drops[chosen.drop]?.name ?? "orange";
+  const theme = themes[chosen.theme]?.name ?? "mel";
   for (const page of [document, phone.contentDocument]) {
-    page?.documentElement.setAttribute(
-      "style",
-      Object.entries(colors)
-        .map(([name, value]) => `${name}: ${value}`)
-        .join("; ")
-    );
+    if (page) {
+      Object.assign(page.documentElement.dataset, { drop, theme });
+    }
   }
 };
 const choices = (

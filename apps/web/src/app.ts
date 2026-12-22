@@ -430,9 +430,9 @@ export const App = Html.component({
           h.div
             .attr("aria-hidden", "true")
             .class(
-              "pointer-events-none absolute inset-0 bg-black",
+              "pointer-events-none absolute inset-0 bg-shade",
               slides && slide.moves,
-              open === null ? "invisible opacity-0" : "opacity-40"
+              open === null && "invisible opacity-0"
             ),
           editors.map(({ current, id, leaving: flies }) =>
             h.div

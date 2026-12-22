@@ -117,7 +117,7 @@ export const WorkApp = Html.component({
               .attr("type", "button")
               .disabled(h.isRunning(SignOutNow))
               .class(
-                "min-h-11 flex-none rounded-xl bg-control px-4 font-semibold text-[0.9375rem] text-fg disabled:opacity-60"
+                "min-h-11 flex-none rounded-xl bg-control px-4 font-semibold text-[0.9375rem] text-fg disabled:opacity-70"
               )
               .on("click", WorkMessage.ClickedSignOut())
               .children(text.signOut)

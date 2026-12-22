@@ -34,6 +34,13 @@ In the full editor, tap Pingo to change the palette, pick a drop color or try fo
 
 **Agreed.** Tap Pingo to preview Mel or Grafite and choose Laranja, Creme, Sol, Goiaba, Menta or Céu. Start with Mel and Laranja. The first switch to Grafite uses Creme. Remember the last [drop color](../../prototypes/pingo-motion.js) for each [theme](../../prototypes/palettes.css) in the current browser. Keep face B, proportions and gestures consistent. The plane, clouds, stars and trail always follow the selected drop color, including in illustration previews. Other palettes remain in the comparison tool.
 
+**Now in the app.** [`themes.css`](../../apps/web/src/appearance/themes.css) holds both themes and the six drops, and nothing else in the app names a color. [A test](../../apps/web/test/themes.test.ts) computes contrast for all twelve combinations and fails on a fixed color elsewhere. The app differs from the study in this:
+
+- The action of Céu is lighter and closer to cyan, because the study's blue was hard to tell from the **Collection** Trabalho.
+- Selected text takes the drop color instead of the browser's blue.
+- The choice is under “Aparência” in the Pingo menu, in a sheet that hardly dims the page. Search finds only **Notes**, so it does not lead there.
+- The choice is stored under `pingo-appearance`. It outlives a sign-out, so the sign-in screens keep it. A work browser stores nothing and stays in Mel with Laranja.
+
 **Adjusted accents.** Each of the twelve theme and drop combinations has a tuned action color. Apply it automatically to Nova nota and Copy, with a lighter shade for focus and selection. A fixed orange action competed with a blue plane on Mel. Using Goiaba unchanged made Copy look destructive. Keep **Labels** and filter names neutral. Highlight the active filter icon. Preserve **Collection** markers and visibility warnings independently. In the editor, Ctrl/Cmd+K followed by “Aparência” also finds the controls.
 
 **Storage.** The [editor prototype](../../prototypes/capture.html) saves the theme, per-theme drop colors and illustration under `pingo.appearance.v1`. It ignores the former accent switch and omits it on the next write. If browser storage is blocked, the choices last until reload.

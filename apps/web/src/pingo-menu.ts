@@ -1,9 +1,10 @@
 import type { Gesture } from "@pingo/mascot";
 import { Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Component, UiSchema } from "effect/ui";
-import { Html } from "effect/ui/html";
+import { Command, Component, UiSchema } from "effect/ui";
+import { Html, HtmlCommand } from "effect/ui/html";
 import { Menu } from "effect/ui/kit";
+import { AppearanceSheet } from "./appearance/appearance-sheet.ts";
 import { SignOut } from "./browsers/sign-out.ts";
 import { Icon } from "./icons.ts";
 import { MovingPingo } from "./mascot/face.ts";
@@ -13,15 +14,26 @@ import { AppRoute } from "./routes.ts";
 import { text } from "./text.ts";
 
 const PingoMenuMessage = UiSchema.TaggedEnum({
+  ClosedAppearance: {},
   ClosedSignOut: {},
   Picked: { value: Schema.String },
   RequestedClose: {},
   RequestedOpen: {},
 });
 
+const Trigger = Html.ref("PingoMenuTrigger", "button");
+
+/**
+ * Where the keyboard goes on from once a sheet of the menu closed. What opened
+ * it was an item, which is gone.
+ */
+const backToTrigger = () =>
+  HtmlCommand.Focus.make({ ref: Trigger }).pipe(Command.asNoop);
+
 const items = [
   { label: text.allowWork, value: "allow" },
   { label: text.browsers, value: "browsers" },
+  { label: text.appearance, value: "appearance" },
   { label: text.signOut, value: "signOut" },
 ];
 
@@ -42,7 +54,11 @@ const faceOf: Record<NonNullable<Trouble>, Gesture> = {
  */
 export const PingoMenu = Html.component({
   message: PingoMenuMessage,
-  model: Schema.Struct({ open: Schema.Boolean, signingOut: Schema.Boolean }),
+  model: Schema.Struct({
+    choosingLook: Schema.Boolean,
+    open: Schema.Boolean,
+    signingOut: Schema.Boolean,
+  }),
   name: "PingoMenu",
   props: Schema.Struct({
     /** Whether his name has room beside him. */
@@ -62,15 +78,22 @@ export const PingoMenu = Html.component({
   },
 })
   .make({
-    init: () => ({ open: false, signingOut: false }),
+    init: () => ({ choosingLook: false, open: false, signingOut: false }),
     update: {
-      ClosedSignOut: ($) => $.evolve({ signingOut: false }),
+      ClosedAppearance: ($) =>
+        $.evolve({ choosingLook: false }).run(backToTrigger()),
+      ClosedSignOut: ($) =>
+        $.evolve({ signingOut: false }).run(backToTrigger()),
+      // The others are links.
       Picked: ($, { value }) =>
-        value === "signOut" ? $.evolve({ signingOut: true }) : $.model,
+        $.evolve({
+          choosingLook: value === "appearance",
+          signingOut: value === "signOut",
+        }),
       RequestedClose: ($) => $.evolve({ open: false }),
       RequestedOpen: ($) => $.evolve({ open: true }),
     },
-    view: (h, { open, signingOut }) => {
+    view: (h, { choosingLook, open, signingOut }) => {
       const trouble = AsyncResult.getOrElse(h.queries.trouble, () => null);
       return h.div.class("flex-none").children(
         Menu(h, {
@@ -86,7 +109,7 @@ export const PingoMenu = Html.component({
           view: (menu) =>
             h.div(
               menu
-                .trigger({ element: h.button })
+                .trigger({ element: h.button.ref(Trigger) })
                 .attrs({ "aria-label": text.menu, type: "button" })
                 .class(
                   "flex min-h-11 items-center gap-1.5 rounded-xl pr-1 font-bold text-fg text-xl md:text-[1.1875rem]"
@@ -114,7 +137,7 @@ export const PingoMenu = Html.component({
                   menu
                     .popup(
                       h.div.class(
-                        "w-76 origin-(--transform-origin) rounded-2xl border border-line bg-panel p-1.25 text-base text-text shadow-[0_14px_36px_#0007] outline-none transition duration-swap ease-out data-ending-style:scale-97 data-starting-style:scale-97 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none"
+                        "w-76 origin-(--transform-origin) rounded-2xl border border-line bg-panel p-1.25 text-base text-text shadow-[0_14px_36px_var(--shadow)] outline-none transition duration-swap ease-out data-ending-style:scale-97 data-starting-style:scale-97 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none"
                       )
                     )
                     .children(
@@ -135,6 +158,10 @@ export const PingoMenu = Html.component({
                         .class(itemLook)
                         .children(Icon(h, "phone"), text.browsers),
                       menu
+                        .item({ element: h.div, value: "appearance" })
+                        .class(itemLook)
+                        .children(Icon(h, "drop"), text.appearance),
+                      menu
                         .item({ element: h.div, value: "signOut" })
                         .class(itemLook)
                         .children(Icon(h, "leave"), text.signOut)
@@ -142,6 +169,10 @@ export const PingoMenu = Html.component({
                 )
             ),
         }),
+        choosingLook &&
+          AppearanceSheet(h, {
+            onEmit: { Closed: () => PingoMenuMessage.ClosedAppearance() },
+          }),
         signingOut &&
           SignOut(h, {
             onEmit: { Closed: () => PingoMenuMessage.ClosedSignOut() },

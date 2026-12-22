@@ -1,7 +1,11 @@
 /** The little of a page that the app's rules touch while they load and run. */
 const kept = new Map<string, string>();
 Object.assign(globalThis, {
-  document: Object.assign(new EventTarget(), { visibilityState: "visible" }),
+  document: Object.assign(new EventTarget(), {
+    documentElement: { dataset: {} },
+    querySelector: () => null,
+    visibilityState: "visible",
+  }),
   localStorage: {
     getItem: (key: string) => kept.get(key) ?? null,
     removeItem: (key: string) => kept.delete(key),

@@ -121,7 +121,9 @@ export const NoteReader = Html.component({
         h.div
           .attrs({ "data-scroller": id, tabindex: "0" })
           .class(
-            "-outline-offset-2 min-h-0 flex-1 overflow-y-auto px-5.5 pt-1.5 pb-6 [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] md:pt-3.5 md:pr-10 md:pb-15 md:pl-14"
+            // Over the grid the border of the panel shows the focus: a frame around
+            // the text would weigh more than the text.
+            "-outline-offset-2 min-h-0 flex-1 overflow-y-auto px-5.5 pt-1.5 pb-6 [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] md:pt-3.5 md:pr-10 md:pb-15 md:pl-14 md:outline-none"
           )
           .children(
             note.title.trim() !== "" &&

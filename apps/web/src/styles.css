@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./appearance/themes.css";
 
 /* Atkinson Hyperlegible Next 5.3.0 from Fontsource. SIL OFL 1.1: fonts/LICENSE. */
 @font-face {
@@ -25,40 +26,6 @@
 }
 
 /*
- * Theme values from prototypes/palettes.css. `solid` is the action color of the
- * chosen drop: Mel starts with an orange Pingo.
- */
-[data-theme="mel"] {
-  --bg: #231c19;
-  --fg: #fff4e6;
-  --text: #f4e6d9;
-  --soft: #bfaaa0;
-  --line: #483932;
-  --panel: #302520;
-  --tint: #3d302a;
-  --notice: #ffd094;
-  --tools: #30251f;
-  --control: #44352d;
-  --toast: #49352a;
-  --toast-line: #7b5340;
-  --toast-text: #fff2e1;
-  --solid: #ff9857;
-  --on: #1b1715;
-  --accent: color-mix(in oklab, var(--solid) 84%, var(--text));
-  /* Pingo himself and the paper plane, as `orange` in packages/mascot. */
-  --drop: #ff8b40;
-  --drop-top: #ffae57;
-  --drop-shade: #f36b2c;
-  --drop-ink: #49200f;
-  --drop-blush: #ed5b30;
-  --drop-gleam: #ffe7ba;
-  --drop-shine: #ffcf8e;
-  --drop-edge: #c75821;
-  --drop-glint: #ffd28c;
-  --drop-mitten: #ff9a49;
-}
-
-/*
  * Every movement of the interface uses one of these. Use as utilities, such as
  * `duration-swap ease-out`, and from code through motion.ts. Pingo's gestures
  * keep their own times in packages/mascot.
@@ -82,7 +49,10 @@
   --transition-duration-flight: 420ms;
 }
 
-/* Use as utilities: bg-panel, text-soft, border-line, bg-solid text-on. */
+/*
+ * The colors, from appearance/themes.css. Use as utilities: bg-panel, text-soft,
+ * border-line, bg-solid text-on. There are no others.
+ */
 @theme inline {
   --font-sans: "Atkinson Hyperlegible Next", system-ui, sans-serif;
   --color-*: initial;
@@ -102,6 +72,14 @@
   --color-solid: var(--solid);
   --color-on: var(--on);
   --color-accent: var(--accent);
+  --color-warned: var(--warned);
+  --color-marked: var(--marked);
+  --color-shade: var(--shade);
+  --color-collection-blue: var(--collection-blue);
+  --color-collection-green: var(--collection-green);
+  --color-collection-olive: var(--collection-olive);
+  --color-collection-pink: var(--collection-pink);
+  --color-collection-violet: var(--collection-violet);
 }
 
 @layer base {
@@ -155,6 +133,11 @@
   }
   textarea:focus-visible {
     outline: none;
+  }
+  /* biome-ignore lint/suspicious/useBaseline: another browser marks text in its own blue. */
+  ::selection {
+    color: var(--fg);
+    background: var(--marked);
   }
   ::placeholder {
     color: var(--soft);
