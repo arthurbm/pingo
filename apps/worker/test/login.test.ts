@@ -3,13 +3,11 @@ import { Effect } from "effect";
 import { expect, it } from "vitest";
 import deployed from "../src/index.ts";
 import { login } from "../src/login.ts";
-import { invite, makeClient, ORIGIN } from "./client.ts";
+import { makeClient, ORIGIN } from "./client.ts";
 
 const run = Effect.runPromise;
 
-const REFUSED = "/sign-in?error=invitation_required";
-
-/** What D1 holds about people, apart from invitations. */
+/** What D1 holds about people. */
 const storedPeople = async () => {
   const tables = await env.IDENTITY.batch(
     ["user", "account", "session"].map((table) =>
@@ -19,45 +17,52 @@ const storedPeople = async () => {
   return JSON.stringify(tables.map(({ results }) => results));
 };
 
-it("tells someone without an invitation and stores nothing about them", async () => {
+it("lets anyone in whose address Google verified, Gmail or not", async () => {
+  const ana = makeClient();
+  expect(await ana.signIn("ana@gmail.com")).toBe("/");
+  const bia = makeClient();
+  expect(await bia.signIn("bia@example.com", { workspace: null })).toBe("/");
+
+  expect(await run(bia.api.browser.enter())).toMatchObject({
+    status: { _tag: "Trusted" },
+  });
+  expect(await (await bia.connect()).next()).toMatchObject({
+    collections: [],
+    notes: [],
+  });
+});
+
+it("refuses an address that Google did not verify and stores nothing", async () => {
   const stranger = makeClient();
 
-  expect(await stranger.signIn("estranha@example.com")).toContain(REFUSED);
+  expect(
+    await stranger.signIn("estranha@example.com", { emailVerified: false })
+  ).toContain("/sign-in?error=email_not_verified");
 
   expect(await run(stranger.login.current())).toBeNull();
   expect(await storedPeople()).not.toContain("estranha");
   expect((await stranger.fetch("/api/browser")).status).toBe(401);
 });
 
-it("lets only the first Google identity use an invitation", async () => {
-  await invite("  Ana@Example.com ");
-  expect(await makeClient().signIn("ana@example.com")).toBe("/");
+it("knows a person by the Google account and never by the address", async () => {
+  const enter = async (email: string, subject: string) => {
+    const client = makeClient();
+    expect(await client.signIn(email, { subject })).toBe("/");
+    return (await run(client.api.browser.enter())).owner;
+  };
+  const first = await enter("troca@example.com", "primeira");
 
-  const heir = makeClient();
-  const landed = await heir.signIn("ana@example.com", { subject: "outra-ana" });
+  // The company gave the address to somebody else, who gets their own Pingo.
+  const heir = await enter("troca@example.com", "herdeira");
+  expect(heir).not.toBe(first);
 
-  expect(landed).toContain("/sign-in?error=");
-  expect(await run(heir.login.current())).toBeNull();
-  expect(await makeClient().signIn("ana@example.com")).toBe("/");
-});
-
-it("refuses an address that Google cannot vouch for", async () => {
-  await invite("bia@example.com");
-  const bia = makeClient();
-
-  expect(await bia.signIn("bia@example.com", { workspace: null })).toContain(
-    REFUSED
-  );
-  expect(
-    await bia.signIn("bia@example.com", { emailVerified: false })
-  ).toContain(REFUSED);
-
-  expect(await storedPeople()).not.toContain("bia");
-  expect(await bia.signIn("bia@example.com")).toBe("/");
+  // Whoever had it before is still the same person, wherever they are now.
+  expect(await enter("troca@example.com", "primeira")).toBe(first);
+  expect(await enter("nova@example.com", "primeira")).toBe(first);
+  expect(await enter("troca@example.com", "herdeira")).toBe(heir);
 });
 
 it("recovers when creating the account failed halfway", async () => {
-  await invite("caio@example.com");
   const caio = makeClient();
   await env.IDENTITY.exec(
     "CREATE TRIGGER fail BEFORE INSERT ON account BEGIN SELECT RAISE(ABORT, 'down'); END"
@@ -76,7 +81,6 @@ it("recovers when creating the account failed halfway", async () => {
 });
 
 it("keeps Google's tokens and the session token to itself", async () => {
-  await invite("dora@example.com");
   const dora = makeClient();
   await dora.signIn("dora@example.com");
 
@@ -121,7 +125,6 @@ it("sends the browser to Google with our callback and nothing else", async () =>
 });
 
 it("refuses every other route of Better Auth", async () => {
-  await invite("eva@example.com");
   const eva = makeClient();
   await eva.signIn("eva@example.com");
   const open = new Set([
@@ -160,7 +163,6 @@ it("refuses every other route of Better Auth", async () => {
 });
 
 it("only acts for pages of the app", async () => {
-  await invite("fred@example.com");
   const fred = makeClient();
   await fred.signIn("fred@example.com");
   await run(fred.api.browser.enter());
@@ -183,13 +185,11 @@ it("only acts for pages of the app", async () => {
 });
 
 it("changes nothing when another site opens an address of the app", async () => {
-  await invite("gabi@example.com");
   const gabi = makeClient();
   await gabi.signIn("gabi@example.com");
   await run(gabi.api.browser.enter());
   const before = await run(gabi.api.browser.current());
   expect(before.status).toMatchObject({ _tag: "Trusted" });
-  await invite("intruso@example.com");
   const theirs = await makeClient().authorize("intruso@example.com");
 
   for (const address of [
@@ -215,7 +215,6 @@ it("changes nothing when another site opens an address of the app", async () => 
 });
 
 it("gives a browser its credential only when the app acts", async () => {
-  await invite("hugo@example.com");
   const hugo = makeClient();
   const given = async (path: string, init?: RequestInit) =>
     (await hugo.fetch(path, init)).headers
@@ -239,7 +238,6 @@ it("gives a browser its credential only when the app acts", async () => {
 });
 
 it("lets a login from before the browser had a credential enter", async () => {
-  await invite("igor@example.com");
   const igor = makeClient();
   await igor.signIn("igor@example.com");
   igor.dropCredential();
@@ -260,27 +258,7 @@ it("has no development identity in the deployed Worker", async () => {
   expect(response.status).toBe(401);
 });
 
-it("limits how often one address can start a sign-in", async () => {
-  const start = async (address: string) =>
-    (
-      await makeClient().fetch("/api/auth/sign-in/social", {
-        headers: { "cf-connecting-ip": address },
-        method: "POST",
-      })
-    ).status;
-
-  const answers: number[] = [];
-  for (let attempt = 0; attempt < 21; attempt += 1) {
-    // biome-ignore lint/performance/noAwaitInLoops: the order decides which one is refused.
-    answers.push(await start("198.51.100.1"));
-  }
-
-  expect(answers).toEqual([...Array.from({ length: 20 }, () => 200), 429]);
-  expect(await start("198.51.100.2")).toBe(200);
-});
-
 it("lets one browser use a new login from several places at once", async () => {
-  await invite("rita@example.com");
   const rita = makeClient();
   await rita.signIn("rita@example.com");
 

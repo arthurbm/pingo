@@ -1,7 +1,7 @@
 import type { NoteWrite } from "@pingo/domain";
 import { Effect } from "effect";
 import { expect, it, vi } from "vitest";
-import { invite, makeClient } from "./client.ts";
+import { makeClient } from "./client.ts";
 import { failure, signedIn } from "./work.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -23,8 +23,7 @@ const write = (client: ReturnType<typeof makeClient>, body: string) =>
     payload: save(body),
   });
 
-it("takes an invited person from Google straight to the notes, on any browser", async () => {
-  await invite("ana@example.com");
+it("takes a person from Google straight to the notes, on any browser", async () => {
   const phone = makeClient();
   expect(await failure(statusOf(phone))).toBe("Unauthenticated");
   expect(await failure(phone.api.browser.enter())).toBe("Unauthenticated");

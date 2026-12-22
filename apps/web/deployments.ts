@@ -1,6 +1,18 @@
 /** The zone in the operator's Cloudflare account. Deploy your own copy by changing it. */
 const DOMAIN = "pingonotes.com";
 
+interface Settings {
+  readonly app: string;
+  readonly database: string;
+  readonly domains: string[];
+  /**
+   * How many accounts there may be. Somebody new then reads that Pingo is full,
+   * and whoever has an account notices nothing. Without it there is no limit.
+   */
+  readonly maxAccounts?: number;
+  readonly name: string;
+}
+
 /**
  * The two deployments, by `cf` mode. Each is a separate Worker with its own
  * domain, Durable Objects, identity database and secrets.
@@ -19,7 +31,10 @@ export const deployments = {
     domains: [`app.${DOMAIN}`, DOMAIN],
     name: "pingo",
   },
-};
+} satisfies Record<string, Settings> as Record<
+  "development" | "production",
+  Settings
+>;
 
 export type Deployment = keyof typeof deployments;
 

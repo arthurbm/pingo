@@ -1,6 +1,6 @@
 import type { BrowserContext } from "@playwright/test";
 import { expect, PHONE, test } from "./browsers.ts";
-import { enter, invite, newPerson, pickAccount } from "./people.ts";
+import { enter, newPerson, pickAccount } from "./people.ts";
 import { atRest } from "./sheet.ts";
 
 const LOGIN_COOKIE = /session_token/u;
@@ -12,12 +12,11 @@ const openPage = async (browser: BrowserContext, path = "/") => {
   return page;
 };
 
-test("an invited person signs in with Google and starts writing", async ({
+test("anyone signs in with Google and starts writing", async ({
   openBrowser,
 }) => {
   const page = await openPage(await openBrowser(undefined, PHONE));
   const email = await newPerson(page);
-  await invite(email);
 
   // Both answers are there, and the one that opens everything says so.
   await expect(
@@ -41,17 +40,17 @@ test("an invited person signs in with Google and starts writing", async ({
   await expect(page.getByText("minha primeira nota")).toBeVisible();
 });
 
-test("a person without an invitation is told so and can use another account", async ({
+test("a person Google has not verified is told so and can use another account", async ({
   openBrowser,
 }) => {
   const page = await openPage(await openBrowser(undefined, computer));
-  const email = await newPerson(page);
+  const email = await newPerson(page, { emailVerified: false });
 
   await page.getByRole("button", { name: "Sign in with Google" }).click();
   await pickAccount(page, email);
 
   await expect(
-    page.getByRole("heading", { name: "This account was not invited" })
+    page.getByRole("heading", { name: "Google has not verified this email" })
   ).toBeVisible();
   await page.getByRole("button", { name: "Use another account" }).click();
   await expect(page.getByRole("button", { name: email })).toBeVisible();
@@ -63,7 +62,6 @@ test("another device opens every note, and the first one hears of it", async ({
   const phone = await openBrowser(undefined, PHONE);
   const first = await openPage(phone);
   const email = await newPerson(first);
-  await invite(email);
   await enter(first, email);
   await first.keyboard.type("só no celular");
   await expect(first.getByText("Salvo", { exact: true })).toBeVisible();
@@ -121,7 +119,6 @@ test("signing in again never costs text that only this window has", async ({
   const browser = await openBrowser(undefined, PHONE);
   const page = await openPage(browser);
   const email = await newPerson(page);
-  await invite(email);
   await enter(page, email);
 
   await browser.clearCookies({ name: LOGIN_COOKIE });
@@ -164,7 +161,6 @@ test("a link on another site does not end the access of a browser", async ({
   const browser = await openBrowser(undefined, PHONE);
   const page = await openPage(browser);
   const email = await newPerson(page);
-  await invite(email);
   await enter(page, email);
   // Another site for the browser, answered here and not by any server.
   const elsewhere = "http://elsewhere.test/";

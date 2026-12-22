@@ -2,13 +2,14 @@ import { isBlank } from "@pingo/domain";
 import { Effect, Schema, Stream } from "effect";
 import { Query } from "effect/ui";
 import type { LocalNote } from "./note-record.ts";
+import { Refusal } from "./note-record.ts";
 import type { NoteBook } from "./note-sync.ts";
 import { isPending, NoteSync } from "./note-sync.ts";
 
 /**
  * What the screen says about saving a **Note**. `blank` is an editor with
  * nothing to save. `offline` text waits for a connection, `signedOut` text for
- * its owner. The last three are refusals.
+ * its owner. The others are refusals.
  */
 export const SaveStatus = Schema.Literals([
   "blank",
@@ -17,9 +18,7 @@ export const SaveStatus = Schema.Literals([
   "retrying",
   "offline",
   "signedOut",
-  "NotFound",
-  "Stale",
-  "TooLong",
+  ...Refusal.literals,
 ]);
 export type SaveStatus = typeof SaveStatus.Type;
 

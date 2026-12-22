@@ -1,6 +1,6 @@
 # Open personal devices with Google alone, and work computers by request
 
-Signing in with Google opens every **Note** on any device of the owner's, at once. A work computer never signs in. It shows a QR code with a request, and a personal device answers with the **Collections** it may see and for how long. This replaces the activation, the approval between personal browsers, the recovery code and the email PIN of [ADR 0005](0005-pilot-sign-in.md), because each was a step that the owner had to learn and only one person uses each account.
+Signing in with Google opens every **Note** on any device of the owner's, at once. A work computer never signs in. It shows a QR code with a request, and a personal device answers with the **Collections** it may see and for how long. This replaces the activation, the approval between personal browsers, the recovery code and the email PIN of [ADR 0005](0005-pilot-sign-in.md), because each was a step that the owner had to learn and only one person uses each account. [ADR 0010](0010-open-sign-up.md) opened the sign-in to anyone and says how an account ends.
 
 ## Considered options
 

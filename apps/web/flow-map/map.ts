@@ -43,7 +43,7 @@ interface Screen {
 export const screens = {
   start: {
     about:
-      "O Pingo pergunta de quem é o aparelho. No que é seu, basta a conta Google convidada para abrir todas as suas notas.",
+      "O Pingo pergunta de quem é o aparelho. No que é seu, basta entrar com qualquer conta Google para abrir todas as suas notas.",
     door: "Primeira vez",
     row: "phone",
     title: "Primeira tela",
@@ -185,6 +185,21 @@ export const screens = {
     title: "Encerrar acesso",
     x: 0,
   },
+  "delete-account": {
+    about:
+      "No menu do Pingo, num aparelho seu. Ele conta o que ainda não foi enviado e pede para confirmar duas vezes, porque nada volta.",
+    door: "Para ir embora",
+    row: "phone",
+    title: "Apagar a conta?",
+    x: 309,
+  },
+  deleted: {
+    about:
+      "Tudo foi apagado, e os outros aparelhos e computadores do trabalho saem também. Entrar de novo começa um Pingo vazio.",
+    row: "phone",
+    title: "Conta apagada",
+    x: 0,
+  },
   ended: {
     about:
       "As notas somem do computador do trabalho quando o prazo acaba ou quando você encerra pelo celular. Para voltar, é preciso liberar de novo.",
@@ -254,7 +269,8 @@ export const flows: readonly Flow[] = [
     name: "Primeiro uso",
     start: "start",
     steps: ["start", "editor"],
-    summary: "Do convite à primeira folha em branco, em um toque.",
+    summary:
+      "Da conta Google à primeira folha em branco, sem cadastro nem convite.",
   },
   {
     arrows: [
@@ -484,5 +500,20 @@ export const flows: readonly Flow[] = [
     steps: ["work-notes", "ending", "browsers", "ended"],
     summary:
       "O acesso do trabalho acaba sozinho na hora marcada, ou antes, quando você quiser.",
+  },
+  {
+    arrows: [
+      {
+        ...left(0.5),
+        from: "delete-account",
+        label: "Confirma",
+        to: "deleted",
+      },
+    ],
+    name: "Apagar a conta",
+    start: "delete-account",
+    steps: ["delete-account", "deleted"],
+    summary:
+      "Sair do Pingo de vez, com todas as notas e todos os acessos apagados.",
   },
 ];

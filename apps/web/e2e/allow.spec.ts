@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { CHROME, expect, PHONE, test } from "./browsers.ts";
-import { askAtWork, enter, invite, newPerson, pickAccount } from "./people.ts";
+import { askAtWork, enter, newPerson, pickAccount } from "./people.ts";
 
 const computer = {
   locale: "pt-BR",
@@ -29,7 +29,6 @@ test("a phone that is not signed in answers the request it scanned", async ({
     camera.getByRole("heading", { name: "Entre para liberar o computador" })
   ).toBeVisible();
   const email = await newPerson(camera);
-  await invite(email);
   await camera.getByRole("button", { name: "Entrar com o Google" }).click();
   await pickAccount(camera, email);
   await expect(
@@ -71,7 +70,6 @@ test("the short code finds the same request, and a refusal is heard", async ({
   const phone = await (await openBrowser(undefined, PHONE)).newPage();
   await phone.goto("/");
   const email = await newPerson(phone);
-  await invite(email);
   await enter(phone, email);
   const work = await (await openBrowser(undefined, computer)).newPage();
   await work.goto("/");

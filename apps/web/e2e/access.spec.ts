@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, PHONE, test } from "./browsers.ts";
 import { startNote } from "./computer.ts";
 import { onDevice } from "./device.ts";
-import { enter, invite, newPerson, pickAccount } from "./people.ts";
+import { enter, newPerson, pickAccount } from "./people.ts";
 import { atRest } from "./sheet.ts";
 
 const computer = { locale: "pt-BR", viewport: { height: 800, width: 1280 } };
@@ -23,7 +23,6 @@ test("ending a browser's access erases it, even text it never sent", async ({
   const [app, other] = [await first.newPage(), await laptop.newPage()];
   await Promise.all([app.goto("/"), other.goto("/")]);
   const email = await newPerson(app);
-  await invite(email);
   await enter(app, email);
   await enter(other, email);
 
@@ -68,7 +67,6 @@ test("signing out says what it would cost, and the same person gets back in", as
   const app = await browser.newPage();
   await app.goto("/");
   const email = await newPerson(app);
-  await invite(email);
   await enter(app, email);
 
   await browser.setOffline(true);

@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { devices } from "@playwright/test";
 import { CHROME, expect, PHONE, test } from "../e2e/browsers.ts";
 import { away } from "../e2e/device.ts";
-import { invite, pickAccount, seed } from "../e2e/people.ts";
+import { pickAccount, seed } from "../e2e/people.ts";
 import { atRest } from "../e2e/sheet.ts";
 import type { ScreenId } from "./map.ts";
 import { PHOTOS } from "./map.ts";
@@ -78,7 +78,6 @@ test("draw the map", async ({ openBrowser }) => {
 
   // First use, on the phone.
   const phone = await open({ ...PHONE, ...SHARP });
-  await invite(ANA);
   await expect(button(phone, "Entrar com o Google")).toBeVisible();
   await photograph(phone, "start");
   await button(phone, "Entrar com o Google").click();
@@ -203,4 +202,20 @@ test("draw the map", async ({ openBrowser }) => {
     work.getByRole("heading", { name: "O acesso deste computador" })
   ).toBeVisible();
   await photograph(work, "ended");
+
+  // She leaves for good.
+  await phone.getByRole("link", { name: "Voltar ao texto" }).click();
+  await button(phone, "Pingo, menu").click();
+  await phone.getByRole("menuitem", { name: "Apagar conta" }).click();
+  const goodbye = phone.getByRole("alertdialog", { name: "Apagar sua conta?" });
+  await atRest(goodbye);
+  await goodbye.getByRole("checkbox", { name: "Quero apagar tudo" }).click();
+  const confirm = goodbye.getByRole("button", { name: "Apagar conta" });
+  await expect(confirm).toBeEnabled();
+  await photograph(phone, "delete-account");
+  await confirm.click();
+  await expect(
+    phone.getByRole("heading", { name: "Sua conta foi apagada" })
+  ).toBeVisible();
+  await photograph(phone, "deleted");
 });

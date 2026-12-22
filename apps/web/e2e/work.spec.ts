@@ -9,7 +9,7 @@ import type {
 } from "@playwright/test";
 import { CHROME, expect, PHONE, test } from "./browsers.ts";
 import { away } from "./device.ts";
-import { allow, askAtWork, enter, invite, newPerson, seed } from "./people.ts";
+import { allow, askAtWork, enter, newPerson, seed } from "./people.ts";
 import { atRest } from "./sheet.ts";
 
 const computer = {
@@ -158,7 +158,6 @@ test("the first real test: dictated on the phone, found and copied at work", asy
 
   await app.goto("/");
   const email = await newPerson(app);
-  await invite(email);
   await app.goto(SERVER);
   await enter(app, email);
   // From here on, the app as a phone has it: with its service worker.
@@ -416,7 +415,6 @@ const openBoth = async (
   await Promise.all([app.clock.install(), work.clock.install()]);
   await app.goto(SERVER);
   const email = await newPerson(app);
-  await invite(email);
   await enter(app, email);
 
   // The screens of this part have a test of their own.

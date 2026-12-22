@@ -1,4 +1,21 @@
 const en = {
+  collectionsFull:
+    "You reached the limit of 500 Collections. Keep this note in one you have.",
+  deleteAccount: "Delete account",
+  deleteAccountFailed:
+    "Nothing was deleted. Check your connection and try again.",
+  deleteAccountHint:
+    "Every note and Collection is erased for good, and every device and work computer loses access. One that is offline erases its copy when it connects. If you want to keep some text, copy it first.",
+  deleteAccountSure: "I want to erase everything",
+  deleteAccountTitle: "Delete your account?",
+  refusedFull:
+    "Your Pingo reached its limit of notes or of text. This text was not saved and is only here. Shorten or empty some old notes and it is sent by itself.",
+  refusedPaused:
+    "Your account saved too many times today, so Pingo took a break. This text is only here and is sent by itself, tomorrow at the latest. Copy it if you are going to close this window.",
+  unsentDeleted: (count: number) =>
+    count === 1
+      ? "1 note was not sent yet and is only here. It is erased too."
+      : `${count} notes were not sent yet and are only here. They are erased too.`,
   addBrowserHint:
     "To use another device of yours, open Pingo there and sign in with the same Google account.",
   allowCode: "The computer's code",
@@ -203,6 +220,22 @@ const en = {
 type Catalog = typeof en;
 
 const ptBR: Catalog = {
+  collectionsFull:
+    "Você chegou ao limite de 500 coleções. Guarde esta nota em uma que já existe.",
+  deleteAccount: "Apagar conta",
+  deleteAccountFailed: "Nada foi apagado. Confira sua conexão e tente de novo.",
+  deleteAccountHint:
+    "Todas as notas e coleções são apagadas para sempre, e todos os aparelhos e computadores do trabalho perdem o acesso. Quem estiver sem conexão apaga a cópia dele quando se conectar. Se quiser guardar algum texto, copie antes.",
+  deleteAccountSure: "Quero apagar tudo",
+  deleteAccountTitle: "Apagar sua conta?",
+  refusedFull:
+    "Seu Pingo chegou ao limite de notas ou de texto. Este texto não foi salvo e está só aqui. Encurte ou esvazie notas antigas e ele será enviado sozinho.",
+  refusedPaused:
+    "Sua conta salvou vezes demais hoje, e o Pingo fez uma pausa. Este texto está só aqui e será enviado sozinho, no máximo amanhã. Copie se for fechar esta janela.",
+  unsentDeleted: (count) =>
+    count === 1
+      ? "1 nota ainda não foi enviada e está só aqui. Ela também será apagada."
+      : `${count} notas ainda não foram enviadas e estão só aqui. Elas também serão apagadas.`,
   addBrowserHint:
     "Para usar em outro aparelho seu, abra o Pingo nele e entre com a mesma conta Google.",
   allowCode: "Código do computador",
