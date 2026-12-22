@@ -4,6 +4,7 @@ import { Router } from "effect/ui";
 import { BrowserHost, BrowserRouter } from "effect/ui/html";
 import { App } from "./app.ts";
 import { Entry, screenFor, signInProblem } from "./entry/entry.ts";
+import { findEmail } from "./entry/find-email.ts";
 import { followKeyboard } from "./keyboard-inset.ts";
 import { FirstScreen } from "./notes/first-screen.ts";
 import { NoteStore } from "./notes/note-store.ts";
@@ -52,11 +53,16 @@ const app = (browser: ThisBrowser["Service"]) =>
     Layer.provide(Layer.succeed(ThisBrowser, browser))
   );
 
-const closed = (screen: ReturnType<typeof screenFor>) =>
-  BrowserHost.mount(Entry, { screen }, root);
+const closed = Effect.fnUntraced(function* (
+  screen: ReturnType<typeof screenFor>
+) {
+  const isSignedIn = screen._tag === "Activation" || screen._tag === "Approval";
+  const email = isSignedIn ? yield* findEmail : null;
+  return BrowserHost.mount(Entry, { email, screen }, root);
+});
 
 const start = problem
-  ? Effect.succeed(closed(problem))
+  ? closed(problem)
   : identifyBrowser({ signingIn }).pipe(
       Effect.map((browser) => {
         if (signingIn) {
@@ -64,7 +70,7 @@ const start = problem
         }
         return app(browser);
       }),
-      Effect.catch((reason) => Effect.succeed(closed(screenFor(reason))))
+      Effect.catch((reason) => closed(screenFor(reason)))
     );
 
 Layer.unwrap(start).pipe(Layer.launch, Effect.runFork);

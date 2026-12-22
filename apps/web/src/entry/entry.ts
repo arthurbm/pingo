@@ -7,7 +7,6 @@ import type { Closed } from "#this-browser";
 import { AskServer, reopen, Step } from "./ask-server.ts";
 import { EntryMessage } from "./entry-message.ts";
 import { entryText as text } from "./entry-text.ts";
-import { FindEmail } from "./find-email.ts";
 
 /** What the person sees between opening Pingo and reaching their notes. */
 const Screen = UiSchema.TaggedEnum({
@@ -94,23 +93,20 @@ const heading: Record<Screen["_tag"], { hint: string; title: string }> = {
 export const Entry = Html.component({
   message: EntryMessage,
   model: Schema.Struct({
-    email: Schema.NullOr(Schema.String),
     /** What the last action did, announced under the buttons. */
     notice: Schema.String,
     screen: Screen,
   }),
   name: "Entry",
-  props: Schema.Struct({ screen: Screen }),
+  props: Schema.Struct({
+    /** Who is signed in. Known beforehand, because a late line moves buttons. */
+    email: Schema.NullOr(Schema.String),
+    screen: Screen,
+  }),
 })
   .make({
     head: () => [Head.title("Pingo")],
-    init: ($) => {
-      const { screen } = $.props;
-      const next = $.set({ email: null, notice: "", screen });
-      return screen._tag === "Activation" || screen._tag === "Approval"
-        ? next.run(FindEmail.make())
-        : next;
-    },
+    init: ($) => ({ notice: "", screen: $.props.screen }),
     update: {
       ClickedActivate: ($) =>
         $.evolve({ notice: "" }).run(AskServer.make({ step: Step.Activate() })),
@@ -127,14 +123,14 @@ export const Entry = Html.component({
       Copied: ($, { worked }) =>
         $.evolve({ notice: worked ? text.codeCopied : text.codeCopyFailed }),
       Failed: ($) => $.evolve({ notice: text.failed }),
-      FoundEmail: ($, { email }) => $.evolve({ email }),
       Leaving: ($) => $.model,
       ReceivedCode: ($, { code }) =>
         $.evolve({ notice: "", screen: Screen.Code({ code }) }),
       ReplacedCode: ($) =>
         $.evolve({ notice: text.codeReplaced, screen: Screen.CodeLost() }),
     },
-    view: (h, { email, notice, screen }) => {
+    view: (h, { notice, screen }) => {
+      const { email } = h.props;
       const busy = h.isRunning(AskServer);
       const action = (
         style: keyof typeof look,
@@ -261,4 +257,4 @@ export const Entry = Html.component({
         );
     },
   })
-  .pipe(Component.provide([AskServer.layer, FindEmail.layer]));
+  .pipe(Component.provide(AskServer.layer));

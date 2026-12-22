@@ -10,7 +10,6 @@ export const EntryMessage = UiSchema.TaggedEnum({
   ClickedStored: { code: Schema.String },
   Copied: { worked: Schema.Boolean },
   Failed: {},
-  FoundEmail: { email: Schema.NullOr(Schema.String) },
   /** The browser is already on its way to another page. */
   Leaving: {},
   ReceivedCode: { code: Schema.String },
