@@ -1,6 +1,6 @@
 # Pingo
 
-A private, real-time inbox for thoughts, prompts and snippets across your devices. Pingo is under construction: today you can write, read and copy **Notes**, and see them live in every open window. Sign-in and deployment do not exist yet. Read the [product brief](docs/product.md) for where it is going.
+A private, real-time inbox for thoughts, prompts and snippets across your devices. Pingo is under construction: today an invited person can sign in with Google, activate their first browser, write, read and copy **Notes**, and see them live in every open window. Read the [product brief](docs/product.md) for where it is going.
 
 ## Run it locally
 
@@ -13,7 +13,15 @@ pnpm dev
 
 Open <http://localhost:5173>. The web app and the Worker reload as you edit. Local data lives in `apps/web/.cloudflare/state`.
 
-The local server signs you in as the owner `dev`. To act as someone else, set the `pingo-dev-owner` cookie. A build removes this identity, so a deployed Worker refuses it in every mode.
+Google is emulated, so signing in needs no credentials. Invite one of its people, then sign in as them:
+
+```sh
+pnpm invite local ana@example.com
+```
+
+`ana@example.com` and `bruno@example.com` exist from the start. To skip the sign-in, set the cookie `pingo-dev-owner=<any name>`: that browser is trusted as that owner. Use Chrome or Firefox, because Safari refuses secure cookies on `localhost`.
+
+Neither the emulated Google nor that cookie exists in a deployed Worker. Their code is in `apps/worker/src/dev` and `packages/emulated-google`, only the local server and the tests start there, and a build that reaches it fails.
 
 ## Commands
 
@@ -25,26 +33,28 @@ The local server signs you in as the owner `dev`. To act as someone else, set th
 | `pnpm typecheck` | Generates the Worker types and checks every package |
 | `pnpm test` | Tests the Worker over HTTP and WebSocket in `workerd` |
 | `pnpm test:e2e` | Tests the running app in phone and desktop browsers |
-| `pnpm deploy:dry-run` | Builds and validates both deployments without credentials or uploads |
+| `pnpm deploy:dry-run` | Builds and checks both deployments without credentials or uploads |
+| `pnpm invite <environment> <email>` | Invites someone to `local`, `development` or `production` |
+| `pnpm deploy:development <secrets file>` | Checks, migrates and deploys. `deploy:production` does the same there |
 
 Install the test browser once with `pnpm --filter @pingo/web exec playwright install chromium`. The browser tests use port 5199. Set `PINGO_E2E_PORT` to change it.
 
 ## Layout
 
-- `apps/web` is the browser app and the deployable project. It holds `cloudflare.config.ts` and `vite.config.ts` because the Cloudflare Vite plugin reads its configuration from the folder that contains `index.html`. `src/notes/note-sync.ts` owns saving and the live connection.
-- `apps/worker` is the Worker and the Durable Object that holds each owner's data. `src/access.ts` alone decides what a session may read and write.
+- `apps/web` is the browser app and the deployable project. It holds `cloudflare.config.ts` and `vite.config.ts` because the Cloudflare Vite plugin reads its configuration from the folder that contains `index.html`. `src/notes/note-sync.ts` owns saving and the live connection. `src/entry` has the screens before the notes: sign-in, first activation and recovery code.
+- `apps/worker` is the Worker and the Durable Object that holds each owner's data. `src/access.ts` alone decides what a session may read and write. `src/login-routes.ts` lists the only Better Auth routes that are served. `src/site.ts` renders the public pages.
 - `packages/domain` has the schemas, the HTTP contract and the live events both sides share.
 
 ## Environments
 
 `cf` modes select the deployment. Each one has its own Worker, Durable Objects and identity database.
 
-| Mode | Worker | Identity database |
-| --- | --- | --- |
-| `development` | `pingo-dev` | `pingo-identity-dev` |
-| `production` | `pingo` | `pingo-identity` |
+| Mode | Address | Worker | Identity database |
+| --- | --- | --- | --- |
+| `development` | `dev.pingonotes.com` | `pingo-dev` | `pingo-identity-dev` |
+| `production` | `app.pingonotes.com`, public pages on `pingonotes.com` | `pingo` | `pingo-identity` |
 
-To create the accounts and credentials a deployment needs, follow the [setup guide](docs/setup.md).
+To create the accounts and credentials a deployment needs, deploy it and invite people, follow the [setup guide](docs/setup.md).
 
 ## Dependencies
 

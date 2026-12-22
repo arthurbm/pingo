@@ -6,7 +6,7 @@ Replace `pingonotes.com` with your own domain. Never put account, zone or projec
 
 | Environment | Origin | Google Cloud project | Credentials file |
 | --- | --- | --- | --- |
-| Local | `http://localhost:5173` | Development | `development.env` |
+| Local | `http://localhost:5173` | None, Google is emulated | None |
 | Development | `https://dev.pingonotes.com` | Development | `development.env` |
 | Production | `https://app.pingonotes.com` | Production | `production.env` |
 
@@ -82,21 +82,21 @@ Repeat this section for each environment. Pick one Google account and use it for
 
 1. [Create a project](https://console.cloud.google.com/projectcreate), named `Pingo Dev` or `Pingo`.
 2. Open [Google Auth Platform](https://console.cloud.google.com/auth/overview) in that project and select **Get started**. Name the app `Pingo`, choose a support email, choose the **External** audience and enter a contact email. The last step asks you to accept the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy). Only the owner can agree to it or authorize someone to do so.
-3. Under **Data access**, select **Add or remove scopes** and tick only `userinfo.email`, `userinfo.profile` and `openid`. Select **Update**, then **Save** at the bottom of the page.
+3. Under **Data access**, select **Add or remove scopes** and tick only `userinfo.email` and `openid`. Select **Update**, then **Save** at the bottom of the page.
 4. Under **Clients**, create a **Web application** client with the values below. JavaScript origins are for browser code that calls Google directly. The Worker runs this flow, so the redirect URI is the setting that matters.
 5. In the dialog that follows, select **Download JSON**. Google [shows the full secret once](https://support.google.com/cloud/answer/15549257). Move `client_id` and `client_secret` into the [credentials file](#5-credentials) and delete the download.
 6. Under **Branding**, check that `pingonotes.com` is an authorized domain. Creating the client adds it.
 
 | Project | JavaScript origins | Redirect URIs |
 | --- | --- | --- |
-| Development | `http://localhost:5173`<br>`https://dev.pingonotes.com` | `http://localhost:5173/api/auth/callback/google`<br>`https://dev.pingonotes.com/api/auth/callback/google` |
+| Development | `https://dev.pingonotes.com` | `https://dev.pingonotes.com/api/auth/callback/google` |
 | Production | `https://app.pingonotes.com` | `https://app.pingonotes.com/api/auth/callback/google` |
 
 To confirm that billing is off, open [Billing](https://console.cloud.google.com/billing/linkedaccount) in each project. It should say that the project has no billing account.
 
 ### Testing or production
 
-An app can stay in **Testing** while it requests only name, email and profile. For those scopes Google [skips the tester list, the warning screen and the seven-day expiry](https://support.google.com/cloud/answer/15549945). Pingo enforces invitations itself, so this does not decide who gets in.
+An app can stay in **Testing** while it requests only the email address. For that scope Google [skips the tester list, the warning screen and the seven-day expiry](https://support.google.com/cloud/answer/15549945). Pingo enforces invitations itself, so this does not decide who gets in.
 
 **Publish app** stays disabled until **Branding** is complete. An external app in production needs [public home page and privacy policy links](https://support.google.com/cloud/answer/15549049). Google shows its name or logo to everyone only after brand verification, and that needs the domain check in section 4. Publish after the public pages exist.
 
@@ -134,4 +134,41 @@ git check-ignore .local/pingo/secrets/production.env
 
 Fill in the Google values with an editor. The last command of the script must print the path. If it prints nothing, stop, because Git would track the file.
 
-`cf deploy` and `cf workers versions create` upload these values as Worker secrets with [`--secrets-file <path>`](https://developers.cloudflare.com/cf/wrangler/migrate/#secrets-secrets). Always pair each file with its own environment. Changing `BETTER_AUTH_SECRET` later can sign people out.
+Always pair each file with its own environment. Changing `BETTER_AUTH_SECRET` later can sign people out.
+
+## 6. Deploy
+
+Run every check first. Deploy development, look at it, then deploy production.
+
+```sh
+pnpm check
+pnpm deploy:development .local/pingo/secrets/development.env
+pnpm deploy:production .local/pingo/secrets/production.env
+```
+
+Each command can be repeated. It does this in order and stops at the first problem:
+
+1. Builds the Worker and checks the result. It refuses the development identity, the emulated Google and the settings of another environment.
+2. Creates the identity database if the account has none with that name, and applies the migrations that are missing.
+3. Uploads exactly the files it checked, with the secrets, and connects the domains.
+
+Database IDs stay out of the repository, because the commands find each database by name. A migration runs before the new Worker, so it must also suit the Worker that is still live: only add tables and columns, and remove them in a later deployment. The Durable Objects migrate themselves when they start.
+
+To check a deployment without signing in:
+
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' https://dev.pingonotes.com/api/browser                  # 401
+curl -s -o /dev/null -w '%{http_code}\n' https://dev.pingonotes.com/api/auth/sign-up/email       # 404
+curl -s -o /dev/null -w '%{http_code}\n' -b pingo-dev-owner=dev https://dev.pingonotes.com/api/browser  # 401
+```
+
+## 7. Invite people
+
+```sh
+pnpm invite development <email>
+pnpm invite production <email>
+```
+
+The address must be the one of the person's Google account. It must be a Gmail or Google Workspace address, because for any other one Google cannot vouch that the person still owns it. Nothing is sent, so tell them yourself to open the app.
+
+The first Google account that signs in with that address keeps the invitation. Inviting again changes nothing and says whether the person already joined.

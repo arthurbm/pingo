@@ -218,7 +218,8 @@ export const Entry = Html.component({
                   "mb-5 text-pretty text-[0.9375rem] text-soft leading-5.5"
                 )
                 .children(hint),
-              email !== null &&
+              (screen._tag === "Activation" || screen._tag === "Approval") &&
+                email !== null &&
                 h.p
                   .class("mb-2 text-[0.9375rem] text-soft leading-5.5")
                   .children(
@@ -231,7 +232,7 @@ export const Entry = Html.component({
                 h.output
                   .attr("aria-label", text.code)
                   .class(
-                    "mb-2 block select-all rounded-xl bg-panel px-4 py-3.5 font-bold text-[1.375rem] text-fg tabular-nums leading-8 tracking-wider"
+                    "mb-2 block select-all text-balance rounded-xl bg-panel px-4 py-3.5 font-bold text-[1.375rem] text-fg tabular-nums leading-8 tracking-wider"
                   )
                   .children(screen.code),
               ...actions(),
