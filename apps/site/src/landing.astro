@@ -1,0 +1,87 @@
+---
+import MainButton from "./components/main-button.astro";
+import MotionSwitch from "./components/motion-switch.astro";
+import Stage from "./components/stage.astro";
+import "./landing.css";
+import { KEEP_LANGUAGE } from "./language.ts";
+import { START_MOVING } from "./moves.ts";
+import Page from "./page.astro";
+import Dropped from "./scenes/dropped.astro";
+import Flight from "./scenes/flight.astro";
+import Go from "./scenes/go.astro";
+import Idea from "./scenes/idea.astro";
+import Insist from "./scenes/insist.astro";
+import Name from "./scenes/name.astro";
+import Off from "./scenes/off.astro";
+import Pile from "./scenes/pile.astro";
+import Work from "./scenes/work.astro";
+import { PINGO_IS_OPEN } from "./settings.ts";
+import { en } from "./text/en.ts";
+import { pt } from "./text/pt.ts";
+import type { Story } from "./text/story.ts";
+import { links } from "./text/story.ts";
+
+/**
+ * The whole story, still. Every scene is finished without a script, and
+ * `.stage` is where the one moving Pingo takes over.
+ */
+interface Props {
+  story: Story;
+}
+const { story } = Astro.props;
+const { footer, go, play } = story;
+const other = story.folder === "pt" ? en : pt;
+const otherName = other.folder === "pt" ? "Português" : "English";
+const inApp = (page: string) => `${links.app}/${page}?lang=${story.tag}`;
+---
+
+<Page story={story}>
+  <script slot="head" is:inline set:html={KEEP_LANGUAGE}></script>
+  <script slot="head" is:inline set:html={START_MOVING}></script>
+  <a class="skip" href="#idea">{story.skip}</a>
+  <header class="top" data-bar="">
+    <a aria-label="Pingo" class="brand" href={`/${story.folder}/`}>Pingo</a>
+    <a
+      data-language={other.folder}
+      href={`/${other.folder}/`}
+      hreflang={other.tag}
+      lang={other.tag}
+      >{otherName}</a
+    >
+    <MotionSwitch class="compact" story={story} />
+    <button class="recolor" data-recolor type="button">{play.recolor}</button>
+    {!PINGO_IS_OPEN && <span class="soon">{go.soon}</span>}
+    <MainButton class="small" story={story} />
+  </header>
+  <main>
+    <Idea story={story} />
+    <Off story={story} />
+    <Flight story={story} />
+    <Pile story={story} />
+    <Work story={story} />
+    <Dropped story={story} />
+    <Insist story={story} />
+    <Name story={story} />
+    <Go story={story} />
+    <Stage />
+  </main>
+  <footer class="bottom">
+    <a href={links.code}>{footer.code}</a>
+    <a href={inApp("privacy")}>{footer.privacy}</a>
+    <a href={inApp("terms")}>{footer.terms}</a>
+    <a
+      data-language={other.folder}
+      href={`/${other.folder}/`}
+      hreflang={other.tag}
+      lang={other.tag}
+      >{otherName}</a
+    >
+    <MotionSwitch story={story} />
+  </footer>
+  <script>
+    import "./carry.ts";
+    import "./start-motion.ts";
+    import "./switch-language.ts";
+    import "./top-bar.ts";
+  </script>
+</Page>

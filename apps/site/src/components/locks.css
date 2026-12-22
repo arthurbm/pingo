@@ -1,0 +1,20 @@
+.gag {
+  display: block;
+  width: 8.5rem;
+  margin: 1.75rem 0 -1.5rem;
+  overflow: visible;
+}
+.gag .idea {
+  stroke-dasharray: 90;
+  stroke-dashoffset: 90;
+}
+
+@media (min-width: 48em) and (min-aspect-ratio: 1 / 1) {
+  .gag {
+    position: absolute;
+    top: 5.4vw;
+    right: 11vw;
+    width: 12.5vw;
+    margin: 0;
+  }
+}

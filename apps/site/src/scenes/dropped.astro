@@ -1,0 +1,58 @@
+---
+import Locks from "../components/locks.astro";
+import Pingo from "../components/pingo.astro";
+import Spot from "../components/spot.astro";
+import Word from "../components/word.astro";
+import type { SpotName } from "../motion/places.ts";
+import type { Story } from "../text/story.ts";
+import "./dropped.css";
+
+/** What Pingo almost had. It all falls on the word, and he steps aside. */
+interface Props {
+  story: Story;
+}
+const { dropped, play } = Astro.props.story;
+/** He stands on every other name. */
+const perches: Readonly<Record<number, SpotName>> = {
+  0: "dropped-1",
+  2: "dropped-3",
+  4: "dropped-5",
+  6: "dropped-7",
+};
+/** He stands on the last word, so it goes with him. */
+const cut = (name: string) => {
+  const at = name.lastIndexOf(" ") + 1;
+  return { last: name.slice(at), rest: name.slice(0, at) };
+};
+---
+
+<section class="scene dropped" data-scene="dropped" id="dropped">
+  <h2>{dropped.say}</h2>
+  <Locks />
+  <ul class="fallen">
+    {dropped.items.map(({ name, stayed, why }, index) => (
+      <li data-fallen>
+        <h3 data-tilted>
+          {cut(name).rest}
+          <span class="last">
+            {cut(name).last}
+            {perches[index] && (
+              <Spot
+                says={index === 2 ? play.lines.dodge : undefined}
+                spot={perches[index]}
+              />
+            )}
+          </span>
+        </h3>
+        <p>{why}</p>
+        <p class="stayed">
+          <strong>{dropped.stayed}:</strong> {stayed}
+        </p>
+      </li>
+    ))}
+  </ul>
+  <Word class="dropped-word" spot="dropped" word={dropped.word}>
+    <span class="halo" data-halo></span>
+    <Pingo gaze={[-3, -4]} mood="startled" />
+  </Word>
+</section>

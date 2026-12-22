@@ -1,0 +1,79 @@
+---
+import { paper, paperBox } from "../mascot/still.ts";
+import Drawing from "./drawing.astro";
+import "./stage.css";
+
+/**
+ * The one Pingo that moves, over every scene, and what he brings along: his
+ * light, the dots he leaves behind and his plane. `src/motion` moves it all.
+ */
+const DOTS = 64;
+---
+
+<div class="stage" data-stage hidden>
+  <div aria-hidden="true" class="carrier back" data-part="back">
+    <div class="held">
+      <span class="light" data-part="light">
+        <span class="halo"></span>
+        <span class="wave" data-part="wave"></span>
+      </span>
+    </div>
+  </div>
+  <div aria-hidden="true" class="dots" data-part="dots">
+    {Array.from({ length: DOTS }, () => <span class="trail-dot" />)}
+  </div>
+  <div aria-hidden="true" class="carrier front" data-part="front">
+    <div class="held">
+      <span aria-hidden="true" class="actor" data-part="actor">
+        <span class="bob" data-part="bob">
+          <span class="body" data-part="body">
+            <span class="face" data-part="face" data-pingo></span>
+            <svg
+              aria-hidden="true"
+              class="secret"
+              data-part="secret"
+              viewBox="0 0 100 100"
+            >
+              <path
+                d="M49 74.5V68.2"
+                fill="none"
+                stroke="var(--drop-edge)"
+                stroke-linecap="round"
+                stroke-width="8.6"
+              />
+              <ellipse
+                cx="48"
+                cy="80"
+                fill="var(--drop-edge)"
+                rx="10.6"
+                ry="9"
+              />
+              <path
+                d="M49 74.5V68.4"
+                fill="none"
+                stroke="var(--drop-mitten, var(--drop-top))"
+                stroke-linecap="round"
+                stroke-width="7"
+              />
+              <ellipse
+                cx="47.6"
+                cy="80"
+                fill="var(--drop-mitten, var(--drop-top))"
+                rx="9.8"
+                ry="8.2"
+              />
+            </svg>
+          </span>
+        </span>
+      </span>
+    </div>
+  </div>
+  <div aria-hidden="true" class="props" data-part="props"></div>
+  <div aria-hidden="true" class="courier" data-part="courier" hidden>
+    <div class="paper sheet" data-part="sheet"></div>
+    <svg class="glider" data-part="glider" viewBox={paperBox}>
+      {paper.map((fold) => <Drawing of={fold} />)}
+      <text class="wing" data-part="wing" direction="ltr"></text>
+    </svg>
+  </div>
+</div>

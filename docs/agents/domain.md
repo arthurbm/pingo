@@ -14,5 +14,6 @@ Read the decisions that apply to the change.
 - [Search in the page](../adr/0008-search-in-the-page.md) governs where matching runs and what it may reach.
 - [Google alone and QR requests](../adr/0009-google-alone-and-qr-requests.md) governs how personal devices and work computers get in, and how access ends.
 - [Open sign-up](../adr/0010-open-sign-up.md) governs who may open an account, the limits per address and per person, and account deletion.
+- [The landing page](../adr/0011-landing-page.md) governs `apps/site`: its own Worker, how Pingo moves, and what the page keeps in a browser.
 
 When a proposal conflicts with an ADR, name the decision and explain what changed. Record a new ADR for a consequential trade-off once it is settled. Keep untested options in the [relevant research note](../product.md#where-to-resume). Link each new decision here.

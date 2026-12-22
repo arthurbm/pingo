@@ -1,0 +1,57 @@
+---
+import Pingo from "../components/pingo.astro";
+import Spot from "../components/spot.astro";
+import Trail from "../components/trail.astro";
+import Word from "../components/word.astro";
+import type { Story } from "../text/story.ts";
+import { links } from "../text/story.ts";
+import Echo from "./echo.astro";
+import "./name.css";
+
+/** The trick of the page explained, then who made it and how. */
+interface Props {
+  story: Story;
+}
+const { story } = Astro.props;
+const { name, play } = story;
+---
+
+<section class="scene name" data-scene="name" id="name">
+  <Echo story={story} />
+  <div class="poster">
+    <Word class="name-word" spot="name" word={name.word}>
+      <span class="halo" data-halo></span>
+      <Trail from="turn" />
+      <Pingo mood="glad" />
+      <span class="only-moves speech">{play.lines.name}</span>
+    </Word>
+    <h2>{name.say}</h2>
+  </div>
+
+  <div class="made">
+    <p class="maker">
+      {name.maker.before}<a href={links.maker}>{name.maker.name}</a>{name.maker
+        .after}
+      <Spot spot="maker" />
+    </p>
+    <h3>{name.inside.say}</h3>
+    <dl>
+      {name.inside.items.map(({ link, name: title, text }, index) => (
+        <div>
+          {(index === 0 || index === 3) && (
+            <Spot
+              says={index === 0 ? play.lines.inside : undefined}
+              side="left"
+              spot={index === 0 ? "inside-1" : "inside-4"}
+            />
+          )}
+          <dt>{title}</dt>
+          <dd>
+            {text}
+            {link && <a href={link.href}>{link.text}</a>}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  </div>
+</section>
