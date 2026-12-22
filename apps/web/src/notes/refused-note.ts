@@ -1,3 +1,4 @@
+import { bytesOf, MAX_BODY_BYTES, MAX_TITLE_CHARACTERS } from "@pingo/domain";
 import { Schema } from "effect";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
@@ -5,17 +6,32 @@ import { text } from "#text";
 import { DiscardButton } from "#work/discard-button";
 import { CopyButton } from "./copy-button.ts";
 import { DiscardText } from "./discard-text.ts";
+import { bookOf, LiveNotes } from "./live-notes.ts";
 import { Refusal } from "./note-record.ts";
+import type { NoteBook } from "./note-sync.ts";
 import type { SaveStatus } from "./save-status.ts";
 
 const RefusedNoteMessage = UiSchema.TaggedEnum({ ClickedUseSaved: {} });
 
-const reasons: Record<Refusal, string> = {
+const reasons: Record<Exclude<Refusal, "TooLong">, string> = {
   Full: text.refusedFull,
   NotFound: text.refusedNotFound,
   Paused: text.refusedPaused,
   Stale: text.refusedStale,
-  TooLong: text.refusedTooLong,
+};
+
+const kilobytes = (bytes: number) => Math.ceil(bytes / 1000);
+
+/** By how much it is over a limit, what to do, and where it is until then. */
+const whyTooLong = (book: NoteBook, id: string) => {
+  const { body = "", title = "" } = book.notes.get(id) ?? {};
+  const bytes = bytesOf(body);
+  return [
+    bytes > MAX_BODY_BYTES
+      ? text.refusedLongText(kilobytes(bytes), kilobytes(MAX_BODY_BYTES))
+      : text.refusedLongTitle(title.length, MAX_TITLE_CHARACTERS),
+    book.device === "kept" ? text.keptHere : text.onlyHere,
+  ].join(" ");
 };
 
 const isRefusal = Schema.is(Refusal);
@@ -35,6 +51,7 @@ export const RefusedNote = Html.component({
     id: Schema.String,
     reason: Refusal,
   }),
+  queries: { book: { args: () => ({}), query: LiveNotes } },
 })
   .make({
     init: () => null,
@@ -42,8 +59,18 @@ export const RefusedNote = Html.component({
       ClickedUseSaved: ($) =>
         $.run(DiscardText.make({ id: $.props.id }).pipe(Command.asNoop)),
     },
-    view: (h) =>
-      h.section
+    view: (h) => {
+      const { atWork, id, reason } = h.props;
+      const why = () => {
+        if (reason === "TooLong") {
+          const book = bookOf(h.queries.book);
+          return book && whyTooLong(book, id);
+        }
+        return atWork && reason === "Full"
+          ? text.refusedFullAtWork
+          : reasons[reason];
+      };
+      return h.section
         .class(
           "grid flex-none gap-3 border-line border-t bg-panel px-5.5 py-4 md:px-14"
         )
@@ -51,23 +78,20 @@ export const RefusedNote = Html.component({
           h.p
             .attr("role", "alert")
             .class("max-w-160 text-notice")
-            .children(
-              h.props.atWork && h.props.reason === "Full"
-                ? text.refusedFullAtWork
-                : reasons[h.props.reason]
-            ),
+            .children(why()),
           h.div.class("flex flex-wrap gap-2").children(
             CopyButton(h, {
-              props: { id: h.props.id, label: text.copyMine, look: "plain" },
+              props: { id, label: text.copyMine, look: "plain" },
             }),
-            h.props.atWork && DiscardButton(h, { props: { id: h.props.id } }),
-            h.props.reason === "Stale" &&
+            atWork && DiscardButton(h, { props: { id } }),
+            reason === "Stale" &&
               h.button
                 .attr("type", "button")
                 .class("min-h-11 rounded-xl px-4 font-semibold text-fg")
                 .on("click", RefusedNoteMessage.ClickedUseSaved())
                 .children(text.useSaved)
           )
-        ),
+        );
+    },
   })
-  .pipe(Component.provide(DiscardText.layer));
+  .pipe(Component.provide([DiscardText.layer, LiveNotes.layer]));

@@ -211,6 +211,7 @@ const en = {
   arrivalTitle: "A new device signed in",
   arrivalTitleAsk: "Is this device yours?",
   browsers: "Devices with access",
+  continueAtEnd: "Continue at the end",
   continueOn: "Continue",
   createCollection: (name: string) => `Create the Collection ${name}`,
   createdCollections:
@@ -265,6 +266,7 @@ const en = {
     "Your notes leave this browser. To come back, ask for access with another QR code.",
   undecided: "Choose where it goes to save it",
   goOn: "Continue",
+  goToEnd: "Go to the end",
   goOnHint: "What you write shows up at work.",
   goOnIn: (name: string) => `Go on with this note in ${name}?`,
   movedTo: (name: string) => `Now in ${name}`,
@@ -363,8 +365,10 @@ const en = {
     "This note is no longer available. Your text is only in this window.",
   refusedStale:
     "This note changed on another device. Your text was not saved and is only in this window.",
-  refusedTooLong:
-    "This text is over the limit of 500 KB, or 200 characters in the title. It is only in this window until you shorten it.",
+  refusedLongText: (size: number, most: number) =>
+    `The text has ${size} KB, and the limit is ${most} KB. Nothing was cut. To save it, shorten it or move a part to another note.`,
+  refusedLongTitle: (size: number, most: number) =>
+    `The title has ${size} characters, and the limit is ${most}. Nothing was cut. To save it, move a part to the text.`,
   retrying: "Not saved yet. Trying again…",
   saved: "Saved",
   saving: "Saving…",
@@ -373,14 +377,20 @@ const en = {
   searchField: "Title, text or label",
   searchFirst: (count: number) =>
     `The ${count} newest. Type more to find the others.`,
+  searchFirstNear: (count: number) =>
+    `The ${count} newest. Correct the word to find the others.`,
+  searchNear: "With similar words",
   searchNotes: "Search notes",
   searchNothing: (query: string) => `Nothing with “${query}”`,
   searchNothingHint: "Try a word from the middle of the text.",
+  searchOnlyNear: (query: string) =>
+    `Nothing with “${query}”. With similar words:`,
   searchOnly: (names: string) => `This browser only searches ${names}.`,
   searchOpen: "Open note",
   searchRecent: "Recent",
   searchResults: (count: number) =>
     count === 1 ? "1 result" : `${count} results`,
+  searchResultsNear: (count: number) => `${count} with similar words`,
   signedOut: "You need to sign in again.",
   signedOutList: "Your other notes come back when you sign in.",
   signOut: "Sign out",
@@ -620,6 +630,7 @@ const ptBR: Catalog = {
   arrivalTitle: "Um novo aparelho entrou",
   arrivalTitleAsk: "Este aparelho é seu?",
   browsers: "Aparelhos com acesso",
+  continueAtEnd: "Continuar no fim",
   continueOn: "Continuar",
   createCollection: (name) => `Criar a coleção ${name}`,
   createdCollections: "Ele só vê coleções, e você ainda não tem nenhuma.",
@@ -674,6 +685,7 @@ const ptBR: Catalog = {
     "Suas notas saem deste navegador. Para voltar, peça acesso com outro QR code.",
   undecided: "Escolha onde guardar para salvar",
   goOn: "Continuar",
+  goToEnd: "Ir para o fim",
   goOnHint: "O que você escrever aparece no trabalho.",
   goOnIn: (name) => `Continuar nesta nota de ${name}?`,
   movedTo: (name) => `Agora em ${name}`,
@@ -769,8 +781,10 @@ const ptBR: Catalog = {
     "Esta nota não está mais disponível. Seu texto está só nesta janela.",
   refusedStale:
     "Esta nota mudou em outro aparelho. Seu texto não foi salvo e está só nesta janela.",
-  refusedTooLong:
-    "O texto passou do limite de 500 KB, ou de 200 caracteres no título. Ele fica só nesta janela até você encurtar.",
+  refusedLongText: (size, most) =>
+    `O texto tem ${size} KB, e o limite é ${most} KB. Nada foi cortado. Para salvar, encurte o texto ou passe uma parte para outra nota.`,
+  refusedLongTitle: (size, most) =>
+    `O título tem ${size} caracteres, e o limite é ${most}. Nada foi cortado. Para salvar, passe uma parte para o texto.`,
   retrying: "Ainda não salvo. Tentando de novo…",
   saved: "Salvo",
   saving: "Salvando…",
@@ -779,14 +793,19 @@ const ptBR: Catalog = {
   searchField: "Título, texto ou etiqueta",
   searchFirst: (count) =>
     `As ${count} mais recentes. Escreva mais para achar as outras.`,
+  searchFirstNear: (count) =>
+    `As ${count} mais recentes. Corrija a palavra para achar as outras.`,
+  searchNear: "Com palavras parecidas",
   searchNotes: "Buscar notas",
   searchNothing: (query) => `Nada com “${query}”`,
   searchNothingHint: "Tente uma palavra do meio do texto.",
+  searchOnlyNear: (query) => `Nada com “${query}”. Com palavras parecidas:`,
   searchOnly: (names) => `Este navegador busca só em ${names}.`,
   searchOpen: "Abrir nota",
   searchRecent: "Recentes",
   searchResults: (count) =>
     count === 1 ? "1 resultado" : `${count} resultados`,
+  searchResultsNear: (count) => `${count} com palavras parecidas`,
   signedOut: "É preciso entrar de novo.",
   signedOutList: "Suas outras notas voltam quando você entrar.",
   signOut: "Sair",

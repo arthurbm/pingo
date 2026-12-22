@@ -6,7 +6,7 @@ import { seed } from "./people.ts";
 const WRITES = "**/api/notes/*";
 const BODY = /Note text|Texto da nota/u;
 const EDIT = /Edit/u;
-const LINE = /^linha \d\d$/u;
+const LINE = /^linha \d{3}$/u;
 const SAVED = /^(?:Saved|Salvo)$/u;
 
 /** Opens the app in a new window with its opening editor ready. */
@@ -155,13 +155,14 @@ test("an update does not move the text being read", async ({
   desktop,
   phone,
 }) => {
-  await seed(phone, [numbered(120, "linha").join("\n")]);
+  // Long enough to be drawn in parts.
+  await seed(phone, [numbered(2000, "linha").join("\n")]);
   const [app, computer] = await Promise.all([
     open(phone, "/notes"),
     open(desktop),
   ]);
   await computer.getByRole("link", { name: "linha 0" }).click();
-  const text = computer.getByRole("article").getByText("linha 60");
+  const text = computer.getByRole("article").getByText("linha 0 linha 1");
   await expect(text).toBeVisible();
   const scroller = computer.locator("[data-scroller]");
   const topLine = () =>
@@ -173,8 +174,10 @@ test("an update does not move the text being read", async ({
       return data.slice(start, data.indexOf("\n", start));
     });
   await scroller.evaluate((node) => {
-    node.scrollTop = 1500;
+    node.scrollTop = 20_000;
   });
+  // What was only guessed about the lines above is known once they are drawn.
+  await expect(text).not.toBeInViewport();
   const reading = await topLine();
   expect(reading).toMatch(LINE);
 

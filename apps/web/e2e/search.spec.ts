@@ -130,6 +130,48 @@ test("the keyboard finds a half-remembered text and copies it exactly", async ({
   expect(await clipboard(page)).toBe(original);
 });
 
+test("a misspelled word leads to its note, below what matches exactly", async ({
+  desktop,
+}) => {
+  const page = await open(desktop, [
+    "a escala da semana",
+    "A Escola\n fecha às 18h",
+    "vaga de C# sênior",
+    "vaga de C++",
+  ]);
+  const similar = (name: string) =>
+    page.getByRole("group", { name }).getByRole("option");
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("esocla");
+  await expect(
+    similar("Nothing with “esocla”. With similar words:")
+  ).toHaveCount(1);
+  await expect(highlighted(page).locator("mark")).toHaveText("Escola");
+  await expect(dialogOf(page).getByRole("status")).toHaveText(
+    "Nothing with “esocla”. 1 with similar words"
+  );
+  await page.keyboard.press("Enter");
+  await expect(dialogOf(page)).toBeHidden();
+  expect(await clipboard(page)).toBe("A Escola\n fecha às 18h");
+
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("escola");
+  await expect(similar("With similar words")).toHaveCount(1);
+  await expect(highlighted(page)).toContainText("A Escola");
+  await page.keyboard.press("ArrowDown");
+  await expect(highlighted(page)).toContainText("a escala da semana");
+  // A match that arrives goes above, and the highlight stays on its note.
+  await seed(desktop, ["outra escola"]);
+  await expect(results(page)).toHaveCount(3);
+  await expect(results(page).nth(1)).toContainText("outra escola");
+  await expect(highlighted(page)).toContainText("a escala da semana");
+
+  // The words are read by now, and a code still means only itself.
+  await fieldOf(page).fill("vaga de c#");
+  await expect(results(page)).toHaveCount(1);
+  await expect(similar("With similar words")).toHaveCount(0);
+});
+
 test("the highlight stays on its note while others arrive, and opens it", async ({
   desktop,
 }) => {

@@ -137,6 +137,47 @@ Use the [two dark themes and adjusted accents](#appearance-preferences) with sub
 - **The snapshot.** 4.5 MB of JSON in one frame. It arrived 0.5–0.9 s after the page asked, and the list was on screen 0.7–1.2 s later. Over a real network its size decides: uncompressed, it takes 3.6 s at 10 Mbit/s, on every connection and reconnection. This is fine for the pilot and the first thing to change if someone gets near 5,000 **Notes**. Whether Cloudflare compresses it was not checked.
 - **Rows out of sight.** Opening any dialog restyled all 45,000 elements of the list, twice, and took 0.7 s. The list, now only on the phone, lets the browser skip those rows (`content-visibility`), which leaves 5,000 elements and the times above. The computer opens on the [grid](#grid-on-the-computer).
 
+**Misspellings, 2026-12-22.** The same laptop, now with 5,000 synthetic **Notes** of 18,000 distinct words, before and after suggestions. From an input to the frame that shows it, as medians, in headless Chromium 161 on the built app.
+
+| What | Before | With suggestions | Before, slowed 4× | With suggestions, slowed 4× |
+| --- | --- | --- | --- | --- |
+| Open the search | 77 ms | 59–102 ms | 437 ms | 222–245 ms |
+| First letter | 134–211 ms | 121–161 ms | 820 ms | 542–658 ms |
+| Each later letter | 15–28 ms | 16–18 ms | 110 ms | 63–82 ms |
+| A misspelled word | finds nothing | 17–24 ms | finds nothing | 60–79 ms |
+| Each arrow key | 15–18 ms | 14–16 ms | 34 ms | 42–46 ms |
+
+The laptop was busier in some runs than in others, so read these as “no slower”, not as a gain. The words of all **Notes** are ready about 1 s after the search opens, or 2.5–3.6 s slowed four times. A letter typed meanwhile waits at most 12 ms for them.
+
+What is offered: words of three letters or more, whole, with one wrong, missing or extra letter or one swapped pair. Three letters are near too much, so they are only offered when nothing matches exactly. A query of several words needs all of them, each as written or nearly. A word with a digit or a sign in it, such as `C#` or `ABC-123`, only means itself.
+
+### Long notes
+
+**Decided 2026-12-22.** The body is drawn as text in blocks of a few thousand characters, and the browser leaves out those that are out of sight (`content-visibility`). They end where a line ends. A single paragraph of more than 12,000 characters breaks between two sentences, so one line there ends early. Links and code are told apart just before they come into sight. Every character stays where it was, code marks included, and copying a selection takes the text itself, not what the browser makes of the page.
+
+**Measured, 2026-12-22.** The longest task in ms, with **Notes** of 490 KB and the processor slowed four times, in the installed Chrome 159 on the built app. “Before” is the version without blocks, on the computer. The ranges cover a computer and a phone-sized window.
+
+| What | One line | 17,000 lines | 5,400 links | 1,900 bits of code |
+| --- | --- | --- | --- | --- |
+| Open to read, before | 730 | 840 | 821 | 874 |
+| Open to read | under 135 | under 80 | 61–82 | 114–163 |
+| Scroll, and jump to the end | none | none | none | none |
+| From the editor back to reading, before | 578 | 698 | 889 | 1,031 |
+| From the editor back to reading | 59–68 | 131–141 | 72–74 | 150 |
+| Open the editor | 734–809 | 1,727–2,102 | 697–1,003 | 1,550–1,916 |
+| Type at the start | 273–368 | 89–100 | 67–73 | 82–93 |
+| Type at the end | 115–161 | 181–187 | 51–56 | 176–177 |
+| Save | 108–122 | 116–134 | 53–57 | 91–127 |
+
+Showing the grid or the phone's list with all four of them takes 230 to 470 ms, about the same as before.
+
+- **The editor is the browser's own text area**, which lays out all of its text at once. It takes about 0.2 to 0.5 s without the slowdown, once, each time the editor of such a **Note** opens. A text area alone in an empty page takes 0.3 s with 17,000 lines. It is what a phone keyboard and dictation work best with, so it stays.
+- **Typing.** Pingo's own work for each key fell from about 80 ms to 25–45 ms, slowed four times, because the framework no longer reads the whole text to tell whether it changed. The rest is the text area.
+- **Chromium 161**, which came with the test tool, takes 5.8 s to lay out a text area with 17,000 lines, without any slowdown and in an empty page too. It is in its style step and grows with the square of the lines. The stable version that day was 159, which does not do it. Look again when 161 is out.
+- **Selecting all** of such a **Note** by hand draws all of it, which takes 0.5 to 1 s slowed. The Copy button does not.
+
+Firefox was tried by hand once: reading, the jump, continuing at the end and copying all were right. No Safari and no real phone.
+
 ### Grid on the computer
 
 **Decided 2026-12-22.** The computer opens on a grid of **Notes** instead of a list beside one open **Note**. Two layouts were built with the same 40 texts in Portuguese and compared at 800, 1440 and 1920 px.

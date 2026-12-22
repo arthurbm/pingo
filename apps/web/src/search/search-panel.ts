@@ -1,4 +1,5 @@
 import { Effect, Schema } from "effect";
+import type { View } from "effect/ui";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Icon } from "#icons";
@@ -12,9 +13,17 @@ import type { NoteBook } from "#notes/note-sync";
 import { TakeCursor } from "#take-cursor";
 import { listOf, text, whenOf } from "#text";
 import { KeepKeys, StayInDialog } from "#way-back";
-import type { Passage } from "./find.ts";
+import type { Line, Passage } from "./find.ts";
 import { find, passage, readable } from "./find.ts";
-import { chosenFrom, hitsIn, shownFrom, stepFrom } from "./results.ts";
+import { KnowWords } from "./know-words.ts";
+import { findNear, nearWordIn } from "./near.ts";
+import {
+  chosenFrom,
+  hitsIn,
+  MOST_NEAR,
+  shownFrom,
+  stepFrom,
+} from "./results.ts";
 import { keyLook, mainKey } from "./search-button.ts";
 
 /** More than fits on a line. A screen reader says all of it. */
@@ -28,6 +37,8 @@ const SearchPanelMessage = UiSchema.TaggedEnum({
     id: Schema.String,
     outcome: Schema.Literals(["copied", "gone", "refused"]),
   },
+  /** The words of the notes are read, so a mistake can be told. */
+  KnewWords: {},
   PickedCopy: { id: Schema.String },
   PickedOpen: { id: Schema.String },
   PressedArrow: { step: Schema.Literals([-1, 1]) },
@@ -48,24 +59,33 @@ const marked = <M>(h: Html.H<M>, { after, before, match }: Passage) => [
   after,
 ];
 
-/** One result. Only the highlighted one shows the passage below its first line. */
+/**
+ * One result. The highlighted one shows the passage below its first line. One
+ * that only has a similar word always does, or nobody could tell why it is here.
+ */
 const row = <M>(
   h: Html.H<M>,
   note: LocalNote,
   query: string,
   active: boolean,
+  near: boolean,
   book: NoteBook,
   atWork: boolean
 ) => {
   const { body, labels, title } = readable(note);
-  const byLabel = passage(labels, query);
-  const inBody = passage(body, query);
+  const wanted = near ? (nearWordIn(note, query) ?? "") : query;
+  const search = (line: Line) => passage(line, wanted, near);
+  const byLabel = search(labels);
+  const inBody = search(body);
   const place = destinationOf(book.collections, note.collection);
   // An untitled note is its own first line, if that already shows the match.
-  const whole = title === "" && !inBody.deep;
-  const first = whole
-    ? inBody
-    : passage(title || body.slice(0, FIRST_LINE), title ? query : "");
+  const untitled = title.shown === "";
+  const whole = untitled && !inBody.deep;
+  const start = { ...passage(body, ""), match: "" };
+  const inFirst = untitled
+    ? { ...start, before: start.before.slice(0, FIRST_LINE) }
+    : search(title);
+  const first = whole ? inBody : inFirst;
   return [
     h.span
       .class(
@@ -77,7 +97,9 @@ const row = <M>(
             "min-w-0",
             whole && active ? "wrap-anywhere line-clamp-3" : "truncate"
           )
-          .children(title || body ? marked(h, first) : text.emptyNote),
+          .children(
+            untitled && body.shown === "" ? text.emptyNote : marked(h, first)
+          ),
         h.span
           .class(
             "ml-auto flex flex-none items-center gap-3.5 self-start font-normal text-[0.8125rem] text-soft"
@@ -105,15 +127,76 @@ const row = <M>(
           h.span.class("truncate").children(marked(h, byLabel))
         ),
     !whole &&
-      active &&
-      body !== "" &&
+      (active || (near && first.match === "" && inBody.match !== "")) &&
+      body.shown !== "" &&
       h.span
         .class(
-          "wrap-anywhere mt-1 line-clamp-3 text-[0.9375rem] text-text leading-5.5"
+          "mt-1 text-[0.9375rem] text-text leading-5.5",
+          active ? "wrap-anywhere line-clamp-3" : "block truncate"
         )
         .children(marked(h, inBody)),
   ];
 };
+
+/** What only has similar words, under a heading that says so. */
+const nearGroup = <M>(
+  h: Html.H<M>,
+  {
+    asked,
+    below,
+    more,
+    name,
+    options,
+  }: {
+    readonly asked: string;
+    /** Whether there are exact matches above. */
+    readonly below: boolean;
+    /** Whether there are more than these. */
+    readonly more: boolean;
+    /** The ID of its heading. */
+    readonly name: string;
+    readonly options: View.Input<M>;
+  }
+) =>
+  h.div
+    .key("near")
+    .attrs({ "aria-labelledby": name, role: "group" })
+    .children(
+      h.p
+        .id(name)
+        .attr("role", "presentation")
+        .class(
+          "wrap-anywhere px-3 pb-1 text-[0.8125rem] text-soft",
+          below ? "mt-1.5 border-line border-t pt-3" : "pt-2.5"
+        )
+        .children(below ? text.searchNear : text.searchOnlyNear(asked)),
+      options,
+      more &&
+        h.p
+          .attr("role", "presentation")
+          .class("px-3 py-2.5 text-sm text-soft")
+          .children(text.searchFirstNear(MOST_NEAR))
+    );
+
+const nothingFound = <M>(
+  h: Html.H<M>,
+  pingo: View.Input<M>,
+  asked: string,
+  hint: string
+) =>
+  h.div
+    .class("flex items-center gap-4.5 px-3.5 py-4")
+    .children(
+      h.span.class("size-19.5 flex-none").children(pingo),
+      h.div
+        .class("min-w-0")
+        .children(
+          h.p
+            .class("wrap-anywhere font-semibold text-fg")
+            .children(text.searchNothing(asked)),
+          h.p.class("text-soft").children(hint)
+        )
+    );
 
 /** Brings a result into view, with the note's ID as its own. */
 const ShowResult = Command.make(
@@ -125,6 +208,10 @@ const ShowResult = Command.make(
         .querySelector(`[id="${CSS.escape(id)}"]`)
         ?.scrollIntoView({ block: "nearest" })
     )
+);
+
+const knowWords = KnowWords.make().pipe(
+  Command.map(() => SearchPanelMessage.KnewWords())
 );
 
 const steps: Partial<Record<string, -1 | 1>> = { ArrowDown: 1, ArrowUp: -1 };
@@ -140,7 +227,12 @@ export const SearchPanel = Html.component({
     /** What the arrows last reached. `null` is the first result. */
     active: Schema.NullOr(Schema.String),
     /** What matched when this query was typed. `null` before any note came. */
-    held: Schema.NullOr(Schema.Array(Schema.String)),
+    held: Schema.NullOr(
+      Schema.Struct({
+        exact: Schema.Array(Schema.String),
+        near: Schema.NullOr(Schema.Array(Schema.String)),
+      })
+    ),
     query: Schema.String,
   }),
   name: "SearchPanel",
@@ -157,13 +249,16 @@ export const SearchPanel = Html.component({
   },
 })
   .make({
-    init: () => ({ active: null, held: null, query: "" }),
+    init: ($) => $.set({ active: null, held: null, query: "" }).run(knowWords),
     update: {
-      Changed: ($) =>
+      Changed: ($) => {
+        const { held, query } = $.model;
         // What came first keeps the highlight when more comes.
-        ($.model.held?.length ?? 0) === 0
-          ? $.evolve({ held: hitsIn(bookOf($.queries.book), $.model.query) })
-          : $.model,
+        const isEmpty = !(held?.exact.length || held?.near?.length);
+        return $.evolve({
+          held: isEmpty ? hitsIn(bookOf($.queries.book), query) : held,
+        }).run(knowWords);
+      },
       ClickedClose: ($) => $.emit(SearchPanelEvents.Closed()),
       Copied: ($, { id, outcome }) => {
         if (outcome === "gone") {
@@ -174,6 +269,14 @@ export const SearchPanel = Html.component({
             ? SearchPanelEvents.Copied()
             : SearchPanelEvents.FailedCopy({ id })
         );
+      },
+      KnewWords: ($) => {
+        const { held, query } = $.model;
+        const now = hitsIn(bookOf($.queries.book), query);
+        // Below what is there already, so nothing moves.
+        return held && now && !held.near?.length
+          ? $.evolve({ held: { ...held, near: now.near } })
+          : $.model;
       },
       PickedCopy: ($, { id }) =>
         // Whoever goes on typing is already writing the note again.
@@ -206,13 +309,49 @@ export const SearchPanel = Html.component({
       const { atWork } = h.props;
       const book = bookOf(h.queries.book);
       const { query } = model;
-      const shown = book ? shownFrom(book, model) : [];
+      const { exact, near } = book
+        ? shownFrom(book, model)
+        : { exact: [], near: [] };
+      const allNear = book ? (findNear(book.notes, query)?.length ?? 0) : 0;
       const chosen = book ? chosenFrom(book, model) : null;
       const list = h.id("results");
       const total = book ? find(book.notes, query).length : 0;
       const asked = query.trim();
       const missing = absence(book, text.signedOutList);
       const names = listOf((book?.collections ?? []).map(({ name }) => name));
+
+      const option = (note: LocalNote, isNear: boolean) =>
+        h.div
+          .key(note.id)
+          .attrs({
+            "aria-selected": `${note.id === chosen}`,
+            id: note.id,
+            role: "option",
+          })
+          .class(
+            "cursor-pointer rounded-[0.625rem] px-3 py-2.25 max-md:py-3",
+            note.id === chosen ? "bg-control" : "hover:bg-tint"
+          )
+          // Leaves the cursor in the field.
+          .on("mousedown", () => undefined, { preventDefault: "always" })
+          // A finger has no Ctrl+Enter, so it opens as in the list, where
+          // copying is one more tap.
+          .on("click", ({ pointerType }) =>
+            pointerType === "touch"
+              ? SearchPanelMessage.PickedOpen({ id: note.id })
+              : SearchPanelMessage.PickedCopy({ id: note.id })
+          )
+          .children(
+            row(
+              h,
+              note,
+              query,
+              note.id === chosen,
+              isNear,
+              book as NoteBook,
+              atWork
+            )
+          );
 
       return h.div.class("flex min-h-0 flex-col").children(
         h.div
@@ -292,7 +431,7 @@ export const SearchPanel = Html.component({
                 .class("px-3 pt-2.5 pb-1 text-notice text-sm")
                 .children(missing),
             asked === "" &&
-              shown.length > 0 &&
+              exact.length > 0 &&
               h.p
                 .class("px-3 pt-2.5 pb-1 text-[0.8125rem] text-soft")
                 .children(text.searchRecent),
@@ -303,79 +442,48 @@ export const SearchPanel = Html.component({
                 role: "listbox",
               })
               .children(
-                shown.map((note) =>
-                  h.div
-                    .key(note.id)
-                    .attrs({
-                      "aria-selected": `${note.id === chosen}`,
-                      id: note.id,
-                      role: "option",
-                    })
-                    .class(
-                      "cursor-pointer rounded-[0.625rem] px-3 py-2.25 max-md:py-3",
-                      note.id === chosen ? "bg-control" : "hover:bg-tint"
-                    )
-                    // Leaves the cursor in the field.
-                    .on("mousedown", () => undefined, {
-                      preventDefault: "always",
-                    })
-                    // A finger has no Ctrl+Enter, so it opens as in the
-                    // list, where copying is one more tap.
-                    .on("click", ({ pointerType }) =>
-                      pointerType === "touch"
-                        ? SearchPanelMessage.PickedOpen({ id: note.id })
-                        : SearchPanelMessage.PickedCopy({ id: note.id })
-                    )
-                    .children(
-                      row(
-                        h,
-                        note,
-                        query,
-                        note.id === chosen,
-                        book as NoteBook,
-                        atWork
-                      )
-                    )
-                )
+                exact.map((note) => option(note, false)),
+                asked !== "" &&
+                  total > exact.length &&
+                  h.p
+                    .key("more")
+                    .attr("role", "presentation")
+                    .class("px-3 py-2.5 text-sm text-soft")
+                    .children(text.searchFirst(exact.length)),
+                near.length > 0 &&
+                  nearGroup(h, {
+                    asked,
+                    below: exact.length > 0,
+                    more: allNear > near.length,
+                    name: h.id("similar"),
+                    options: near.map((note) => option(note, true)),
+                  })
               ),
             asked !== "" &&
-              total > shown.length &&
-              h.p
-                .class("px-3 py-2.5 text-sm text-soft")
-                .children(text.searchFirst(shown.length)),
-            asked !== "" &&
-              shown.length === 0 &&
-              h.div.class("flex items-center gap-4.5 px-3.5 py-4").children(
-                h.span.class("size-19.5 flex-none").children(
-                  MovingPingo(h, h.id("nothing"), {
-                    holds: "look",
-                    part: "search",
-                  })
-                ),
-                h.div
-                  .class("min-w-0")
-                  .children(
-                    h.p
-                      .class("wrap-anywhere font-semibold text-fg")
-                      .children(text.searchNothing(asked)),
-                    h.p
-                      .class("text-soft")
-                      .children(
-                        atWork && names !== ""
-                          ? text.searchOnly(names)
-                          : text.searchNothingHint
-                      )
-                  )
+              exact.length === 0 &&
+              near.length === 0 &&
+              nothingFound(
+                h,
+                MovingPingo(h, h.id("nothing"), {
+                  holds: "look",
+                  part: "search",
+                }),
+                asked,
+                atWork && names !== ""
+                  ? text.searchOnly(names)
+                  : text.searchNothingHint
               )
           ),
         h.div
           .attr("role", "status")
           .class("sr-only")
           .children(
-            asked !== "" &&
-              (total === 0
+            asked !== "" && [
+              total === 0
                 ? text.searchNothing(asked)
-                : text.searchResults(total))
+                : text.searchResults(total),
+              allNear > 0 && `. ${text.searchResultsNear(allNear)}`,
+            ]
           ),
         h.div
           .class(
@@ -421,4 +529,4 @@ export const SearchPanel = Html.component({
       );
     },
   })
-  .pipe(Component.provide([CopyBody.layer, LiveNotes.layer]));
+  .pipe(Component.provide([CopyBody.layer, KnowWords.layer, LiveNotes.layer]));
