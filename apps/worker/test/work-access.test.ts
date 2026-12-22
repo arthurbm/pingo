@@ -1,3 +1,5 @@
+import { runInDurableObject } from "cloudflare:test";
+import { exports } from "cloudflare:workers";
 import { LIVE_PATH } from "@pingo/domain";
 import { afterEach, expect, it, vi } from "vitest";
 import { hibernate, ring } from "./client.ts";
@@ -278,4 +280,26 @@ it("gives up its access when it signs out", async () => {
   expect(await live.closed).toBe(4401);
   expect((await laptop.fetch("/api/browser")).status).toBe(401);
   expect(await run(phone.api.browsers.list())).toHaveLength(1);
+});
+
+it("shares more collections at once than one query takes values", async () => {
+  const { phone, work } = await phoneOf("nina@example.com");
+  const others = Array.from({ length: 200 }, () => crypto.randomUUID());
+  await runInDurableObject(
+    exports.OwnerObject.getByName(await ownerOf(phone)),
+    (_, { storage }) => {
+      storage.sql.exec(
+        `INSERT INTO collections (id, name, icon, symbol, color, created_at)
+          SELECT value, 'Cliente', 'briefcase', NULL, 'blue', 0
+          FROM json_each(?)`,
+        JSON.stringify(others)
+      );
+    }
+  );
+
+  const live = await (await letIn(phone, [work, ...others])).connect();
+  const first = await live.next();
+
+  const seen = first._tag === "Snapshot" ? first.collections : [];
+  expect(seen.map(({ id }) => id).sort()).toEqual([work, ...others].sort());
 });
