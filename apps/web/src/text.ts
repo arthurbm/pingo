@@ -123,7 +123,7 @@ const en = {
   tooMany: (wait: string) =>
     `Too many requests in a short time. Try again in ${wait}.`,
   refusedFull:
-    "Your Pingo reached its limit of notes or of text. This text was not saved and is only here. Erase some old notes, from Trash too, and it is sent by itself.",
+    "Your Pingo reached its limit of notes or of text. This text was not saved and is only here. Move old notes to Trash and then empty Trash. The text is sent by itself once there is room.",
   refusedPaused:
     "Your account saved too many times today, so Pingo took a break. This text is only here and is sent by itself, tomorrow at the latest. Copy it if you are going to close this window.",
   unsentDeleted: (count: number) =>
@@ -206,7 +206,7 @@ const en = {
   preservedHint:
     "This note changed on another device, and here is its newest version. What you wrote was kept apart, on your personal devices.",
   refusedFullAtWork:
-    "Your Pingo reached its limit of notes or of text. This text is only here and is sent by itself once there is room. Erase old notes on a personal device, or copy it.",
+    "Your Pingo reached its limit of notes or of text. This text is only here and is sent by itself once there is room. Empty Trash on a personal device, or copy it.",
   restoreElsewhere: "Already in Trash. Restore it on a personal device",
   seenAtWork: "Seen at work and on your devices",
   signOutWorkHint:
@@ -480,7 +480,7 @@ const ptBR: Catalog = {
   tooMany: (wait) =>
     `Foram pedidos demais em pouco tempo. Tente de novo em ${wait}.`,
   refusedFull:
-    "Seu Pingo chegou ao limite de notas ou de texto. Este texto não foi salvo e está só aqui. Apague notas antigas, também da Lixeira, e ele será enviado sozinho.",
+    "Seu Pingo chegou ao limite de notas ou de texto. Este texto não foi salvo e está só aqui. Mova notas antigas para a Lixeira e depois esvazie a Lixeira. O texto será enviado sozinho quando houver espaço.",
   refusedPaused:
     "Sua conta salvou vezes demais hoje, e o Pingo fez uma pausa. Este texto está só aqui e será enviado sozinho, no máximo amanhã. Copie se for fechar esta janela.",
   unsentDeleted: (count) =>
@@ -563,7 +563,7 @@ const ptBR: Catalog = {
   preservedHint:
     "Esta nota mudou em outro aparelho, e aqui está a versão mais nova. O que você escreveu ficou guardado à parte, nos seus aparelhos pessoais.",
   refusedFullAtWork:
-    "Seu Pingo chegou ao limite de notas ou de texto. Este texto está só aqui e será enviado sozinho quando houver espaço. Apague notas antigas em um aparelho pessoal, ou copie o texto.",
+    "Seu Pingo chegou ao limite de notas ou de texto. Este texto está só aqui e será enviado sozinho quando houver espaço. Esvazie a Lixeira em um aparelho pessoal, ou copie o texto.",
   restoreElsewhere: "Já está na Lixeira. Restaure em um aparelho pessoal",
   seenAtWork: "Aparece no trabalho e nos seus aparelhos",
   signOutWorkHint:

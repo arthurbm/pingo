@@ -66,6 +66,8 @@ test("both say what the product does today, with an address for each language", 
   }
   expect(pages[0]?.privacy).toContain("choose “Delete account”");
   expect(pages[1]?.privacy).toContain("escolha “Apagar conta”");
+  expect(pages[0]?.privacy).toContain("stays in Trash for 30 days");
+  expect(pages[1]?.privacy).toContain("fica 30 dias na Lixeira");
   expect(pages[1]?.terms).toContain("Qualquer pessoa com uma conta Google");
 });
 
