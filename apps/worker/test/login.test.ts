@@ -127,8 +127,6 @@ it("refuses every other route of Better Auth", async () => {
   const open = new Set([
     "GET /callback/:id",
     "GET /get-session",
-    "POST /email-otp/send-verification-otp",
-    "POST /sign-in/email-otp",
     "POST /sign-in/social",
     "POST /sign-out",
   ]);
@@ -165,7 +163,7 @@ it("only acts for pages of the app", async () => {
   await invite("fred@example.com");
   const fred = makeClient();
   await fred.signIn("fred@example.com");
-  await run(fred.api.browser.activate());
+  await run(fred.api.browser.enter());
   const foreign = { origin: "https://dev.pingo.test" };
 
   await expect(fred.connect(foreign)).rejects.toThrow("HTTP 403");
@@ -174,8 +172,8 @@ it("only acts for pages of the app", async () => {
     [
       "/api/auth/sign-in/social",
       "/api/auth/sign-out",
-      "/api/browser/activation",
-      "/api/browser/recovery-code/stored",
+      "/api/browser/entry",
+      "/api/work/request",
     ].map((path) => fred.fetch(path, { headers: foreign, method: "POST" }))
   );
 
@@ -188,7 +186,7 @@ it("changes nothing when another site opens an address of the app", async () => 
   await invite("gabi@example.com");
   const gabi = makeClient();
   await gabi.signIn("gabi@example.com");
-  await run(gabi.api.browser.activate());
+  await run(gabi.api.browser.enter());
   const before = await run(gabi.api.browser.current());
   expect(before.status).toMatchObject({ _tag: "Trusted" });
   await invite("intruso@example.com");
@@ -196,9 +194,9 @@ it("changes nothing when another site opens an address of the app", async () => 
 
   for (const address of [
     "/api/browser",
-    "/api/browser/request",
-    "/api/browser/waiting",
+    "/api/browser/entry",
     "/api/browsers",
+    "/api/work/request",
     "/api/live",
     "/api/auth/get-session",
     "/api/auth/sign-out",
@@ -216,26 +214,40 @@ it("changes nothing when another site opens an address of the app", async () => 
   expect(await run(gabi.api.browser.current())).toEqual(before);
 });
 
-it("gives a browser its credential only when the app asks for access", async () => {
+it("gives a browser its credential only when the app acts", async () => {
   await invite("hugo@example.com");
   const hugo = makeClient();
-  await hugo.signIn("hugo@example.com");
   const given = async (path: string, init?: RequestInit) =>
     (await hugo.fetch(path, init)).headers
       .getSetCookie()
       .filter((cookie) => cookie.startsWith("__Host-pingo-browser="));
+  const post = { method: "POST" };
 
   expect(await given("/api/browser")).toEqual([]);
-  expect(await given("/api/browsers/end-others", { method: "POST" })).toEqual(
-    []
-  );
-  const [first = ""] = await given("/api/browser/activation", {
-    method: "POST",
-  });
+  expect(await given("/api/work/request")).toEqual([]);
+  expect(await given("/api/browsers/end-others", post)).toEqual([]);
+  const [first = ""] = await given("/api/work/request", post);
 
   expect(first).toContain("SameSite=Strict");
-  // From then on it is the same one, renewed at each start.
+  // From then on it is the same one, and signing out takes it away.
+  expect(await given("/api/auth/sign-in/social", post)).toEqual([first]);
+  await hugo.signIn("hugo@example.com");
+  expect(await given("/api/browser/entry", post)).toEqual([first]);
   expect(await given("/api/browser")).toEqual([first]);
+  const [dropped = ""] = await given("/api/auth/sign-out", post);
+  expect(dropped).toContain("Max-Age=0");
+});
+
+it("lets a login from before the browser had a credential enter", async () => {
+  await invite("igor@example.com");
+  const igor = makeClient();
+  await igor.signIn("igor@example.com");
+  igor.dropCredential();
+
+  const asked = await igor.fetch("/api/browser");
+  expect(await asked.json()).toMatchObject({ status: { _tag: "New" } });
+  expect(asked.headers.getSetCookie().join()).not.toContain("pingo-browser");
+  expect(await run(igor.api.browser.enter())).toMatchObject({ personal: true });
 });
 
 it("has no development identity in the deployed Worker", async () => {

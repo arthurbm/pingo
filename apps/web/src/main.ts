@@ -1,19 +1,18 @@
-import { SIGN_IN_PATH } from "@pingo/domain";
+import { ALLOW_PATH, SIGN_IN_PATH } from "@pingo/domain";
 import { Effect, Layer } from "effect";
 import { Router } from "effect/ui";
 import { BrowserHost, BrowserRouter } from "effect/ui/html";
 import { App } from "./app.ts";
 import {
   Entry,
-  namesAccount,
+  scannedRequest,
   screenFor,
   signInProblem,
 } from "./entry/entry.ts";
-import { findEmail } from "./entry/find-email.ts";
 import { followKeyboard } from "./keyboard-inset.ts";
 import { FirstScreen } from "./notes/first-screen.ts";
 import { NoteStore } from "./notes/note-store.ts";
-import { AppRoute } from "./routes.ts";
+import { AppRoute, WORK_PATH } from "./routes.ts";
 import { language } from "./text.ts";
 import { identifyBrowser, ThisBrowser } from "./this-browser.ts";
 import { WorkApp } from "./work-app.ts";
@@ -27,6 +26,7 @@ document.documentElement.lang = language;
 followKeyboard();
 
 const signingIn = location.pathname === SIGN_IN_PATH;
+const request = scannedRequest(location);
 const problem = signingIn ? signInProblem(location.search) : undefined;
 
 const props = Effect.gen(function* () {
@@ -74,25 +74,25 @@ const app = (browser: ThisBrowser["Service"]) =>
     Layer.provide(Layer.succeed(ThisBrowser, browser))
   );
 
-const closed = Effect.fnUntraced(function* (
-  screen: ReturnType<typeof screenFor>,
-  restricted = false
-) {
-  const email = namesAccount(screen) ? yield* findEmail : null;
-  return BrowserHost.mount(Entry, { email, restricted, screen }, root);
-});
+const closed = (screen: ReturnType<typeof screenFor>) =>
+  BrowserHost.mount(Entry, { request, screen }, root);
+
+/** An address that only made sense on the way in. */
+const leaveEntry = () => {
+  if (signingIn || location.pathname === WORK_PATH) {
+    history.replaceState(null, "", request ? `${ALLOW_PATH}/${request}` : "/");
+  }
+};
 
 const start = problem
-  ? closed(problem)
+  ? Effect.succeed(closed(problem))
   : identifyBrowser({ signingIn }).pipe(
       Effect.map((browser) => {
-        if (signingIn) {
-          history.replaceState(null, "", "/");
-        }
+        leaveEntry();
         return browser.personal ? app(browser) : workApp(browser);
       }),
       Effect.catch((barrier) =>
-        closed(screenFor(barrier.closed), barrier.restricted)
+        Effect.succeed(closed(screenFor(barrier, request)))
       )
     );
 

@@ -6,18 +6,13 @@ import { Effect, Layer, ManagedRuntime } from "effect";
 import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { Access } from "./access.ts";
-import { AccessRequests } from "./access-requests.ts";
-import {
-  BrowserHandlers,
-  BrowsersHandlers,
-  WaitingRoute,
-} from "./browser-handlers.ts";
+import { BrowserHandlers, BrowsersHandlers } from "./browser-handlers.ts";
 import { Browsers } from "./browsers.ts";
 import { Collections } from "./collections.ts";
 import { currentAccess, currentConnection } from "./current-session.ts";
 import {
+  announceArrivals,
   announceCollections,
-  announceRequests,
   Deadlines,
 } from "./deadlines.ts";
 import { Grants } from "./grants.ts";
@@ -25,6 +20,7 @@ import { connectionOf, LiveSockets } from "./live-sockets.ts";
 import { migrations } from "./migrations.ts";
 import { Notes } from "./notes.ts";
 import type { Session } from "./session.ts";
+import { isRestricted } from "./session.ts";
 
 const NoteHandlers = HttpApiBuilder.group(
   PingoApi,
@@ -97,19 +93,20 @@ const LiveRoute = HttpRouter.add(
   LIVE_PATH,
   Effect.gen(function* () {
     const access = yield* currentAccess;
+    const browsers = yield* Browsers;
     const collections = yield* Collections;
     const connection = yield* currentConnection;
     const deadlines = yield* Deadlines;
     const live = yield* LiveSockets;
     const notes = yield* Notes;
-    const requests = yield* AccessRequests;
     // Nothing may wait between reading these and opening the connection, or it
     // would miss what happens meanwhile.
     const response = yield* live.accept(connection, {
       _tag: "Snapshot",
+      arrivals: (yield* browsers.arrivals)(connection.session),
       collections: (yield* Effect.orDie(collections.seenBy))(access),
       notes: yield* Effect.orDie(notes.list(access)),
-      requests: access.personal ? yield* requests.pending : [],
+      requests: [],
     });
     yield* deadlines.schedule;
     return response;
@@ -125,21 +122,21 @@ const routes = (owner: string) =>
     HttpApiBuilder.layer(PingoApi).pipe(
       Layer.provide([
         BrowserHandlers(owner),
-        BrowsersHandlers,
+        BrowsersHandlers(owner),
         CollectionHandlers,
         NoteHandlers,
       ])
     ),
-    LiveRoute,
-    WaitingRoute
+    LiveRoute
   );
 
 /** What the object knows and does, whoever asks: a request or its own alarm. */
 const services = (state: DurableObjectState) =>
   Deadlines.layer(state).pipe(
     Layer.provideMerge(Layer.merge(Notes.layer, LiveSockets.layer(state))),
-    Layer.provideMerge(Layer.merge(Access.layer, AccessRequests.layer)),
-    Layer.provideMerge(Layer.merge(Browsers.layer, Collections.layer)),
+    Layer.provideMerge(Access.layer),
+    Layer.provideMerge(Browsers.layer),
+    Layer.provideMerge(Collections.layer),
     Layer.provideMerge(Grants.layer),
     Layer.provide(migrations),
     Layer.provide(SqliteClient.layer({ storage: state.storage })),
@@ -192,15 +189,15 @@ export class OwnerObject extends DurableObject {
     );
   }
 
-  /** The browser signed out: nothing more reaches it, and it asks nothing. */
-  disconnect(session: Session): Promise<void> {
+  /** The browser signed out: nothing more reaches it. */
+  leave(session: Session): Promise<void> {
     return this.#run(
       Effect.gen(function* () {
+        const browsers = yield* Browsers;
         const live = yield* LiveSockets;
-        const requests = yield* AccessRequests;
-        yield* requests.withdraw(session);
+        yield* browsers.leave(session);
         yield* live.close([session]);
-        yield* announceRequests;
+        yield* isRestricted(session) ? announceCollections : announceArrivals;
       })
     );
   }

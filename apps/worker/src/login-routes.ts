@@ -1,10 +1,11 @@
 import { env } from "cloudflare:workers";
-import { SIGN_IN_PATH } from "@pingo/domain";
+import { ALLOW_PATH, SIGN_IN_PATH, WorkRequestId } from "@pingo/domain";
+import { Schema } from "effect";
 import { login, removeHalfCreatedPeople } from "./login.ts";
-import { sendPin, signInWithPin } from "./pin-routes.ts";
 
 export const LOGIN_PATH = "/api/auth/";
 export const SIGN_OUT_PATH = `${LOGIN_PATH}sign-out`;
+export const START_PATH = `${LOGIN_PATH}sign-in/social`;
 
 /** Hands a request to Better Auth with a body of our own, never the caller's. */
 const forward = (request: Request, body?: object) => {
@@ -18,6 +19,17 @@ const forward = (request: Request, body?: object) => {
       method: request.method,
     })
   );
+};
+
+const decodeStart = Schema.decodeUnknownOption(
+  Schema.Struct({ request: WorkRequestId })
+);
+
+/** The request a signed-out phone scanned, to come back to after Google. */
+const scannedRequest = async (request: Request) => {
+  const body: unknown = await request.json().catch(() => undefined);
+  const start = decodeStart(body);
+  return start._tag === "Some" ? start.value.request : undefined;
 };
 
 /**
@@ -39,15 +51,14 @@ const routes: Record<string, (request: Request) => Promise<Response>> = {
       headers,
     });
   },
-  "POST /email-otp/send-verification-otp": (request) =>
-    sendPin(request, forward),
-  "POST /sign-in/email-otp": (request) => signInWithPin(request, forward),
-  "POST /sign-in/social": (request) =>
-    forward(request, {
-      callbackURL: "/",
-      errorCallbackURL: SIGN_IN_PATH,
+  "POST /sign-in/social": async (request) => {
+    const id = await scannedRequest(request);
+    return forward(request, {
+      callbackURL: id ? `${ALLOW_PATH}/${id}` : "/",
+      errorCallbackURL: id ? `${SIGN_IN_PATH}?request=${id}` : SIGN_IN_PATH,
       provider: "google",
-    }),
+    });
+  },
   "POST /sign-out": (request) => forward(request, {}),
 };
 

@@ -105,5 +105,16 @@ export const migrations = SqliteMigrator.layer({
         until INTEGER NOT NULL
       ) WITHOUT ROWID`;
     }),
+    "0007_arrivals": Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      // Until when each browser was told of the ones that arrived. Whoever was
+      // here before this is no news.
+      yield* sql`ALTER TABLE trusted_browsers
+        ADD COLUMN arrivals_seen_at INTEGER NOT NULL DEFAULT 0`;
+      yield* sql`UPDATE trusted_browsers
+        SET arrivals_seen_at = (SELECT MAX(trusted_at) FROM trusted_browsers)`;
+      // Nothing reads `activation` and `access_requests` any more. They stay,
+      // so that the version before this one still works if it has to come back.
+    }),
   }),
 });

@@ -1,4 +1,44 @@
 const en = {
+  addBrowserHint:
+    "To use another device of yours, open Pingo there and sign in with the same Google account.",
+  allowCode: "The computer's code",
+  allowCodeHint:
+    "On the computer, open Pingo and choose “Work computer”. Then type the 8 digits it shows.",
+  allowDone: "The computer is in",
+  allowInFront: "Only allow a computer that is in front of you.",
+  allowWork: "Let a work computer in",
+  arrivalFrom: (name: string, when: string) => `${name}. ${when}`,
+  arrivalHint: (name: string, when: string) =>
+    `${name} signed in with your Google account (${when}) and sees all your notes.`,
+  arrivalMine: "Yes, it is mine",
+  arrivalTitle: "A new device signed in",
+  arrivalTitleAsk: "Is this device yours?",
+  browsers: "Devices with access",
+  continueOn: "Continue",
+  createCollection: (name: string) => `Create the Collection ${name}`,
+  createdCollections:
+    "It only ever sees Collections, and you do not have one yet.",
+  endOneHint:
+    "Your notes leave it as soon as it has a connection. Anything written there and not sent yet is erased too.",
+  endOneTitle: (name: string, personal: boolean) =>
+    `End ${personal ? "full" : "work"} access for ${name}?`,
+  endOthersHint:
+    "Only this one keeps access. Your notes leave the others as soon as they have a connection, and anything written there and not sent yet is erased too.",
+  googleDevices: "Devices in your Google account",
+  lostDevice:
+    "If you lost it, take it off your Google account as well. Otherwise whoever has it can sign in again.",
+  requestGone: "This request is no longer good",
+  requestGoneHint:
+    "It was answered already, or its 10 minutes passed. Show another code on the computer.",
+  requestNotFound:
+    "No request has this code. Check the digits, or show another code on the computer.",
+  requestNumber: "The computer's screen should show this number",
+  requestSignIn: "Sign in again to answer this request.",
+  requestTitle: (name: string) => `Let ${name} in?`,
+  requestTooMany: "Too many attempts. Wait 10 minutes and try again.",
+  signInAgain: "Sign in again",
+  thisBrowser: "This device",
+  workCollection: "Work",
   accessEndsAt: (names: string, hour: string) =>
     `Sees only ${names}. Access ends at ${hour}.`,
   accessOver: "The access time is over",
@@ -20,8 +60,6 @@ const en = {
   collection: "Collection",
   collectionName: "Name, such as Work",
   create: "Create",
-  createCollectionFirst:
-    "To let it in, first create a Collection where a note is kept.",
   destination: "Destination",
   inbox: "Inbox",
   keepIn: "Keep in",
@@ -38,15 +76,12 @@ const en = {
   accessAllowed: "Access allowed",
   accessEnded: "Access ended",
   accessRefused: "Request refused",
-  addBrowserHint:
-    "To add another, open Pingo there and sign in with the same Google account. The request shows up here.",
   allow: "Allow access",
   backToNotes: "Back to notes",
   backToReading: "Back to reading",
   body: "Note text",
   bodyHint: "What do you want to keep?",
   browserOn: (name: string, system: string) => `${name} on ${system}`,
-  browsers: "Browsers",
   browsersFailed:
     "The list did not arrive. It comes back by itself with the connection.",
   cancel: "Cancel",
@@ -58,7 +93,6 @@ const en = {
     "Your browser did not let Pingo copy. The text is selected so you can copy it.",
   copyMine: "Copy my text",
   copyText: "Copy text",
-  decideLater: "Decide later",
   deviceFailed:
     "This device could not keep your text. It is only in this window until it is sent.",
   done: "Done",
@@ -67,25 +101,14 @@ const en = {
   emptyNote: "Empty note",
   endAccess: "End access",
   endAccessOf: (name: string) => `End access: ${name}`,
-  endOneHint:
-    "Your notes leave that browser as soon as it has a connection. Anything written there and not sent yet is erased too.",
-  endOneTitle: (name: string, personal: boolean) =>
-    `End ${personal ? "full" : "work"} access for ${name}?`,
   endOthers: "End all the others",
-  endOthersHint:
-    "Only this browser keeps access. Your notes leave the others as soon as they have a connection, and anything written there and not sent yet is erased too.",
   endOthersTitle: "End access for all the others?",
   failed: "That did not work. Check your connection and try again.",
   fullAccess: "Full access",
   keptHere: "What you wrote is kept on this device.",
   keptNote: "Note kept",
-  lastBrowser:
-    "This is your only browser with access. It keeps that access, so come back through it. If its data is erased, only your recovery code brings your notes back.",
-  lastBrowserUnknown:
-    "Pingo could not check whether another browser has access. Have your recovery code at hand.",
   lastUsed: (day: string, hour: string) => `Last used: ${day}, ${hour}`,
   menu: "Pingo, menu",
-  newBrowser: (name: string, hour: string) => `New browser: ${name}, ${hour}`,
   newNote: "New note",
   newNotes: (count: number) =>
     count === 1 ? "1 new note" : `${count} new notes`,
@@ -111,13 +134,6 @@ const en = {
     "This note changed on another device. Your text was not saved and is only in this window.",
   refusedTooLong:
     "This text is over the limit of 500 KB, or 200 characters in the title. It is only in this window until you shorten it.",
-  requestAll: "Access to all your notes",
-  requestEffect: "It will see all your notes and keep access until you end it.",
-  requestFrom: (name: string, number: string) => `${name}, number ${number}`,
-  requestGone: "That request is no longer open",
-  requestNumber: "This number should be on the other browser's screen",
-  requestSome: "Access only to the Collections you choose",
-  requestTitle: "A browser wants in",
   retrying: "Not saved yet. Trying again…",
   saved: "Saved",
   saving: "Saving…",
@@ -142,7 +158,6 @@ const en = {
     "Your notes leave this browser. To come back, sign in with Google.",
   signOutTitle: "Sign out of Pingo?",
   stay: "Stay",
-  thisBrowser: "This browser",
   title: "Optional title",
   today: "Today",
   tryAgain: "Try again",
@@ -162,6 +177,45 @@ const en = {
 type Catalog = typeof en;
 
 const ptBR: Catalog = {
+  addBrowserHint:
+    "Para usar em outro aparelho seu, abra o Pingo nele e entre com a mesma conta Google.",
+  allowCode: "Código do computador",
+  allowCodeHint:
+    "No computador, abra o Pingo e escolha “Computador do trabalho”. Depois digite os 8 números que aparecem lá.",
+  allowDone: "Computador liberado",
+  allowInFront: "Libere só um computador que está na sua frente.",
+  allowWork: "Liberar computador do trabalho",
+  arrivalFrom: (name, when) => `${name}. ${when}`,
+  arrivalHint: (name, when) =>
+    `${name} entrou com a sua conta Google (${when}) e vê todas as suas notas.`,
+  arrivalMine: "Sim, é meu",
+  arrivalTitle: "Um novo aparelho entrou",
+  arrivalTitleAsk: "Este aparelho é seu?",
+  browsers: "Aparelhos com acesso",
+  continueOn: "Continuar",
+  createCollection: (name) => `Criar a coleção ${name}`,
+  createdCollections: "Ele só vê coleções, e você ainda não tem nenhuma.",
+  endOneHint:
+    "Suas notas saem dele assim que houver conexão. O que foi escrito nele e ainda não foi enviado também é apagado.",
+  endOneTitle: (name, personal) =>
+    `Encerrar o acesso ${personal ? "completo" : "de trabalho"} de ${name}?`,
+  endOthersHint:
+    "Só este continua com acesso. Suas notas saem dos outros assim que eles tiverem conexão, e o que foi escrito neles e ainda não foi enviado também é apagado.",
+  googleDevices: "Aparelhos na sua conta Google",
+  lostDevice:
+    "Se você perdeu o aparelho, tire também o acesso dele à sua conta Google. Sem isso, quem estiver com ele pode entrar de novo.",
+  requestGone: "Este pedido não vale mais",
+  requestGoneHint:
+    "Ele já foi respondido ou passou dos 10 minutos. Mostre outro código no computador.",
+  requestNotFound:
+    "Nenhum pedido tem este código. Confira os números ou mostre outro código no computador.",
+  requestNumber: "A tela do computador deve mostrar este número",
+  requestSignIn: "Entre de novo para responder a este pedido.",
+  requestTitle: (name) => `Liberar ${name}?`,
+  requestTooMany: "Foram muitas tentativas. Espere 10 minutos e tente de novo.",
+  signInAgain: "Entrar de novo",
+  thisBrowser: "Este aparelho",
+  workCollection: "Trabalho",
   accessEndsAt: (names, hour) => `Vê só ${names}. O acesso acaba às ${hour}.`,
   accessOver: "O prazo de acesso acabou",
   accessOverHint:
@@ -182,8 +236,6 @@ const ptBR: Catalog = {
   collection: "Coleção",
   collectionName: "Nome, como Trabalho",
   create: "Criar",
-  createCollectionFirst:
-    "Para permitir, crie antes uma coleção no destino de uma nota.",
   destination: "Destino",
   inbox: "Inbox",
   keepIn: "Guardar em",
@@ -199,15 +251,12 @@ const ptBR: Catalog = {
   accessAllowed: "Acesso permitido",
   accessEnded: "Acesso encerrado",
   accessRefused: "Pedido recusado",
-  addBrowserHint:
-    "Para adicionar outro, abra o Pingo nele e entre com a mesma conta Google. O pedido aparece aqui.",
   allow: "Permitir acesso",
   backToNotes: "Voltar às notas",
   backToReading: "Voltar à leitura",
   body: "Texto da nota",
   bodyHint: "O que você quer guardar?",
   browserOn: (name, system) => `${name} no ${system}`,
-  browsers: "Navegadores",
   browsersFailed: "A lista não chegou. Ela volta sozinha com a conexão.",
   cancel: "Cancelar",
   close: "Voltar ao texto",
@@ -218,7 +267,6 @@ const ptBR: Catalog = {
     "O navegador não deixou o Pingo copiar. O texto está selecionado para você copiar.",
   copyMine: "Copiar meu texto",
   copyText: "Copiar texto",
-  decideLater: "Decidir depois",
   deviceFailed:
     "Este aparelho não conseguiu guardar o texto. Ele está só nesta janela até ser enviado.",
   done: "Concluir",
@@ -227,25 +275,14 @@ const ptBR: Catalog = {
   emptyNote: "Nota vazia",
   endAccess: "Encerrar acesso",
   endAccessOf: (name) => `Encerrar acesso: ${name}`,
-  endOneHint:
-    "Suas notas saem de lá assim que ele tiver conexão. O que foi escrito nele e ainda não foi enviado também é apagado.",
-  endOneTitle: (name, personal) =>
-    `Encerrar o acesso ${personal ? "completo" : "de trabalho"} de ${name}?`,
   endOthers: "Encerrar todos os outros",
-  endOthersHint:
-    "Só este navegador continua com acesso. Suas notas saem dos outros assim que eles tiverem conexão, e o que foi escrito neles e ainda não foi enviado também é apagado.",
   endOthersTitle: "Encerrar o acesso de todos os outros?",
   failed: "Não deu certo. Confira sua conexão e tente de novo.",
   fullAccess: "Acesso completo",
   keptHere: "O que você escreveu está guardado neste aparelho.",
   keptNote: "Nota guardada",
-  lastBrowser:
-    "Este é seu único navegador com acesso. Ele mantém o acesso, então volte por ele. Se os dados dele forem apagados, só o código de recuperação devolve suas notas.",
-  lastBrowserUnknown:
-    "Não deu para conferir se outro navegador tem acesso. Tenha seu código de recuperação à mão.",
   lastUsed: (day, hour) => `Último uso: ${day}, ${hour}`,
   menu: "Pingo, menu",
-  newBrowser: (name, hour) => `Novo navegador: ${name}, ${hour}`,
   newNote: "Nova nota",
   newNotes: (count) => (count === 1 ? "1 nota nova" : `${count} notas novas`),
   noNotes: "Nenhuma nota aqui",
@@ -270,14 +307,6 @@ const ptBR: Catalog = {
     "Esta nota mudou em outro aparelho. Seu texto não foi salvo e está só nesta janela.",
   refusedTooLong:
     "O texto passou do limite de 500 KB, ou de 200 caracteres no título. Ele fica só nesta janela até você encurtar.",
-  requestAll: "Acesso a todas as suas notas",
-  requestEffect:
-    "Ele vai ver todas as suas notas e manter o acesso até você encerrar.",
-  requestFrom: (name, number) => `${name}, número ${number}`,
-  requestGone: "Esse pedido não está mais aberto",
-  requestNumber: "Este número deve aparecer na tela do outro navegador",
-  requestSome: "Acesso só às coleções que você escolher",
-  requestTitle: "Um navegador quer entrar",
   retrying: "Ainda não salvo. Tentando de novo…",
   saved: "Salvo",
   saving: "Salvando…",
@@ -302,7 +331,6 @@ const ptBR: Catalog = {
     "Suas notas saem deste navegador. Para voltar, entre com o Google.",
   signOutTitle: "Sair do Pingo?",
   stay: "Ficar",
-  thisBrowser: "Este navegador",
   title: "Título opcional",
   today: "Hoje",
   tryAgain: "Tentar de novo",

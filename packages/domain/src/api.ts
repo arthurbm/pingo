@@ -1,22 +1,22 @@
 import { Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import {
-  AccessChoice,
-  AccessNotAllowed,
-  AlreadyActivated,
   ApprovedBrowser,
-  BrowserStatus,
   CurrentBrowser,
-  RecoveryCode,
-  RecoveryCodeRefused,
-  RecoveryCodeReplaced,
-  RequestGone,
   TooManyAttempts,
   Unapproved,
   Unauthenticated,
 } from "./browser.ts";
 import { CollectionId, NewCollection } from "./collections.ts";
 import { NoteId, NoteReceipt, NoteWrite, WriteRefused } from "./notes.ts";
+import {
+  AccessNotAllowed,
+  RequestGone,
+  WorkAccess,
+  WorkCode,
+  WorkRequest,
+  WorkRequestId,
+} from "./work.ts";
 
 /** The HTTP contract. The web app derives its client from it. */
 export const PingoApi = HttpApi.make("pingo")
@@ -55,51 +55,18 @@ export const PingoApi = HttpApi.make("pingo")
       )
       .add(
         /**
-         * Trusts the owner's first browser. Until the code is confirmed as
-         * stored, the same browser may ask again and gets another one.
+         * Makes this one of the owner's personal browsers, because Google
+         * vouched for the person. Repeating it changes nothing.
          */
-        HttpApiEndpoint.post("activate", "/activation", {
-          error: [Unauthenticated, Unapproved, AlreadyActivated],
-          success: RecoveryCode,
-        })
-      )
-      .add(
-        HttpApiEndpoint.post("confirmRecoveryCode", "/recovery-code/stored", {
-          error: [Unauthenticated, Unapproved, RecoveryCodeReplaced],
-          payload: RecoveryCode,
-          success: Schema.Void,
-        })
-      )
-      .add(
-        /**
-         * Asks the trusted browsers for access and answers where this one then
-         * stands. Repeating it keeps the request that is waiting.
-         */
-        HttpApiEndpoint.post("ask", "/request", {
-          error: Unauthenticated,
-          success: BrowserStatus,
-        })
-      )
-      .add(
-        /**
-         * Trusts this browser, ends the access of all others and answers with
-         * the next code. The one that was used stops working.
-         */
-        HttpApiEndpoint.post("recover", "/recovery", {
-          error: [
-            Unauthenticated,
-            Unapproved,
-            RecoveryCodeRefused,
-            TooManyAttempts,
-          ],
-          payload: RecoveryCode,
-          success: RecoveryCode,
+        HttpApiEndpoint.post("enter", "/entry", {
+          error: [Unauthenticated, Unapproved],
+          success: CurrentBrowser,
         })
       )
       .prefix("/api/browser")
   )
   .add(
-    /** The owner's browsers. Only a trusted one may use these. */
+    /** The owner's browsers. Only a personal one may use these. */
     HttpApiGroup.make("browsers")
       .add(
         HttpApiEndpoint.get("list", "/", {
@@ -116,24 +83,48 @@ export const PingoApi = HttpApi.make("pingo")
         })
       )
       .add(
-        /** Ends the access of every other browser and refuses who is waiting. */
+        /** Ends the access of every other browser. */
         HttpApiEndpoint.post("endOthers", "/end-others", {
           error: [Unauthenticated, Unapproved],
           success: Schema.Void,
         })
       )
       .add(
+        /** This browser was told of everyone who arrived until then. */
+        HttpApiEndpoint.post("seeArrivals", "/arrivals/seen", {
+          error: [Unauthenticated, Unapproved],
+          payload: Schema.Struct({ until: Schema.Number }),
+          success: Schema.Void,
+        })
+      )
+      .add(
+        /** What a scanned QR code asks for. */
+        HttpApiEndpoint.get("request", "/requests/:id", {
+          error: [Unauthenticated, Unapproved, RequestGone],
+          params: { id: WorkRequestId },
+          success: WorkRequest,
+        })
+      )
+      .add(
+        /** The same request, by the code that the work computer shows. */
+        HttpApiEndpoint.post("findRequest", "/requests/find", {
+          error: [Unauthenticated, Unapproved, RequestGone, TooManyAttempts],
+          payload: Schema.Struct({ code: WorkCode }),
+          success: WorkRequest,
+        })
+      )
+      .add(
         HttpApiEndpoint.post("approve", "/requests/:id/approval", {
           error: [Unauthenticated, Unapproved, RequestGone, AccessNotAllowed],
-          params: { id: Schema.String },
-          payload: Schema.Struct({ access: AccessChoice }),
+          params: { id: WorkRequestId },
+          payload: WorkAccess,
           success: Schema.Void,
         })
       )
       .add(
         HttpApiEndpoint.post("refuse", "/requests/:id/refusal", {
           error: [Unauthenticated, Unapproved, RequestGone],
-          params: { id: Schema.String },
+          params: { id: WorkRequestId },
           success: Schema.Void,
         })
       )

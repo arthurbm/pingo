@@ -59,3 +59,14 @@ it("opens in a new note after 15 minutes, except what was being read", () => {
   }
   expect(openingOf(place("edit"), READ, after(15)).path).toBe(READ);
 });
+
+it("opens the request a phone scanned, however long it was away", () => {
+  const request = "/allow/AAAAAAAAAAAAAAAAAAAAAA";
+  for (const kind of ["capture", "edit", "read"] as const) {
+    expect(openingOf(place(kind), request, after(600)).path).toBe(request);
+  }
+  // The note of before the absence is still over.
+  expect(openingOf(place("capture"), request, after(600)).captureId).not.toBe(
+    ID
+  );
+});
