@@ -1,6 +1,7 @@
 import { newestFirst } from "#notes/newest-first";
 import type { LocalNote } from "#notes/note-record";
 import type { NoteBook } from "#notes/note-sync";
+import { standsAlone } from "./word.ts";
 
 const WHITESPACE = /\s+/gu;
 const ACCENTS = /[\u0300-\u036F]/gu;
@@ -13,13 +14,23 @@ export const oneLine = (text: string) => text.replace(WHITESPACE, " ").trim();
 export const fold = (text: string) =>
   text.normalize("NFD").replace(ACCENTS, "").toLowerCase();
 
-interface Readable {
-  readonly body: string;
-  /** Title, body and **Labels** as they are compared. No query holds a line break. */
+/** A text on one line, as it is shown and as it is compared. */
+export interface Line {
   readonly folded: string;
-  /** Its **Labels** in one line, as they are shown. */
-  readonly labels: string;
-  readonly title: string;
+  readonly shown: string;
+}
+
+export const lineOf = (text: string): Line => {
+  const shown = oneLine(text);
+  return { folded: fold(shown), shown };
+};
+
+interface Readable {
+  readonly body: Line;
+  /** All that is compared. No query matches across two of them. */
+  readonly folded: readonly string[];
+  readonly labels: Line;
+  readonly title: Line;
 }
 
 /**
@@ -34,11 +45,10 @@ export const readable = (note: LocalNote): Readable => {
   if (known) {
     return known;
   }
-  const body = oneLine(note.body);
-  const title = oneLine(note.title);
-  const labels = note.labels.join(", ");
-  const folded = [title, body, ...note.labels].map(fold).join("\n");
-  const entry = { body, folded, labels, title };
+  const body = lineOf(note.body);
+  const title = lineOf(note.title);
+  const folded = [title.folded, body.folded, ...note.labels.map(fold)];
+  const entry = { body, folded, labels: lineOf(note.labels.join(", ")), title };
   read.set(note, entry);
   return entry;
 };
@@ -66,47 +76,64 @@ export const find = (
     wanted === ""
       ? notes.values()
       : Array.from(notes.values()).filter((note) =>
-          readable(note).folded.includes(wanted)
+          readable(note).folded.some((line) => line.includes(wanted))
         )
   );
   searched.set(notes, { found, query });
   return found;
 };
 
-/** A text on one line, split around what matched. */
+/** A line split around what matched. */
 export interface Passage {
   readonly after: string;
   readonly before: string;
   readonly match: string;
 }
 
+/** How much text to compare at once. */
+const STRIDE = 1000;
+
+/** Where the character is, in the text as written, that folds to this position. */
+const unfold = (shown: string, at: number): number => {
+  let position = 0;
+  let passed = 0;
+  // In long steps first: letter by letter takes a while in a long text.
+  for (let to = STRIDE; to < shown.length; to += STRIDE) {
+    const next = passed + fold(shown.slice(position, to)).length;
+    if (next > at) {
+      break;
+    }
+    position = to;
+    passed = next;
+  }
+  for (const character of shown.slice(position)) {
+    passed += fold(character).length;
+    if (passed > at) {
+      break;
+    }
+    position += character.length;
+  }
+  return position;
+};
+
 /** Where the query is in the text as written, with its accents. */
-const locate = (text: string, query: string) => {
+const locate = ({ folded, shown }: Line, query: string, whole: boolean) => {
   const wanted = fold(oneLine(query));
-  const at = wanted === "" ? -1 : fold(text).indexOf(wanted);
+  let at = wanted === "" ? -1 : folded.indexOf(wanted);
+  while (whole && at >= 0 && !standsAlone(folded, at, at + wanted.length)) {
+    at = folded.indexOf(wanted, at + 1);
+  }
   if (at < 0) {
     return;
   }
   let start = at;
   let end = at + wanted.length;
-  if (fold(text.slice(start, end)) !== wanted) {
+  if (fold(shown.slice(start, end)) !== wanted) {
     // Some character before it folds to more or fewer than one.
-    let folded = 0;
-    let position = 0;
-    start = -1;
-    for (const character of text) {
-      folded += fold(character).length;
-      if (start < 0 && folded > at) {
-        start = position;
-      }
-      position += character.length;
-      if (folded >= at + wanted.length) {
-        break;
-      }
-    }
-    end = position;
+    start = unfold(shown, at);
+    end = unfold(shown, at + wanted.length - 1) + 1;
   }
-  while (STARTS_WITH_ACCENT.test(text.slice(end, end + 1))) {
+  while (STARTS_WITH_ACCENT.test(shown.slice(end, end + 1))) {
     end += 1;
   }
   return { end, start };
@@ -119,12 +146,15 @@ const LEAD = 60;
 /** More than the lines a row shows. */
 const SHOWN = 400;
 
-/** The part of a one-line text worth showing: around the match, or the start. */
+/** The part of a line worth showing: around the match, or the start. */
 export const passage = (
-  text: string,
-  query: string
+  line: Line,
+  query: string,
+  /** Only as a word of its own. */
+  whole = false
 ): Passage & { readonly deep: boolean } => {
-  const place = locate(text, query);
+  const { shown: text } = line;
+  const place = locate(line, query, whole);
   if (!place) {
     return {
       after: "",

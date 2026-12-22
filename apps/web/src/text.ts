@@ -371,14 +371,20 @@ const en = {
   searchField: "Title, text or label",
   searchFirst: (count: number) =>
     `The ${count} newest. Type more to find the others.`,
+  searchFirstNear: (count: number) =>
+    `The ${count} newest. Correct the word to find the others.`,
+  searchNear: "With similar words",
   searchNotes: "Search notes",
   searchNothing: (query: string) => `Nothing with “${query}”`,
   searchNothingHint: "Try a word from the middle of the text.",
+  searchOnlyNear: (query: string) =>
+    `Nothing with “${query}”. With similar words:`,
   searchOnly: (names: string) => `This browser only searches ${names}.`,
   searchOpen: "Open note",
   searchRecent: "Recent",
   searchResults: (count: number) =>
     count === 1 ? "1 result" : `${count} results`,
+  searchResultsNear: (count: number) => `${count} with similar words`,
   signedOut: "You need to sign in again.",
   signedOutList: "Your other notes come back when you sign in.",
   signOut: "Sign out",
@@ -775,14 +781,19 @@ const ptBR: Catalog = {
   searchField: "Título, texto ou etiqueta",
   searchFirst: (count) =>
     `As ${count} mais recentes. Escreva mais para achar as outras.`,
+  searchFirstNear: (count) =>
+    `As ${count} mais recentes. Corrija a palavra para achar as outras.`,
+  searchNear: "Com palavras parecidas",
   searchNotes: "Buscar notas",
   searchNothing: (query) => `Nada com “${query}”`,
   searchNothingHint: "Tente uma palavra do meio do texto.",
+  searchOnlyNear: (query) => `Nada com “${query}”. Com palavras parecidas:`,
   searchOnly: (names) => `Este navegador busca só em ${names}.`,
   searchOpen: "Abrir nota",
   searchRecent: "Recentes",
   searchResults: (count) =>
     count === 1 ? "1 resultado" : `${count} resultados`,
+  searchResultsNear: (count) => `${count} com palavras parecidas`,
   signedOut: "É preciso entrar de novo.",
   signedOutList: "Suas outras notas voltam quando você entrar.",
   signOut: "Sair",
