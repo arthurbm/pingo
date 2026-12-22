@@ -1,0 +1,30 @@
+{
+  "name": "@pingo/web",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#*": "./src/*.ts"
+  },
+  "scripts": {
+    "deploy:dry-run": "node scripts/dry-run.ts",
+    "dev": "cf dev",
+    "test:e2e": "playwright test",
+    "typecheck": "tsc && tsc -p tsconfig.node.json",
+    "typegen": "cf workers types --quiet"
+  },
+  "dependencies": {
+    "@pingo/domain": "workspace:*",
+    "@pingo/worker": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "2.2.0",
+    "@playwright/test": "1.66.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "24.19.5",
+    "cf": "1.2.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "catalog:",
+    "vite": "catalog:"
+  }
+}

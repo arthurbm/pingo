@@ -1,0 +1,16 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Exact versions everywhere. Update them together and on purpose.
+savePrefix: ""
+
+catalog:
+  effect: 4.2.1
+  typescript: 7.1.2
+  vite: 8.4.4
+  vitest: 5.1.2
+
+allowBuilds:
+  esbuild: true
+  workerd: true

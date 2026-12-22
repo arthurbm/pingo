@@ -1,0 +1,24 @@
+{
+  "name": "pingo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "turbo run //#lint typecheck test test:e2e deploy:dry-run --concurrency=3 --continue",
+    "deploy:dry-run": "turbo run deploy:dry-run",
+    "dev": "pnpm --filter @pingo/web dev",
+    "fix": "biome check --write",
+    "lint": "biome check",
+    "test": "turbo run test",
+    "test:e2e": "turbo run test:e2e",
+    "typecheck": "turbo run typecheck"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "turbo": "2.11.17",
+    "ultracite": "8.4.0"
+  },
+  "packageManager": "pnpm@11.8.0",
+  "engines": {
+    "node": ">=24.11.0"
+  }
+}
