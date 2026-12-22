@@ -4,6 +4,7 @@ import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { text } from "#text";
 import { destinationOf } from "./destination.ts";
+import { HoldBar } from "./hold-bar.ts";
 import { NoteHold } from "./hold-left.ts";
 import { bookOf, LiveNotes } from "./live-notes.ts";
 import { NoteSync } from "./note-sync.ts";
@@ -60,7 +61,7 @@ export const UndoMove = Html.component({
         hold &&
           h.div
             .class(
-              "flex min-h-11 w-full items-center justify-between gap-3 pl-1 text-[0.9375rem] text-fg leading-5"
+              "relative flex min-h-11 w-full items-center justify-between gap-3 pl-1 text-[0.9375rem] text-fg leading-5"
             )
             .children(
               h.span
@@ -79,7 +80,8 @@ export const UndoMove = Html.component({
                   preventDefault: "always",
                 })
                 .on("click", UndoMessage.Clicked())
-                .children(text.undo)
+                .children(text.undo),
+              HoldBar(h, hold.until)
             )
       );
     },

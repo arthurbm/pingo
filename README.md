@@ -31,10 +31,11 @@ Neither the emulated Google nor that cookie exists in a deployed Worker. Their c
 | `pnpm check` | Runs everything below |
 | `pnpm lint` | Checks formatting and lint rules. `pnpm fix` applies the safe fixes |
 | `pnpm typecheck` | Generates the Worker types and checks every package |
-| `pnpm test` | Tests the Worker over HTTP and WebSocket in `workerd` |
+| `pnpm test` | Tests the mascot and the app's rules, and the Worker over HTTP and WebSocket in `workerd` |
 | `pnpm test:e2e` | Tests the running app in phone and desktop browsers |
 | `pnpm deploy:dry-run` | Builds and checks both deployments without credentials or uploads |
 | `pnpm flow-map` | Photographs the running app and draws every flow in one page, `apps/web/flow-map/output/pingo-flow-map.html` |
+| `pnpm motion` | Plays every gesture and moment at <http://localhost:5180/motion-gallery/>. It needs no other server |
 | `pnpm invite <environment> <email>` | Invites someone to `local`, `development` or `production` |
 | `pnpm deploy:development <secrets file>` | Checks, migrates and deploys. `deploy:production` does the same there |
 
@@ -42,8 +43,9 @@ Install the test browser once with `pnpm --filter @pingo/web exec playwright ins
 
 ## Layout
 
-- `apps/web` is the browser app and the deployable project. It holds `cloudflare.config.ts` and `vite.config.ts` because the Cloudflare Vite plugin reads its configuration from the folder that contains `index.html`. `src/notes/note-sync.ts` owns saving and the live connection. `src/this-browser.ts` decides whether this browser may keep anything on the device, and `src/notes/note-store.ts` keeps it. `src/entry` has the screens before the notes: whose device it is, the sign-in and the QR code of a work computer. `src/browsers` has the answer to that code, the notice about a new device and the list of who has access. `src/work-app.ts` is all that a work browser shows.
+- `apps/web` is the browser app and the deployable project. It holds `cloudflare.config.ts` and `vite.config.ts` because the Cloudflare Vite plugin reads its configuration from the folder that contains `index.html`. `src/notes/note-sync.ts` owns saving and the live connection. `src/this-browser.ts` decides whether this browser may keep anything on the device, and `src/notes/note-store.ts` keeps it. `src/entry` has the screens before the notes: whose device it is, the sign-in and the QR code of a work computer. `src/browsers` has the answer to that code, the notice about a new device and the list of who has access. `src/work-app.ts` is all that a work browser shows. `src/motion.ts` reads the durations and curves that `src/styles.css` defines for every movement. `motion-gallery` is the local page of `pnpm motion`, and a build that reaches it fails.
 - `apps/worker` is the Worker and the Durable Object that holds each owner's data. `src/access.ts` alone decides what a session may read and write. `src/session.ts` marks a work browser, which can never become a personal one. `src/work-requests.ts` holds what work computers ask for. `src/login-routes.ts` lists the only Better Auth routes that are served. `src/site.ts` renders the public pages.
+- `packages/mascot` is [Pingo's living face](packages/mascot/README.md): his gestures, his movement and the rule that only one of him moves. It depends on no framework and nothing of the app, so any page can use it. `apps/web/src/mascot` puts it on the app's screens, and loads what moves him only after the editor accepts text.
 - `packages/domain` has the schemas, the HTTP contract and the live events both sides share.
 
 ## Environments

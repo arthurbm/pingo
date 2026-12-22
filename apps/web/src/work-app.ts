@@ -4,12 +4,12 @@ import { Command, Component, Head, Router, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { SignOutNow } from "./browsers/sign-out-now.ts";
 import { Desk } from "./grid/desk.ts";
+import { MovingPingo } from "./mascot/face.ts";
 import { CopyNotice } from "./notes/copy-notice.ts";
 import { FocusReader } from "./notes/focus-reader.ts";
 import { LiveNotes } from "./notes/live-notes.ts";
 import { NoteReader } from "./notes/note-reader.ts";
 import { NoteSync } from "./notes/note-sync.ts";
-import { PingoFace } from "./pingo.ts";
 import { AppRoute } from "./routes.ts";
 import { Search } from "./search/search.ts";
 import { SearchButton } from "./search/search-button.ts";
@@ -76,9 +76,13 @@ export const WorkApp = Html.component({
       TriedSignOut: ($) => $.model,
     },
     view: (h, { route }) => {
-      const { access, collections } = AsyncResult.getOrElse(
+      const { access, collections, connection } = AsyncResult.getOrElse(
         h.queries.book,
-        () => ({ access: "open" as const, collections: [] })
+        () => ({
+          access: "open" as const,
+          collections: [],
+          connection: "connecting" as const,
+        })
       );
       const names = listOf(collections.map(({ name }) => name));
       const until = collections[0]?.sharedUntil ?? null;
@@ -89,9 +93,13 @@ export const WorkApp = Html.component({
             "flex min-h-15 flex-none items-center gap-3 border-line border-b px-3.5"
           )
           .children(
-            h.span
-              .class("size-10 flex-none")
-              .children(PingoFace(h, h.id("brand"))),
+            h.span.class("size-10 flex-none").children(
+              MovingPingo(h, h.id("brand"), {
+                // The list says it in words, with the way to try again.
+                holds: connection === "lost" ? "waiting" : null,
+                part: "header",
+              })
+            ),
             h.p
               .attr("role", "status")
               .class(

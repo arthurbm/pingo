@@ -251,7 +251,7 @@ export const NoteGrid = Html.component({
       Copied: ($) =>
         $.send(CopyNotice, copyNotice.Copied()).send(
           Toast,
-          toast.Said({ words: text.copied })
+          toast.Said({ mood: "wink", words: text.copied })
         ),
       FailedCopy: ($, { id }) =>
         $.send(CopyNotice, copyNotice.FailedCopy({ id }))

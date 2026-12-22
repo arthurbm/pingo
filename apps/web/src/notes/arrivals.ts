@@ -1,0 +1,41 @@
+import { Effect, Schema, Stream } from "effect";
+import { Query } from "effect/ui";
+import type { NoteBook } from "./note-sync.ts";
+import { NoteSync } from "./note-sync.ts";
+
+/**
+ * The **Notes** that came from another browser since the list was complete.
+ * What is written here starts as a draft or unsent, and is no news.
+ */
+export const arrivals = (
+  books: Stream.Stream<NoteBook>
+): Stream.Stream<readonly string[]> =>
+  Stream.suspend(() => {
+    let known: Set<string> | undefined;
+    return books.pipe(
+      Stream.map((book) => {
+        const before = known;
+        if (!(before || book.complete)) {
+          return [];
+        }
+        known = new Set(book.notes.keys());
+        return Array.from(book.notes.values())
+          .filter(
+            ({ id, state }) =>
+              before && !before.has(id) && state._tag === "Confirmed"
+          )
+          .map(({ id }) => id);
+      }),
+      Stream.filter((ids) => ids.length > 0)
+    );
+  });
+
+/** See `arrivals`. */
+export class Arrivals extends Query.StreamService<Arrivals>()(
+  "notes/Arrivals",
+  { success: Schema.Array(Schema.String) }
+) {
+  static readonly layer = this.toLayer(
+    Effect.map(NoteSync, (sync) => () => arrivals(sync.changes))
+  );
+}

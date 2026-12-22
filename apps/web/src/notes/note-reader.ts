@@ -45,7 +45,9 @@ export const NoteReader = Html.component({
               "aria-label": text.backToNotes,
               href: AppRoute.Notes.href(),
             })
-            .class("grid size-11.5 place-items-center rounded-xl text-text")
+            .class(
+              "press grid size-11.5 place-items-center rounded-xl text-text"
+            )
             .children(Icon(h, "back")),
           h.span.class("text-sm text-soft").children(moment)
         );
@@ -102,7 +104,7 @@ export const NoteReader = Html.component({
                   title: text.edit,
                 })
                 .class(
-                  "flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-xl font-semibold text-soft hover:bg-tint hover:text-fg max-md:min-h-12.5 max-md:bg-control max-md:px-5 max-md:text-text"
+                  "press flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-xl font-semibold text-soft hover:bg-tint hover:text-fg max-md:min-h-12.5 max-md:bg-control max-md:px-5 max-md:text-text"
                 )
                 .children(
                   Icon(h, "pen"),

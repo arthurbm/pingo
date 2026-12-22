@@ -2,13 +2,13 @@ import { Effect, Schema } from "effect";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Icon } from "#icons";
+import { MovingPingo } from "#mascot/face";
 import { absence } from "#notes/absence";
 import { CopyBody } from "#notes/copy-body";
 import { destinationOf } from "#notes/destination";
 import { bookOf, LiveNotes } from "#notes/live-notes";
 import type { LocalNote } from "#notes/note-record";
 import type { NoteBook } from "#notes/note-sync";
-import { PingoFace } from "#pingo";
 import { TakeCursor } from "#take-cursor";
 import { listOf, text, whenOf } from "#text";
 import { KeepKeys, StayInDialog } from "#way-back";
@@ -334,27 +334,28 @@ export const SearchPanel = Html.component({
                 .children(text.searchFirst(shown.length)),
             asked !== "" &&
               shown.length === 0 &&
-              h.div
-                .class("flex items-center gap-4.5 px-3.5 py-4")
-                .children(
-                  h.span
-                    .class("size-19.5 flex-none")
-                    .children(PingoFace(h, h.id("nothing"))),
-                  h.div
-                    .class("min-w-0")
-                    .children(
-                      h.p
-                        .class("wrap-anywhere font-semibold text-fg")
-                        .children(text.searchNothing(asked)),
-                      h.p
-                        .class("text-soft")
-                        .children(
-                          readOnly && names !== ""
-                            ? text.searchOnly(names)
-                            : text.searchNothingHint
-                        )
-                    )
-                )
+              h.div.class("flex items-center gap-4.5 px-3.5 py-4").children(
+                h.span.class("size-19.5 flex-none").children(
+                  MovingPingo(h, h.id("nothing"), {
+                    holds: "look",
+                    part: "search",
+                  })
+                ),
+                h.div
+                  .class("min-w-0")
+                  .children(
+                    h.p
+                      .class("wrap-anywhere font-semibold text-fg")
+                      .children(text.searchNothing(asked)),
+                    h.p
+                      .class("text-soft")
+                      .children(
+                        readOnly && names !== ""
+                          ? text.searchOnly(names)
+                          : text.searchNothingHint
+                      )
+                  )
+              )
           ),
         h.div
           .attr("role", "status")

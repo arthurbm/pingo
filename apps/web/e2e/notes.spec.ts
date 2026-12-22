@@ -223,10 +223,11 @@ test("the phone's list returns to the same place after reading", async ({
   await app.getByRole("link", { name: "Voltar às notas" }).tap();
 
   await expect(row).toBeVisible();
-  expect(await row.boundingBox()).toEqual(before);
+  // The list slides back, and stops exactly where it was.
+  await expect.poll(() => row.boundingBox()).toEqual(before);
   await row.tap();
   await app.goBack();
-  expect(await row.boundingBox()).toEqual(before);
+  await expect.poll(() => row.boundingBox()).toEqual(before);
 
   await app.getByRole("link", { name: "Voltar ao texto" }).tap();
   await expect(bodyOf(app)).toBeFocused();

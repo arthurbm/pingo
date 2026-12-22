@@ -28,8 +28,11 @@ export const collections = [
   collection(FAMILY, "Família", null),
 ];
 
-/** With `deaf`, writes arrive and nobody hears the answers. */
-type Network = "deaf" | "off" | "on";
+/**
+ * With `deaf`, writes arrive and nobody hears the answers. With `slow`, each
+ * answer takes five seconds.
+ */
+type Network = "deaf" | "off" | "on" | "slow";
 
 /** A server with one owner, that keeps every write it hears. */
 export const makeServer = () => {
@@ -73,6 +76,9 @@ export const makeServer = () => {
         }
         receipt = apply(id, payload);
         receipts.set(payload.operationId, receipt);
+      }
+      if (network === "slow") {
+        yield* Effect.sleep("5 seconds");
       }
       return network === "deaf"
         ? yield* Effect.fail("offline" as const)

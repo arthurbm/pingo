@@ -1,6 +1,7 @@
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import type { AlertDialogParts } from "effect/ui/kit";
+import { CoversPingo } from "#mascot/covers";
 
 /**
  * The look of every dialog: a sheet from the bottom of a phone, a small window
@@ -17,7 +18,7 @@ export const sheet = <M>(
     ?.children(
       dialog.backdrop(
         h.div.class(
-          "fixed inset-0 bg-[#0008] transition-opacity duration-160 ease-out data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none"
+          "fixed inset-0 bg-[#0008] transition-opacity duration-swap ease-out data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none"
         )
       ),
       dialog
@@ -30,8 +31,8 @@ export const sheet = <M>(
           dialog
             .popup(
               h.div.class(
-                "max-h-full w-full overflow-y-auto rounded-t-[1.25rem] bg-panel px-5.5 pt-5 pb-[calc(1.125rem+env(safe-area-inset-bottom))] text-text outline-none transition duration-260 ease-[cubic-bezier(0.32,0.72,0,1)] data-ending-style:translate-y-full data-starting-style:translate-y-full motion-reduce:transition-none",
-                "md:w-105 md:rounded-2xl md:border md:border-line md:pb-5 md:duration-160 md:data-ending-style:translate-y-2 md:data-starting-style:translate-y-2 md:data-ending-style:opacity-0 md:data-starting-style:opacity-0"
+                "max-h-full w-full overflow-y-auto rounded-t-[1.25rem] bg-panel px-5.5 pt-5 pb-[calc(1.125rem+env(safe-area-inset-bottom))] text-text outline-none transition duration-sheet ease-drawer data-ending-style:translate-y-full data-starting-style:translate-y-full motion-reduce:transition-none",
+                "md:w-105 md:rounded-2xl md:border md:border-line md:pb-5 md:duration-swap md:data-ending-style:translate-y-2 md:data-starting-style:translate-y-2 md:data-ending-style:opacity-0 md:data-starting-style:opacity-0"
               )
             )
             .children(
@@ -42,7 +43,8 @@ export const sheet = <M>(
                   )
                 )
                 .children(title),
-              ...content
+              ...content,
+              h.span.attr("hidden", "").onMount(CoversPingo())
             )
         )
     );

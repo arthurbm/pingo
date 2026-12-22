@@ -10,7 +10,9 @@ import {
   signInProblem,
 } from "./entry/entry.ts";
 import { followKeyboard } from "./keyboard-inset.ts";
+import { pingo } from "./mascot/pingo.ts";
 import { FirstScreen } from "./notes/first-screen.ts";
+import { situation } from "./notes/last-place.ts";
 import { NoteStore } from "./notes/note-store.ts";
 import { AppRoute, WORK_PATH } from "./routes.ts";
 import { language } from "./text.ts";
@@ -35,8 +37,9 @@ const props = Effect.gen(function* () {
 });
 
 /** What a **Restricted Session** opens. It has no editor to come back to. */
-const workApp = (browser: ThisBrowser["Service"]) =>
-  BrowserHost.mount(WorkApp, Router.props(AppRoute), root).pipe(
+const workApp = (browser: ThisBrowser["Service"]) => {
+  pingo.startMotion();
+  return BrowserHost.mount(WorkApp, Router.props(AppRoute), root).pipe(
     Layer.provide(
       BrowserRouter.layer({
         focus: false,
@@ -48,9 +51,14 @@ const workApp = (browser: ThisBrowser["Service"]) =>
     Layer.provideMerge(NoteStore.layer),
     Layer.provide(Layer.succeed(ThisBrowser, browser))
   );
+};
 
-const app = (browser: ThisBrowser["Service"]) =>
-  BrowserHost.mount(App, props, root).pipe(
+const app = (browser: ThisBrowser["Service"]) => {
+  // On a phone the editor starts it, once it takes text.
+  if (!situation(0).onPhone) {
+    pingo.startMotion();
+  }
+  return BrowserHost.mount(App, props, root).pipe(
     Layer.provide(
       Layer.unwrap(
         Effect.map(FirstScreen, ({ path }) => {
@@ -73,9 +81,12 @@ const app = (browser: ThisBrowser["Service"]) =>
     Layer.provideMerge(NoteStore.layer),
     Layer.provide(Layer.succeed(ThisBrowser, browser))
   );
+};
 
-const closed = (screen: ReturnType<typeof screenFor>) =>
-  BrowserHost.mount(Entry, { request, screen }, root);
+const closed = (screen: ReturnType<typeof screenFor>) => {
+  pingo.startMotion();
+  return BrowserHost.mount(Entry, { request, screen }, root);
+};
 
 /** An address that only made sense on the way in. */
 const leaveEntry = () => {

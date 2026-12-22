@@ -1,13 +1,9 @@
 import { Effect, Schema } from "effect";
 import { Component, Mount } from "effect/ui";
 import { Html } from "effect/ui/html";
+import { calm, curveOf, millisOf } from "#motion";
 import { Plane } from "#pingo";
 import { Keeping } from "./keeping.ts";
-
-const FLIGHT_MILLIS = 420;
-const OUT = "cubic-bezier(.23,1,.32,1)";
-const IN_OUT = "cubic-bezier(.77,0,.175,1)";
-const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 /** Where planes leave from and land. The layout marks both elements. */
 const placeOf = (mark: string) => {
@@ -29,7 +25,7 @@ const Fly = Mount.make("Fly", {}, (across: HTMLElement) =>
       return Component.noop;
     }
     const { height, width } = plane.getBoundingClientRect();
-    const options = { duration: FLIGHT_MILLIS, fill: "both" as const };
+    const options = { duration: millisOf("flight"), fill: "both" as const };
     const move = (axis: string, start: number, end: number) => [
       { transform: `translate${axis}(${start}px)` },
       { transform: `translate${axis}(${end}px)` },
@@ -41,11 +37,11 @@ const Fly = Mount.make("Fly", {}, (across: HTMLElement) =>
         from.left + from.width * 0.34,
         to.left + (to.width - width) / 2
       ),
-      { ...options, easing: OUT }
+      { ...options, easing: curveOf("out") }
     );
     up.animate(
       move("Y", from.top + 42 - height / 2, to.top + (to.height - height) / 2),
-      { ...options, easing: IN_OUT }
+      { ...options, easing: curveOf("in-out") }
     );
     plane.animate(
       [

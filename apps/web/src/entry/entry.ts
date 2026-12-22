@@ -5,7 +5,7 @@ import { Command, Component, Head, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import type { IconName } from "#icons";
 import { Icon } from "#icons";
-import { PingoFace } from "#pingo";
+import { MovingPingo } from "#mascot/face";
 import { WORK_PATH } from "#routes";
 import type { Barrier } from "#this-browser";
 import { AskForWork, AwaitAnswer } from "./ask-for-work.ts";
@@ -81,12 +81,24 @@ export const screenFor = (
   return request === null ? Screen.Start() : Screen.Allowing();
 };
 
+/** Nothing to smile at: an end, or something that did not work. */
+const SERIOUS: ReadonlySet<Screen["_tag"]> = new Set([
+  "Ended",
+  "NotInvited",
+  "SignInFailed",
+  "Unreachable",
+  "WorkEnded",
+  "WorkOver",
+  "WorkRefused",
+  "WorkUnanswered",
+]);
+
 const Reopen = Command.make("Reopen", {}, () => reopen);
 
 const look = {
-  main: "mt-3 flex min-h-12 w-full items-center justify-center rounded-xl bg-solid px-4 font-semibold text-on disabled:opacity-60",
+  main: "press mt-3 flex min-h-12 w-full items-center justify-center rounded-xl bg-solid px-4 font-semibold text-on disabled:opacity-60",
   plain:
-    "mt-3 flex min-h-12 w-full items-center justify-center rounded-xl bg-control px-4 font-semibold text-fg disabled:opacity-60",
+    "press mt-3 flex min-h-12 w-full items-center justify-center rounded-xl bg-control px-4 font-semibold text-fg disabled:opacity-60",
   quiet:
     "mt-1.5 inline-flex min-h-11 items-center text-[0.9375rem] text-soft underline-offset-4 hover:underline",
 };
@@ -332,9 +344,17 @@ export const Entry = Html.component({
               WIDE.has(screen._tag) ? "max-w-95 md:max-w-170" : "max-w-95"
             )
             .children(
-              h.div
-                .class("-ml-2 mb-3 size-18")
-                .children(PingoFace(h, h.id("entry"))),
+              h.div.class("-ml-2 mb-3 size-18").children(
+                MovingPingo(h, h.id("entry"), {
+                  holds:
+                    waiting !== null || SERIOUS.has(screen._tag)
+                      ? "look"
+                      : null,
+                  part: "entry",
+                  // Only the wait for a phone gets the sigh.
+                  quietly: waiting === null,
+                })
+              ),
               h.h1
                 .class(
                   "mb-1.5 text-balance font-bold text-2xl text-fg leading-tight tracking-tight"

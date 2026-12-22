@@ -1,11 +1,15 @@
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
+import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { Icon } from "#icons";
+import { Plane } from "#pingo";
 import { AppRoute } from "#routes";
 import { SearchButton } from "#search/search-button";
+import { Settles } from "#settle";
 import { dayOf, text, timeOf } from "#text";
 import { missingFrom } from "./absence.ts";
+import { Arrivals } from "./arrivals.ts";
 import { CopyButton } from "./copy-button.ts";
 import { RetryButton } from "./device-notice.ts";
 import { bookOf, LiveNotes } from "./live-notes.ts";
@@ -14,10 +18,19 @@ import type { LocalNote } from "./note-record.ts";
 import { isPending } from "./note-sync.ts";
 
 const NoteListMessage = UiSchema.TaggedEnum({
+  /** Another browser wrote these. */
+  Arrived: { ids: Schema.Array(Schema.String) },
   ClickedShowNew: {},
+  /** They are not new anymore. */
+  Met: {},
   ReachedTop: {},
   ScrolledAway: { order: Schema.Array(Schema.String) },
 });
+
+/** Long enough to look for the word after the movement caught the eye. */
+const Meet = Command.make("MeetNotes", { mode: "switch" }, () =>
+  Effect.as(Effect.sleep("6 seconds"), NoteListMessage.Met())
+);
 
 const Top = Html.ref("NoteListTop", "div");
 const WHITESPACE = /\s+/gu;
@@ -26,11 +39,17 @@ const WHITESPACE = /\s+/gu;
 const preview = (body: string) =>
   body.slice(0, 400).replace(WHITESPACE, " ").trim();
 
-const noteRow = <M>(h: Html.H<M>, note: LocalNote, pending: boolean) => {
+const noteRow = <M>(
+  h: Html.H<M>,
+  note: LocalNote,
+  pending: boolean,
+  fresh: boolean
+) => {
   const start = preview(note.body);
   const titled = note.title.trim() !== "";
   return h.li
     .key(note.id)
+    .attr("data-item", note.id)
     .class(
       // The browser skips rows out of sight. With thousands of them, whatever
       // restyles the page, such as opening a dialog, would take most of a second.
@@ -66,6 +85,17 @@ const noteRow = <M>(h: Html.H<M>, note: LocalNote, pending: boolean) => {
                 h.b
                   .class("mr-2 font-semibold text-notice")
                   .children(text.notSaved),
+              fresh &&
+                h.b
+                  .class(
+                    "mr-2 inline-flex items-center gap-1.25 align-bottom font-semibold text-accent"
+                  )
+                  .children(
+                    h.span
+                      .class("lands h-3.25 w-5 flex-none")
+                      .children(Plane(h)),
+                    text.fresh
+                  ),
               pending &&
                 h.b
                   .class(
@@ -93,23 +123,38 @@ const noteRow = <M>(h: Html.H<M>, note: LocalNote, pending: boolean) => {
 export const NoteList = Html.component({
   message: NoteListMessage,
   model: Schema.Struct({
+    /** The **Notes** that just came from another browser. */
+    fresh: Schema.Array(Schema.String),
     /** The order on screen while scrolled. `null` follows the notes. */
     held: Schema.NullOr(Schema.Array(Schema.String)),
   }),
   name: "NoteList",
-  queries: { book: { args: () => ({}), query: LiveNotes } },
+  queries: {
+    arrivals: {
+      args: () => ({}),
+      onChange: (result) =>
+        AsyncResult.isSuccess(result)
+          ? NoteListMessage.Arrived({ ids: result.value })
+          : undefined,
+      query: Arrivals,
+    },
+    book: { args: () => ({}), query: LiveNotes },
+  },
 })
   .make({
-    init: () => ({ held: null }),
+    init: () => ({ fresh: [], held: null }),
     update: {
+      Arrived: ($, { ids }) =>
+        $.evolve({ fresh: (fresh) => [...fresh, ...ids] }).run(Meet.make()),
       ClickedShowNew: ($) =>
         $.evolve({ held: null }).run(
           HtmlCommand.ScrollIntoView.make({ ref: Top }).pipe(Command.asNoop)
         ),
+      Met: ($) => $.evolve({ fresh: [] }),
       ReachedTop: ($) => $.evolve({ held: null }),
       ScrolledAway: ($, { order }) => $.evolve({ held: order }),
     },
-    view: (h, { held }) => {
+    view: (h, { fresh, held }) => {
       const book = bookOf(h.queries.book);
       const latest = newestFirst(book?.notes.values() ?? []);
       const kept = new Set(held);
@@ -160,7 +205,9 @@ export const NoteList = Html.component({
                   "aria-label": text.close,
                   href: AppRoute.Capture.href(),
                 })
-                .class("grid size-11.5 place-items-center rounded-xl text-text")
+                .class(
+                  "press grid size-11.5 place-items-center rounded-xl text-text"
+                )
                 .children(Icon(h, "close"))
             ),
           h.div
@@ -177,6 +224,7 @@ export const NoteList = Html.component({
                 return NoteListMessage.ReachedTop();
               }
             })
+            .onMount(Settles())
             .children(
               h.div.ref(Top),
               missing !== undefined &&
@@ -210,7 +258,8 @@ export const NoteList = Html.component({
                         h.lazy(
                           noteRow,
                           note,
-                          book !== undefined && isPending(book, note)
+                          book !== undefined && isPending(book, note),
+                          fresh.includes(note.id)
                         )
                       )
                     )
@@ -221,11 +270,11 @@ export const NoteList = Html.component({
             h.button
               .attr("type", "button")
               .class(
-                "-translate-x-1/2 absolute top-15 left-1/2 min-h-10 rounded-full border border-toast-line bg-toast px-4 text-fg text-sm"
+                "-translate-x-1/2 absolute top-15 left-1/2 min-h-10 rounded-full border border-toast-line bg-toast px-4 text-fg text-sm transition-[opacity,scale] duration-swap ease-out starting:opacity-0"
               )
               .on("click", NoteListMessage.ClickedShowNew())
               .children(text.newNotes(arrived))
         );
     },
   })
-  .pipe(Component.provide(LiveNotes.layer));
+  .pipe(Component.provide([Arrivals.layer, LiveNotes.layer]));

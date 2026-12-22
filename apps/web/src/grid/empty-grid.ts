@@ -1,5 +1,5 @@
 import type { Html } from "effect/ui/html";
-import { PingoFlight } from "#pingo";
+import { PingoFlight } from "#mascot/scene";
 import { keyLook, mainKey } from "#search/search-button";
 import { listOf, text } from "#text";
 
@@ -17,7 +17,9 @@ export const EmptyGrid = <M>(
       "mx-auto grid min-h-full max-w-102 content-center justify-items-center pb-15 text-center"
     )
     .children(
-      h.div.class("w-84 max-w-full").children(PingoFlight(h, gradientId)),
+      h.div
+        .class("w-84 max-w-full")
+        .children(PingoFlight(h, gradientId, { shown: true })),
       h.h3
         .class("mt-6 text-balance font-bold text-2xl text-fg leading-tight")
         .children(text.emptyGrid),
