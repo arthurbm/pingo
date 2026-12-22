@@ -57,9 +57,8 @@ export const refusalOf = (
 
 const PAGE = 100;
 
-const STATUS = /"status":(?<status>\d+)/u;
+const ID = /[0-9a-f]{32}/gu;
 
-/** Nothing of a failure is printed but its status: it can carry account IDs. */
 const listWorkers = (page = 1): readonly Worker[] => {
   try {
     const answer = execFileSync(
@@ -72,10 +71,11 @@ const listWorkers = (page = 1): readonly Worker[] => {
       ? workers
       : [...workers, ...listWorkers(page + 1)];
   } catch (error) {
-    const { stderr } = error as { stderr?: string };
-    const status = STATUS.exec(stderr ?? "")?.groups?.status ?? "unknown";
+    // Whoever reads the log needs the reason, and nobody needs the account.
+    const { message, stderr } = error as Error & { stderr?: string };
+    const reason = (stderr || message).trim().replaceAll(ID, "<id>");
     return fail(
-      `The Workers could not be listed (status ${status}). On a computer, check the login with \`pnpm --filter @pingo/site exec cf auth whoami\`. In GitHub, check the token.`
+      `${reason}\nThe Workers could not be listed, so nothing was published. On a computer, check the login with \`pnpm --filter @pingo/site exec cf auth whoami\`. In GitHub, check the token.`
     );
   }
 };
