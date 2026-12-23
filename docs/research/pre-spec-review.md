@@ -6,7 +6,7 @@
 
 ## Decisions accepted by the owner
 
-On 2026-12-21 the owner accepted the desktop list beside one open **Note**, the pause before continuing a shared note, the five-second Undo, the handling of unsent text when work access ends, blue for Trabalho with collection icons, the replacement for Fuse and delivery in stages. The [product brief](../product.md) and ADRs record them.
+On 2026-12-21 the owner accepted the desktop list beside one open **Note**, the pause before continuing a shared note, the five-second Undo, the handling of unsent text when work access ends, blue for Trabalho with collection icons, the replacement for Fuse and delivery in stages. The [product brief](../product.md) and ADRs record them. On 2026-12-22 a [grid](interface.md#grid-on-the-computer) replaced the list on the computer.
 
 **Test seams accepted.** Test the server through its HTTP and WebSocket boundary in `workerd` with two clients. Test the product through one browser run of the [first real test](../product.md#the-first-real-test).
 

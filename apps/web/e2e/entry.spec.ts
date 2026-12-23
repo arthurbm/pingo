@@ -1,10 +1,8 @@
 import type { BrowserContext } from "@playwright/test";
 import { expect, PHONE, test } from "./browsers.ts";
-import { activate, invite, newPerson, pickAccount } from "./people.ts";
+import { enter, newPerson, pickAccount } from "./people.ts";
 import { atRest } from "./sheet.ts";
 
-const CODE = /^(?:[0-9A-HJKMNP-TV-Z]{5}-){4}[0-9A-HJKMNP-TV-Z]{5}$/u;
-const TWO_DIGITS = /^\d{2}$/u;
 const LOGIN_COOKIE = /session_token/u;
 const computer = { locale: "en-US", viewport: { height: 800, width: 1280 } };
 
@@ -14,41 +12,22 @@ const openPage = async (browser: BrowserContext, path = "/") => {
   return page;
 };
 
-test("an invited person activates the first browser and starts writing", async ({
+test("anyone signs in with Google and starts writing", async ({
   openBrowser,
 }) => {
-  const browser = await openBrowser(undefined, PHONE);
-  await browser.grantPermissions(["clipboard-read", "clipboard-write"]);
-  const page = await openPage(browser);
+  const page = await openPage(await openBrowser(undefined, PHONE));
   const email = await newPerson(page);
-  await invite(email);
 
+  // Both answers are there, and the one that opens everything says so.
+  await expect(
+    page.getByRole("heading", { name: "De quem é este aparelho?" })
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Computador do trabalho" })
+  ).toBeVisible();
+  await expect(page.getByText("Abre todas as suas notas")).toBeVisible();
   await page.getByRole("button", { name: "Entrar com o Google" }).click();
   await pickAccount(page, email);
-
-  // Nothing is trusted just because the login worked.
-  await expect(
-    page.getByRole("heading", { name: "Este aparelho é seu?" })
-  ).toBeVisible();
-  await expect(page.getByText(email)).toBeVisible();
-  await page.getByRole("button", { name: "Ativar este navegador" }).click();
-
-  const code = page.getByLabel("Código de recuperação");
-  await expect(code).toHaveText(CODE);
-
-  // Closed before storing it: that code is gone, and another takes its place.
-  await page.reload();
-  await page.getByRole("button", { name: "Criar um código novo" }).click();
-  await expect(code).toHaveText(CODE);
-  // Selected by hand, it is whole too, whatever the screen has room for.
-  await code.click();
-  expect(await page.evaluate(() => String(getSelection()))).toMatch(CODE);
-  await page.getByRole("button", { name: "Copiar código" }).click();
-  await expect(page.getByText("Código copiado")).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-    await code.textContent()
-  );
-  await page.getByRole("button", { name: "Já guardei o código" }).click();
 
   const body = page.getByRole("textbox", { name: "Texto da nota" });
   await expect(body).toBeFocused();
@@ -61,78 +40,77 @@ test("an invited person activates the first browser and starts writing", async (
   await expect(page.getByText("minha primeira nota")).toBeVisible();
 });
 
-test("a person without an invitation is told so and can use another account", async ({
+test("a person Google has not verified is told so and can use another account", async ({
   openBrowser,
 }) => {
   const page = await openPage(await openBrowser(undefined, computer));
-  const email = await newPerson(page);
+  const email = await newPerson(page, { emailVerified: false });
 
   await page.getByRole("button", { name: "Sign in with Google" }).click();
   await pickAccount(page, email);
 
   await expect(
-    page.getByRole("heading", { name: "This account was not invited" })
+    page.getByRole("heading", { name: "Google has not verified this email" })
   ).toBeVisible();
   await page.getByRole("button", { name: "Use another account" }).click();
   await expect(page.getByRole("button", { name: email })).toBeVisible();
 });
 
-test("a trusted browser lets another one in, and none of the notes reach it before", async ({
+test("another device opens every note, and the first one hears of it", async ({
   openBrowser,
 }) => {
-  const first = await openPage(await openBrowser(undefined, PHONE));
+  const phone = await openBrowser(undefined, PHONE);
+  const first = await openPage(phone);
   const email = await newPerson(first);
-  await invite(email);
-  await activate(first, email);
+  await enter(first, email);
   await first.keyboard.type("só no celular");
   await expect(first.getByText("Salvo", { exact: true })).toBeVisible();
+  const notice = first.getByRole("button", { name: "Um novo aparelho entrou" });
+  await expect(notice).toHaveCount(0);
 
   const second = await openPage(await openBrowser(undefined, computer));
-  const received: string[] = [];
-  second.on("response", async (response) => {
-    if (response.url().includes("/api/")) {
-      received.push(await response.text().catch(() => ""));
-    }
-  });
-  await second.getByRole("button", { name: "Sign in with Google" }).click();
+  const signIn = second.getByRole("button", { name: "Sign in with Google" });
+  await signIn.click();
   await pickAccount(second, email);
-  await expect(
-    second.getByRole("heading", { name: "Open Pingo where you already use it" })
-  ).toBeVisible();
-  const number = await second
-    .getByLabel("Number", { exact: false })
-    .innerText();
-  expect(number).toMatch(TWO_DIGITS);
-
-  // Refused once: the waiting browser hears it by itself and may ask again.
-  await first.getByRole("button", { name: `número ${number}` }).click();
-  const request = first.getByRole("dialog", {
-    name: "Acesso a todas as suas notas",
-  });
-  await expect(request).toContainText(number);
-  await atRest(request);
-  await request.getByRole("button", { name: "Recusar" }).click();
-  await expect(request).toBeHidden();
-  await expect(
-    first.getByRole("textbox", { name: "Texto da nota" })
-  ).toBeFocused();
-  await expect(
-    second.getByRole("heading", { name: "This browser was not let in" })
-  ).toBeVisible();
-  await second.getByRole("button", { name: "Ask again" }).click();
-
-  await first.getByRole("button", { name: "Um navegador quer entrar" }).click();
-  expect(received.join("")).toContain("AwaitingApproval");
-  expect(received.join("")).not.toContain("só no celular");
-  await atRest(request);
-  await request.getByRole("button", { name: "Permitir acesso" }).click();
-
-  await expect(
-    second.getByRole("textbox", { name: "Note text" })
-  ).toBeFocused();
   await expect(
     second.getByRole("link", { name: "só no celular" })
   ).toBeVisible();
+
+  // It was open, so it hears at once. That one is not of this person.
+  await notice.click();
+  const sheet = first.getByRole("dialog", { name: "Este aparelho é seu?" });
+  await atRest(sheet);
+  await expect(sheet).toContainText("vê todas as suas notas");
+  await expect(sheet).toContainText("sua conta Google");
+  await sheet.getByRole("button", { name: "Encerrar acesso" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(notice).toHaveCount(0);
+  await expect(
+    second.getByRole("heading", { name: "This device's access was ended" })
+  ).toBeVisible();
+  await expect(second.getByText("só no celular")).toHaveCount(0);
+
+  // Closed this time, it hears when it opens, and only until it answers.
+  await first.close();
+  await signIn.click();
+  await pickAccount(second, email);
+  await expect(
+    second.getByRole("link", { name: "só no celular" })
+  ).toBeVisible();
+  const reopened = await openPage(phone);
+  const later = reopened.getByRole("button", {
+    name: "Um novo aparelho entrou",
+  });
+  await later.click();
+  await atRest(reopened.getByRole("dialog"));
+  await reopened.getByRole("button", { name: "Sim, é meu" }).click();
+  await expect(later).toHaveCount(0);
+  await reopened.reload();
+  await expect(
+    reopened.getByRole("textbox", { name: "Texto da nota" })
+  ).toBeVisible();
+  await expect(reopened.getByRole("link", { name: "Notas" })).toBeVisible();
+  await expect(later).toHaveCount(0);
 });
 
 test("signing in again never costs text that only this window has", async ({
@@ -141,8 +119,7 @@ test("signing in again never costs text that only this window has", async ({
   const browser = await openBrowser(undefined, PHONE);
   const page = await openPage(browser);
   const email = await newPerson(page);
-  await invite(email);
-  await activate(page, email);
+  await enter(page, email);
 
   await browser.clearCookies({ name: LOGIN_COOKIE });
   await page.reload();
@@ -165,7 +142,6 @@ test("signing in again never costs text that only this window has", async ({
   ]);
   await again.getByRole("button", { name: "Entrar com o Google" }).click();
   await pickAccount(again, email);
-  // The same browser is still trusted, so nothing asks for approval.
   await expect(
     again.getByRole("textbox", { name: "Texto da nota" })
   ).toBeFocused();
@@ -179,14 +155,13 @@ test("signing in again never costs text that only this window has", async ({
   await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
 });
 
-test("a link on another site does not end a browser's trust", async ({
+test("a link on another site does not end the access of a browser", async ({
   openBrowser,
 }) => {
   const browser = await openBrowser(undefined, PHONE);
   const page = await openPage(browser);
   const email = await newPerson(page);
-  await invite(email);
-  await activate(page, email);
+  await enter(page, email);
   // Another site for the browser, answered here and not by any server.
   const elsewhere = "http://elsewhere.test/";
   await page.route(elsewhere, (route) =>
@@ -214,4 +189,16 @@ test("a link on another site does not end a browser's trust", async ({
     (await fetch("/api/browser")).json()
   );
   expect(current.status).toMatchObject({ _tag: "Trusted" });
+});
+
+test("a file of another version is missing, and every screen has the page", async ({
+  request,
+}) => {
+  // Its page instead would be kept as the script, and the app would not start.
+  const missing = await request.get("/assets/index-before.js");
+  expect(missing.status()).toBe(404);
+
+  const screen = await request.get("/notes/some-note");
+  expect(screen.status()).toBe(200);
+  expect(await screen.text()).toContain('<div id="app">');
 });

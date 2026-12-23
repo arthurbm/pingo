@@ -1,10 +1,15 @@
+import { ALLOW_PATH } from "@pingo/domain";
 import { AppRoute } from "#routes";
 
 /** Away for this long, the phone starts a new private **Note**. */
 const FRESH_AFTER_MILLIS = 15 * 60 * 1000;
 
-/** The layout where one pane fills the screen. Matches Tailwind's `max-md`. */
-const phone = matchMedia("(width < 48rem)");
+/**
+ * Where one pane fills the screen. A narrow window on a computer, or large text
+ * there, is no phone: whoever has a mouse finds the grid.
+ */
+export const PHONE = "(width < 48rem) and (not (pointer: fine))";
+const phone = matchMedia(PHONE);
 
 /** When and where a person comes back. */
 export interface Situation {
@@ -62,6 +67,8 @@ export const returnTo = (
   return visibleAtWork && left.kind !== "read" ? "ask" : "resume";
 };
 
+const isAllowing = (address: string) => address.startsWith(ALLOW_PATH);
+
 /** What the app shows first. */
 export interface Opening {
   /** The **Note** of the opening editor. */
@@ -88,12 +95,15 @@ export const openingOf = (
     return { captureId, path: address };
   }
   if (isFresh(place, when)) {
-    return { captureId, path: start };
+    // A phone that scanned a QR code came for that, and may never go back to it.
+    return { captureId, path: isAllowing(address) ? address : start };
   }
   if (place.kind === "capture") {
     return { captureId: place.id, path: address };
   }
   const editing = AppRoute.EditNote.href({ params: { id: place.id } });
   const there = place.kind === "read" ? reading : editing;
-  return { captureId, path: address === start ? there : address };
+  // A computer opens on every note.
+  const asked = address !== start || !when.onPhone;
+  return { captureId, path: asked ? address : there };
 };

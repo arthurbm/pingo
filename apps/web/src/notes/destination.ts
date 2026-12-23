@@ -1,11 +1,12 @@
 import type {
   Collection,
   CollectionColor,
-  CollectionIcon,
+  CollectionSymbol,
   NewCollection,
 } from "@pingo/domain";
-import { CollectionName } from "@pingo/domain";
+import { CollectionIcon, CollectionName } from "@pingo/domain";
 import { Schema } from "effect";
+import { nameOf } from "#browsers/list-browsers";
 import type { IconName } from "#icons";
 import { text } from "#text";
 
@@ -22,12 +23,15 @@ export interface Destination {
 }
 
 const colors: Record<CollectionColor, string> = {
-  blue: "text-[#7db3e0]",
-  green: "text-[#6baf97]",
-  olive: "text-[#a9bd6c]",
-  pink: "text-[#d79ab6]",
-  violet: "text-[#b3a0dc]",
+  blue: "text-collection-blue",
+  green: "text-collection-green",
+  olive: "text-collection-olive",
+  pink: "text-collection-pink",
+  violet: "text-collection-violet",
 };
+
+/** The utility that colors the icon of a **Collection**. */
+export const colorOf = (color: CollectionColor): string => colors[color];
 
 const inbox: Destination = {
   color: "text-soft",
@@ -42,15 +46,35 @@ const inbox: Destination = {
 export const isShared = ({ sharedUntil }: Pick<Collection, "sharedUntil">) =>
   sharedUntil !== null && sharedUntil > Date.now();
 
-const describe = ({ color, icon, id, name, sharedUntil }: Collection) => {
+/** The icon of a **Collection**, also from a server with only the first three. */
+export const symbolOf = ({
+  icon,
+  symbol = icon,
+}: Pick<Collection, "icon" | "symbol">): CollectionSymbol => symbol;
+
+const isFirst = Schema.is(CollectionIcon);
+/** What an app from before `CollectionSymbol` draws instead of it. */
+export const iconFor = (symbol: CollectionSymbol): CollectionIcon =>
+  isFirst(symbol) ? symbol : "briefcase";
+
+/** On which browser work sees it, in words that fit in one line. */
+const seenIn = ({ seenBy = [] }: Pick<Collection, "seenBy">) => {
+  const [last, ...others] = seenBy;
+  return last
+    ? text.visibleOn(nameOf(last), others.length)
+    : text.visibleAtWork;
+};
+
+const describe = (collection: Collection): Destination => {
+  const { color, id, name, sharedUntil } = collection;
   const shared = isShared({ sharedUntil });
   return {
     color: colors[color],
-    icon,
+    icon: symbolOf(collection),
     id,
     name,
     shared,
-    visibility: shared ? text.visibleAtWork : text.onlyPersonal,
+    visibility: shared ? seenIn(collection) : text.onlyPersonal,
   };
 };
 

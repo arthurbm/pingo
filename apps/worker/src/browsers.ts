@@ -1,34 +1,24 @@
-import type { BrowserAccess, BrowserStatus } from "@pingo/domain";
+import type { Arrival, BrowserAccess, BrowserStatus } from "@pingo/domain";
 import {
-  AlreadyActivated,
+  AccessNotAllowed,
   BrowserDescription,
-  RecoveryCodeRefused,
-  RecoveryCodeReplaced,
-  TooManyAttempts,
   Unapproved,
+  Unauthenticated,
 } from "@pingo/domain";
 import { Clock, Context, Effect, Layer, Schema } from "effect";
 import type { SqlError } from "effect/sql";
 import { SqlClient } from "effect/sql";
+import { Collections } from "./collections.ts";
 import { Grants } from "./grants.ts";
-import { isRecoveryCode, issueRecoveryCode } from "./recovery-code.ts";
 import { isRestricted, Session } from "./session.ts";
-
-const decodeActivations = Schema.decodeUnknownSync(
-  Schema.Array(
-    Schema.Struct({
-      recoveryHash: Schema.String,
-      recoverySalt: Schema.String,
-      recoveryStoredAt: Schema.NullOr(Schema.Number),
-    })
-  )
-);
 
 const decodeBrowsers = Schema.decodeUnknownSync(
   Schema.Array(
     Schema.Struct({
+      arrivalsSeenAt: Schema.Number,
       id: Session,
       lastUsedAt: Schema.Number,
+      trustedAt: Schema.Number,
       ...BrowserDescription.fields,
     })
   )
@@ -36,13 +26,17 @@ const decodeBrowsers = Schema.decodeUnknownSync(
 const decodeIds = Schema.decodeUnknownSync(
   Schema.Array(Schema.Struct({ id: Session }))
 );
+const decodeEnds = Schema.decodeUnknownSync(
+  Schema.Array(Schema.Struct({ endedAt: Schema.Number, id: Session }))
+);
 
-/**
- * How many recovery codes an owner may try in this long. Nobody can guess 125
- * bits, so this only bounds the work of checking them.
- */
-const RECOVERY_TRIES = 5;
-const RECOVERY_TRIES_MILLIS = 15 * 60 * 1000;
+const MINUTE = 60 * 1000;
+
+/** A browser that lost its access. */
+export interface EndedBrowser {
+  readonly endedAt: number;
+  readonly id: Session;
+}
 
 /** A browser with access, as the owner's list shows it. */
 interface ListedBrowser {
@@ -53,26 +47,14 @@ interface ListedBrowser {
 }
 
 /**
- * The browsers an owner let in. A browser is known by the ID of its
- * **Session**. See `sessionOf`.
+ * The browsers an owner has. A browser is known by the ID of its **Session**.
+ * See `session.ts`.
  */
 export class Browsers extends Context.Service<
   Browsers,
   {
-    /**
-     * Trusts the owner's first browser and issues the recovery code. It happens
-     * once per owner, even if every browser is later lost. That same browser
-     * may repeat it until the code is stored, in case the answer never arrived.
-     */
-    readonly activate: (
-      browser: Session,
-      description: BrowserDescription
-    ) => Effect.Effect<string, AlreadyActivated>;
-    /** Records that the owner stored this code. It must be the latest one. */
-    readonly confirmRecoveryCode: (
-      browser: Session,
-      code: string
-    ) => Effect.Effect<void, RecoveryCodeReplaced | Unapproved>;
+    /** Who arrived that a personal browser was not told of, oldest first. */
+    readonly arrivals: Effect.Effect<(browser: Session) => readonly Arrival[]>;
     /**
      * Ends the access of another browser. Returns the ones that lost it, which
      * still have open connections.
@@ -81,92 +63,99 @@ export class Browsers extends Context.Service<
       by: Session,
       browser: Session
     ) => Effect.Effect<readonly Session[], Unapproved>;
-    /** The same for all others, and refuses every waiting request. */
+    /** Ends the access of every browser, this one included. */
+    readonly endAll: (
+      by: Session
+    ) => Effect.Effect<readonly Session[], Unapproved | SqlError.SqlError>;
+    /** Every browser that lost its access and may not know. */
+    readonly ended: Effect.Effect<readonly EndedBrowser[]>;
+    /** The same for all others. */
     readonly endOthers: (
       by: Session
     ) => Effect.Effect<readonly Session[], Unapproved>;
+    /**
+     * Makes this a personal browser of the owner. True if it was not one. The
+     * login must be newer than every access the owner ended, or the one of a
+     * lost device could be used to come back as another browser.
+     */
+    readonly enter: (
+      browser: Session,
+      description: BrowserDescription,
+      loginStartedAt: number
+    ) => Effect.Effect<boolean, Unapproved | Unauthenticated>;
     readonly isTrusted: (browser: Session) => Effect.Effect<boolean>;
+    /** The browser itself gives up its access. It has nothing to hear later. */
+    readonly leave: (browser: Session) => Effect.Effect<void>;
     /** Every browser with access, the last used first. */
     readonly list: (
       by: Session
     ) => Effect.Effect<readonly ListedBrowser[], Unapproved>;
-    /**
-     * Trusts this browser because it has the recovery code, and nothing else.
-     * All other access ends and the code is replaced, in one step: of two
-     * attempts with the same code, one fails.
-     */
-    readonly recover: (
-      browser: Session,
-      description: BrowserDescription,
-      code: string
-    ) => Effect.Effect<
-      { readonly code: string; readonly ended: readonly Session[] },
-      RecoveryCodeRefused | TooManyAttempts
-    >;
-    /**
-     * Only a trusted browser decides about others. Ask in the transaction of
-     * the decision, because another one may be ending this very browser.
-     */
+    /** Only a personal browser decides about others. */
     readonly requireTrusted: (
       browser: Session
     ) => Effect.Effect<void, Unapproved>;
-    /** Starts the **Restricted Session** of a browser that asked for one. */
+    /** Gives a work browser its **Restricted Session**, or another one. */
     readonly restrict: (
+      by: Session,
       session: Session,
       description: BrowserDescription,
       access: Parameters<Grants["Service"]["give"]>[2]
-    ) => Effect.Effect<void>;
-    /** Where a browser stands, apart from its request. See `AccessRequests`. */
-    readonly status: (browser: Session) => Effect.Effect<BrowserStatus>;
-    readonly trust: (
+    ) => Effect.Effect<void, AccessNotAllowed | Unapproved>;
+    readonly seeArrivals: (
+      by: Session,
+      until: number
+    ) => Effect.Effect<void, Unapproved>;
+    /** The **Restricted Sessions** that see a **Collection**. */
+    readonly seeing: (
+      collection: string
+    ) => Effect.Effect<readonly Session[], SqlError.SqlError>;
+    readonly status: (
       browser: Session,
-      description: BrowserDescription
-    ) => Effect.Effect<void>;
+      loginStartedAt: number
+    ) => Effect.Effect<BrowserStatus>;
     /** Records that a browser is in use, and what it now calls itself. */
     readonly used: (
       browser: Session,
       description?: BrowserDescription
     ) => Effect.Effect<void>;
+    /**
+     * Ends every access through a **Collection**. Returns the ones that saw
+     * nothing else, which have no access left.
+     */
+    readonly withdraw: (
+      collection: string
+    ) => Effect.Effect<readonly Session[], SqlError.SqlError>;
   }
 >()("pingo/Browsers") {
   static readonly layer = Layer.effect(
     Browsers,
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
+      const collections = yield* Collections;
       const grants = yield* Grants;
 
-      const activation = Effect.map(
-        sql`SELECT recovery_hash AS recoveryHash, recovery_salt AS recoverySalt,
-          recovery_stored_at AS recoveryStoredAt FROM activation`,
-        (rows) => decodeActivations(rows)[0]
+      const personal = Effect.map(
+        sql`SELECT id, name, system, last_used_at AS lastUsedAt,
+            trusted_at AS trustedAt, arrivals_seen_at AS arrivalsSeenAt
+          FROM trusted_browsers ORDER BY trusted_at, id`,
+        decodeBrowsers
       );
       const isTrusted = (browser: Session) =>
         Effect.map(
           sql`SELECT 1 FROM trusted_browsers WHERE id = ${browser}`,
           (rows) => rows.length > 0
         );
-
-      const wasEnded = (browser: Session) =>
-        Effect.map(
-          sql`SELECT 1 FROM ended_browsers WHERE id = ${browser}`,
-          (rows) => rows.length > 0
-        );
-
-      const trust = Effect.fnUntraced(function* (
-        browser: Session,
-        { name, system }: BrowserDescription
-      ) {
-        if (isRestricted(browser)) {
-          // Refused long before this. An email PIN never gets here.
-          return yield* Effect.die("A Restricted Session cannot be trusted");
+      const requireTrusted = Effect.fnUntraced(function* (browser: Session) {
+        if (!(yield* isTrusted(browser))) {
+          return yield* new Unapproved();
         }
-        const now = yield* Clock.currentTimeMillis;
-        yield* sql`INSERT OR REPLACE INTO trusted_browsers
-          (id, trusted_at, name, system, last_used_at)
-          VALUES (${browser}, ${now}, ${name}, ${system}, ${now})`;
-        yield* sql`DELETE FROM ended_browsers WHERE id = ${browser}`;
       });
 
+      /** Personal browsers stay here for good. See `enter`. */
+      const ends = Effect.map(
+        sql`SELECT id, ended_at AS endedAt FROM ended_browsers`,
+        decodeEnds
+      );
       /** Remembers who has to hear that their access was ended. */
       const recordEnd = Effect.fnUntraced(function* (ids: readonly Session[]) {
         const now = yield* Clock.currentTimeMillis;
@@ -176,11 +165,14 @@ export class Browsers extends Context.Service<
         }
       });
 
-      /** Leaves this browser alone. Returns everyone who lost something. */
-      const endAllExcept = Effect.fnUntraced(function* (browser: Session) {
-        const now = yield* Clock.currentTimeMillis;
+      /** Ends every access but the one of `kept`. */
+      const endAll = Effect.fn("Browsers.endAll")(function* (
+        by: Session,
+        kept?: Session
+      ) {
+        yield* requireTrusted(by);
         const trusted = decodeIds(
-          yield* sql`DELETE FROM trusted_browsers WHERE id <> ${browser}
+          yield* sql`DELETE FROM trusted_browsers WHERE id IS NOT ${kept ?? null}
             RETURNING id`
         );
         const ended = [
@@ -188,85 +180,32 @@ export class Browsers extends Context.Service<
           ...(yield* grants.endAll),
         ];
         yield* recordEnd(ended);
-        // Refused, not removed, or each would ask again by itself.
-        const refused = decodeIds(
-          yield* sql`UPDATE access_requests SET refused_at = ${now}
-            WHERE browser <> ${browser} AND refused_at IS NULL
-            RETURNING browser AS id`
+        return ended;
+      });
+
+      /** The grants that show a **Collection**. */
+      const showing = (collection: string) =>
+        Effect.map(grants.active, (all) =>
+          all.filter(({ collections: shared }) => shared.includes(collection))
         );
-        return [...ended, ...refused.map(({ id }) => id)];
-      });
-
-      /** Counts a try before the slow check, so that many at once count too. */
-      const countRecoveryTry = Effect.gen(function* () {
-        const now = yield* Clock.currentTimeMillis;
-        const since = now - RECOVERY_TRIES_MILLIS;
-        yield* sql`UPDATE activation
-          SET recovery_tries = 0, recovery_tries_since = ${now}
-          WHERE recovery_tries_since <= ${since}`;
-        const counted = yield* sql`UPDATE activation
-          SET recovery_tries = recovery_tries + 1
-          WHERE recovery_tries < ${RECOVERY_TRIES} RETURNING 1`;
-        if (counted.length === 0) {
-          return yield* new TooManyAttempts();
-        }
-      }).pipe(sql.withTransaction);
-
-      const requireTrusted = Effect.fnUntraced(function* (browser: Session) {
-        if (!(yield* isTrusted(browser))) {
-          return yield* new Unapproved();
-        }
-      });
 
       return {
-        activate: Effect.fn("Browsers.activate")(
-          function* (browser, description) {
-            // Hashing takes a while, so it happens before the decision is made.
-            const { code, kept } = yield* issueRecoveryCode;
-            const now = yield* Clock.currentTimeMillis;
-            yield* Effect.gen(function* () {
-              const past = yield* activation;
-              if (!past) {
-                yield* sql`INSERT INTO activation
-                (id, activated_at, recovery_hash, recovery_salt)
-                VALUES (1, ${now}, ${kept.hash}, ${kept.salt})`;
-                yield* trust(browser, description);
-                return;
-              }
-              if (
-                past.recoveryStoredAt !== null ||
-                !(yield* isTrusted(browser))
-              ) {
-                return yield* new AlreadyActivated();
-              }
-              yield* sql`UPDATE activation SET
-              recovery_hash = ${kept.hash}, recovery_salt = ${kept.salt}`;
-            }).pipe(sql.withTransaction);
-            return code;
-          },
-          Effect.catchTag("SqlError", Effect.die)
-        ),
-
-        confirmRecoveryCode: Effect.fn("Browsers.confirmRecoveryCode")(
-          function* (browser, code) {
-            const past = yield* activation;
-            if (!(past && (yield* isTrusted(browser)))) {
-              return yield* new Unapproved();
-            }
-            const matches = yield* isRecoveryCode(code, {
-              hash: past.recoveryHash,
-              salt: past.recoverySalt,
-            });
-            const now = yield* Clock.currentTimeMillis;
-            const stored = matches
-              ? yield* sql`UPDATE activation SET recovery_stored_at = ${now}
-                  WHERE recovery_hash = ${past.recoveryHash} RETURNING 1`
-              : [];
-            if (stored.length === 0) {
-              return yield* new RecoveryCodeReplaced();
-            }
-          },
-          Effect.catchTag("SqlError", Effect.die)
+        arrivals: personal.pipe(
+          Effect.map((all) => (browser: Session) => {
+            const seenAt = all.find(({ id }) => id === browser)?.arrivalsSeenAt;
+            return seenAt === undefined
+              ? []
+              : all
+                  .filter(
+                    ({ id, trustedAt }) => id !== browser && trustedAt > seenAt
+                  )
+                  .map(({ id, name, system, trustedAt }) => ({
+                    arrivedAt: trustedAt,
+                    browser: { name, system },
+                    id,
+                  }));
+          }),
+          Effect.orDie
         ),
 
         end: Effect.fn("Browsers.end")(
@@ -285,10 +224,37 @@ export class Browsers extends Context.Service<
           Effect.catchTag("SqlError", Effect.die)
         ),
 
+        endAll,
+
+        ended: Effect.orDie(ends),
+
         endOthers: Effect.fn("Browsers.endOthers")(
-          function* (by) {
-            yield* requireTrusted(by);
-            return yield* endAllExcept(by);
+          (by) => endAll(by, by),
+          sql.withTransaction,
+          Effect.catchTag("SqlError", Effect.die)
+        ),
+
+        enter: Effect.fn("Browsers.enter")(
+          function* (browser, { name, system }, loginStartedAt) {
+            if (isRestricted(browser)) {
+              return yield* new Unapproved();
+            }
+            if (yield* isTrusted(browser)) {
+              return false;
+            }
+            const isOld = (yield* ends).some(
+              ({ endedAt, id }) =>
+                !isRestricted(id) && endedAt >= loginStartedAt
+            );
+            if (isOld) {
+              return yield* new Unauthenticated();
+            }
+            const now = yield* Clock.currentTimeMillis;
+            // Whoever was here before is no news to it.
+            yield* sql`INSERT INTO trusted_browsers
+              (id, trusted_at, name, system, last_used_at, arrivals_seen_at)
+              VALUES (${browser}, ${now}, ${name}, ${system}, ${now}, ${now})`;
+            return true;
           },
           sql.withTransaction,
           Effect.catchTag("SqlError", Effect.die)
@@ -296,28 +262,40 @@ export class Browsers extends Context.Service<
 
         isTrusted: (browser) => Effect.orDie(isTrusted(browser)),
 
+        leave: Effect.fn("Browsers.leave")(
+          function* (browser) {
+            yield* sql`DELETE FROM trusted_browsers WHERE id = ${browser}`;
+            yield* grants.end(browser);
+          },
+          sql.withTransaction,
+          Effect.orDie
+        ),
+
         list: Effect.fn("Browsers.list")(
           function* (by) {
             yield* requireTrusted(by);
-            const trusted = decodeBrowsers(
-              yield* sql`SELECT id, name, system, last_used_at AS lastUsedAt
-                FROM trusted_browsers`
-            ).map(({ id, lastUsedAt, name, system }) => ({
-              access: { _tag: "Personal" as const },
-              browser: { name, system },
-              id,
-              lastUsedAt,
-            }));
+            const trusted = (yield* personal).map(
+              ({ id, lastUsedAt, name, system }) => ({
+                access: { _tag: "Personal" as const },
+                browser: { name, system },
+                id,
+                lastUsedAt,
+              })
+            );
             const restricted = (yield* grants.active).map(
               ({
-                collections,
+                collections: shared,
                 expiresAt,
                 lastUsedAt,
                 name,
                 session,
                 system,
               }) => ({
-                access: { _tag: "Restricted" as const, collections, expiresAt },
+                access: {
+                  _tag: "Restricted" as const,
+                  collections: shared,
+                  expiresAt,
+                },
                 browser: { name, system },
                 id: session,
                 lastUsedAt,
@@ -330,91 +308,91 @@ export class Browsers extends Context.Service<
           Effect.catchTag("SqlError", Effect.die)
         ),
 
-        recover: Effect.fn("Browsers.recover")(
-          function* (browser, description, typed) {
-            yield* countRecoveryTry;
-            const past = yield* activation;
-            const matches =
-              past !== undefined &&
-              (yield* isRecoveryCode(typed, {
-                hash: past.recoveryHash,
-                salt: past.recoverySalt,
-              }));
-            if (!matches) {
-              return yield* new RecoveryCodeRefused();
+        requireTrusted: (browser) =>
+          requireTrusted(browser).pipe(Effect.catchTag("SqlError", Effect.die)),
+
+        restrict: Effect.fn("Browsers.restrict")(
+          function* (by, session, description, access) {
+            // Asked again in this transaction, because another browser may be
+            // ending this very one.
+            yield* requireTrusted(by);
+            if (!(yield* collections.exist(access.collections))) {
+              return yield* new AccessNotAllowed();
             }
-            const { code, kept } = yield* issueRecoveryCode;
-            return yield* Effect.gen(function* () {
-              // The activation itself stays, so that it never happens again.
-              const replaced = yield* sql`UPDATE activation SET
-                recovery_hash = ${kept.hash}, recovery_salt = ${kept.salt},
-                recovery_stored_at = NULL, recovery_tries = 0
-                WHERE recovery_hash = ${past.recoveryHash} RETURNING 1`;
-              if (replaced.length === 0) {
-                return yield* new RecoveryCodeRefused();
-              }
-              const ended = yield* endAllExcept(browser);
-              yield* sql`DELETE FROM access_requests
-                WHERE browser = ${browser}`;
-              yield* trust(browser, description);
-              return { code, ended };
-            }).pipe(sql.withTransaction);
+            yield* grants.give(session, description, access);
+            yield* sql`DELETE FROM ended_browsers WHERE id = ${session}`;
+          },
+          sql.withTransaction,
+          Effect.catchTag("SqlError", Effect.die)
+        ),
+
+        seeArrivals: Effect.fn("Browsers.seeArrivals")(
+          function* (by, until) {
+            yield* requireTrusted(by);
+            yield* sql`UPDATE trusted_browsers SET arrivals_seen_at = ${until}
+              WHERE id = ${by} AND arrivals_seen_at < ${until}`;
           },
           Effect.catchTag("SqlError", Effect.die)
         ),
 
-        requireTrusted: (browser) =>
-          requireTrusted(browser).pipe(Effect.catchTag("SqlError", Effect.die)),
-
-        restrict: Effect.fn("Browsers.restrict")(function* (
-          session,
-          description,
-          access
-        ) {
-          yield* grants.give(session, description, access);
-          yield* sql`DELETE FROM ended_browsers WHERE id = ${session}`;
-        }, Effect.orDie),
+        seeing: (collection) =>
+          Effect.map(showing(collection), (all) =>
+            all.map(({ session }) => session)
+          ),
 
         status: Effect.fn("Browsers.status")(function* (
-          browser
+          browser,
+          loginStartedAt
         ): Effect.fn.Return<BrowserStatus, SqlError.SqlError> {
-          if (isRestricted(browser)) {
-            const grant = yield* grants.of(browser);
-            if (grant) {
-              return { _tag: "Restricted", expiresAt: grant.expiresAt };
-            }
-            if ((yield* grants.expired).includes(browser)) {
-              return { _tag: "AccessExpired" };
-            }
-            return { _tag: (yield* wasEnded(browser)) ? "Ended" : "NotAsked" };
-          }
-          const past = yield* activation;
-          if (!past) {
-            return { _tag: "AwaitingActivation" };
-          }
           if (yield* isTrusted(browser)) {
-            return {
-              _tag: "Trusted",
-              recoveryCodeStored: past.recoveryStoredAt !== null,
-            };
+            return { _tag: "Trusted", recoveryCodeStored: true };
           }
-          return { _tag: (yield* wasEnded(browser)) ? "Ended" : "NotAsked" };
+          const grant = yield* grants.of(browser);
+          if (grant) {
+            return { _tag: "Restricted", expiresAt: grant.expiresAt };
+          }
+          if ((yield* grants.expired).includes(browser)) {
+            return { _tag: "AccessExpired" };
+          }
+          // Who signed in after that is only somebody new.
+          const wasEnded = (yield* ends).some(
+            ({ endedAt, id }) => id === browser && endedAt >= loginStartedAt
+          );
+          return { _tag: wasEnded ? "Ended" : "New" };
         }, Effect.orDie),
-
-        trust: (browser, description) =>
-          Effect.orDie(trust(browser, description)),
 
         used: Effect.fn("Browsers.used")(function* (browser, description) {
-          yield* grants.used(browser, description);
+          const table = isRestricted(browser) ? "grants" : "trusted_browsers";
+          const id = sql(isRestricted(browser) ? "session" : "id");
           const now = yield* Clock.currentTimeMillis;
-          yield* sql`UPDATE trusted_browsers SET last_used_at = ${now}
-            WHERE id = ${browser}`;
-          if (description) {
-            const { name, system } = description;
-            yield* sql`UPDATE trusted_browsers
-              SET name = ${name}, system = ${system} WHERE id = ${browser}`;
-          }
+          // Every write counts against the daily quota, so one that would say
+          // almost the same is left out.
+          yield* description
+            ? sql`UPDATE ${sql(table)} SET last_used_at = ${now},
+                  name = ${description.name}, system = ${description.system}
+                WHERE ${id} = ${browser} AND (last_used_at < ${now - MINUTE}
+                  OR name IS NOT ${description.name}
+                  OR system IS NOT ${description.system})`
+            : sql`UPDATE ${sql(table)} SET last_used_at = ${now}
+                WHERE ${id} = ${browser} AND last_used_at < ${now - MINUTE}`;
         }, Effect.orDie),
+
+        withdraw: Effect.fn("Browsers.withdraw")(function* (collection) {
+          const ended: Session[] = [];
+          for (const { collections: shared, session } of yield* showing(
+            collection
+          )) {
+            const left = shared.filter((id) => id !== collection);
+            if (left.length > 0) {
+              yield* grants.narrow(session, left);
+            } else {
+              yield* grants.end(session);
+              ended.push(session);
+            }
+          }
+          yield* recordEnd(ended);
+          return ended;
+        }, sql.withTransaction),
       };
     })
   );

@@ -12,20 +12,15 @@ const SignOutMessage = UiSchema.TaggedEnum({
   ClickedSignOut: {},
   /** The sheet is gone. */
   Closed: {},
-  FailedSignOut: {},
+  FailedSignOut: { problem: Schema.String },
   /** The browser is already on its way to the first screen. */
   Leaving: {},
   RequestedClose: {},
 });
 const SignOutEvents = UiSchema.TaggedEnum({ Closed: {} });
 
-const warningsOf = ({ kept, last, unsent }: SignOutCheck) => [
-  ...(unsent > 0
-    ? [kept ? text.unsentKept(unsent) : text.unsentLost(unsent)]
-    : []),
-  ...(last === true ? [text.lastBrowser] : []),
-  ...(last === null ? [text.lastBrowserUnknown] : []),
-];
+const warningOf = ({ kept, unsent }: SignOutCheck) =>
+  kept ? text.unsentKept(unsent) : text.unsentLost(unsent);
 
 /**
  * Asks before signing out, after saying what it would cost. Mounting it opens
@@ -37,14 +32,19 @@ export const SignOut = Html.component({
   model: Schema.Struct({
     /** `null` until everything is known. */
     check: Schema.NullOr(SignOutCheck),
-    failed: Schema.Boolean,
     open: Schema.Boolean,
+    /** Why the last try did not work. */
+    problem: Schema.NullOr(Schema.String),
   }),
   name: "SignOut",
+  props: Schema.Struct({
+    /** A work browser comes back in another way. */
+    atWork: Schema.Boolean,
+  }),
 })
   .make({
     init: ($) =>
-      $.set({ check: null, failed: false, open: true }).run(
+      $.set({ check: null, open: true, problem: null }).run(
         CheckSignOut.make().pipe(
           Command.map((check) => SignOutMessage.Checked({ check }))
         )
@@ -52,21 +52,21 @@ export const SignOut = Html.component({
     update: {
       Checked: ($, { check }) => $.evolve({ check }),
       ClickedSignOut: ($) =>
-        $.evolve({ failed: false }).run(
+        $.evolve({ problem: null }).run(
           SignOutNow.make().pipe(
-            Command.map((outcome) =>
-              outcome === "leaving"
+            Command.map((problem) =>
+              problem === null
                 ? SignOutMessage.Leaving()
-                : SignOutMessage.FailedSignOut()
+                : SignOutMessage.FailedSignOut({ problem })
             )
           )
         ),
       Closed: ($) => $.emit(SignOutEvents.Closed()),
-      FailedSignOut: ($) => $.evolve({ failed: true }),
+      FailedSignOut: ($, { problem }) => $.evolve({ problem }),
       Leaving: ($) => $.model,
       RequestedClose: ($) => $.evolve({ open: false }),
     },
-    view: (h, { check, failed, open }) =>
+    view: (h, { check, open, problem }) =>
       AlertDialog(h, {
         onEmit: {
           RequestedClose: () => SignOutMessage.RequestedClose(),
@@ -82,7 +82,9 @@ export const SignOut = Html.component({
                 .description(
                   h.p.class("mt-1.5 text-pretty text-[0.9375rem] leading-5.5")
                 )
-                .children(text.signOutHint),
+                .children(
+                  h.props.atWork ? text.signOutWorkHint : text.signOutHint
+                ),
               h.div
                 .attr("role", "status")
                 .class(
@@ -91,16 +93,15 @@ export const SignOut = Html.component({
                 .children(
                   check === null
                     ? h.p.class("text-soft").children(text.signOutChecking)
-                    : warningsOf(check).map((warning) =>
-                        h.p.key(warning).class("text-notice").children(warning)
-                      )
+                    : check.unsent > 0 &&
+                        h.p.class("text-notice").children(warningOf(check))
                 ),
-              failed &&
+              problem !== null &&
                 h.p
                   .attr("role", "alert")
                   .class("mb-3 text-[0.9375rem] text-notice leading-5.5")
-                  .children(text.failed),
-              h.div.class("flex gap-2.5").children(
+                  .children(problem),
+              h.div.class("flex flex-wrap gap-2.5").children(
                 dialog
                   .close(dialog.initialFocus(h.button.class(sheetAnswer.plain)))
                   .children(text.stay),

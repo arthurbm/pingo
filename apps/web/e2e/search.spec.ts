@@ -1,11 +1,11 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./browsers.ts";
+import { gridOf, startNote } from "./computer.ts";
 import { atOnce } from "./keys.ts";
 import { seed } from "./people.ts";
 
 const LONG = `${"palavra comum ".repeat(800)}o Trem das onze ${"depois disso ".repeat(200)}`;
 
-const bodyOf = (page: Page) => page.getByRole("textbox", { name: "Note text" });
 const dialogOf = (page: Page) =>
   page.getByRole("dialog", { name: "Search notes" });
 const fieldOf = (page: Page) =>
@@ -41,13 +41,13 @@ test("the keyboard finds a half-remembered text and copies it exactly", async ({
     "sete",
     "oito",
   ]);
-  const body = bodyOf(page);
+  const body = await startNote(page);
   await body.fill("um rascunho aberto");
   await body.evaluate((node: HTMLTextAreaElement) =>
     node.setSelectionRange(3, 11)
   );
   // Saved, it is a note like the others, and the newest.
-  await expect(page.getByRole("listitem")).toHaveCount(9);
+  await expect(page.getByText("9 notes")).toBeVisible();
 
   await page.keyboard.press("Control+k");
   const field = fieldOf(page);
@@ -130,6 +130,48 @@ test("the keyboard finds a half-remembered text and copies it exactly", async ({
   expect(await clipboard(page)).toBe(original);
 });
 
+test("a misspelled word leads to its note, below what matches exactly", async ({
+  desktop,
+}) => {
+  const page = await open(desktop, [
+    "a escala da semana",
+    "A Escola\n fecha às 18h",
+    "vaga de C# sênior",
+    "vaga de C++",
+  ]);
+  const similar = (name: string) =>
+    page.getByRole("group", { name }).getByRole("option");
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("esocla");
+  await expect(
+    similar("Nothing with “esocla”. With similar words:")
+  ).toHaveCount(1);
+  await expect(highlighted(page).locator("mark")).toHaveText("Escola");
+  await expect(dialogOf(page).getByRole("status")).toHaveText(
+    "Nothing with “esocla”. 1 with similar words"
+  );
+  await page.keyboard.press("Enter");
+  await expect(dialogOf(page)).toBeHidden();
+  expect(await clipboard(page)).toBe("A Escola\n fecha às 18h");
+
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("escola");
+  await expect(similar("With similar words")).toHaveCount(1);
+  await expect(highlighted(page)).toContainText("A Escola");
+  await page.keyboard.press("ArrowDown");
+  await expect(highlighted(page)).toContainText("a escala da semana");
+  // A match that arrives goes above, and the highlight stays on its note.
+  await seed(desktop, ["outra escola"]);
+  await expect(results(page)).toHaveCount(3);
+  await expect(results(page).nth(1)).toContainText("outra escola");
+  await expect(highlighted(page)).toContainText("a escala da semana");
+
+  // The words are read by now, and a code still means only itself.
+  await fieldOf(page).fill("vaga de c#");
+  await expect(results(page)).toHaveCount(1);
+  await expect(similar("With similar words")).toHaveCount(0);
+});
+
 test("the highlight stays on its note while others arrive, and opens it", async ({
   desktop,
 }) => {
@@ -161,7 +203,7 @@ test("no key is lost on the way to another field or back", async ({
   desktop,
 }) => {
   const page = await open(desktop, ["um", "dois"]);
-  const body = bodyOf(page);
+  const body = await startNote(page);
   const field = fieldOf(page);
   await body.fill("velha ");
 
@@ -187,6 +229,7 @@ test("no key is lost on the way to another field or back", async ({
   await expect(body).toHaveValue("velha cdefgh");
   await atOnce(page, "^Enter", "n", "o", "v", "a");
   await expect(body).toHaveValue("nova");
+  await page.getByRole("link", { name: "Done" }).click();
   await expect(page.getByRole("link", { name: "velha cdefgh" })).toBeVisible();
 });
 
@@ -200,7 +243,7 @@ test("a copy the browser refuses never looks like success", async ({
     await page.keyboard.press("Enter");
     await expect(dialogOf(page)).toBeHidden();
   };
-  await bodyOf(page).focus();
+  await gridOf(page).getByRole("link", { name: "copie" }).focus();
   await copyFirst();
   await expect(page.getByText("Text copied")).toBeVisible();
   await page.evaluate(async () => {

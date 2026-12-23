@@ -1,9 +1,11 @@
 import { Unauthenticated } from "@pingo/domain";
 import { Effect } from "effect";
-import { Cookies } from "effect/http";
+import { bindLogin, leadToOwner, ownerOf } from "./browser-owners.ts";
+import type { Credential } from "./credential.ts";
+import { credentialFor, credentialOf } from "./credential.ts";
 import { login } from "./login.ts";
 import type { Session } from "./session.ts";
-import { sessionOf } from "./session.ts";
+import { isRestricted, personalSession, workSession } from "./session.ts";
 
 /**
  * Tells the owner's object which **Session** a request belongs to. The Worker
@@ -11,22 +13,27 @@ import { sessionOf } from "./session.ts";
  */
 export const SESSION_HEADER = "x-pingo-session";
 
-/** Tells it when the login behind the request expires, in milliseconds. */
+/** Tells it when what identified the request began, in milliseconds. */
+export const LOGIN_START_HEADER = "x-pingo-login-start";
+
+/** Tells it when that ends, in milliseconds. */
 export const LOGIN_EXPIRY_HEADER = "x-pingo-login-expiry";
 
 /** Whose data a request may reach, and through which **Session**. */
 export interface Identity {
+  /** The owner deleted the account. Nothing is left to ask but this. */
+  readonly accountEnded?: boolean;
   /** `Set-Cookie` values for the answer. */
   readonly cookies: readonly string[];
-  /** When the login expires, in milliseconds since 1970. */
+  /**
+   * When what identified the browser ends, in milliseconds since 1970. Zero is
+   * a personal browser without a login, which may only hear that it was ended.
+   */
   readonly loginExpiresAt: number;
+  readonly loginStartedAt: number;
   /** Names the owner's object. */
   readonly owner: string;
-  /**
-   * Identifies the browser, not the login, because trust outlives a login. It
-   * is a hash, so it can be stored and shown without giving access. A login by
-   * email PIN gives the same browser another one. See `sessionOf`.
-   */
+  /** Identifies the browser, not the login, because access outlives a login. */
   readonly session: Session;
 }
 
@@ -34,45 +41,39 @@ export type Identify = (
   request: Request
 ) => Effect.Effect<Identity, Unauthenticated>;
 
-/**
- * The browser's own credential, apart from the login. The owner's object trusts
- * it by hash. Without a login it opens nothing.
- */
-const BROWSER_COOKIE = "__Host-pingo-browser";
-/** The longest a browser keeps a cookie. Every start of the app renews it. */
-const BROWSER_COOKIE_SECONDS = 400 * 24 * 60 * 60;
-const CREDENTIAL = /^[\w-]{43}$/u;
+export const ENTRY = "POST /api/browser/entry";
+/** Where a browser asks how it stands. */
+export const CURRENT = "GET /api/browser";
+
+export const routeOf = (request: Request) =>
+  `${request.method} ${new URL(request.url).pathname}`;
 
 /**
- * How the app asks to become one of the owner's browsers. Only these give a
- * browser its credential, and the Worker refuses them from any other origin.
- *
- * Any other request may lack the credential although the browser has one: a
- * link on another site sends the login, whose cookie is `Lax`, and not this
- * one. A new credential in the answer would replace it and end the trust.
+ * A browser without a login, found by its own credential: a work browser that
+ * somebody let in, or a personal one whose access ended, together with its login.
  */
-const ASKS_FOR_ACCESS = new Set([
-  "POST /api/browser/activation",
-  "POST /api/browser/recovery",
-  "POST /api/browser/request",
-]);
-
-const newCredential = () =>
-  crypto.getRandomValues(new Uint8Array(32)).toBase64({
-    alphabet: "base64url",
-    omitPadding: true,
-  });
-
-const hashOf = async (credential: string) => {
-  const bytes = new TextEncoder().encode(credential);
-  return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)).toHex();
-};
+const withoutLogin = Effect.fnUntraced(function* (
+  { cookie }: Credential,
+  sessions: readonly Session[]
+) {
+  const found = yield* ownerOf(sessions);
+  return found
+    ? {
+        accountEnded: found.accountEnded === 1,
+        cookies: [cookie],
+        loginExpiresAt: isRestricted(found.session) ? found.forgetAt : 0,
+        loginStartedAt: 0,
+        owner: found.owner,
+        session: found.session,
+      }
+    : undefined;
+});
 
 /**
- * Requires a login. Without a credential, the browser is one that nobody knows,
- * and it only gets one when the app asks for access.
+ * Finds whose browser this is: by its login with Google, or by its credential
+ * when it is a work browser that somebody let in.
  */
-export const signedInBrowser: Identify = Effect.fn("signedInBrowser")(
+export const knownBrowser: Identify = Effect.fn("knownBrowser")(
   function* (request) {
     const { headers, response } = yield* Effect.promise(() =>
       login().api.getSession({
@@ -82,31 +83,64 @@ export const signedInBrowser: Identify = Effect.fn("signedInBrowser")(
         returnHeaders: true,
       })
     );
-    if (!response) {
+    const route = routeOf(request);
+    const google =
+      response?.session.signInMethod === "google" ? response : undefined;
+    const sent = yield* credentialOf(request);
+    // A login that no browser used yet may ask where it stands before it has a
+    // credential, and only gets one when the app enters.
+    const isUnused = google !== undefined && !google.session.browser;
+    const credential =
+      sent ??
+      (route === ENTRY || (route === CURRENT && isUnused)
+        ? yield* credentialFor(request)
+        : undefined);
+    if (!credential) {
       return yield* new Unauthenticated();
     }
-    const saved = Cookies.parseHeader(request.headers.get("cookie") ?? "")[
-      BROWSER_COOKIE
-    ];
-    const known = saved !== undefined && CREDENTIAL.test(saved);
-    const credential = known ? saved : newCredential();
-    const { pathname } = new URL(request.url);
-    const kept = known || ASKS_FOR_ACCESS.has(`${request.method} ${pathname}`);
-    return {
-      cookies: [
-        ...headers.getSetCookie(),
-        ...(kept
-          ? [
-              `${BROWSER_COOKIE}=${credential}; Max-Age=${BROWSER_COOKIE_SECONDS}; Path=/; HttpOnly; Secure; SameSite=Strict`,
-            ]
-          : []),
-      ],
-      loginExpiresAt: response.session.expiresAt.getTime(),
-      owner: response.user.id,
-      session: sessionOf(
-        yield* Effect.promise(() => hashOf(credential)),
-        response.session.signInMethod
-      ),
-    };
+    if (google) {
+      const { browser, createdAt, expiresAt, id } = google.session;
+      const identity = {
+        loginExpiresAt: expiresAt.getTime(),
+        loginStartedAt: createdAt.getTime(),
+        owner: google.user.id,
+        session: personalSession(credential.hash),
+      };
+      if (!sent && route === CURRENT) {
+        return { ...identity, cookies: headers.getSetCookie() };
+      }
+      // One login is one browser, so ending the browser leaves no login behind.
+      if (
+        browser !== identity.session &&
+        !(yield* bindLogin(id, identity.session))
+      ) {
+        return yield* new Unauthenticated();
+      }
+      return {
+        ...identity,
+        cookies: [...headers.getSetCookie(), credential.cookie],
+      };
+    }
+    const work = workSession(credential.hash);
+    // An ended personal browser is only told so, and may do nothing else.
+    const known = yield* withoutLogin(
+      credential,
+      route === CURRENT ? [work, personalSession(credential.hash)] : [work]
+    );
+    if (known) {
+      return known;
+    }
+    if (response) {
+      // A work browser from before ADR 0009, which signed in with an email PIN.
+      // Its access lasts as long as it was given for, so from here on it finds
+      // its owner without that login.
+      const statement = yield* leadToOwner(work, response.user.id);
+      yield* Effect.promise(() => statement.run());
+      const moved = yield* withoutLogin(credential, [work]);
+      if (moved) {
+        return moved;
+      }
+    }
+    return yield* new Unauthenticated();
   }
 );

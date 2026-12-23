@@ -1,3 +1,4 @@
+import { env } from "cloudflare:workers";
 import { BrowserDescription } from "@pingo/domain";
 import { Clock, Context, Effect, Layer, Schema } from "effect";
 import type { SqlError } from "effect/sql";
@@ -25,6 +26,12 @@ const sessionsOf = (rows: unknown) =>
   decodeOwners(rows).map(({ session }) => session);
 const encodeCollections = Schema.encodeSync(Row.fields.collections);
 
+/**
+ * Grants from before this are over, whatever they say. The operator sets it
+ * when restoring a backup. See `workAccessSince` in apps/web/deployments.ts.
+ */
+const validSince = () => Date.parse(env.WORK_ACCESS_SINCE) || 0;
+
 type Sql<A> = Effect.Effect<A, SqlError.SqlError>;
 
 /**
@@ -37,13 +44,13 @@ type Sql<A> = Effect.Effect<A, SqlError.SqlError>;
 export class Grants extends Context.Service<
   Grants,
   {
-    /** Those that did not expire, the last used first. */
+    /** Those that are not over, the last used first. */
     readonly active: Sql<readonly Grant[]>;
     /** Removes a grant, expired or not. False if there was none. */
     readonly end: (session: Session) => Sql<boolean>;
     /** Removes all of them. Returns whose they were. */
     readonly endAll: Sql<readonly Session[]>;
-    /** **Sessions** whose grant expired. */
+    /** **Sessions** whose grant expired, or ended by `validSince`. */
     readonly expired: Sql<readonly Session[]>;
     readonly give: (
       session: Session,
@@ -53,14 +60,15 @@ export class Grants extends Context.Service<
         readonly hours: number;
       }
     ) => Sql<void>;
+    /** Leaves a grant with these **Collections** and as much time as it had. */
+    readonly narrow: (
+      session: Session,
+      collections: readonly string[]
+    ) => Sql<void>;
     /** When the next one expires. */
     readonly nextExpiry: Sql<number | undefined>;
-    /** The grant of a **Session**, unless it expired. */
+    /** The grant of a **Session**, unless it is over. */
     readonly of: (session: Session) => Sql<Grant | undefined>;
-    readonly used: (
-      session: Session,
-      description?: BrowserDescription
-    ) => Sql<void>;
   }
 >()("pingo/Grants") {
   static readonly layer = Layer.effect(
@@ -72,7 +80,8 @@ export class Grants extends Context.Service<
         return decodeRows(
           yield* sql`SELECT session, collections, expires_at AS expiresAt,
               granted_at AS grantedAt, name, system, last_used_at AS lastUsedAt
-            FROM grants WHERE expires_at > ${now}
+            FROM grants
+            WHERE expires_at > ${now} AND granted_at >= ${validSince()}
             ORDER BY last_used_at DESC, session`
         );
       });
@@ -90,7 +99,8 @@ export class Grants extends Context.Service<
         expired: Effect.gen(function* () {
           const now = yield* Clock.currentTimeMillis;
           return sessionsOf(
-            yield* sql`SELECT session FROM grants WHERE expires_at <= ${now}`
+            yield* sql`SELECT session FROM grants
+              WHERE expires_at <= ${now} OR granted_at < ${validSince()}`
           );
         }),
         give: Effect.fn("Grants.give")(function* (
@@ -104,6 +114,11 @@ export class Grants extends Context.Service<
             VALUES (${session}, ${encodeCollections(collections)}, ${now},
               ${now + hours * HOUR}, ${name}, ${system}, ${now})`;
         }),
+        narrow: (session, collections) =>
+          Effect.asVoid(
+            sql`UPDATE grants SET collections = ${encodeCollections(collections)}
+              WHERE session = ${session}`
+          ),
         nextExpiry: Effect.map(active, (grants) =>
           earliest(grants.map(({ expiresAt }) => expiresAt))
         ),
@@ -111,16 +126,6 @@ export class Grants extends Context.Service<
           Effect.map(active, (grants) =>
             grants.find((grant) => grant.session === session)
           ),
-        used: Effect.fn("Grants.used")(function* (session, description) {
-          const now = yield* Clock.currentTimeMillis;
-          yield* sql`UPDATE grants SET last_used_at = ${now}
-            WHERE session = ${session}`;
-          if (description) {
-            const { name, system } = description;
-            yield* sql`UPDATE grants SET name = ${name}, system = ${system}
-              WHERE session = ${session}`;
-          }
-        }),
       };
     })
   );

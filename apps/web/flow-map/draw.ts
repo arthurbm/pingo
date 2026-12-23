@@ -1,8 +1,10 @@
 import type { Page } from "@playwright/test";
 import { devices } from "@playwright/test";
-import { expect, PHONE, test } from "../e2e/browsers.ts";
+import { CHROME, expect, PHONE, test } from "../e2e/browsers.ts";
+import { rowOf } from "../e2e/card.ts";
 import { away } from "../e2e/device.ts";
-import { invite, pickAccount, readPin, seed } from "../e2e/people.ts";
+import { asPage, pickAccount, seed } from "../e2e/people.ts";
+import { atRest } from "../e2e/sheet.ts";
 import type { ScreenId } from "./map.ts";
 import { PHOTOS } from "./map.ts";
 
@@ -25,17 +27,23 @@ const COMPUTER = {
 // The name that a headless browser gives itself is not one the app knows. Two
 // names, so that the list of browsers tells them apart.
 const HERS = { ...COMPUTER, userAgent: devices["Desktop Edge"].userAgent };
-const AT_WORK = { ...COMPUTER, userAgent: devices["Desktop Chrome"].userAgent };
-const NUMBER = /^Número \d\d$/u;
+const AT_WORK = { ...COMPUTER, userAgent: CHROME };
+const CODE = /^Código \d{8}$/u;
 
 /** Oldest first, as she wrote them. */
 const AT_HOME = [
+  "Tamanho do filtro: 16 x 25 cm",
+  "Ideia de fim de semana: subir a trilha do mirante cedo, levar lanche e voltar antes do calor. Ver se a Lia topa ir junto e se dá para deixar o carro na entrada do parque.",
+  "Comprar pilha AA",
+  "A frase do podcast: ninguém procrastina por preguiça, e sim para fugir de um sentimento ruim",
   "Livros para a viagem: um de contos e um guia de trilhas curtas",
   "Receita da tia: 3 bananas, 2 ovos, aveia e canela. Forno a 180° por 25 minutos",
   "Presente da Lia: ingressos para o teatro, antes do dia 12",
 ];
 const FOR_WORK = [
+  "Sala do time: terceiro andar",
   "Perguntas para a entrevista: como você decide o que fica de fora?",
+  "O relatório não abre? Primeiro pergunte o navegador e a versão. Quase sempre é um bloqueador de anúncios. Se não for, peça a tela inteira do erro.",
   "Checklist de lançamento\n\n1. Conferir os textos\n2. Avisar o suporte\n3. Publicar às 10h",
 ];
 const FIRST_NOTE =
@@ -43,6 +51,9 @@ const FIRST_NOTE =
 const IN_THE_TUNNEL = "Nome para o projeto novo: Vaga-lume";
 const PROMPT =
   "Resuma a reunião de sexta em cinco tópicos. Para cada um, diga quem ficou responsável e o que falta decidir.";
+
+const ANSWER =
+  "Resposta para o fornecedor: podemos receber na terça, de manhã.";
 
 const textOf = (page: Page) =>
   page.getByRole("textbox", { name: "Texto da nota" });
@@ -71,17 +82,10 @@ test("draw the map", async ({ openBrowser }) => {
 
   // First use, on the phone.
   const phone = await open({ ...PHONE, ...SHARP });
-  await invite(ANA);
   await expect(button(phone, "Entrar com o Google")).toBeVisible();
-  await photograph(phone, "sign-in");
+  await photograph(phone, "start");
   await button(phone, "Entrar com o Google").click();
   await pickAccount(phone, ANA);
-  await expect(button(phone, "Ativar este navegador")).toBeVisible();
-  await photograph(phone, "activate");
-  await button(phone, "Ativar este navegador").click();
-  const code = await phone.getByLabel("Código de recuperação").innerText();
-  await photograph(phone, "recovery-code");
-  await button(phone, "Já guardei o código").click();
   await expect(textOf(phone)).toBeFocused();
   await photograph(phone, "editor");
 
@@ -102,52 +106,55 @@ test("draw the map", async ({ openBrowser }) => {
   await expect(phone.getByRole("listitem")).toHaveCount(AT_HOME.length + 2);
   await photograph(phone, "list");
 
-  // Her own computer asks, and the phone answers.
+  // Her own computer needs only Google, and the phone hears of it.
   const laptop = await open(HERS);
+  await expect(button(laptop, "Entrar com o Google")).toBeVisible();
+  await photograph(laptop, "start-computer");
   await button(laptop, "Entrar com o Google").click();
   await pickAccount(laptop, ANA);
-  await expect(laptop.getByLabel(NUMBER)).toBeVisible();
-  await photograph(laptop, "waiting");
-  await button(phone, "Um navegador quer entrar").click();
-  await expect(button(phone, "Permitir acesso")).toBeVisible();
-  await photograph(phone, "approve-computer");
-  await button(phone, "Permitir acesso").click();
-  await laptop.getByRole("link", { name: "Receita da tia" }).click();
-  await expect(laptop.getByRole("article")).toBeVisible();
+  await expect(
+    laptop.getByRole("link", { name: "Receita da tia" })
+  ).toBeVisible();
   await photograph(laptop, "computer-notes");
+  await button(phone, "Um novo aparelho entrou").click();
+  await atRest(phone.getByRole("dialog"));
+  await photograph(phone, "arrival");
+  await button(phone, "Sim, é meu").click();
 
   // The computer at work asks, and sees one Collection for eight hours.
   const collection = crypto.randomUUID();
   const made = await phone.request.put(`/api/collections/${collection}`, {
     data: { color: "blue", icon: "briefcase", name: "Trabalho" },
-    headers: { origin: test.info().project.use.baseURL ?? "" },
+    headers: await asPage(phone.request),
   });
   expect(made.ok()).toBe(true);
   await seed(phone.context(), FOR_WORK, { collection, hold: 0 });
   const work = await open(AT_WORK);
-  await button(work, "Este é um computador do trabalho").click();
-  await work.getByRole("textbox", { name: "E-mail da sua conta" }).fill(ANA);
-  await photograph(work, "work-email");
-  const since = Date.now() - 1000;
-  await button(work, "Enviar código").click();
-  const pin = work.getByRole("textbox", { name: "Código de 6 números" });
-  await pin.fill(await readPin(since));
-  await photograph(work, "work-pin");
-  await button(work, "Continuar").click();
-  await expect(work.getByLabel(NUMBER)).toBeVisible();
-  await photograph(work, "work-waiting");
-  await button(phone, "Um navegador quer entrar").click();
-  const request = phone.getByRole("dialog", {
-    name: "Acesso só às coleções que você escolher",
-  });
-  await request.getByRole("button", { name: "Trabalho" }).click();
-  await request.getByRole("button", { name: "8 horas" }).click();
+  const choice = work.getByRole("link", { name: "Mostrar o QR code" });
+  await expect(choice).toBeVisible();
+  await photograph(work, "start-work");
+  await choice.click();
+  const code = work.getByLabel(CODE);
+  await expect(code).toBeVisible();
+  await photograph(work, "work-qr");
+  await phone.getByRole("link", { name: "Voltar ao texto" }).click();
+  await button(phone, "Pingo, menu").click();
+  await phone
+    .getByRole("menuitem", { name: "Liberar computador do trabalho" })
+    .click();
+  await phone
+    .getByRole("textbox", { name: "Código do computador" })
+    .fill(await code.innerText());
+  await photograph(phone, "type-code");
+  await button(phone, "Continuar").click();
+  await phone.getByRole("button", { exact: true, name: "Trabalho" }).click();
+  await button(phone, "8 horas").click();
   await photograph(phone, "approve-work");
-  await request.getByRole("button", { name: "Permitir acesso" }).click();
+  await button(phone, "Permitir acesso").click();
   await expect(work.getByText("Vê só Trabalho, até ")).toBeVisible();
 
   // A note goes to work, five seconds after the choice.
-  await phone.getByRole("link", { name: "Voltar ao texto" }).click();
+  await phone.getByRole("link", { name: "Voltar às notas" }).click();
   await button(phone, "Nova nota").click();
   await expect(textOf(phone)).toBeFocused();
   await phone.keyboard.type(PROMPT);
@@ -159,11 +166,18 @@ test("draw the map", async ({ openBrowser }) => {
   await places.getByRole("button", { name: "Trabalho" }).click();
   await expect(button(phone, "Desfazer")).toBeVisible();
   await photograph(phone, "hold");
-  await work
-    .getByRole("link", { name: "Resuma a reunião" })
-    .click({ timeout: 15_000 });
-  await expect(work.getByRole("article")).toBeVisible();
+  await expect(
+    work.getByRole("link", { name: "Resuma a reunião" })
+  ).toBeVisible({ timeout: 15_000 });
   await photograph(work, "work-notes");
+
+  // Something written there, for the phone to have.
+  await button(work, "Nova nota").click();
+  await expect(textOf(work)).toBeFocused();
+  await work.keyboard.type(ANSWER);
+  await saved(work);
+  await photograph(work, "work-write");
+  await work.getByRole("link", { name: "Concluir" }).click();
 
   // Coming back to a note that work can see.
   await away(phone, MINUTE);
@@ -186,7 +200,7 @@ test("draw the map", async ({ openBrowser }) => {
   await expect(work.getByText("Texto copiado")).toBeHidden();
   await photograph(work, "ending");
   await button(phone, "Pingo, menu").click();
-  await phone.getByRole("menuitem", { name: "Navegadores" }).click();
+  await phone.getByRole("menuitem", { name: "Aparelhos com acesso" }).click();
   await phone
     .getByRole("listitem")
     .filter({ hasText: "Trabalho" })
@@ -197,22 +211,134 @@ test("draw the map", async ({ openBrowser }) => {
   await photograph(phone, "browsers");
   await sure.getByRole("button", { name: "Encerrar acesso" }).click();
   await expect(
-    work.getByRole("heading", { name: "O acesso deste navegador" })
+    work.getByRole("heading", { name: "O acesso deste computador" })
   ).toBeVisible();
   await photograph(work, "ended");
 
-  // Everything lost but the code on paper.
-  const newLaptop = await open(HERS);
-  await button(newLaptop, "Entrar com o Google").click();
-  await pickAccount(newLaptop, ANA);
-  await button(newLaptop, "Perdi meus outros navegadores").click();
-  await newLaptop
-    .getByRole("textbox", { name: "Código de recuperação" })
-    .fill(code);
-  await photograph(newLaptop, "recover");
-  await button(newLaptop, "Recuperar acesso").click();
+  // On her computer she reads, and looks at one Collection alone.
+  const recipe = "Receita da tia";
+  await laptop.getByRole("link", { name: recipe }).click();
+  await expect(laptop.getByRole("article")).toBeVisible();
+  await photograph(laptop, "computer-read");
+  await laptop.keyboard.press("Escape");
+  await laptop
+    .getByRole("group", { name: "Mostrar só" })
+    .getByRole("button", { name: "Trabalho" })
+    .click();
+  await expect(button(laptop, "Mostrar tudo")).toBeVisible();
+  await laptop.mouse.move(0, 0);
+  await photograph(laptop, "computer-focus");
+
+  // What a note can do on the phone, and the way back from a mistake.
+  const menuOf = async (note: string) => {
+    await phone.goto("/notes");
+    await rowOf(phone, note)
+      .getByRole("button", { name: "Mais ações" })
+      .click();
+    await expect(phone.getByRole("menu")).toBeVisible();
+  };
+  await menuOf(recipe);
+  await photograph(phone, "note-menu");
+  await phone.getByRole("menuitem", { name: "Etiquetas" }).click();
+  const labels = phone.getByRole("dialog", { name: "Etiquetas" });
+  for (const label of ["cozinha", "família"]) {
+    // biome-ignore lint/performance/noAwaitInLoops: one label after another.
+    await labels.getByRole("textbox").fill(label);
+    await labels.getByRole("button", { name: `Criar “${label}”` }).click();
+  }
+  await labels.getByRole("textbox").fill("");
+  await photograph(phone, "label-picker");
+  await menuOf("Comprar pilha AA");
+  await phone.getByRole("menuitem", { name: "Mover para a Lixeira" }).click();
+  await expect(button(phone, "Desfazer")).toBeVisible();
+  await photograph(phone, "undo");
+  await menuOf("Tamanho do filtro");
+  await phone.getByRole("menuitem", { name: "Arquivar" }).click();
+  await expect(rowOf(phone, "Tamanho do filtro")).toBeHidden();
+
+  // Pingo's own menu, and what is in it.
+  for (const [name, color, symbol] of [
+    ["Ideias", "green", "bulb"],
+    ["Leituras", "olive", "book"],
+  ] as const) {
+    // biome-ignore lint/performance/noAwaitInLoops: they keep this order.
+    await phone.request.put(`/api/collections/${crypto.randomUUID()}`, {
+      data: { color, icon: symbol, name },
+      headers: await asPage(phone.request),
+    });
+  }
+  await phone.goto("/collections");
+  await button(phone, "Favorita: Trabalho").click();
+  await expect(button(phone, "Favorita: Trabalho")).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  );
+  await photograph(phone, "collections");
+  await phone.goto("/trash");
+  await expect(button(phone, "Restaurar: Comprar pilha AA")).toBeVisible();
+  await photograph(phone, "trash");
+  await phone.goto("/labels");
+  await expect(button(phone, "Editar: cozinha")).toBeVisible();
+  await photograph(phone, "labels");
+  await phone.goto("/archive");
   await expect(
-    newLaptop.getByText("O código que você usou não vale mais.")
+    button(phone, "Tirar do arquivo: Tamanho do filtro")
   ).toBeVisible();
-  await photograph(newLaptop, "new-code");
+  await photograph(phone, "archive");
+  await phone.goto("/export");
+  await expect(button(phone, "Baixar")).toBeVisible();
+  await photograph(phone, "export");
+  await phone.goto("/");
+  await button(phone, "Pingo, menu").click();
+  await expect(phone.getByRole("menu")).toBeVisible();
+  await photograph(phone, "menu");
+  await phone.getByRole("menuitem", { name: "Aparência" }).click();
+  await atRest(phone.getByRole("dialog", { name: "Aparência" }));
+  await photograph(phone, "appearance");
+
+  // The same note changed on both of her devices.
+  const shared = crypto.randomUUID();
+  const change = async (baseRevision: number, body: string) => {
+    const saves = await laptop.request.put(`/api/notes/${shared}`, {
+      data: {
+        baseRevision,
+        body,
+        operationId: crypto.randomUUID(),
+        title: "",
+      },
+      headers: await asPage(laptop.request),
+    });
+    expect(saves.ok()).toBe(true);
+  };
+  await change(0, "Lista da viagem: barraca, lanterna");
+  await phone.goto(`/notes/${shared}/edit`);
+  await expect(textOf(phone)).toHaveValue("Lista da viagem: barraca, lanterna");
+  await textOf(phone).focus();
+  await phone.route("**/api/notes/*", (route) => route.abort());
+  await phone.keyboard.press("Control+End");
+  await phone.keyboard.type(" e casaco");
+  await change(1, "Lista da viagem: barraca, lanterna e protetor solar");
+  await phone.unroute("**/api/notes/*");
+  await expect(phone.getByText("As duas versões foram guardadas")).toBeVisible({
+    timeout: 20_000,
+  });
+  await photograph(phone, "both-versions");
+  await button(phone, "Entendi").click();
+  await phone.goto("/browsers");
+
+  // She leaves for good.
+  await phone.getByRole("link", { name: "Voltar ao texto" }).click();
+  await button(phone, "Pingo, menu").click();
+  await phone.getByRole("menuitem", { name: "Apagar conta" }).click();
+  const goodbye = phone.getByRole("alertdialog", { name: "Apagar sua conta?" });
+  await atRest(goodbye);
+  await goodbye.getByRole("checkbox", { name: "Quero apagar tudo" }).click();
+  const confirm = goodbye.getByRole("button", { name: "Apagar conta" });
+  await expect(confirm).toBeEnabled();
+  await photograph(phone, "delete-account");
+  await confirm.click();
+  await expect(
+    phone.getByRole("heading", { name: "Sua conta foi apagada" })
+  ).toBeVisible();
+  await photograph(phone, "deleted");
 });

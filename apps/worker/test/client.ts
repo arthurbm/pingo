@@ -3,21 +3,28 @@ import {
   runDurableObjectAlarm,
   runInDurableObject,
 } from "cloudflare:test";
-import { env, exports } from "cloudflare:workers";
+import { exports } from "cloudflare:workers";
 import type { LiveEvent } from "@pingo/domain";
-import { LIVE_PATH, LiveFrame, LoginApi, PingoApi } from "@pingo/domain";
+import {
+  LIVE_PATH,
+  LiveFrame,
+  LoginApi,
+  OWNER_HEADER,
+  PingoApi,
+  WorkApi,
+} from "@pingo/domain";
 import type { EmulatedPerson } from "@pingo/emulated-google";
 import { Effect, Layer, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
-import { vi } from "vitest";
-import { INVITE } from "../src/invite.ts";
 
 export const ORIGIN = "https://pingo.test";
 const GOOGLE = "https://accounts.google.com";
 const FIELD = /name="(?<name>[^"]+)" value="(?<value>[^"]*)"/gu;
 const EXPIRED = /; max-age=0/iu;
 const STRICT = /; samesite=strict/iu;
+/** Where a page asks whose it is, which it cannot say yet. */
+const WHOSE = new Set(["/api/browser", "/api/browser/entry"]);
 const decodeFrame = Schema.decodeUnknownSync(LiveFrame);
 
 /** One open live connection, read one event at a time. */
@@ -37,17 +44,37 @@ export interface LiveConnection {
  * clients the same owner to test live updates, or different owners to test
  * isolation. Without one it is a new browser, which signs in through Google and
  * may say what it is.
+ *
+ * It says whose page it is as the app does: the owner it last heard of.
  */
-export const makeClient = (who?: string | { readonly userAgent: string }) => {
+export const makeClient = (
+  who?: string | { readonly userAgent: string },
+  // Its own address, because an address is limited too.
+  address = `10.${crypto.getRandomValues(new Uint8Array(3)).join(".")}`
+) => {
   const owner = typeof who === "string" ? who : undefined;
+  let page = owner;
   const cookies = new Map<string, string>();
   /** Cookies the browser keeps from a request that another site started. */
   const strict = new Set<string>();
-  // Its own address, because starting a sign-in is limited for each one.
-  const address = `10.${crypto.getRandomValues(new Uint8Array(3)).join(".")}`;
   if (owner !== undefined) {
     cookies.set("pingo-dev-owner", owner);
   }
+
+  /** Sends it as the page would, and learns whose page it is. */
+  const ask = async (request: Request) => {
+    if (!WHOSE.has(new URL(request.url).pathname)) {
+      if (page !== undefined && !request.headers.has(OWNER_HEADER)) {
+        request.headers.set(OWNER_HEADER, page);
+      }
+      return exports.default.fetch(request);
+    }
+    const response = await exports.default.fetch(request);
+    if (response.ok) {
+      page = (await response.clone().json<{ owner: string }>()).owner;
+    }
+    return response;
+  };
 
   const fetch = async (
     input: RequestInfo | URL,
@@ -71,7 +98,7 @@ export const makeClient = (who?: string | { readonly userAgent: string }) => {
     if (!request.headers.has("cf-connecting-ip")) {
       request.headers.set("cf-connecting-ip", address);
     }
-    const response = await exports.default.fetch(request);
+    const response = await ask(request);
     for (const header of response.headers.getSetCookie()) {
       const pair = header.split(";", 1)[0] ?? "";
       const name = pair.slice(0, pair.indexOf("="));
@@ -97,11 +124,14 @@ export const makeClient = (who?: string | { readonly userAgent: string }) => {
     HttpApiClient.make(LoginApi, { baseUrl: ORIGIN }).pipe(Effect.provide(http))
   );
 
+  const { work } = Effect.runSync(
+    HttpApiClient.make(WorkApi, { baseUrl: ORIGIN }).pipe(Effect.provide(http))
+  );
+
   const connect = async (
-    headers: Record<string, string> = {},
-    path = LIVE_PATH
+    headers: Record<string, string> = {}
   ): Promise<LiveConnection> => {
-    const response = await fetch(`${ORIGIN}${path}`, {
+    const response = await fetch(`${ORIGIN}${LIVE_PATH}`, {
       headers: { upgrade: "websocket", ...headers },
     });
     const socket = response.webSocket;
@@ -143,13 +173,16 @@ export const makeClient = (who?: string | { readonly userAgent: string }) => {
   /** Signs in at the emulated Google, up to the address it sends back to. */
   const authorize = async (
     email: string,
-    person: Partial<EmulatedPerson> = {}
+    person: Partial<EmulatedPerson> = {},
+    request?: string
   ): Promise<string> => {
     await globalThis.fetch(`${GOOGLE}/emulated-google/people`, {
       body: JSON.stringify({ email, subject: `google-${email}`, ...person }),
       method: "POST",
     });
-    const { url } = await Effect.runPromise(login.start());
+    const { url } = await Effect.runPromise(
+      login.start({ payload: request ? { request } : {} })
+    );
     const picker = await (await globalThis.fetch(url)).text();
     const form = picker
       .split("<form")
@@ -176,9 +209,15 @@ export const makeClient = (who?: string | { readonly userAgent: string }) => {
    */
   const signIn = async (
     email: string,
-    person?: Partial<EmulatedPerson>
+    person?: Partial<EmulatedPerson>,
+    request?: string
   ): Promise<string> => {
-    const landed = await fetch(await authorize(email, person));
+    // Google sends the browser back with a link from another site.
+    const landed = await fetch(
+      await authorize(email, person, request),
+      undefined,
+      true
+    );
     return landed.headers.get("location") ?? `HTTP ${landed.status}`;
   };
 
@@ -186,55 +225,23 @@ export const makeClient = (who?: string | { readonly userAgent: string }) => {
     api,
     authorize,
     connect,
+    /** Loses what tells this browser apart, and keeps the rest. */
+    dropCredential: () => {
+      cookies.delete("__Host-pingo-browser");
+    },
+    /** From now on it does not say whose page it is. */
+    dropOwner: () => {
+      page = undefined;
+    },
     fetch: (path: string, init?: RequestInit) =>
       fetch(`${ORIGIN}${path}`, init),
     /** Opens an address of the app from a link on another site. */
     follow: (target: string) => fetch(new URL(target, ORIGIN), undefined, true),
     login,
     signIn,
+    work,
   };
 };
-
-const PIN = /\b\d{6}\b/u;
-
-/** The emails this test file sends. Nothing leaves the machine. */
-export const mailbox = () => {
-  const send = vi.spyOn(env.EMAIL, "send");
-  let read = 0;
-  return {
-    empty: () => {
-      send.mockClear();
-      read = 0;
-    },
-    failNext: (code: string) =>
-      send.mockRejectedValueOnce(
-        Object.assign(new Error("Not delivered to someone@example.com"), {
-          code,
-        })
-      ),
-    /** The next email that was not read yet, and the PIN in it. */
-    next: async () => {
-      const call = await vi.waitFor(() => {
-        const found = send.mock.calls[read];
-        if (!found) {
-          throw new Error("No email arrived");
-        }
-        return found;
-      });
-      read += 1;
-      const message = call[0] as {
-        readonly subject: string;
-        readonly text: string;
-      };
-      return { message, pin: PIN.exec(message.text)?.[0] ?? "" };
-    },
-    sent: () => send.mock.calls.length,
-  };
-};
-
-/** Invites an address, as the operator's command does. */
-export const invite = (email: string) =>
-  env.IDENTITY.prepare(INVITE).bind(email).run();
 
 /** Drops the owner's object from memory. Its open live connections hibernate. */
 export const hibernate = (owner: string) =>
@@ -244,14 +251,67 @@ export const hibernate = (owner: string) =>
 export const ring = (owner: string) =>
   runDurableObjectAlarm(exports.OwnerObject.getByName(owner));
 
-/** Takes an owner's database back to migration 3, to apply the later ones. */
-export const rewind = async (owner: string) => {
-  await runInDurableObject(exports.OwnerObject.getByName(owner), (_, state) => {
-    for (const statement of [
-      "DROP TABLE holds",
+/** When the owner's alarm rings by itself. */
+export const nextRing = (owner: string) =>
+  runInDurableObject(exports.OwnerObject.getByName(owner), (_, { storage }) =>
+    storage.getAlarm()
+  );
+
+/** What undoes each later migration, the newest first. */
+const UNDO: readonly (readonly [number, readonly string[]])[] = [
+  [
+    13,
+    [
+      "ALTER TABLE notes DROP COLUMN receipts",
+      "ALTER TABLE erased_notes DROP COLUMN operations",
+    ],
+  ],
+  [
+    12,
+    [
+      "DROP TABLE labels",
+      "DROP TABLE pins",
+      "ALTER TABLE notes DROP COLUMN labels",
+      "ALTER TABLE notes DROP COLUMN settled",
+    ],
+  ],
+  [
+    11,
+    [
+      "ALTER TABLE collections DROP COLUMN favorite",
+      "ALTER TABLE collections DROP COLUMN symbol",
+    ],
+  ],
+  [
+    10,
+    [
+      "DROP TABLE erased_notes",
+      "DROP INDEX notes_erase_at",
+      "ALTER TABLE notes DROP COLUMN erase_at",
+      "ALTER TABLE notes DROP COLUMN state",
+    ],
+  ],
+  [9, ["DROP TABLE departure"]],
+  [
+    8,
+    [
+      "ALTER TABLE notes DROP COLUMN saved_day",
+      "ALTER TABLE notes DROP COLUMN day_saves",
+    ],
+  ],
+  [7, ["ALTER TABLE trusted_browsers DROP COLUMN arrivals_seen_at"]],
+  [6, ["DROP TABLE holds"]],
+  [
+    5,
+    [
       "DROP TABLE collections",
       "DROP TABLE grants",
       "ALTER TABLE notes DROP COLUMN collection_id",
+    ],
+  ],
+  [
+    4,
+    [
       "DROP TABLE access_requests",
       "DROP TABLE ended_browsers",
       "ALTER TABLE activation DROP COLUMN recovery_tries",
@@ -259,7 +319,24 @@ export const rewind = async (owner: string) => {
       "ALTER TABLE trusted_browsers DROP COLUMN name",
       "ALTER TABLE trusted_browsers DROP COLUMN system",
       "ALTER TABLE trusted_browsers DROP COLUMN last_used_at",
-      "DELETE FROM effect_sql_migrations WHERE migration_id > 3",
+    ],
+  ],
+];
+
+/**
+ * Takes an owner's database back to a migration, to apply the later ones. More
+ * `statements` leave it as a version of that time would have.
+ */
+export const rewind = async (
+  owner: string,
+  to: number,
+  statements: readonly string[] = []
+) => {
+  await runInDurableObject(exports.OwnerObject.getByName(owner), (_, state) => {
+    for (const statement of [
+      ...UNDO.filter(([id]) => id > to).flatMap(([, undo]) => undo),
+      `DELETE FROM effect_sql_migrations WHERE migration_id > ${to}`,
+      ...statements,
     ]) {
       state.storage.sql.exec(statement);
     }

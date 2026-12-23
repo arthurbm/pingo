@@ -70,7 +70,7 @@ export const SignInNotice = Html.component({
                   { preventDefault: true }
                 )
                 .class(
-                  "flex min-h-11 flex-none items-center rounded-xl bg-control px-4 font-semibold text-fg"
+                  "press flex min-h-11 flex-none items-center rounded-xl bg-control px-4 font-semibold text-fg"
                 )
                 .children(text.signInAgain)
             )

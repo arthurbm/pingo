@@ -2,6 +2,7 @@
   "$schema": "https://turborepo.dev/schema.json",
   "tasks": {
     "@pingo/site#deploy:dry-run": {
+      "dependsOn": ["^deploy:dry-run"],
       "outputs": []
     },
     "@pingo/site#test": {
@@ -12,6 +13,7 @@
       "passThroughEnv": ["CI", "PINGO_SITE_PORT", "PLAYWRIGHT_BROWSERS_PATH"]
     },
     "@pingo/site#typecheck": {
+      "dependsOn": ["^typecheck"],
       "outputs": []
     },
     "@pingo/web#typegen": {

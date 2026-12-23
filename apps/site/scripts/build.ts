@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { fail } from "@pingo/publishing";
 import type { Deployment } from "../deployments.ts";
 import { deployments } from "../deployments.ts";
 
@@ -12,12 +13,6 @@ export const run = (command: string, ...args: readonly string[]) => {
     cwd: SITE,
     stdio: ["ignore", "inherit", "inherit"],
   });
-};
-
-/** Ends a command with one line instead of a stack trace. */
-export const fail = (message: string): never => {
-  console.error(message);
-  process.exit(1);
 };
 
 export const deploymentCalled = (name = ""): Deployment =>

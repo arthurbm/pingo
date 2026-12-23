@@ -1,30 +1,31 @@
 import { env } from "cloudflare:workers";
-import font from "../../web/src/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2?url";
+import font from "@pingo/theme/fonts/latin.woff2?url";
+import mel from "@pingo/theme/mel.css?raw";
 import { acceptedLanguages, languageFrom } from "./language.ts";
 import { siteText } from "./site-text.ts";
 
 const SOURCE_CODE = "https://github.com/arthurbm/pingo";
 
-/** Colors from the Mel theme and the face at rest, both from the web app. */
+/** In Mel, as the landing page. A link is lighter here than the accent. */
 const STYLE = `
-@font-face{font-family:"Atkinson Hyperlegible Next";font-weight:200 800;font-display:swap;src:url("${font}") format("woff2-variations")}
+${mel}@font-face{font-family:"Atkinson Hyperlegible Next";font-weight:200 800;font-display:swap;src:url("${font}") format("woff2-variations")}
 *{box-sizing:border-box}
-body{margin:0;background:#231c19;color:#f4e6d9;font:1rem/1.6 "Atkinson Hyperlegible Next",system-ui,sans-serif}
-.page{max-width:38rem;margin:0 auto;padding:3rem 1.5rem 2.5rem}
+body{margin:0;background:var(--bg);color:var(--text);font:1rem/1.6 "Atkinson Hyperlegible Next",system-ui,sans-serif}
+.page{max-width:38rem;margin:0 auto;padding:3rem min(1.5rem,7vw) 2.5rem;overflow-wrap:break-word}
 svg{display:block;width:72px;height:72px;margin:0 0 .75rem -.5rem}
-h1{margin:0;color:#fff4e6;font-size:2rem;line-height:1.2;letter-spacing:-.02em}
-h2{margin:2.25rem 0 .375rem;color:#fff4e6;font-size:1.125rem;line-height:1.4}
+h1{margin:0;hyphens:auto;color:var(--fg);font-size:2rem;line-height:1.2;letter-spacing:-.02em}
+h2{margin:2.25rem 0 .375rem;color:var(--fg);font-size:1.125rem;line-height:1.4}
 p{margin:0 0 .75rem;text-wrap:pretty}
-.lead{margin-top:.5rem;color:#bfaaa0}
+.lead{margin-top:.5rem;color:var(--soft)}
 .home .lead{font-size:1.1875rem;line-height:1.5}
 a{color:#ffb27d;text-underline-offset:.2em}
 :focus-visible{outline:2px solid #ffb27d;outline-offset:3px;border-radius:4px}
-.open{display:inline-flex;align-items:center;min-height:48px;margin-top:1.25rem;padding:0 1.5rem;border-radius:12px;background:#ff9857;color:#1b1715;font-weight:650;text-decoration:none}
-footer{display:flex;flex-wrap:wrap;gap:0 1.5rem;margin-top:3rem;padding-top:.75rem;border-top:1px solid #483932;font-size:.9375rem}
-footer a{display:inline-flex;align-items:center;min-height:44px;color:#bfaaa0}
+.open{display:inline-flex;align-items:center;min-height:48px;margin-top:1.25rem;padding:0 1.5rem;border-radius:12px;background:var(--solid);color:var(--on);font-weight:650;text-decoration:none}
+footer{display:flex;flex-wrap:wrap;gap:0 1.5rem;margin-top:3rem;padding-top:.75rem;border-top:1px solid var(--line);font-size:.9375rem}
+footer a{display:inline-flex;align-items:center;min-height:44px;color:var(--soft)}
 `;
 
-const FACE = `<svg aria-hidden="true" viewBox="6 3 88 92"><defs><linearGradient id="drop" x1="0" x2="0" y1=".14" y2="1"><stop offset="0" stop-color="#ffae57"/><stop offset=".72" stop-color="#ff8b40"/><stop offset="1" stop-color="#f36b2c"/></linearGradient></defs><path d="M54 8C56 24 89 32 89 57C89 79 72 92 50 92C27 92 11 78 11 57C11 35 34 25 48 9C50 7 52 7 54 8Z" fill="url(#drop)"/><path d="M24 43Q26 39 31 35" fill="none" stroke="#ffcf8e" stroke-linecap="round" stroke-width="3.6"/><g transform="translate(49.13 52.25)"><g fill="#ed5b30"><ellipse cx="-20.5" cy="8.5" rx="5.2" ry="2.55"/><ellipse cx="20.5" cy="8.5" rx="5.2" ry="2.55"/></g><path d="M-13-4.2V2.4M13-4.2V2.4" stroke="#49200f" stroke-linecap="round" stroke-width="7.6"/><g fill="#ffe7ba"><circle cx="-13.55" cy="-3.85" r="1.7"/><circle cx="12.45" cy="-3.85" r="1.7"/></g><path d="M-4.85 10.8C-2.62 15.7 2.62 15.7 4.85 10.8C2.62 15.7-2.62 15.7-4.85 10.8Z" fill="#49200f" stroke="#49200f" stroke-linejoin="round" stroke-width="3.25"/></g></svg>`;
+const FACE = `<svg aria-hidden="true" viewBox="6 3 88 92"><defs><linearGradient id="drop" x1="0" x2="0" y1=".14" y2="1"><stop offset="0" stop-color="var(--drop-top)"/><stop offset=".72" stop-color="var(--drop)"/><stop offset="1" stop-color="var(--drop-shade)"/></linearGradient></defs><path d="M54 8C56 24 89 32 89 57C89 79 72 92 50 92C27 92 11 78 11 57C11 35 34 25 48 9C50 7 52 7 54 8Z" fill="url(#drop)"/><path d="M24 43Q26 39 31 35" fill="none" stroke="var(--drop-shine)" stroke-linecap="round" stroke-width="3.6"/><g transform="translate(49.13 52.25)"><g fill="var(--drop-blush)"><ellipse cx="-20.5" cy="8.5" rx="5.2" ry="2.55"/><ellipse cx="20.5" cy="8.5" rx="5.2" ry="2.55"/></g><path d="M-13-4.2V2.4M13-4.2V2.4" stroke="var(--drop-ink)" stroke-linecap="round" stroke-width="7.6"/><g fill="var(--drop-gleam)"><circle cx="-13.55" cy="-3.85" r="1.7"/><circle cx="12.45" cy="-3.85" r="1.7"/></g><path d="M-4.85 10.8C-2.62 15.7 2.62 15.7 4.85 10.8C2.62 15.7-2.62 15.7-4.85 10.8Z" fill="var(--drop-ink)" stroke="var(--drop-ink)" stroke-linejoin="round" stroke-width="3.25"/></g></svg>`;
 
 /** `?lang=` wins, then the first language of the browser that Pingo has. */
 const languageOf = (request: Request, url: URL) =>

@@ -9,7 +9,7 @@ const snapshot = JSON.stringify({
   _tag: "Snapshot",
   collections: [],
   notes: [],
-  requests: [],
+  arrivals: [],
 });
 /** Lets the page do whatever else waits. */
 const turn = () => Effect.runPromise(Effect.yieldNow);

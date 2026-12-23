@@ -1,20 +1,10 @@
 import type { NoteWrite } from "@pingo/domain";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import type { LiveConnection } from "./client.ts";
 import { hibernate, ring } from "./client.ts";
 import type { Client } from "./work.ts";
-import {
-  letIn,
-  mail,
-  ownerOf,
-  PRIVATE,
-  pass,
-  phoneOf,
-  run,
-  write,
-} from "./work.ts";
+import { letIn, ownerOf, PRIVATE, pass, phoneOf, run, write } from "./work.ts";
 
-beforeEach(() => mail.empty());
 afterEach(() => {
   vi.useRealTimers();
 });
@@ -64,7 +54,7 @@ it("holds a shared note for five seconds, then shows it with the phone gone", as
   const email = "alba@example.com";
   const { phone, work } = await phoneOf(email);
   const owner = await ownerOf(phone);
-  const laptop = await letIn(phone, email, [work]);
+  const laptop = await letIn(phone, [work]);
   const live = await watching(laptop);
 
   const id = await send(phone, { body: `${PRIVATE} talvez`, collection: work });
@@ -98,7 +88,7 @@ it("starts counting only when there is something to show", async () => {
   const email = "bela@example.com";
   const { phone, work } = await phoneOf(email);
   const owner = await ownerOf(phone);
-  const laptop = await letIn(phone, email, [work]);
+  const laptop = await letIn(phone, [work]);
   const live = await watching(laptop);
   const id = await send(phone, { body: "" });
   await send(phone, { baseRevision: 1, body: "", collection: work }, id);
@@ -130,7 +120,7 @@ it("lets nothing out when it is undone in time", async () => {
   const email = "cora@example.com";
   const { family, phone, work } = await phoneOf(email);
   const owner = await ownerOf(phone);
-  const laptop = await letIn(phone, email, [work]);
+  const laptop = await letIn(phone, [work]);
   const live = await watching(laptop);
   const id = await send(phone, { body: PRIVATE, collection: work });
 
@@ -155,7 +145,7 @@ it("lets nothing out when it is undone in time", async () => {
 it("shows at once what waited longer than that without a connection", async () => {
   const email = "davi@example.com";
   const { phone, work } = await phoneOf(email);
-  const laptop = await letIn(phone, email, [work]);
+  const laptop = await letIn(phone, [work]);
   const live = await watching(laptop);
 
   await send(phone, { body: "do túnel", collection: work, hold: 0 });
@@ -170,7 +160,7 @@ it("shows at once what waited longer than that without a connection", async () =
 it("holds for the whole time at most, whatever the browser asks", async () => {
   const email = "enzo@example.com";
   const { phone, work } = await phoneOf(email);
-  const laptop = await letIn(phone, email, [work]);
+  const laptop = await letIn(phone, [work]);
   await send(phone, { body: "demais", collection: work, hold: 1e12 });
   // An app from before the hold says nothing about it.
   await phone.fetch(`/api/notes/${crypto.randomUUID()}`, {
@@ -196,9 +186,9 @@ it("holds for each browser what that browser could not see yet", async () => {
   const email = "flora@example.com";
   const { family, phone, work } = await phoneOf(email);
   const owner = await ownerOf(phone);
-  const both = await letIn(phone, email, [work, family]);
-  const onlyWork = await letIn(phone, email, [work]);
-  const onlyFamily = await letIn(phone, email, [family]);
+  const both = await letIn(phone, [work, family]);
+  const onlyWork = await letIn(phone, [work]);
+  const onlyFamily = await letIn(phone, [family]);
   const id = await send(phone, { body: "v1", collection: work, hold: 0 });
   const [wide, left, right] = await Promise.all(
     [both, onlyWork, onlyFamily].map(watching)
@@ -216,7 +206,7 @@ it("holds for each browser what that browser could not see yet", async () => {
   expect(await visibleTo(onlyWork)).toEqual([]);
   expect(await visibleTo(onlyFamily)).toEqual([]);
   // Approved during the hold, so it never saw the note where it was.
-  const late = await letIn(phone, email, [work, family]);
+  const late = await letIn(phone, [work, family]);
   expect(await visibleTo(late)).toEqual([]);
 
   // Back again before the end: who never saw it is told nothing.

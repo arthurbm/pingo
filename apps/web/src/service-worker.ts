@@ -16,13 +16,43 @@ const worker = self as unknown as ServiceWorkerGlobalScope;
 const PREFIX = "pingo-shell-";
 const cacheName = PREFIX + __SHELL_VERSION__;
 
+const PAGE = "/";
+const ASSET = /\/assets\/[^"]+/gu;
+
+/** Whether a page opens with the files of this build. */
+const isOwnPage = (html: string) => {
+  const named = html.match(ASSET) ?? [];
+  return named.length > 0 && named.every((f) => __SHELL_FILES__.includes(f));
+};
+
+/**
+ * Right after a deployment another version may answer. For a file it does not
+ * know it can send its page, with a 200. The name of a file has a hash of what
+ * is in it, so anything but a page is the right one.
+ */
+const fetchOwn = async (file: string) => {
+  const response = await fetch(file, { cache: "reload" });
+  const isPage = response.headers.get("content-type")?.startsWith("text/html");
+  const isOwn =
+    response.ok &&
+    (file === PAGE
+      ? isPage && isOwnPage(await response.clone().text())
+      : !isPage);
+  if (!isOwn) {
+    throw new Error(`Another version answered ${file}`);
+  }
+  return { file, response };
+};
+
+/**
+ * Keeps all files of this build or fails. Then the browser goes on with the
+ * version it has, and the next opening of the app tries again.
+ */
 const install = async () => {
+  const files = await Promise.all(__SHELL_FILES__.map(fetchOwn));
   const cache = await caches.open(cacheName);
-  await cache.addAll(
-    __SHELL_FILES__.map((file) => new Request(file, { cache: "reload" }))
-  );
-  // Safe because the app is one script that is already running in any open
-  // window. With code loaded on demand, an old window could miss its files.
+  await Promise.all(files.map((kept) => cache.put(kept.file, kept.response)));
+  // Safe for a window that is already open. See ADR 0007.
   await worker.skipWaiting();
 };
 
@@ -38,9 +68,16 @@ const activate = async () => {
 /** The screens in `routes.ts`. The Worker answers every other address. */
 const isScreen = (pathname: string) =>
   pathname === "/" ||
+  pathname === "/allow" ||
+  pathname.startsWith("/allow/") ||
+  pathname === "/archive" ||
   pathname === "/browsers" ||
+  pathname === "/collections" ||
+  pathname === "/export" ||
+  pathname === "/labels" ||
   pathname === "/notes" ||
-  pathname.startsWith("/notes/");
+  pathname.startsWith("/notes/") ||
+  pathname === "/trash";
 
 /** The kept file that answers a request, or `undefined` to leave it alone. */
 const shellFile = ({ method, mode, url }: Request): string | undefined => {
@@ -49,7 +86,7 @@ const shellFile = ({ method, mode, url }: Request): string | undefined => {
     return;
   }
   if (mode === "navigate") {
-    return isScreen(pathname) ? "/" : undefined;
+    return isScreen(pathname) ? PAGE : undefined;
   }
   return __SHELL_FILES__.includes(pathname) ? pathname : undefined;
 };

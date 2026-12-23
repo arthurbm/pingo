@@ -3,7 +3,7 @@ import { buffer } from "node:stream/consumers";
 import { emulatedGoogle } from "@pingo/emulated-google";
 import type { Plugin } from "vite";
 
-/** Synthetic people for trying the app by hand. Invite the ones you need. */
+/** Synthetic people for trying the app by hand. */
 const people = [
   { email: "ana@example.com", subject: "100000000000000000001" },
   { email: "bruno@example.com", subject: "100000000000000000002" },

@@ -1,0 +1,134 @@
+/* Mel and its actions, with the orange drop. The landing page shows it too. */
+@import "@pingo/theme/mel.css";
+
+/*
+ * With it, the two themes and the six drops: `data-theme` and `data-drop` on one
+ * element color everything in it. test/themes.test.ts reads both files and
+ * checks every combination.
+ *
+ * Nothing else in the app names a color. `styles.css` turns these into
+ * utilities.
+ */
+[data-theme="grafite"] {
+  --bg: #161719;
+  --fg: #f5f5f6;
+  --text: #e2e3e6;
+  --soft: #abb0b9;
+  --line: #393c41;
+  --panel: #202124;
+  --tint: #2a2c30;
+  --notice: #ffcd89;
+  --tools: #1f2023;
+  --control: #303237;
+  --toast: #303237;
+  --toast-line: #555961;
+  --toast-text: #f2f3f5;
+  --on: #1b1715;
+}
+
+/* What follows from the others, and what is the same in both. */
+[data-theme] {
+  /* Behind what says that work can see a note. */
+  --warned: color-mix(in srgb, var(--notice) 13%, var(--tools));
+  /* Over text that is selected or matches a search. */
+  --marked: color-mix(in srgb, var(--accent) 30%, transparent);
+  /* Over what is behind a dialog, and under what floats. */
+  --shade: #0008;
+  --shadow: #0008;
+  /* Away from orange, amber and red, which are for actions and warnings. */
+  --collection-blue: #7db3e0;
+  --collection-green: #6baf97;
+  --collection-olive: #a9bd6c;
+  --collection-pink: #d79ab6;
+  --collection-violet: #b3a0dc;
+}
+
+/*
+ * The action of each drop, tuned for the theme behind it. The plain color of
+ * the drop would clash, and Guava would look like a warning. Those of Mel are in
+ * @pingo/theme.
+ */
+[data-theme="grafite"][data-drop="orange"] {
+  --solid: #ffa468;
+}
+[data-theme="grafite"][data-drop="cream"] {
+  --solid: #ffe8bc;
+}
+[data-theme="grafite"][data-drop="sun"] {
+  --solid: #f6dd8f;
+}
+[data-theme="grafite"][data-drop="guava"] {
+  --solid: #ffb6b0;
+}
+[data-theme="grafite"][data-drop="mint"] {
+  --solid: #95e4c9;
+}
+[data-theme="grafite"][data-drop="sky"] {
+  --solid: #94dbfc;
+}
+
+/* Pingo and his props, as `drops` in packages/mascot. */
+[data-drop="orange"] {
+  /* The landing page draws a still mitten in another tone, so it is only here. */
+  --drop-mitten: #ff9a49;
+}
+[data-drop="cream"] {
+  --drop: #ffe8bc;
+  --drop-blush: #f59c7c;
+  --drop-edge: #b37b4e;
+  --drop-gleam: #fff9e9;
+  --drop-glint: #fffdfa;
+  --drop-ink: #503022;
+  --drop-mitten: #ffebc7;
+  --drop-shade: #f0c88f;
+  --drop-shine: #ffffff;
+  --drop-top: #fff8df;
+}
+[data-drop="sun"] {
+  --drop: #ffca34;
+  --drop-blush: #ff883a;
+  --drop-edge: #ba6b0e;
+  --drop-gleam: #fff6c2;
+  --drop-glint: #fff8b5;
+  --drop-ink: #4f2a09;
+  --drop-mitten: #ffd34e;
+  --drop-shade: #f5a021;
+  --drop-shine: #fff4aa;
+  --drop-top: #ffe56b;
+}
+[data-drop="guava"] {
+  --drop: #ff7b78;
+  --drop-blush: #e8484d;
+  --drop-edge: #b73638;
+  --drop-gleam: #ffe6d8;
+  --drop-glint: #ffdbcb;
+  --drop-ink: #501919;
+  --drop-mitten: #ff9390;
+  --drop-shade: #ec5757;
+  --drop-shine: #ffd7c8;
+  --drop-top: #ffaaa0;
+}
+[data-drop="mint"] {
+  --drop: #7be0b9;
+  --drop-blush: #ef9573;
+  --drop-edge: #297d6e;
+  --drop-gleam: #e5fff5;
+  --drop-glint: #dbffef;
+  --drop-ink: #153c33;
+  --drop-mitten: #94e9c8;
+  --drop-shade: #45bb9c;
+  --drop-shine: #edfff2;
+  --drop-top: #b8f4db;
+}
+[data-drop="sky"] {
+  --drop: #69c4fc;
+  --drop-blush: #fd9e90;
+  --drop-edge: #256daa;
+  --drop-gleam: #effaff;
+  --drop-glint: #d6f6ff;
+  --drop-ink: #12324c;
+  --drop-mitten: #86d4ff;
+  --drop-shade: #389ae1;
+  --drop-shine: #def7ff;
+  --drop-top: #abe6ff;
+}

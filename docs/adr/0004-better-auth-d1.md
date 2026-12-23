@@ -1,6 +1,6 @@
 # Authenticate with Better Auth and D1
 
-Use [Better Auth in the Worker](https://better-auth.com/docs/guides/cloudflare) from the invite-only pilot onward. Its [native D1 binding](https://better-auth.com/blog/1-5#cloudflare-d1-support) stores identity data and sessions. We accept operating the login flow, email delivery and schema migrations to control sign-in and renewal across personal and managed browsers.
+Use [Better Auth in the Worker](https://better-auth.com/docs/guides/cloudflare) to sign people in. Its [native D1 binding](https://better-auth.com/blog/1-5#cloudflare-d1-support) stores identity data and sessions. We accept operating the login flow and schema migrations to control sign-in and renewal on personal devices.
 
 ## Considered options
 
@@ -9,6 +9,6 @@ Use [Better Auth in the Worker](https://better-auth.com/docs/guides/cloudflare) 
 
 ## Consequences
 
-- D1 holds users, accounts, sessions, verification data and enrolled credentials. Keep the [per-owner Durable Object](0001-cloudflare-durable-object-sqlite.md) authoritative for notes, collections, labels, grants and live updates.
-- Require a valid identity and an approved Pingo **Session**. Refreshing the login cannot extend an absolute restricted grant. Deny access to notes and privileged account operations while approval is pending. An ordinary Better Auth session can list and revoke other sessions, so expose only sign-in, callback, PIN, current session and sign-out routes. Serve other account actions through Pingo endpoints that require a trusted **Session**.
-- Test revocation across both stores and already-open connections. Verify deployment with a local identity store before promising Docker parity. Follow [browser enrollment](0003-restricted-sessions.md) and the [pilot sign-in decision](0005-pilot-sign-in.md).
+- D1 holds users, accounts, sessions, verification data and the [requests of work computers](0009-google-alone-and-qr-requests.md). Keep the [per-owner Durable Object](0001-cloudflare-durable-object-sqlite.md) authoritative for notes, collections, labels, grants and live updates.
+- Require a Pingo **Session** with access, whatever Better Auth says. An ordinary Better Auth session can list and revoke other sessions, so expose only sign-in, callback, current session and sign-out routes. Serve other account actions through Pingo endpoints that require a personal **Session**. A work browser has no Better Auth session.
+- Test revocation across both stores and already-open connections. Verify deployment with a local identity store before promising Docker parity. Follow [how each device gets in](0009-google-alone-and-qr-requests.md).

@@ -157,3 +157,21 @@ it("stops where he is when nobody can see him, and goes on from there", () => {
   drawnIn(0.05);
   expect(distance(before, last())).toBeLessThan(0.5);
 });
+
+it("glances down to the side and is back at rest", () => {
+  const { drawnIn, last, perform } = act();
+  perform("copied");
+  drawnIn(2);
+  perform("rest", false);
+  drawnIn(1);
+  const rest = last();
+  perform("glance");
+  drawnIn(0.5);
+  const { eyes } = last().frame.surface;
+  const before = rest.frame.surface.eyes;
+  expect(eyes[0]?.dx).toBeGreaterThan((before[0]?.dx ?? 0) + 1);
+  expect(eyes[0]?.dy).toBeGreaterThan((before[0]?.dy ?? 0) + 1);
+
+  drawnIn(2);
+  expect(distance(last(), rest)).toBeLessThan(0.05);
+});

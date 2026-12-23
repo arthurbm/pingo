@@ -1,165 +1,143 @@
 import { language } from "#text";
 
 const en = {
-  accessExpiredHint: "To go on, ask for access again.",
-  accessExpiredTitle: "The access time is over",
-  anotherEmail: "Use another email",
-  email: "Your account's email",
-  next: "Continue",
-  pin: "6-digit code",
-  pinHint: (email: string) =>
-    `If ${email} has an account, the code is on its way. It works for 10 minutes.`,
-  pinRefused: "That code did not work. Check it or ask for another.",
-  pinTitle: "Enter the code from the email",
-  pinTooMany: "Too many attempts. Wait a while and try again.",
-  sendPin: "Send code",
-  workHint: "Read the code on your phone, without opening your email here.",
-  workSignIn: "This is a work computer",
-  workTitle: "Sign in on this computer",
-  activate: "Activate this browser",
-  activationHint:
-    "This will be your first Pingo browser. It keeps access even when the sign-in expires, so only activate it on a device that is yours.",
-  activationTitle: "Is this your own device?",
+  busyHint:
+    "Too many requests came from this network or this account. Nothing was lost. Wait a minute and try again.",
+  busyTitle: "Pingo took a short break",
+  crowdedHint:
+    "Many people opened an account from this network today. Try again tomorrow, or from another network, such as your phone's.",
+  crowdedTitle: "Not from this network today",
+  deletedHint:
+    "Your notes were erased from here, and leave your other devices as they connect. Signing in again starts a new, empty Pingo.",
+  deletedTitle: "Your account was deleted",
+  fullHint:
+    "There is no room for new accounts right now, and nothing was created for this one. Whoever already has a Pingo signs in as usual. Try again another day.",
+  fullTitle: "Pingo is full for now",
+  unverifiedHint:
+    "Confirm the address in your Google account, then sign in again. Nothing was created for it.",
+  unverifiedTitle: "Google has not verified this email",
+  allowingHint:
+    "Sign in on this phone and the computer's request opens right after.",
+  allowingTitle: "Sign in to let the computer in",
   anotherAccount: "Use another account",
-  approvalHint:
-    "Approve this browser there. Check that the number is the same.",
-  approvalNote:
-    "None of your notes show up here before that. The request is good for 10 minutes.",
-  approvalTitle: "Open Pingo where you already use it",
-  askAgain: "Ask again",
+  askAgain: "Show another code",
+  atWork: "Work computer",
+  atWorkHint:
+    "Shows a QR code for your phone. Only the Collections you pick there show up, and only for as long as you say.",
   back: "Back",
-  code: "Recovery code",
-  codeCopied: "Code copied",
-  codeCopyFailed:
-    "Your browser did not let Pingo copy. Select the code instead.",
-  codeHint:
-    "It gets you back in if you lose your devices. Keep it somewhere safe outside Pingo, because it will not be shown again.",
-  codeLostHint:
-    "The previous one can no longer be shown. Create another, and the previous one stops working.",
-  codeLostTitle: "You still need to store a recovery code",
-  codeReplaced:
-    "Another window created a newer code, so this one no longer works.",
-  codeStored: "I stored the code",
-  codeTitle: "Store your recovery code",
-  codeUsed: "The code you used no longer works. Store this one.",
-  copyCode: "Copy code",
+  code: "Code",
   endedHint:
-    "Your notes were erased from here. To use Pingo in this browser again, ask for access.",
-  endedTitle: "This browser's access was ended",
-  expiredHint:
-    "Nobody answered within 10 minutes. Ask again with Pingo open in a browser you already use.",
-  expiredTitle: "The request expired",
+    "Your notes were erased from here. If this device is yours, sign in again.",
+  endedTitle: "This device's access was ended",
   failed: "That did not work. Check your connection and try again.",
-  invitationHint:
-    "Pingo only opens by invitation, and there is none for this Google account. Nothing was created for it.",
-  invitationTitle: "This account was not invited",
-  lostBrowsers: "I lost my other browsers",
-  newCode: "Create a new code",
+  mine: "This device is mine",
+  mineHint: "Opens every note you have, and stays open here.",
   number: "Number",
   privacy: "Privacy",
-  recover: "Recover access",
-  recoveryHint:
-    "Use the last recovery code you stored. This becomes your only browser, and access from all the others ends.",
-  recoveryRefused: "That is not your current code. Check it and try again.",
-  recoveryTitle: "Recover your access",
-  recoveryTooMany: "Too many attempts. Wait 15 minutes and try again.",
-  refusedHint:
-    "One of your browsers refused the request. If that was a mistake, ask again and check the number.",
-  refusedTitle: "This browser was not let in",
-  signedInAs: "Signed in as",
+  qrCode: "QR code to scan with your phone",
+  showCode: "Show the QR code",
   signIn: "Sign in with Google",
   signInAgain: "Sign in again",
   signInExpired: "Your sign-in expired.",
   signInFailedHint: "Google did not finish the sign-in. Nothing was changed.",
   signInFailedTitle: "You are not signed in yet",
-  signInHint:
-    "Your thoughts, prompts and snippets, on all your devices. By invitation only.",
-  signInTitle: "Sign in to Pingo",
+  startHint:
+    "The answer decides what shows up here. Any Google account will do.",
+  startTitle: "Whose device is this?",
   terms: "Terms",
+  tooMany: (wait: string) =>
+    `Too many requests came from this network. Try again in ${wait}, or from another network, such as your phone's.`,
   tryAgain: "Try again",
   unreachableHint: "Check your connection and try again.",
   unreachableTitle: "Pingo could not be reached",
+  workCheck: "Check that it shows this number",
+  workEndedHint:
+    "You ended it from one of your devices. To see notes here again, let this computer in once more.",
+  workEndedTitle: "This computer's access was ended",
+  workHint:
+    "Nothing of yours shows up here before you allow it. The code works once, for 10 minutes.",
+  workNoCamera: "Phone cannot scan it?",
+  workNoCameraHint:
+    "In the Pingo menu there, choose “Let a work computer in” and type",
+  workOverHint: "To go on, let this computer in once more.",
+  workOverTitle: "The access time is over",
+  workRefusedHint: "If that was a mistake, show another code.",
+  workRefusedTitle: "The request was refused",
+  workScan: "Point your phone's camera here",
+  workScanHint: "Pingo opens on it and asks what this computer may see.",
+  workTitle: "Let this computer in with your phone",
+  workUnansweredHint: "Nobody answered within 10 minutes.",
+  workUnansweredTitle: "The code expired",
 };
 
 const ptBR: typeof en = {
-  accessExpiredHint: "Para continuar, peça acesso de novo.",
-  accessExpiredTitle: "O prazo de acesso acabou",
-  anotherEmail: "Usar outro e-mail",
-  email: "E-mail da sua conta",
-  next: "Continuar",
-  pin: "Código de 6 números",
-  pinHint: (email) =>
-    `Se ${email} tiver uma conta, o código já está a caminho. Ele vale por 10 minutos.`,
-  pinRefused: "Este código não funcionou. Confira ou peça outro.",
-  pinTitle: "Digite o código do e-mail",
-  pinTooMany: "Foram muitas tentativas. Espere um pouco e tente de novo.",
-  sendPin: "Enviar código",
-  workHint: "Leia o código no celular, sem abrir seu e-mail aqui.",
-  workSignIn: "Este é um computador do trabalho",
-  workTitle: "Entrar neste computador",
-  activate: "Ativar este navegador",
-  activationHint:
-    "Este será seu primeiro navegador no Pingo. Ele mantém o acesso mesmo quando a entrada expira, então ative só em um aparelho seu.",
-  activationTitle: "Este aparelho é seu?",
+  busyHint:
+    "Chegaram pedidos demais desta rede ou desta conta. Nada se perdeu. Espere um minuto e tente de novo.",
+  busyTitle: "O Pingo fez uma pausa curta",
+  crowdedHint:
+    "Muita gente abriu conta por esta rede hoje. Tente de novo amanhã ou por outra rede, como a do celular.",
+  crowdedTitle: "Hoje não dá por esta rede",
+  deletedHint:
+    "Suas notas foram apagadas daqui e saem dos outros aparelhos quando eles se conectarem. Entrar de novo começa um Pingo novo e vazio.",
+  deletedTitle: "Sua conta foi apagada",
+  fullHint:
+    "Não há lugar para contas novas agora, e nada foi criado para esta. Quem já tem um Pingo entra normalmente. Tente de novo outro dia.",
+  fullTitle: "O Pingo está cheio por enquanto",
+  unverifiedHint:
+    "Confirme o endereço na sua conta Google e entre de novo. Nada foi criado para ela.",
+  unverifiedTitle: "O Google não confirmou este e-mail",
+  allowingHint:
+    "Entre neste celular e o pedido do computador abre logo em seguida.",
+  allowingTitle: "Entre para liberar o computador",
   anotherAccount: "Usar outra conta",
-  approvalHint: "Aprove este navegador por lá. Confira se o número é o mesmo.",
-  approvalNote:
-    "Nada das suas notas aparece aqui antes da aprovação. O pedido vale por 10 minutos.",
-  approvalTitle: "Abra o Pingo onde você já usa",
-  askAgain: "Pedir de novo",
+  askAgain: "Mostrar outro código",
+  atWork: "Computador do trabalho",
+  atWorkHint:
+    "Mostra um QR code para o seu celular. Só aparecem as coleções que você escolher lá, e só pelo tempo que você disser.",
   back: "Voltar",
-  code: "Código de recuperação",
-  codeCopied: "Código copiado",
-  codeCopyFailed:
-    "O navegador não deixou o Pingo copiar. Selecione o código para copiar.",
-  codeHint:
-    "Ele devolve seu acesso se você perder seus aparelhos. Guarde em um lugar seguro fora do Pingo, porque ele não aparece de novo.",
-  codeLostHint:
-    "O anterior não pode mais ser mostrado. Crie outro, e o anterior deixa de valer.",
-  codeLostTitle: "Falta guardar um código de recuperação",
-  codeReplaced:
-    "Outra janela criou um código mais novo, então este não vale mais.",
-  codeStored: "Já guardei o código",
-  codeTitle: "Guarde seu código de recuperação",
-  codeUsed: "O código que você usou não vale mais. Guarde este.",
-  copyCode: "Copiar código",
+  code: "Código",
   endedHint:
-    "Suas notas foram apagadas daqui. Para voltar a usar o Pingo neste navegador, peça acesso.",
-  endedTitle: "O acesso deste navegador foi encerrado",
-  expiredHint:
-    "Ninguém respondeu em 10 minutos. Peça de novo com o Pingo aberto em um navegador que você já usa.",
-  expiredTitle: "O pedido expirou",
+    "Suas notas foram apagadas daqui. Se este aparelho é seu, entre de novo.",
+  endedTitle: "O acesso deste aparelho foi encerrado",
   failed: "Não deu certo. Confira sua conexão e tente de novo.",
-  invitationHint:
-    "O Pingo só abre com convite, e não há um para esta conta Google. Nada foi criado para ela.",
-  invitationTitle: "Esta conta não foi convidada",
-  lostBrowsers: "Perdi meus outros navegadores",
-  newCode: "Criar um código novo",
+  mine: "Este aparelho é meu",
+  mineHint: "Abre todas as suas notas e continua aberto aqui.",
   number: "Número",
   privacy: "Privacidade",
-  recover: "Recuperar acesso",
-  recoveryHint:
-    "Use o último código de recuperação que você guardou. Este passa a ser seu único navegador, e o acesso de todos os outros termina.",
-  recoveryRefused: "Este não é o seu código atual. Confira e tente de novo.",
-  recoveryTitle: "Recupere seu acesso",
-  recoveryTooMany:
-    "Foram muitas tentativas. Espere 15 minutos e tente de novo.",
-  refusedHint:
-    "O pedido foi recusado em um navegador seu. Se foi engano, peça de novo e confira o número.",
-  refusedTitle: "Este navegador não foi aceito",
-  signedInAs: "Você entrou como",
+  qrCode: "QR code para ler com o celular",
+  showCode: "Mostrar o QR code",
   signIn: "Entrar com o Google",
   signInAgain: "Entrar de novo",
   signInExpired: "Sua entrada expirou.",
   signInFailedHint: "O Google não concluiu a entrada. Nada mudou.",
   signInFailedTitle: "Você ainda não entrou",
-  signInHint:
-    "Seus pensamentos, prompts e trechos em todos os seus aparelhos. Só com convite.",
-  signInTitle: "Entrar no Pingo",
+  startHint:
+    "A resposta decide o que aparece aqui. Qualquer conta Google serve.",
+  startTitle: "De quem é este aparelho?",
   terms: "Termos",
+  tooMany: (wait) =>
+    `Chegaram pedidos demais desta rede. Tente de novo em ${wait} ou por outra rede, como a do celular.`,
   tryAgain: "Tentar de novo",
   unreachableHint: "Confira sua conexão e tente de novo.",
   unreachableTitle: "Não foi possível falar com o Pingo",
+  workCheck: "Confira se lá aparece este número",
+  workEndedHint:
+    "Você encerrou em um aparelho seu. Para ver notas aqui de novo, libere este computador outra vez.",
+  workEndedTitle: "O acesso deste computador foi encerrado",
+  workHint:
+    "Nada seu aparece aqui antes de você liberar. O código vale uma vez, por 10 minutos.",
+  workNoCamera: "O celular não lê o código?",
+  workNoCameraHint:
+    "No menu do Pingo no celular, escolha “Liberar computador do trabalho” e digite",
+  workOverHint: "Para continuar, libere este computador outra vez.",
+  workOverTitle: "O prazo de acesso acabou",
+  workRefusedHint: "Se foi engano, mostre outro código.",
+  workRefusedTitle: "O pedido foi recusado",
+  workScan: "Aponte a câmera do celular para cá",
+  workScanHint: "O Pingo abre nele e pergunta o que este computador pode ver.",
+  workTitle: "Libere este computador pelo celular",
+  workUnansweredHint: "Ninguém respondeu em 10 minutos.",
+  workUnansweredTitle: "O código expirou",
 };
 
 /** Every text of the entry screens, in the device's language. */

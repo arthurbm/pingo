@@ -20,7 +20,7 @@ Open [capture.html](../../prototypes/capture.html) directly in a browser. Keep t
 
 **Compare drop colors.** The [comparison](../../prototypes/palettes.html) opens on Céu. Change the drop color to compare the adjusted save and copy actions across Mel and Grafite. Changes here are temporary. The [editor](../../prototypes/capture.html) has its own [appearance preferences](#appearance-preferences).
 
-In the full editor, tap Pingo to change the palette, pick a drop color or try four empty states including a blank background. The drawing disappears when writing starts. The collection filter now opens over the results and keeps the current search. Check whether it is still easy to dismiss and inspect the matches.
+In the full editor, tap Pingo to change the palette, pick a drop color or try four empty states including a blank background. The drawing disappears when writing starts. The collection filter of the study opens over the results and keeps the current search. Check whether it is still easy to dismiss and inspect the matches.
 
 **Editor boundary.** Start with plain text and keep the existing verbatim copy check. A rich editor would require decisions about paste conversion, markup and clipboard output. If long notes become hard to scan, first test light formatting in the reading view while leaving the source untouched.
 
@@ -33,6 +33,13 @@ In the full editor, tap Pingo to change the palette, pick a drop color or try fo
 ## Appearance preferences
 
 **Agreed.** Tap Pingo to preview Mel or Grafite and choose Laranja, Creme, Sol, Goiaba, Menta or Céu. Start with Mel and Laranja. The first switch to Grafite uses Creme. Remember the last [drop color](../../prototypes/pingo-motion.js) for each [theme](../../prototypes/palettes.css) in the current browser. Keep face B, proportions and gestures consistent. The plane, clouds, stars and trail always follow the selected drop color, including in illustration previews. Other palettes remain in the comparison tool.
+
+**Now in the app.** [`themes.css`](../../apps/web/src/appearance/themes.css) holds Grafite and the other five drops, on top of [Mel with Laranja](../../packages/theme/mel.css), which the landing page shares. Nothing else in the app names a color. [A test](../../apps/web/test/themes.test.ts) computes contrast for all twelve combinations and fails on a fixed color elsewhere. The app differs from the study in this:
+
+- The action of Céu is lighter and closer to cyan, because the study's blue was hard to tell from the **Collection** Trabalho.
+- Selected text takes the drop color instead of the browser's blue.
+- The choice is under “Aparência” in the Pingo menu, in a sheet that hardly dims the page. Search finds only **Notes**, so it does not lead there.
+- The choice is stored under `pingo-appearance`. It outlives a sign-out, so the sign-in screens keep it. A work browser stores nothing and stays in Mel with Laranja.
 
 **Adjusted accents.** Each of the twelve theme and drop combinations has a tuned action color. Apply it automatically to Nova nota and Copy, with a lighter shade for focus and selection. A fixed orange action competed with a blue plane on Mel. Using Goiaba unchanged made Copy look destructive. Keep **Labels** and filter names neutral. Highlight the active filter icon. Preserve **Collection** markers and visibility warnings independently. In the editor, Ctrl/Cmd+K followed by “Aparência” also finds the controls.
 
@@ -50,11 +57,13 @@ Keep one face across devices. Scale the whole drop to suit the space. An initial
 
 **Selected face.** Use B in the editor. Its taller, wider eyes and small smile keep the drop cheerful at rest and legible on the phone. To revisit the alternatives, open the [three-face archive](../../prototypes/faces.html) and compare the same ten gestures at 48 px and enlarged. A retains the original wide smile. C uses the library’s own eye shapes without a mouth, cheeks or eye highlights.
 
+**Now in the app.** [`packages/mascot`](../../packages/mascot/README.md) has every gesture below, and `pnpm motion` plays them. It differs from the study in this: the nap ends still after three breaths, network faces act once or twice and hold, every prop takes its color from the drop, and only one Pingo moves at a time.
+
 **Try the reactions.** The [custom poses](../../prototypes/pingo-states.js) and [renderer](../../prototypes/pingo-motion.js) share the same clock. The following behaviors are proposals.
 
 - **Empty editor.** Pingo blinks, glances around and leans in after ten seconds. A custom pose closes the eyes after 22 seconds without interaction. Tap the plane for one flight. Typing cancels it immediately. Avoid drawing attention to other notes during capture.
 - **Writing or dictation.** Follow the pencil tip with the eyes. Run a single sweep in the header and settle while the draft remains open. The larger reviewer preview repeats the full stroke. Text input triggers this behavior. The app never listens to the microphone or infers speech activity.
-- **Local feedback.** Nod when a note enters the in-memory list and wink after the clipboard write succeeds. In the app, distinguish a local save from a server acknowledgement. Always include a text status.
+- **Local feedback.** The study nods when a note enters the in-memory list. The app nods only when the server confirms it. Wink after the clipboard write succeeds. In the app, distinguish a local save from a server acknowledgement. Always include a text status.
 - **Simulated network feedback.** In the study, Pingo tracks a paper plane during a slow send and waits under a crossed-out cloud while offline. On failure an exclamation mark appears beside the drop so the face remains visible. Pair a failure with recovery controls. Reserve `done` for an occasional milestone such as the first verified cross-device delivery. A server acknowledgement alone cannot establish that another client received a note. Skip `thinking` because capture does not involve AI processing.
 
 **Face revision.** [Compare the three expressions](../../prototypes/expressions.html) and tap each drop to interrupt its animation. The first smile was a hole cut through the body. When the eyes turned, the hole distorted independently. The [canvas renderer](../../prototypes/pingo-motion.js) now draws the cheeks, mouth and eyelids in the projected eye plane. Check the face from both sides, especially during the writing sweep. In the nap, check the change from yawning to breathing and interrupt it by typing.
@@ -126,7 +135,100 @@ Use the [two dark themes and adjusted accents](#appearance-preferences) with sub
 - **A slower processor.** With Chromium slowed four times on a busy laptop, opening and the first letter each took about 0.9 s, and later letters 0.2 s. No real phone was measured.
 - **`Notes.list`.** 48 ms for 5,000 **Notes** in `workerd`, and 14 ms to encode them. The clock there stands still while code runs, so both come from repeating the step 20 times within one connection and timing it from outside. The object does nothing else for those 60 ms, once per connection.
 - **The snapshot.** 4.5 MB of JSON in one frame. It arrived 0.5–0.9 s after the page asked, and the list was on screen 0.7–1.2 s later. Over a real network its size decides: uncompressed, it takes 3.6 s at 10 Mbit/s, on every connection and reconnection. This is fine for the pilot and the first thing to change if someone gets near 5,000 **Notes**. Whether Cloudflare compresses it was not checked.
-- **Rows out of sight.** Opening any dialog restyled all 45,000 elements of the list, twice, and took 0.7 s. The list now lets the browser skip those rows (`content-visibility`), which leaves 5,000 elements and the times above.
+- **Rows out of sight.** Opening any dialog restyled all 45,000 elements of the list, twice, and took 0.7 s. The list, now only on the phone, lets the browser skip those rows (`content-visibility`), which leaves 5,000 elements and the times above. The computer opens on the [grid](#grid-on-the-computer).
+
+**Misspellings, 2026-12-22.** The same laptop, now with 5,000 synthetic **Notes** of 18,000 distinct words, before and after suggestions. From an input to the frame that shows it, as medians, in headless Chromium 161 on the built app.
+
+| What | Before | With suggestions | Before, slowed 4× | With suggestions, slowed 4× |
+| --- | --- | --- | --- | --- |
+| Open the search | 77 ms | 59–102 ms | 437 ms | 222–245 ms |
+| First letter | 134–211 ms | 121–161 ms | 820 ms | 542–658 ms |
+| Each later letter | 15–28 ms | 16–18 ms | 110 ms | 63–82 ms |
+| A misspelled word | finds nothing | 17–24 ms | finds nothing | 60–79 ms |
+| Each arrow key | 15–18 ms | 14–16 ms | 34 ms | 42–46 ms |
+
+The laptop was busier in some runs than in others, so read these as “no slower”, not as a gain. The words of all **Notes** are ready about 1 s after the search opens, or 2.5–3.6 s slowed four times. A letter typed meanwhile waits at most 12 ms for them.
+
+What is offered: words of three letters or more, whole, with one wrong, missing or extra letter or one swapped pair. Three letters are near too much, so they are only offered when nothing matches exactly. A query of several words needs all of them, each as written or nearly. A word with a digit or a sign in it, such as `C#` or `ABC-123`, only means itself.
+
+### Long notes
+
+**Decided 2026-12-22.** The body is drawn as text in blocks of a few thousand characters, and the browser leaves out those that are out of sight (`content-visibility`). They end where a line ends. A single paragraph of more than 12,000 characters breaks between two sentences, so one line there ends early. Links and code are told apart just before they come into sight. Every character stays where it was, code marks included, and copying a selection takes the text itself, not what the browser makes of the page.
+
+**Measured, 2026-12-22.** The longest task in ms, with **Notes** of 490 KB and the processor slowed four times, in the installed Chrome 159 on the built app. “Before” is the version without blocks, on the computer. The ranges cover a computer and a phone-sized window.
+
+| What | One line | 17,000 lines | 5,400 links | 1,900 bits of code |
+| --- | --- | --- | --- | --- |
+| Open to read, before | 730 | 840 | 821 | 874 |
+| Open to read | under 135 | under 80 | 61–82 | 114–163 |
+| Scroll, and jump to the end | none | none | none | none |
+| From the editor back to reading, before | 578 | 698 | 889 | 1,031 |
+| From the editor back to reading | 59–68 | 131–141 | 72–74 | 150 |
+| Open the editor | 734–809 | 1,727–2,102 | 697–1,003 | 1,550–1,916 |
+| Type at the start | 273–368 | 89–100 | 67–73 | 82–93 |
+| Type at the end | 115–161 | 181–187 | 51–56 | 176–177 |
+| Save | 108–122 | 116–134 | 53–57 | 91–127 |
+
+Showing the grid or the phone's list with all four of them takes 230 to 470 ms, about the same as before.
+
+- **The editor is the browser's own text area**, which lays out all of its text at once. It takes about 0.2 to 0.5 s without the slowdown, once, each time the editor of such a **Note** opens. A text area alone in an empty page takes 0.3 s with 17,000 lines. It is what a phone keyboard and dictation work best with, so it stays.
+- **Typing.** Pingo's own work for each key fell from about 80 ms to 25–45 ms, slowed four times, because the framework no longer reads the whole text to tell whether it changed. The rest is the text area.
+- **Chromium 161**, which came with the test tool, takes 5.8 s to lay out a text area with 17,000 lines, without any slowdown and in an empty page too. It is in its style step and grows with the square of the lines. The stable version that day was 159, which does not do it. Look again when 161 is out.
+- **Selecting all** of such a **Note** by hand draws all of it, which takes 0.5 to 1 s slowed. The Copy button does not.
+
+Firefox was tried by hand once: reading, the jump, continuing at the end and copying all were right. No Safari and no real phone.
+
+### Grid on the computer
+
+**Decided 2026-12-22.** The computer opens on a grid of **Notes** instead of a list beside one open **Note**. Two layouts were built with the same 40 texts in Portuguese and compared at 800, 1440 and 1920 px.
+
+- **Lanes**, where each card goes to the shortest column, leave no gaps inside. But the eye cannot tell which card comes next, every card has the same width and the columns end at different heights.
+- **Blocks**, the one chosen, fill the full width a few **Notes** at a time: a row of cards of equal height, or a tall card beside two rows. Longer texts get more columns. Of all the ways to cut the next **Notes** into blocks, the one that hides the least text and leaves the least empty paper wins. The order on screen, in the document and for the keyboard is the same, newest first.
+
+Cards are placed by position and size alone, so a later animation can use `transform`. Notes are arranged in pages of 24 to 72, cut by their IDs from the oldest one. A new **Note** therefore moves only the cards of its own page. The first pages are arranged at once and the rest while the browser is idle. Only the cards near the screen exist in the document, so the browser's own Ctrl/Cmd+F does not find the others. Pingo's search does.
+
+**Measured in the app, 2026-12-22.** One owner had 5,000 synthetic **Notes**. The built app ran in headless Chromium with the local development Worker, on a laptop shared with other work.
+
+| What | 1440 × 900 | 1440 × 900, processor slowed 4× | 1920 × 1080, slowed 4× |
+| --- | --- | --- | --- |
+| First cards after navigation | 0.7 s | 2.0 s | 1.8–2.8 s |
+| Frame while scrolling 60 px each, median | 17 ms | 17 ms | 18–28 ms |
+| The same, p95 | 19 ms | 29 ms | 36–70 ms |
+| Frame while scrolling 1,200 px each, median | 22 ms | 101 ms | 114–148 ms |
+| Arrow key | 19–32 ms | 25–79 ms | 23–116 ms |
+| End and Home | 15–30 ms | 54–69 ms | 73–79 ms |
+| Open a **Note** | 78 ms | 182 ms | 236–295 ms |
+
+The last column goes from a quiet to a busier moment of the laptop. Without slowing, everything stays near one frame. Slowed four times on the wide window, ordinary scrolling can drop to about 36 frames per second, and dragging the scroll bar across thousands of **Notes** visibly lags. A **Note** that arrives causes no long task. No other computer, no Safari or Firefox and no screen reader was tried.
+
+**Filter, 2026-12-22.** The grid and the phone's list start with a row of places: the **Inbox** and each **Collection**, the favorites first. Choosing one leaves only that one in the row, beside “Mostrar tudo”. Three rows were compared. One that always shows every place keeps the names of everything else in sight, and on a phone the chosen one can scroll out of view. A single button that opens a list hides what there is and takes two taps every time. With more than seven places, the last button opens a list of all.
+
+**Actions of a card, 2026-12-22.** With editing, pins, **Labels**, the archive and **Trash**, a card has five actions besides Copy. Three ways to show them were compared on the same cards.
+
+- **All as icons.** One click for each, but on a narrow card they cover the date and reach its middle, where people press to open it. Six icons in a row are also hard to tell apart.
+- **All in a menu.** The calmest, but putting a **Note** away takes two clicks, and that is what people do most after copying.
+- **The archive and a menu**, the one chosen. Copy always shows. A mouse or the keyboard on a card also shows the archive and “Mais ações”, which has the rest in words. A pinned card has the grip in place of the archive. A finger always sees the menu and the grip. So a card never has more than three buttons.
+
+**Pinned Notes, 2026-12-22.** They come first, in rows of equal cards with a heading of their own. In the blocks of the rest, a card would change its size and its neighbours at every move, and somebody who puts texts in order by hand looks for them by place. The grip moves one by mouse, finger or keyboard, and pressing the grip of another one drops it there.
+
+With the same 5,000 **Notes**, 1,000 of them labelled and ten pinned, the grid was measured beside the version before it. Frames while scrolling, the arrow keys, End and Home and opening a **Note** took about as long, also with the processor slowed four times.
+
+**Motion on the grid, 2026-12-22.** The page changes first and at once. Only pictures travel after that, by `transform` and `opacity`, so nothing waits for them and a second change goes on from the place on screen. `apps/web/src/moves/plan-moves.ts` has the rules of what moves.
+
+- A card that leaves used to rearrange its whole page of 24 to 72 cards, and half of the screen crossed the other half. Now only the blocks around it are chosen again. The rest goes up or down, and an undo puts every card back where it was.
+- If this browser may not show a **Note** any more, nothing moves at all, not even the cards that stay. A card that was put away fades as a picture only while the browser still has the **Note**, and a picture on its way goes at once when that ends.
+- Pingo looks once the cards are in place, one time for many in a row. Drawing him while they moved made the browser work out every card again in each frame.
+
+Archiving ten cards in a row, 300 ms apart, with 5,000 synthetic **Notes** and the processor slowed four times, in headless Chromium, against the version without motion. Two runs each on a laptop with other work. The notes and their order were right each time and nothing was left over.
+
+| | 1440 × 900 before | 1440 × 900 now | 1920 × 1080 before | 1920 × 1080 now |
+| --- | --- | --- | --- | --- |
+| From the click to the next cards on screen, median | 163–170 ms | 176–235 ms | 257–276 ms | 295–356 ms |
+| The same, slowest | 204–227 ms | 228–394 ms | 400–410 ms | 405–425 ms |
+| Between frames while cards move, median | no motion | 17 ms | no motion | 17 ms |
+| The same, p95 | no motion | 32 ms | no motion | 87–89 ms |
+
+Without slowing, the median from the click is 58 ms at 1440 (40 before) and 115 ms at 1920 (58 before).
 
 ### Keyboard acceptance checks
 

@@ -1,27 +1,33 @@
 import { accessSync } from "node:fs";
 import { resolve } from "node:path";
-import { deployments, isDeployment } from "../deployments.ts";
+import { parseArgs } from "node:util";
 import { build } from "./build.ts";
-import { ask, findDatabase, MIGRATIONS, run } from "./cf.ts";
+import { deploymentCalled } from "./cf.ts";
+import { checkOnline } from "./check-live.ts";
+import { upload } from "./upload.ts";
 
-const [deployment, secretsFile] = process.argv.slice(2);
-if (!(isDeployment(deployment) && secretsFile)) {
-  throw new Error(
-    "Usage: pnpm deploy:development <secrets file> or pnpm deploy:production <secrets file>"
-  );
-}
+/**
+ * Everything that publishing from a computer does. GitHub runs each part.
+ *
+ *     <deployment> [<secrets file>] [--take <address>]... [--with-restore]
+ */
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: {
+    take: { default: [], multiple: true, type: "string" },
+    /** For as long as a restore takes. See docs/backup.md. */
+    "with-restore": { default: false, type: "boolean" },
+  },
+});
+const [name, secretsFile] = positionals;
+const deployment = deploymentCalled(name);
 // pnpm runs scripts in the package. A relative path means where you typed it.
-const secrets = resolve(process.env.INIT_CWD ?? ".", secretsFile);
-accessSync(secrets);
+const secrets =
+  secretsFile && resolve(process.env.INIT_CWD ?? ".", secretsFile);
+if (secrets) {
+  accessSync(secrets);
+}
 
-build(deployment);
-
-const { database } = deployments[deployment];
-const id =
-  findDatabase(database) ??
-  ask<{ uuid: string }>("d1", "create", "--name", database).uuid;
-// First, so the new Worker never meets an old schema. Migrations only add.
-run("d1", "migrations", "apply", id, "--dir", MIGRATIONS);
-
-// Exactly the files that were checked.
-run("deploy", "--prebuilt", "--mode", deployment, "--secrets-file", secrets);
+build(deployment, values["with-restore"]);
+upload(deployment, { ...(secrets && { secrets }), take: values.take });
+await checkOnline(deployment);

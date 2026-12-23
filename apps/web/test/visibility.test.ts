@@ -1,7 +1,9 @@
-import { Effect } from "effect";
+import type { Duration } from "effect";
+import { Effect, Stream } from "effect";
 import { TestClock } from "effect/testing";
 import { expect, it } from "vitest";
 import type { NoteSync } from "#notes/note-sync";
+import { revealOf } from "#notes/reveal";
 import { visibilityOf } from "#notes/visibility";
 import { FAMILY, makeServer, onPhone, WORK } from "./sync.ts";
 
@@ -75,5 +77,72 @@ it("does not count as unseen a note that never quite left work", () => {
 
       expect(sync.get(ID)?.held).toMatchObject({ back: null, seen: true });
     })
+  );
+});
+
+/** Moves the clock, and lets everything that follows from it happen. */
+const pass = (time: Duration.Input) =>
+  Effect.andThen(
+    TestClock.adjust(time),
+    Effect.repeat(TestClock.adjust(0), { times: 9 })
+  );
+
+/** Every moment of the reveal, for as long as the test runs. */
+const reveals = (sync: NoteSync["Service"]) => {
+  const seen: { readonly turn: number; readonly waiting: boolean }[] = [];
+  return Stream.runForEach(revealOf(sync.changes, ID), (moment) =>
+    Effect.sync(() => seen.push(moment))
+  ).pipe(Effect.forkScoped, Effect.andThen(pass(0)), Effect.as(seen));
+};
+
+it("marks the moment when the server shows a note at work, and once", () => {
+  const server = makeServer();
+  return onPhone(server, (sync) =>
+    Effect.gen(function* () {
+      const seen = yield* reveals(sync);
+      sync.edit(ID, { body: "ata", collection: WORK });
+      sync.flush(ID);
+      yield* pass("4900 millis");
+      expect(seen.at(-1)).toEqual({ turn: 0, waiting: true });
+      yield* pass("200 millis");
+      expect(seen.at(-1)).toEqual({ turn: 1, waiting: false });
+
+      // Writing more in it is not another reveal.
+      sync.edit(ID, { body: "ata da reunião" });
+      yield* pass("10 seconds");
+      expect(seen.at(-1)).toEqual({ turn: 1, waiting: false });
+    }).pipe(Effect.scoped)
+  );
+});
+
+it("marks nothing when the person takes the note back in time", () => {
+  const server = makeServer();
+  return onPhone(server, (sync) =>
+    Effect.gen(function* () {
+      const seen = yield* reveals(sync);
+      sync.edit(ID, { body: "ata", collection: WORK });
+      sync.flush(ID);
+      yield* pass("2 seconds");
+      sync.edit(ID, { collection: null });
+      sync.flush(ID);
+      yield* pass("10 seconds");
+      expect(seen.at(-1)).toEqual({ turn: 0, waiting: false });
+    }).pipe(Effect.scoped)
+  );
+});
+
+it("waits for the server, however long that takes", () => {
+  const server = makeServer();
+  return onPhone(server, (sync) =>
+    Effect.gen(function* () {
+      const seen = yield* reveals(sync);
+      server.turn("off");
+      sync.edit(ID, { body: "ata", collection: WORK });
+      yield* pass("20 seconds");
+      expect(seen.at(-1)).toEqual({ turn: 0, waiting: true });
+      server.turn("on");
+      yield* pass("1 minute");
+      expect(seen.at(-1)).toEqual({ turn: 1, waiting: false });
+    }).pipe(Effect.scoped)
   );
 });

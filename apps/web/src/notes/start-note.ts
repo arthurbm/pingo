@@ -5,12 +5,13 @@ import type { LocalNote } from "./note-record.ts";
 import { NoteSync } from "./note-sync.ts";
 
 /** An editor nothing was ever kept from. Leaving it would change nothing. */
-const isEmpty = (note: LocalNote | undefined) =>
+export const isEmpty = (note: LocalNote | undefined) =>
   !note || (note.draft && isBlank(note));
 
-/** One that a new **Note** can use: also still headed for the **Inbox**. */
+/** One that a new **Note** can use: with no **Label**, and for the **Inbox**. */
 const isUntouched = (note: LocalNote | undefined) =>
-  isEmpty(note) && (note?.collection ?? null) === null;
+  !note ||
+  (isEmpty(note) && note.collection === null && note.labels.length === 0);
 
 /**
  * Closes one **Note** and readies the opening editor for another. The text goes

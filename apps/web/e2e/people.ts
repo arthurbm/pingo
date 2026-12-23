@@ -1,30 +1,27 @@
-import { execFile } from "node:child_process";
-import { readdir, readFile, stat } from "node:fs/promises";
-import { join } from "node:path";
-import { promisify } from "node:util";
-import type { BrowserContext, Page } from "@playwright/test";
+import { OWNER_HEADER } from "@pingo/domain";
+import type { APIRequestContext, BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import { atRest } from "./sheet.ts";
+import { inTheApp } from "./computer.ts";
+import { scan } from "./scan.ts";
 
 const PORT = process.env.PINGO_E2E_PORT ?? "5199";
 /** Google is next to the app, on the development server. */
 const GOOGLE = `http://localhost:${PORT}`;
 
-/** Someone with a Google account, whom nobody invited yet. */
-export const newPerson = async (page: Page) => {
+const BACK = /^\/(?:$|sign-in$|allow\/)/u;
+
+/** Someone with a Google account, whom Pingo never saw. */
+export const newPerson = async (
+  page: Page,
+  account: { readonly emailVerified?: boolean } = {}
+) => {
   const email = `${crypto.randomUUID()}@example.com`;
   const added = await page.request.post(`${GOOGLE}/emulated-google/people`, {
-    data: { email, subject: crypto.randomUUID() },
+    data: { email, subject: crypto.randomUUID(), ...account },
   });
   expect(added.ok()).toBe(true);
   return email;
 };
-
-/** Runs the operator's own command against the server under test. */
-export const invite = (email: string) =>
-  promisify(execFile)("node", ["scripts/invite.ts", "local", email], {
-    env: { ...process.env, PINGO_PORT: PORT },
-  });
 
 /**
  * Picks the account on the page Google shows, and ends once the browser is back
@@ -32,60 +29,53 @@ export const invite = (email: string) =>
  */
 export const pickAccount = async (page: Page, email: string) => {
   await page.getByRole("button", { name: email }).click();
-  // Whom nobody invited goes back to where one signs in.
-  await page.waitForURL(({ pathname }) => ["/", "/sign-in"].includes(pathname));
+  // Who could not sign in goes back to where one does, and whoever scanned a QR
+  // code to its request.
+  await page.waitForURL(({ pathname }) => BACK.test(pathname));
 };
 
-/** Signs in and activates the first browser. Returns the recovery code. */
-export const activate = async (page: Page, email: string) => {
+/** Signs in on a device of the person's own, which is all it takes. */
+export const enter = async (page: Page, email: string) => {
   await page.getByRole("button", { name: "Entrar com o Google" }).click();
   await pickAccount(page, email);
-  await page.getByRole("button", { name: "Ativar este navegador" }).click();
-  const code = await page.getByLabel("Código de recuperação").innerText();
-  await page.getByRole("button", { name: "Já guardei o código" }).click();
-  await expect(
-    page.getByRole("textbox", { name: "Texto da nota" })
-  ).toBeFocused();
-  return code;
+  await inTheApp(page);
 };
 
-/** Signs in on another browser and lets it in from a trusted one. */
-export const letIn = async (trusted: Page, page: Page, email: string) => {
-  await page.getByRole("button", { name: "Entrar com o Google" }).click();
-  await pickAccount(page, email);
-  await trusted
-    .getByRole("button", { name: "Um navegador quer entrar" })
-    .click();
-  await atRest(trusted.getByRole("dialog"));
-  await trusted.getByRole("button", { name: "Permitir acesso" }).click();
-  await expect(
-    page.getByRole("textbox", { name: "Texto da nota" })
-  ).toBeFocused();
+/** Shows the QR code of a work computer, and reads it as a camera would. */
+export const askAtWork = async (work: Page) => {
+  await work.getByRole("link", { name: "Mostrar o QR code" }).click();
+  return await scan(work);
 };
 
-const EMAILS = ".cloudflare/tmp/email";
-const PIN = /^\d{6}$/mu;
+/** Answers with these **Collections**, on a phone that is in. */
+export const allow = async (
+  phone: Page,
+  scanned: string,
+  { collections, hours }: { collections: readonly string[]; hours: string }
+) => {
+  await phone.goto(scanned);
+  for (const name of collections) {
+    // biome-ignore lint/performance/noAwaitInLoops: one tap after the other.
+    await phone.getByRole("button", { name }).click();
+  }
+  await phone.getByRole("button", { name: hours }).click();
+  await phone.getByRole("button", { name: "Permitir acesso" }).click();
+  await expect(
+    phone.getByRole("heading", { name: "Computador liberado" })
+  ).toBeVisible();
+};
 
 /**
- * The PIN in the only email sent since `since`. The development server writes
- * each one to a file instead of sending it.
+ * What the app sends along with each request: that it comes from the app, and
+ * whose page it is. A request from a test has no page.
  */
-export const readPin = async (since: number) => {
-  let pin: string | undefined;
-  await expect
-    .poll(async () => {
-      const files = await readdir(EMAILS, { recursive: true }).catch(() => []);
-      for (const file of files.filter((name) => name.endsWith(".txt"))) {
-        const path = join(EMAILS, file);
-        // biome-ignore lint/performance/noAwaitInLoops: there are only a few.
-        if ((await stat(path)).mtimeMs >= since) {
-          pin = PIN.exec(await readFile(path, "utf8"))?.[0];
-        }
-      }
-      return pin;
-    })
-    .toBeDefined();
-  return pin ?? "";
+export const asPage = async (
+  request: APIRequestContext,
+  origin = test.info().project.use.baseURL ?? ""
+) => {
+  const current = await request.get(`${origin}/api/browser`);
+  const { owner } = await current.json();
+  return { [OWNER_HEADER]: String(owner), origin };
 };
 
 /** Saves one note per text straight through the contract, in order. */
@@ -98,8 +88,7 @@ export const seed = async (
     readonly hold?: number;
   } = {}
 ) => {
-  // A write must come from the app, and a request from a test has no page.
-  const headers = { origin: test.info().project.use.baseURL ?? "" };
+  const headers = await asPage(browser.request);
   for (const body of texts) {
     // biome-ignore lint/performance/noAwaitInLoops: the order of the notes matters.
     const response = await browser.request.put(
@@ -116,6 +105,6 @@ export const seed = async (
         headers,
       }
     );
-    expect(response.ok()).toBe(true);
+    expect(response.ok(), await response.text()).toBe(true);
   }
 };

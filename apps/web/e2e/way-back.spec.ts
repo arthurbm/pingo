@@ -1,5 +1,6 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./browsers.ts";
+import { startNote } from "./computer.ts";
 import { atOnce } from "./keys.ts";
 import { seed } from "./people.ts";
 import { atRest } from "./sheet.ts";
@@ -7,18 +8,18 @@ import { atRest } from "./sheet.ts";
 /**
  * What a person does, one letter each: `k` is Ctrl+K, `e` Escape, `E` a second
  * one before the page did anything about the first, `c` Enter to copy the first
- * result, and `d` a press on the destination, which leaves the cursor in the
- * text.
+ * result, and `d` and `l` a press on the destination and on the labels, which
+ * leave the cursor in the text.
  */
 const TO_THE_TEXT = [
-  ["ke", "kk", "kc", "kE", "de", "keke", "kkke"],
+  ["ke", "kk", "kc", "kE", "de", "le", "keke", "kkke"],
   ["kekk", "kekc", "kcke"],
-  ["dede", "dkee", "kekeke"],
+  ["dede", "lele", "dkee", "kekeke"],
   ["deke", "kede", "dkE"],
 ];
 /** These end with a dialog open, the one below in the last. */
 const TO_A_DIALOG = [
-  ["k", "d", "kek", "ked"],
+  ["k", "d", "l", "kek", "ked"],
   ["dek", "dk", "dke"],
 ];
 
@@ -28,6 +29,7 @@ const open = async (desktop: BrowserContext) => {
   const page = await desktop.newPage();
   await page.goto("/");
   await expect(page.getByRole("listitem")).toHaveCount(2);
+  await startNote(page);
   return page;
 };
 
@@ -73,6 +75,15 @@ const lost = (page: Page, walks: readonly string[], end: "dialog" | "text") =>
           document.execCommand("insertText", false, key);
         }
       };
+      /** Presses what opens a dialog under the text. */
+      const tap = (name: string) =>
+        Array.from(
+          document.querySelectorAll<HTMLElement>(
+            `form button[aria-haspopup=dialog][aria-label^="${name}"]`
+          )
+        )
+          .find((button) => button.checkVisibility())
+          ?.click();
       const acts: Record<string, () => unknown> = {
         c: async () => {
           while (!document.querySelector("[role=option]")) {
@@ -81,10 +92,8 @@ const lost = (page: Page, walks: readonly string[], end: "dialog" | "text") =>
           }
           press("Enter");
         },
-        d: () =>
-          document
-            .querySelector<HTMLElement>("form button[aria-haspopup=dialog]")
-            ?.click(),
+        d: () => tap("Destination"),
+        l: () => tap("Labels"),
         E: () => {
           press("Escape");
           press("Escape");

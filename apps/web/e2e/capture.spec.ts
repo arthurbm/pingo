@@ -1,10 +1,13 @@
-import type { BrowserContext, Page } from "@playwright/test";
+import type { BrowserContext, Page, Route } from "@playwright/test";
 import { expect, test } from "./browsers.ts";
+import { startNote } from "./computer.ts";
 import { keptOnDevice } from "./device.ts";
 
 const WRITES = "**/api/notes/*";
 const PENDING = /Pendente/u;
 const MINUTE = 60_000;
+/** The script of the app, in its page. */
+const INDEX = /\/assets\/index-[\w-]+\.js/u;
 
 /** Opens the app and waits until it could open again without a connection. */
 const openPersonal = async (
@@ -135,7 +138,7 @@ test("the offline copy opens only the app's own screens", async ({ phone }) => {
     const response = await app.goto(path);
     expect(response?.fromServiceWorker(), path).toBe(false);
   }
-  for (const path of ["/", "/notes", "/notes/some-note"]) {
+  for (const path of ["/", "/notes", "/notes/some-note", "/trash"]) {
     // biome-ignore lint/performance/noAwaitInLoops: One tab opens one page at a time.
     const response = await app.goto(path);
     expect(response?.fromServiceWorker(), path).toBe(true);
@@ -206,6 +209,64 @@ const leftOnDevice = (page: Page) =>
     };
   });
 
+/**
+ * Installs the offline copy once more, as an update does, and returns how that
+ * ended. Playwright cannot answer for a changed `/sw.js`, so it is the same one
+ * for addresses that the app does not have.
+ */
+const installAgain = (page: Page) =>
+  page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.register("/sw.js", {
+      scope: "/installed-again/",
+    });
+    const worker = registration.installing;
+    const outcome = await new Promise((resolve) => {
+      worker?.addEventListener("statechange", () => {
+        if (worker.state === "activated" || worker.state === "redundant") {
+          resolve(worker.state);
+        }
+      });
+    });
+    await registration.unregister();
+    return outcome;
+  });
+
+test("the offline copy only takes one whole version", async ({ phone }) => {
+  const app = await openPersonal(phone);
+  const page = new URL("/", app.url()).href;
+  // Right after a deployment, the version from before may answer some requests:
+  // with its own page, also for a file that it does not know.
+  const mixes: [string, (route: Route) => Promise<void>][] = [
+    [
+      "**/assets/index-*.js",
+      async (route) =>
+        route.fulfill({ response: await route.fetch({ url: page }) }),
+    ],
+    [
+      page,
+      async (route) => {
+        const response = await route.fetch();
+        const body = (await response.text()).replace(
+          INDEX,
+          "/assets/index-before.js"
+        );
+        await route.fulfill({ body, response });
+      },
+    ],
+  ];
+
+  for (const [url, answer] of mixes) {
+    // biome-ignore-start lint/performance/noAwaitInLoops: One mix after another.
+    await phone.route(url, answer);
+    expect(await installAgain(app), url).toBe("redundant");
+    await phone.unroute(url);
+    await app.reload();
+    await expect(bodyOf(app)).toBeFocused();
+    // biome-ignore-end lint/performance/noAwaitInLoops: One mix after another.
+  }
+  expect(await installAgain(app)).toBe("activated");
+});
+
 test("a browser that stops being personal removes what it kept", async ({
   phone,
 }) => {
@@ -215,6 +276,9 @@ test("a browser that stops being personal removes what it kept", async ({
   await expect
     .poll(() => leftOnDevice(app))
     .toMatchObject({ rows: [2], workers: 1 });
+  await app.evaluate(() =>
+    localStorage.setItem("pingo-appearance", '{"theme":"grafite"}')
+  );
 
   await notPersonal(phone);
   await app.reload();
@@ -415,6 +479,97 @@ test("two windows never send the same pending text twice", async ({
   expect(await serverNotes(desktop)).toEqual(["aberta aqui"]);
 });
 
+/** Two windows of the phone, offline, with the same note open in both. */
+const twoWindowsOffline = async (phone: BrowserContext, text: string) => {
+  const first = await openPersonal(phone);
+  await first.keyboard.type(text);
+  await expect(saved(first)).toBeVisible();
+  const second = await phone.newPage();
+  await second.goto("/notes");
+  await rows(second).filter({ hasText: text }).getByRole("link").first().tap();
+  await second.getByRole("link", { name: "Editar" }).tap();
+  await expect(bodyOf(second)).toHaveValue(text);
+  await phone.setOffline(true);
+  return { first, second };
+};
+/** Adds to the text at its end, and waits until the device has it. */
+const addTo = async (page: Page, more: string) => {
+  await bodyOf(page).focus();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type(more);
+  await keptOnDevice(page, more);
+};
+
+test("a window leaves alone what another one did not send", async ({
+  desktop,
+  phone,
+}) => {
+  const { first, second } = await twoWindowsOffline(phone, "lista");
+  await addTo(second, " da segunda janela");
+  // While it is open, each retry would write the text again.
+  await killed(second);
+
+  // The first window is done with that note, and keeps the next one instead.
+  await first.bringToFront();
+  await plus(first).tap();
+  await first.keyboard.type("outra ideia");
+  await keptOnDevice(first, "outra ideia");
+  await killed(first);
+
+  const again = await phone.newPage();
+  await again.goto("/notes");
+  await expect(
+    rows(again).filter({ hasText: "lista da segunda janela" })
+  ).toHaveCount(1);
+  await phone.setOffline(false);
+  await expect(rows(again).filter({ hasText: PENDING })).toHaveCount(0);
+  expect(await serverNotes(desktop)).toEqual([
+    "lista da segunda janela",
+    "outra ideia",
+  ]);
+});
+
+test("the texts of two windows for one note both outlive them, once each", async ({
+  desktop,
+  phone,
+}) => {
+  const { first, second } = await twoWindowsOffline(phone, "lista");
+  await addTo(second, " dois");
+  await killed(second);
+  await addTo(first, " um");
+  await killed(first);
+
+  // One that takes both over and dies before the device keeps anything of it.
+  const brief = await phone.newPage();
+  await brief.addInitScript(() => {
+    const { transaction } = IDBDatabase.prototype;
+    IDBDatabase.prototype.transaction = function (stores, mode, options) {
+      if (options?.durability === "strict") {
+        throw new DOMException("full", "QuotaExceededError");
+      }
+      return transaction.call(this, stores, mode, options);
+    };
+  });
+  await brief.goto("/");
+  // Whoever comes back finds the text of the window that they left last.
+  await expect(bodyOf(brief)).toHaveValue("lista um");
+  await openList(brief);
+  await expect(rows(brief)).toHaveCount(2);
+  await expect(statusWith(brief, "só nesta janela")).toBeVisible();
+  await killed(brief);
+
+  const again = await phone.newPage();
+  await again.goto("/notes");
+  await expect(rows(again).filter({ hasText: PENDING })).toHaveCount(2);
+  await phone.setOffline(false);
+  await expect(rows(again).filter({ hasText: PENDING })).toHaveCount(0);
+  await again.close();
+  expect(await serverNotes(desktop)).toEqual(["lista dois", "lista um"]);
+  // Nothing is left to be sent once more.
+  await (await phone.newPage()).goto("/notes");
+  expect(await serverNotes(desktop)).toEqual(["lista dois", "lista um"]);
+});
+
 test("text the device refuses to keep can be copied and tried again", async ({
   phone,
 }) => {
@@ -491,11 +646,14 @@ test("Ctrl+Enter starts a private note from one being edited", async ({
   const computer = await desktop.newPage();
   await computer.clock.install();
   await computer.goto("/");
-  const body = computer.getByRole("textbox", { name: "Note text" });
-  await expect(body).toBeFocused();
+  const body = await startNote(computer);
   await computer.keyboard.type("antiga");
+  await computer.getByRole("link", { name: "Done" }).click();
   await computer.getByRole("link", { name: "antiga" }).click();
-  await computer.getByRole("link", { name: "Edit" }).click();
+  await computer
+    .getByRole("article")
+    .getByRole("link", { name: "Edit" })
+    .click();
   await expect(body).toBeFocused();
   await computer.keyboard.press("Home");
   await computer.keyboard.type("mais ");
@@ -508,6 +666,7 @@ test("Ctrl+Enter starts a private note from one being edited", async ({
   await expect(body).toBeFocused();
   await expect(computer.getByText("Note kept")).toBeVisible();
   await computer.keyboard.type("nova");
+  await computer.getByRole("link", { name: "Done" }).click();
   await expect(computer.getByRole("listitem")).toHaveCount(2);
   await expect(
     computer.getByRole("listitem").filter({ hasText: "mais antiga" })

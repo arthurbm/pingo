@@ -105,5 +105,88 @@ export const migrations = SqliteMigrator.layer({
         until INTEGER NOT NULL
       ) WITHOUT ROWID`;
     }),
+    "0007_arrivals": Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      // Until when each browser was told of the ones that arrived. Whoever was
+      // here before this is no news.
+      yield* sql`ALTER TABLE trusted_browsers
+        ADD COLUMN arrivals_seen_at INTEGER NOT NULL DEFAULT 0`;
+      yield* sql`UPDATE trusted_browsers
+        SET arrivals_seen_at = (SELECT MAX(trusted_at) FROM trusted_browsers)`;
+      // Nothing reads `activation` and `access_requests` any more. They stay,
+      // so that the version before this one still works if it has to come back.
+    }),
+    "0008_usage": Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      // The last save of each note was the how manieth of which day. See
+      // `usage.ts`.
+      yield* sql`ALTER TABLE notes ADD COLUMN saved_day INTEGER`;
+      yield* sql`ALTER TABLE notes ADD COLUMN day_saves INTEGER`;
+    }),
+    "0009_departure": Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      // A row means that the account is being deleted. See `departure.ts`.
+      yield* sql`CREATE TABLE departure (id INTEGER PRIMARY KEY CHECK (id = 1))`;
+    }),
+    "0010_trash": Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      // `active` or `trashed`. See `LifecycleState`.
+      yield* sql`ALTER TABLE notes
+        ADD COLUMN state TEXT NOT NULL DEFAULT 'active'`;
+      yield* sql`ALTER TABLE notes ADD COLUMN erase_at INTEGER
+        CHECK ((erase_at IS NOT NULL) = (state = 'trashed'))`;
+      yield* sql`CREATE INDEX notes_erase_at ON notes (erase_at)
+        WHERE erase_at IS NOT NULL`;
+      // The mark that a note leaves when it is erased for good. It holds
+      // nothing of the note, and it stays: a browser may come back with an old
+      // write after months.
+      yield* sql`CREATE TABLE erased_notes (
+        id TEXT PRIMARY KEY,
+        erased_at INTEGER NOT NULL
+      ) WITHOUT ROWID`;
+    }),
+    "0011_collection_look": Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`ALTER TABLE collections
+        ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0`;
+      // `icon` keeps to what the version before this one can read. See
+      // `CollectionSymbol`.
+      yield* sql`ALTER TABLE collections ADD COLUMN symbol TEXT`;
+    }),
+    "0012_labels_and_pins": Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`CREATE TABLE labels (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL
+      ) WITHOUT ROWID`;
+      // The Labels of a note, as a JSON array of their IDs. NULL is none. One
+      // that was deleted can still be in it, and means nothing.
+      yield* sql`ALTER TABLE notes ADD COLUMN labels TEXT`;
+      // The oldest revision that a write may still be based on. See `KeptNote`.
+      // NULL is the current one.
+      yield* sql`ALTER TABLE notes ADD COLUMN settled INTEGER`;
+      // At most one row. `notes` is a JSON array of IDs, in order.
+      yield* sql`CREATE TABLE pins (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        notes TEXT NOT NULL,
+        revision INTEGER NOT NULL
+      )`;
+      // `state` can also be `archived` from now on.
+    }),
+    "0013_receipts": Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      // The last changes of each browser. See `receipts.ts`. Nothing is added to
+      // `note_writes` any more. What it has from before is still read, because a
+      // browser may repeat it, and goes away with its note.
+      yield* sql`ALTER TABLE notes ADD COLUMN receipts TEXT`;
+      // The random IDs of those changes, as a JSON array. With them, repeating
+      // one does not look like new words, which would get a copy of their own.
+      yield* sql`ALTER TABLE erased_notes ADD COLUMN operations TEXT`;
+      yield* sql`UPDATE erased_notes SET operations =
+        (SELECT json_group_array(operation_id) FROM note_writes
+          WHERE note_id = erased_notes.id)`;
+      yield* sql`DELETE FROM note_writes
+        WHERE note_id IN (SELECT id FROM erased_notes)`;
+    }),
   }),
 });

@@ -3,8 +3,12 @@ import { Effect } from "effect";
 import { HttpServerRequest } from "effect/http";
 import { Access } from "./access.ts";
 import { describeBrowser } from "./browser-description.ts";
-import { LOGIN_EXPIRY_HEADER, SESSION_HEADER } from "./identity.ts";
-import { isRestricted, Session } from "./session.ts";
+import {
+  LOGIN_EXPIRY_HEADER,
+  LOGIN_START_HEADER,
+  SESSION_HEADER,
+} from "./identity.ts";
+import { Session } from "./session.ts";
 
 const headerOf = (name: string) =>
   Effect.flatMap(HttpServerRequest.HttpServerRequest, ({ headers }) => {
@@ -19,16 +23,10 @@ export const currentSession = Effect.map(headerOf(SESSION_HEADER), (name) =>
   Session.make(name)
 );
 
-/** That **Session**, when Google vouched for the person. An email PIN is not enough. */
-export const personalSession = Effect.flatMap(currentSession, (session) =>
-  isRestricted(session)
-    ? Effect.fail(new Unapproved())
-    : Effect.succeed(session)
-);
-
-/** That **Session**, with what a live connection must remember. */
+/** That **Session**, with how long its login lasts. See `Identity`. */
 export const currentConnection = Effect.all({
   loginExpiresAt: Effect.map(headerOf(LOGIN_EXPIRY_HEADER), Number),
+  loginStartedAt: Effect.map(headerOf(LOGIN_START_HEADER), Number),
   session: currentSession,
 });
 
@@ -42,4 +40,13 @@ export const currentDescription = Effect.map(
 export const currentAccess = Effect.gen(function* () {
   const access = yield* Access;
   return yield* access.of(yield* currentSession);
+});
+
+/**
+ * The same, for what only a personal browser may do. It refuses before anything
+ * looks at the request, so that nobody can ask with a guess.
+ */
+export const personalAccess = Effect.gen(function* () {
+  const access = yield* currentAccess;
+  return access.personal ? access : yield* new Unapproved();
 });

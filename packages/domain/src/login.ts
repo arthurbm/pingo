@@ -1,33 +1,19 @@
 import { Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
-import { TooManyAttempts } from "./browser.ts";
+import { TooManyAttempts, Unauthenticated } from "./browser.ts";
+import { WorkRequestId } from "./work.ts";
 
 /** Where Google sends a browser that could not sign in, with `?error=`. */
 export const SIGN_IN_PATH = "/sign-in";
 
-/** The `error` of a Google account that nobody invited. */
-export const INVITATION_REQUIRED = "invitation_required";
-
-const Email = Schema.String.check(
-  Schema.isMaxLength(254),
-  Schema.isPattern(/^[^\s@]+@[^\s@]+$/u)
-);
-
-/** Signs a work browser in, with the PIN that was emailed. */
-export const PinSignIn = Schema.Struct({
-  email: Email,
-  pin: Schema.String.check(Schema.isPattern(/^\d{6}$/u)),
-});
-
-/**
- * Not the PIN of that address, or no longer. It never says which, nor whether
- * the address has an account.
- */
-export class PinRefused extends Schema.TaggedError<PinRefused>()(
-  "PinRefused",
-  {},
-  { httpApiStatus: 422 }
-) {}
+/** The `error` of somebody whose address Google did not verify. */
+export const EMAIL_NOT_VERIFIED = "email_not_verified";
+/** The `error` of somebody new when the operator allows no more accounts. */
+export const ACCOUNTS_FULL = "accounts_full";
+/** The `error` of somebody new after many others from the same address. */
+export const TOO_MANY_ACCOUNTS = "too_many_accounts";
+/** The `error` of somebody whose address asked for too much in a minute. */
+export const TOO_MANY_REQUESTS = "too_many_requests";
 
 /**
  * Signing in and out. The Worker answers these from Better Auth and serves no
@@ -36,31 +22,14 @@ export class PinRefused extends Schema.TaggedError<PinRefused>()(
 export const LoginApi = HttpApi.make("login").add(
   HttpApiGroup.make("login")
     .add(
-      /** Starts a Google sign-in. The browser must then open `url`. */
+      /**
+       * Starts a Google sign-in. The browser must then open `url`. Whoever
+       * scanned a QR code comes back to that `request`.
+       */
       HttpApiEndpoint.post("start", "/sign-in/social", {
-        success: Schema.Struct({ url: Schema.String }),
-      })
-    )
-    .add(
-      /**
-       * Emails a PIN to someone who has an account. The answer is the same for
-       * anyone else, and also when the email could not be sent.
-       */
-      HttpApiEndpoint.post("sendPin", "/email-otp/send-verification-otp", {
         error: TooManyAttempts,
-        payload: Schema.Struct({ email: Email }),
-        success: Schema.Struct({}),
-      })
-    )
-    .add(
-      /**
-       * Such a login only ever allows asking for a **Restricted Session**. It
-       * never activates, recovers or approves anything.
-       */
-      HttpApiEndpoint.post("signInWithPin", "/sign-in/email-otp", {
-        error: [PinRefused, TooManyAttempts],
-        payload: PinSignIn,
-        success: Schema.Struct({}),
+        payload: Schema.Struct({ request: Schema.optionalKey(WorkRequestId) }),
+        success: Schema.Struct({ url: Schema.String }),
       })
     )
     .add(
@@ -70,7 +39,9 @@ export const LoginApi = HttpApi.make("login").add(
       })
     )
     .add(
+      /** Refused for a page of another person than the one signed in. */
       HttpApiEndpoint.post("end", "/sign-out", {
+        error: [Unauthenticated, TooManyAttempts],
         success: Schema.Struct({ success: Schema.Boolean }),
       })
     )

@@ -1,34 +1,55 @@
 import { isBlank } from "@pingo/domain";
 import { Effect, Schema, Stream } from "effect";
 import { Query } from "effect/ui";
-import type { LocalNote } from "./note-record.ts";
+import { isUndecided } from "#work/unsent";
+import { Refusal } from "./note-record.ts";
 import type { NoteBook } from "./note-sync.ts";
 import { isPending, NoteSync } from "./note-sync.ts";
 
 /**
  * What the screen says about saving a **Note**. `blank` is an editor with
- * nothing to save. `offline` text waits for a connection, `signedOut` text for
- * its owner. The last three are refusals.
+ * nothing to save. `offline` text waits for a connection and `signedOut` text for
+ * its owner. A number is how many seconds a limit on requests makes it wait. A **Note** in
+ * **Trash** has nothing to save. `undecided` text is of a work browser and has no
+ * **Collection** yet. The others are refusals.
  */
-export const SaveStatus = Schema.Literals([
-  "blank",
-  "saving",
-  "saved",
-  "retrying",
-  "offline",
-  "signedOut",
-  "NotFound",
-  "Stale",
-  "TooLong",
+export const SaveStatus = Schema.Union([
+  Schema.Number,
+  Schema.Literals([
+    "blank",
+    "saving",
+    "saved",
+    "retrying",
+    "offline",
+    "signedOut",
+    "trashed",
+    "undecided",
+    ...Refusal.literals,
+  ]),
 ]);
 export type SaveStatus = typeof SaveStatus.Type;
 
-const statusOf = (book: NoteBook, note: LocalNote | undefined): SaveStatus => {
+const statusOf = (book: NoteBook, id: string): SaveStatus => {
+  if (book.trash.has(id)) {
+    return "trashed";
+  }
+  const note = book.notes.get(id);
   if (!note || (note.draft && isBlank(note))) {
     return "blank";
   }
-  if (isPending(book, note) && book.connection !== "live") {
-    return book.connection === "signedOut" ? "signedOut" : "offline";
+  if (book.device === "unused" && isUndecided(note)) {
+    return "undecided";
+  }
+  if (isPending(book, note)) {
+    if (book.connection === "signedOut") {
+      return "signedOut";
+    }
+    if (book.limited !== null) {
+      return book.limited;
+    }
+    if (book.connection !== "live") {
+      return "offline";
+    }
   }
   switch (note.state._tag) {
     case "Refused":
@@ -54,7 +75,7 @@ export class NoteSaveStatus extends Query.StreamService<NoteSaveStatus>()(
     Effect.map(NoteSync, (sync) => ({ id }) => {
       let shown: SaveStatus | undefined;
       return sync.changes.pipe(
-        Stream.map((book) => statusOf(book, book.notes.get(id))),
+        Stream.map((book) => statusOf(book, id)),
         Stream.changes,
         Stream.switchMap((status) =>
           Stream.fromEffect(

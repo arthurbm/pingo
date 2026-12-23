@@ -2,6 +2,7 @@ import { Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
+import { LabelsButton } from "#labels/labels-button";
 import { DestinationPicker } from "./destination-picker.ts";
 import { NewNoteBy } from "./keeping.ts";
 import { NewNoteButton } from "./new-note-button.ts";
@@ -43,7 +44,7 @@ export const NoteDock = Html.component({
       const paused = AsyncResult.getOrElse(h.queries.paused, () => false);
       return h.div
         .class(
-          "flex flex-none flex-wrap gap-2.5 border-line border-t bg-tools px-3.5 pt-2.25 pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:border-t-0 md:bg-transparent md:px-14 md:pt-1 md:pb-0"
+          "flex flex-none flex-wrap gap-2.5 border-line border-t bg-tools px-3.5 pt-2.25 pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:border-t-0 md:bg-transparent md:px-14 md:pt-1 md:pb-6"
         )
         .children(
           UndoMove(h, { props: { id } }),
@@ -55,6 +56,7 @@ export const NoteDock = Html.component({
               props: { id },
             }),
           !paused && DestinationPicker(h, { props: { id } }),
+          !paused && LabelsButton(h, { props: { id, look: "dock" } }),
           !paused &&
             h.div
               .class("flex-none md:hidden")

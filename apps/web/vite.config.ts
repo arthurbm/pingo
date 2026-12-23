@@ -5,9 +5,11 @@ import tailwindcss from "@tailwindcss/vite";
 import { bindings } from "cf/config";
 import type { Plugin } from "vite";
 import { defineConfig } from "vite";
+import { firstPaint } from "./first-paint-plugin.ts";
 import { emulatedGooglePlugin } from "./scripts/emulated-google-plugin.ts";
 import { LOCAL_DATABASE, LOCAL_PORT, LOCAL_STATE } from "./scripts/local.ts";
 import { serviceWorker } from "./service-worker-plugin.ts";
+import { themeFont } from "./theme-font-plugin.ts";
 
 const origin = `http://localhost:${LOCAL_PORT}`;
 
@@ -42,9 +44,22 @@ const local = (deployed: CloudflareConfig): CloudflareConfig => {
   };
 };
 
-const LOCAL_ONLY = /\/worker\/src\/dev\/|\/emulated-google\/|\/@emulators\//u;
+/** The deployment that can also restore a person's notes. See build.ts. */
+const withRestore = (deployed: CloudflareConfig): CloudflareConfig => ({
+  ...deployed,
+  worker: {
+    ...(deployed.worker as object),
+    entrypoint: "../worker/src/restore/index.ts",
+  } as never,
+});
 
-/** No build may contain the development identity or the emulated Google. */
+const LOCAL_ONLY =
+  /\/worker\/src\/dev\/|\/emulated-google\/|\/@emulators\/|\/motion-gallery\//u;
+
+/**
+ * No build may contain the development identity, the emulated Google or the page
+ * that plays every movement over an invented server.
+ */
 const refuseLocalModules: Plugin = {
   apply: "build",
   enforce: "pre",
@@ -62,12 +77,16 @@ export default defineConfig(({ command }) => ({
     refuseLocalModules,
     emulatedGooglePlugin(origin),
     tailwindcss(),
+    themeFont(),
+    firstPaint(),
     serviceWorker(),
     cloudflare({
       // `PINGO_PROVE_REFUSAL` lets dry-run.ts check that such a build fails.
       ...((command === "serve" || process.env.PINGO_PROVE_REFUSAL) && {
         config: local,
       }),
+      ...(command === "build" &&
+        process.env.PINGO_WITH_RESTORE && { config: withRestore }),
       inspectorPort: false,
       persistState: { path: LOCAL_STATE },
     }),

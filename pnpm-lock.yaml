@@ -57,6 +57,9 @@ importers:
       '@cloudflare/vite-plugin':
         specifier: 2.2.0
         version: 2.2.0(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(workerd@1.20261216.1)
+      '@pingo/publishing':
+        specifier: workspace:*
+        version: link:../../packages/publishing
       '@playwright/test':
         specifier: 1.66.1
         version: 1.66.1
@@ -81,6 +84,12 @@ importers:
       '@pingo/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@pingo/mascot':
+        specifier: workspace:*
+        version: link:../../packages/mascot
+      '@pingo/theme':
+        specifier: workspace:*
+        version: link:../../packages/theme
       '@pingo/worker':
         specifier: workspace:*
         version: link:../worker
@@ -90,6 +99,9 @@ importers:
       idb:
         specifier: 8.0.4
         version: 8.0.4
+      lean-qr:
+        specifier: 2.7.4
+        version: 2.7.4
     devDependencies:
       '@cloudflare/vite-plugin':
         specifier: 2.2.0
@@ -97,6 +109,9 @@ importers:
       '@pingo/emulated-google':
         specifier: workspace:*
         version: link:../../packages/emulated-google
+      '@pingo/publishing':
+        specifier: workspace:*
+        version: link:../../packages/publishing
       '@playwright/test':
         specifier: 1.66.1
         version: 1.66.1
@@ -109,6 +124,9 @@ importers:
       cf:
         specifier: 1.2.0
         version: 1.2.0(@types/node@24.19.5)
+      jsqr:
+        specifier: 1.4.0
+        version: 1.4.0
       tailwindcss:
         specifier: 4.3.5
         version: 4.3.5
@@ -133,6 +151,9 @@ importers:
       '@pingo/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@pingo/theme':
+        specifier: workspace:*
+        version: link:../../packages/theme
       better-auth:
         specifier: 1.7.31
         version: 1.7.31(vitest@5.1.2(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))
@@ -188,6 +209,18 @@ importers:
         specifier: 0.5.2
         version: 0.5.2
     devDependencies:
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/publishing:
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.5
+        version: 24.19.5
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -2072,6 +2105,9 @@ packages:
   jsonc-parser@3.3.1:
     resolution: {integrity: sha512-HUgH65KyejrUFPvHFPbqOY0rsFip3Bo5wb4ngvdi1EpCYWUQDC5V+Y7mZws+DLkr4M//zQJoanu1SP+87Dv1oQ==}
 
+  jsqr@1.4.0:
+    resolution: {integrity: sha512-dxLob7q65Xg2DvstYkRpkYtmKm2sPJ9oFhrhmudT1dZvNFFTlroai3AWSpLey/w5vMcLBXRgOJsbXpdN9HzU/A==}
+
   kleur@4.1.5:
     resolution: {integrity: sha512-o+NO+8WrRiQEE4/7nwRJhN1HWpVmJm511pBHUxPLtp0BUISzlBplORYSmTclCnJvQq2tKu/sgl3xVpkc7ZWuQQ==}
     engines: {node: '>=6'}
@@ -2079,6 +2115,10 @@ packages:
   kysely@0.29.10:
     resolution: {integrity: sha512-iA90P/U8gpUd2LNn3rm4Y+aZnOdBkN+AWzHHgBPe8tVNC3BtOvmMY1uYngwFSK/bZ71a9b6EXY8hoEwAt2rgNA==}
     engines: {node: '>=22.0.0'}
+
+  lean-qr@2.7.4:
+    resolution: {integrity: sha512-tlMPFfqhAAZN7+j/djRSvl/2+AYT2+7RRuyq8bvcbV8gMiENiscquQ9WTfCSyeEdxsVaEB+tU7e9nFZC63BFnQ==}
+    hasBin: true
 
   lightningcss-android-arm64@1.33.0:
     resolution: {integrity: sha512-gEpRTalKdosp4Bb8qWtc2iOgE5SeIHlpS1up9bFq2wAyYhl1UdTObYiHe98zEM9SQvSoqQZ1IQD0JNpg3Ml5pg==}
@@ -4374,9 +4414,13 @@ snapshots:
 
   jsonc-parser@3.3.1: {}
 
+  jsqr@1.4.0: {}
+
   kleur@4.1.5: {}
 
   kysely@0.29.10: {}
+
+  lean-qr@2.7.4: {}
 
   lightningcss-android-arm64@1.33.0:
     optional: true

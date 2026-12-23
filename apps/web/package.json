@@ -6,11 +6,14 @@
     "#*": "./src/*.ts"
   },
   "scripts": {
+    "build": "node scripts/build.ts",
+    "check-live": "node scripts/check-live.ts",
     "deploy": "node scripts/deploy.ts",
     "deploy:dry-run": "node scripts/dry-run.ts",
     "dev": "node scripts/migrate-local.ts && cf dev",
     "flow-map": "playwright test -c playwright.flow-map.config.ts && node flow-map/write-map.ts",
-    "invite": "node scripts/invite.ts",
+    "motion": "vite --config motion-gallery/vite.config.ts",
+    "restore:notes": "node scripts/restore-notes.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "typecheck": "tsc && tsc -p tsconfig.node.json && tsc -p tsconfig.service-worker.json",
@@ -18,17 +21,22 @@
   },
   "dependencies": {
     "@pingo/domain": "workspace:*",
+    "@pingo/mascot": "workspace:*",
+    "@pingo/theme": "workspace:*",
     "@pingo/worker": "workspace:*",
     "effect": "catalog:",
-    "idb": "8.0.4"
+    "idb": "8.0.4",
+    "lean-qr": "2.7.4"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.2.0",
     "@pingo/emulated-google": "workspace:*",
+    "@pingo/publishing": "workspace:*",
     "@playwright/test": "1.66.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "24.19.5",
     "cf": "1.2.0",
+    "jsqr": "1.4.0",
     "tailwindcss": "4.3.5",
     "typescript": "catalog:",
     "vite": "catalog:",

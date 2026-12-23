@@ -1,63 +1,41 @@
 @import "tailwindcss";
+@import "@pingo/theme/font.css";
+@import "@pingo/theme/motion.css";
+@import "./appearance/themes.css";
 
-/* Atkinson Hyperlegible Next 5.3.0 from Fontsource. SIL OFL 1.1: fonts/LICENSE. */
-@font-face {
-  font-family: "Atkinson Hyperlegible Next";
-  font-weight: 200 800;
-  font-display: swap;
-  src: url("./fonts/atkinson-hyperlegible-next-latin-ext-wght-normal.woff2")
-    format("woff2-variations");
-  unicode-range:
-    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
-    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
-    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+/*
+ * Every movement of the interface uses one of these. Use as utilities, such as
+ * `duration-swap ease-out`, and from code through motion.ts. Pingo's gestures
+ * keep their own times in packages/mascot.
+ */
+@theme inline reference {
+  /* The curves, from @pingo/theme. There are no others. */
+  --ease-*: initial;
+  --ease-out: var(--ease-out);
+  --ease-in-out: var(--ease-in-out);
+  --ease-drawer: var(--ease-drawer);
 }
-@font-face {
-  font-family: "Atkinson Hyperlegible Next";
-  font-weight: 200 800;
-  font-display: swap;
-  src: url("./fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2")
-    format("woff2-variations");
-  unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
-    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
-    U+2215, U+FEFF, U+FFFD;
+@theme static {
+  /* A button under the finger. */
+  --transition-duration-press: 140ms;
+  /* Icons, fades, exits and the toast. */
+  --transition-duration-swap: 160ms;
+  /* What only shows under a mouse. */
+  --transition-duration-hint: 120ms;
+  /* What travels: a pane, a row, a card. */
+  --transition-duration-move: 240ms;
+  /* A sheet from the bottom of the phone. */
+  --transition-duration-sheet: 260ms;
+  /* The icon of a destination, once a note is there. */
+  --transition-duration-nudge: 340ms;
+  /* Every small paper plane. */
+  --transition-duration-flight: 420ms;
 }
 
 /*
- * Theme values from prototypes/palettes.css. `solid` is the action color of the
- * chosen drop: Mel starts with an orange Pingo.
+ * The colors, from appearance/themes.css. Use as utilities: bg-panel, text-soft,
+ * border-line, bg-solid text-on. There are no others.
  */
-[data-theme="mel"] {
-  --bg: #231c19;
-  --fg: #fff4e6;
-  --text: #f4e6d9;
-  --soft: #bfaaa0;
-  --line: #483932;
-  --panel: #302520;
-  --tint: #3d302a;
-  --notice: #ffd094;
-  --tools: #30251f;
-  --control: #44352d;
-  --toast: #49352a;
-  --toast-line: #7b5340;
-  --toast-text: #fff2e1;
-  --solid: #ff9857;
-  --on: #1b1715;
-  --accent: color-mix(in oklab, var(--solid) 84%, var(--text));
-  /* Pingo himself and the paper plane, from the tones in pingo-motion.js. */
-  --drop: #ff8b40;
-  --drop-top: #ffae57;
-  --drop-shade: #f36b2c;
-  --drop-ink: #49200f;
-  --drop-blush: #ed5b30;
-  --drop-gleam: #ffe7ba;
-  --drop-shine: #ffcf8e;
-  --drop-edge: #c75821;
-  --drop-glint: #ffd28c;
-}
-
-/* Use as utilities: bg-panel, text-soft, border-line, bg-solid text-on. */
 @theme inline {
   --font-sans: "Atkinson Hyperlegible Next", system-ui, sans-serif;
   --color-*: initial;
@@ -77,9 +55,23 @@
   --color-solid: var(--solid);
   --color-on: var(--on);
   --color-accent: var(--accent);
+  --color-warned: var(--warned);
+  --color-marked: var(--marked);
+  --color-shade: var(--shade);
+  --color-collection-blue: var(--collection-blue);
+  --color-collection-green: var(--collection-green);
+  --color-collection-olive: var(--collection-olive);
+  --color-collection-pink: var(--collection-pink);
+  --color-collection-violet: var(--collection-violet);
 }
 
 @layer base {
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      /* What is left is a short fade. */
+      --transition-duration-swap: 120ms;
+    }
+  }
   html {
     color: var(--text);
     background: var(--bg);
@@ -100,6 +92,20 @@
     /* biome-ignore lint/suspicious/useBaseline: only stops a long press from selecting a label. */
     user-select: none;
   }
+  /*
+   * A press is felt at once. Rows and cards stay in place, so they opt out with
+   * `active:scale-100`. A link that looks like a button opts in with `press`.
+   */
+  @media (prefers-reduced-motion: no-preference) {
+    button,
+    .press {
+      transition: scale var(--transition-duration-press) var(--ease-out);
+    }
+    button:active:enabled,
+    .press:active {
+      scale: 0.97;
+    }
+  }
   :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
@@ -110,6 +116,11 @@
   }
   textarea:focus-visible {
     outline: none;
+  }
+  /* biome-ignore lint/suspicious/useBaseline: another browser marks text in its own blue. */
+  ::selection {
+    color: var(--fg);
+    background: var(--marked);
   }
   ::placeholder {
     color: var(--soft);
@@ -125,17 +136,64 @@
   height: calc(100dvh - var(--keyboard, 0px));
 }
 
+/*
+ * What a finger touches in a header. Large text makes it no larger than a small
+ * phone has room for, so that all of them stay on screen.
+ */
+@utility size-tap {
+  width: min(2.875rem, 14vw);
+  height: min(2.875rem, 14vw);
+}
+
 /* The text left with a tap on + fades as the plane takes it. */
 @media (prefers-reduced-motion: no-preference) {
   .leaving {
     pointer-events: none;
-    animation: leave 160ms cubic-bezier(0.23, 1, 0.32, 1);
+    animation: leave var(--transition-duration-swap) var(--ease-out);
   }
   .leaving textarea {
-    animation: lift 160ms cubic-bezier(0.23, 1, 0.32, 1);
+    animation: lift var(--transition-duration-swap) var(--ease-out);
   }
   .arriving textarea {
-    animation: arrive 180ms ease 80ms backwards;
+    animation: arrive var(--transition-duration-swap) var(--ease-out) 80ms
+      backwards;
+  }
+}
+/* A small paper plane that brings a note. */
+@media (prefers-reduced-motion: no-preference) {
+  .lands {
+    animation: land var(--transition-duration-flight) var(--ease-out) backwards;
+  }
+}
+/* The drop that was just picked. */
+@media (prefers-reduced-motion: no-preference) {
+  .hops {
+    animation: hop var(--transition-duration-move) var(--ease-out);
+  }
+}
+@keyframes hop {
+  40% {
+    transform: translateY(-4px);
+  }
+}
+/* From one theme to the other. Clicks go through it. */
+/* biome-ignore lint/suspicious/useBaseline: without it the theme changes at once. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--transition-duration-swap);
+  animation-timing-function: var(--ease-out);
+}
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: translate(-34px, -16px) rotate(18deg);
+  }
+  30% {
+    opacity: 1;
   }
 }
 @keyframes leave {

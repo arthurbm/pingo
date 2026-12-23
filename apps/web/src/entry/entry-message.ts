@@ -1,31 +1,20 @@
+import { WorkRequestStatus } from "@pingo/domain";
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 
 export const EntryMessage = UiSchema.TaggedEnum({
-  ClickedActivate: {},
+  /** Asks once more, on the work computer. */
   ClickedAskAgain: {},
-  ClickedCopy: { code: Schema.String },
-  ClickedLostBrowsers: {},
   ClickedReopen: {},
   ClickedSignIn: {},
-  ClickedSignOut: {},
-  ClickedWork: {},
-  ClickedStored: { code: Schema.String },
-  Copied: { worked: Schema.Boolean },
-  /** The request on screen no longer waits. */
-  Decided: {},
-  Failed: {},
+  /** Back to the first question, which the server would not ask again. */
+  ClickedStart: {},
+  Failed: {
+    /** How long a limit lasts, if that is why. */
+    seconds: Schema.NullOr(Schema.Number),
+  },
+  /** What became of the request of this work computer. */
+  Heard: { status: WorkRequestStatus },
   /** The browser is already on its way to another page. */
   Leaving: {},
-  ReceivedCode: { code: Schema.String },
-  /** The recovery code worked, and this one takes its place. */
-  Recovered: { code: Schema.String },
-  RefusedPin: { tooMany: Schema.Boolean },
-  RefusedCode: { tooMany: Schema.Boolean },
-  ReplacedCode: {},
-  /** On its way, if the address has an account. */
-  SentPin: { email: Schema.String },
-  SubmittedEmail: { email: Schema.String },
-  SubmittedPin: { email: Schema.String, pin: Schema.String },
-  SubmittedCode: { code: Schema.String },
 });

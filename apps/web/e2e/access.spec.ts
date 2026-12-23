@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
 import { expect, PHONE, test } from "./browsers.ts";
+import { startNote } from "./computer.ts";
 import { onDevice } from "./device.ts";
-import { activate, invite, letIn, newPerson, pickAccount } from "./people.ts";
+import { enter, newPerson, pickAccount } from "./people.ts";
 import { atRest } from "./sheet.ts";
 
 const computer = { locale: "pt-BR", viewport: { height: 800, width: 1280 } };
@@ -22,18 +23,17 @@ test("ending a browser's access erases it, even text it never sent", async ({
   const [app, other] = [await first.newPage(), await laptop.newPage()];
   await Promise.all([app.goto("/"), other.goto("/")]);
   const email = await newPerson(app);
-  await invite(email);
-  await activate(app, email);
-  await letIn(app, other, email);
+  await enter(app, email);
+  await enter(other, email);
 
   await laptop.setOffline(true);
-  await bodyOf(other).fill("nunca enviada");
+  await (await startNote(other)).fill("nunca enviada");
   await expect.poll(() => onDevice(other)).toContain("nunca enviada");
 
-  await menuItem(app, "Navegadores");
+  await menuItem(app, "Aparelhos com acesso");
   await expect(app.getByRole("listitem")).toHaveCount(2);
   await expect(app.getByRole("listitem").first()).toContainText(
-    "Este navegador"
+    "Este aparelho"
   );
   await expect(app.getByRole("listitem").last()).toContainText(
     "Acesso completo"
@@ -43,6 +43,8 @@ test("ending a browser's access erases it, even text it never sent", async ({
     name: "Encerrar o acesso completo",
   });
   await expect(sure).toContainText("ainda não foi enviado");
+  // Ending it here is not enough for a device that is in other hands.
+  await expect(sure).toContainText("tire também o acesso dele à sua conta");
   await atRest(sure);
   await sure.getByRole("button", { name: "Encerrar acesso" }).click();
   await expect(app.getByRole("listitem")).toHaveCount(1);
@@ -50,57 +52,12 @@ test("ending a browser's access erases it, even text it never sent", async ({
   await laptop.setOffline(false);
   await expect(
     other.getByRole("heading", {
-      name: "O acesso deste navegador foi encerrado",
+      name: "O acesso deste aparelho foi encerrado",
     })
   ).toBeVisible();
   expect(await onDevice(other)).toBe("[]");
-  await expect(
-    other.getByRole("button", { name: "Pedir de novo" })
-  ).toBeVisible();
-});
-
-test("the recovery code brings the notes to a new browser and ends the old one", async ({
-  openBrowser,
-}) => {
-  const lost = await (await openBrowser(undefined, computer)).newPage();
-  await lost.goto("/");
-  const email = await newPerson(lost);
-  await invite(email);
-  const code = await activate(lost, email);
-  await bodyOf(lost).fill("guardada antes");
-  await expect(lost.getByText("Salvo", { exact: true })).toBeVisible();
-
-  const app = await (await openBrowser(undefined, PHONE)).newPage();
-  await app.goto("/");
-  await app.getByRole("button", { name: "Entrar com o Google" }).click();
-  await pickAccount(app, email);
-  await app
-    .getByRole("button", { name: "Perdi meus outros navegadores" })
-    .click();
-  const field = app.getByRole("textbox", { name: "Código de recuperação" });
-  await field.fill("AAAAA-AAAAA-AAAAA-AAAAA-AAAAA");
-  await app.getByRole("button", { name: "Recuperar acesso" }).click();
-  await expect(
-    app.getByText("Este não é o seu código atual. Confira e tente de novo.")
-  ).toBeVisible();
-  // As someone would type it back from paper.
-  await field.fill(code.toLowerCase().replaceAll("-", " "));
-  await app.getByRole("button", { name: "Recuperar acesso" }).click();
-
-  await expect(
-    app.getByText("O código que você usou não vale mais.")
-  ).toBeVisible();
-  expect(await app.getByLabel("Código de recuperação").innerText()).not.toBe(
-    code
-  );
-  await expect(
-    lost.getByRole("heading", {
-      name: "O acesso deste navegador foi encerrado",
-    })
-  ).toBeVisible();
-  await app.getByRole("button", { name: "Já guardei o código" }).click();
-  await app.getByRole("link", { name: "Notas" }).click();
-  await expect(app.getByText("guardada antes")).toBeVisible();
+  await other.reload();
+  await enter(other, email);
 });
 
 test("signing out says what it would cost, and the same person gets back in", async ({
@@ -110,8 +67,7 @@ test("signing out says what it would cost, and the same person gets back in", as
   const app = await browser.newPage();
   await app.goto("/");
   const email = await newPerson(app);
-  await invite(email);
-  await activate(app, email);
+  await enter(app, email);
 
   await browser.setOffline(true);
   await bodyOf(app).fill("ainda aqui");
@@ -119,7 +75,6 @@ test("signing out says what it would cost, and the same person gets back in", as
   await menuItem(app, "Sair");
   const sheet = app.getByRole("alertdialog", { name: "Sair do Pingo?" });
   await expect(sheet).toContainText("1 nota ainda não foi enviada.");
-  await expect(sheet).toContainText("Não deu para conferir");
   await atRest(sheet);
   await sheet.getByRole("button", { name: "Sair" }).click();
   await expect(sheet).toContainText("Não deu certo.");
@@ -132,7 +87,7 @@ test("signing out says what it would cost, and the same person gets back in", as
   await otherWindow.goto("/");
   await expect(bodyOf(otherWindow)).toBeVisible();
   await menuItem(app, "Sair");
-  await expect(sheet).toContainText("Este é seu único navegador com acesso.");
+  await expect(sheet).toContainText("Para voltar, entre com o Google.");
   await expect(sheet).not.toContainText("ainda não foi enviada");
   await atRest(sheet);
   await sheet.getByRole("button", { name: "Sair" }).click();

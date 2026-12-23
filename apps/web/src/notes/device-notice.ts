@@ -3,6 +3,7 @@ import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { text } from "#text";
 import { CopyButton } from "./copy-button.ts";
+import { bookOf, LiveNotes } from "./live-notes.ts";
 import { NoteSync } from "./note-sync.ts";
 
 const RetryMessage = UiSchema.TaggedEnum({ Clicked: {} });
@@ -58,3 +59,37 @@ export const DeviceNotice = Html.component({
         )
       ),
 });
+
+/**
+ * Says where the text of a **Note** is while the server is out of reach. A work
+ * browser keeps nothing, so there it also offers to copy it.
+ */
+export const OfflineNotice = Html.component({
+  message: Schema.Never,
+  model: Schema.Null,
+  name: "OfflineNotice",
+  props: Schema.Struct({ id: Schema.String }),
+  queries: { book: { args: () => ({}), query: LiveNotes } },
+})
+  .make({
+    init: () => null,
+    update: ($) => $.model,
+    view: (h) => {
+      const device = bookOf(h.queries.book)?.device;
+      return h.section
+        .class(
+          "flex flex-none flex-wrap items-center gap-x-3 gap-y-2 border-line border-t bg-panel py-2 pr-3.5 pl-5.5 text-[0.9375rem] leading-5.5 transition-opacity duration-swap ease-out starting:opacity-0 md:pr-4 md:pl-14"
+        )
+        .children(
+          h.p
+            .class("min-w-40 flex-1 text-pretty text-soft")
+            .children(device === "kept" ? text.keptHere : text.onlyHere),
+          device === "unused" &&
+            CopyButton(h, {
+              props: { id: h.props.id, label: text.copyMine, look: "plain" },
+            }),
+          RetryButton(h, {})
+        );
+    },
+  })
+  .pipe(Component.provide(LiveNotes.layer));

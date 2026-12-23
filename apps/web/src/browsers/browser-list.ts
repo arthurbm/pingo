@@ -1,18 +1,18 @@
 import type { ApprovedBrowser, Collection } from "@pingo/domain";
-import { Effect, Schema } from "effect";
+import { Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { AlertDialog } from "effect/ui/kit";
+import { askFirst } from "#ask-first";
 import { Icon } from "#icons";
+import { menuScreen } from "#menu-screen";
 import { namesOf } from "#notes/destination";
 import { LiveNotes } from "#notes/live-notes";
 import { AppRoute } from "#routes";
-import { Server } from "#server";
-import { sheet, sheetAnswer } from "#sheet";
-import { dayOf, listOf, text, timeOf, untilOf } from "#text";
+import { dayOf, listOf, text, timeOf, untilOf, waitOf } from "#text";
 import { Toast, toast } from "#toast";
-import { BrowsersTag, ListBrowsers, nameOf } from "./list-browsers.ts";
+import { EndAccess, googleHint } from "./end-access.ts";
+import { ListBrowsers, nameOf } from "./list-browsers.ts";
 
 /** Whose access is about to end. */
 const Ending = UiSchema.TaggedEnum({
@@ -30,33 +30,9 @@ const BrowserListMessage = UiSchema.TaggedEnum({
   AskedEnd: { ending: Ending },
   ClickedEnd: {},
   Ended: {},
-  FailedEnd: {},
+  FailedEnd: { problem: Schema.String },
   RequestedClose: {},
 });
-
-class EndAccess extends Command.Service<EndAccess>()("browsers/EndAccess", {
-  args: { ending: Ending },
-  invalidates: () => [BrowsersTag],
-  success: BrowserListMessage,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      Server,
-      ({ api }) =>
-        ({ ending }) =>
-          (ending._tag === "One"
-            ? api.browsers.end({ params: { id: ending.id } })
-            : api.browsers.endOthers()
-          ).pipe(
-            Effect.timeout("15 seconds"),
-            Effect.match({
-              onFailure: () => BrowserListMessage.FailedEnd(),
-              onSuccess: () => BrowserListMessage.Ended(),
-            })
-          )
-    )
-  );
-}
 
 /** What the access lets a browser see, in words. */
 const accessWords = (
@@ -89,12 +65,12 @@ const row = <M>(
   return h.li
     .key(id)
     .class(
-      "flex items-start gap-3.5 border-line border-t py-3.5 text-soft first:border-t-0"
+      "flex flex-wrap items-start gap-3.5 border-line border-t py-3.5 text-soft first:border-t-0"
     )
     .children(
       h.span.class("mt-0.5").children(Icon(h, current ? "lock" : "computer")),
       h.div
-        .class("min-w-0 flex-1 text-sm leading-5")
+        .class("min-w-[min(8rem,75%)] flex-1 text-sm leading-5")
         .children(
           h.b
             .class("block font-semibold text-base text-fg leading-5.5")
@@ -134,168 +110,131 @@ export const BrowserList = Html.component({
   model: Schema.Struct({
     /** It stays while the sheet closes. */
     ending: Schema.NullOr(Ending),
-    failed: Schema.Boolean,
     open: Schema.Boolean,
+    /** Why the last try did not work. */
+    problem: Schema.NullOr(Schema.String),
   }),
   name: "BrowserList",
+  /** Where its close button says it leads. */
+  props: Schema.Struct({ close: Schema.String }),
   queries: {
     book: { args: () => ({}), query: LiveNotes },
     browsers: { args: () => ({}), query: ListBrowsers },
   },
 })
   .make({
-    init: () => ({ ending: null, failed: false, open: false }),
+    init: () => ({ ending: null, open: false, problem: null }),
     update: {
-      AskedEnd: (_, { ending }) => ({ ending, failed: false, open: true }),
+      AskedEnd: (_, { ending }) => ({ ending, open: true, problem: null }),
       ClickedEnd: ($) =>
         $.model.ending
-          ? $.evolve({ failed: false }).run(
-              EndAccess.make({ ending: $.model.ending })
+          ? $.evolve({ problem: null }).run(
+              EndAccess.make({
+                id: $.model.ending._tag === "One" ? $.model.ending.id : null,
+              }).pipe(
+                Command.map((problem) =>
+                  problem === null
+                    ? BrowserListMessage.Ended()
+                    : BrowserListMessage.FailedEnd({ problem })
+                )
+              )
             )
           : $.model,
       Ended: ($) =>
         $.evolve({ open: false }).send(
           Toast,
-          toast.Said({ words: text.accessEnded })
+          toast.Said({ mood: "serious", words: text.accessEnded })
         ),
-      FailedEnd: ($) => $.evolve({ failed: true }),
+      FailedEnd: ($, { problem }) => $.evolve({ problem }),
       RequestedClose: ($) => $.evolve({ open: false }),
     },
-    view: (h, { ending, failed, open }) => {
+    view: (h, { ending, open, problem }) => {
       const collections = AsyncResult.match(h.queries.book, {
         onFailure: () => [],
         onInitial: () => [],
         onSuccess: ({ value }) => value.collections,
       });
+      const failed = (error: number | "Failed") =>
+        h.p
+          .attr("role", "alert")
+          .class("text-pretty py-3 text-notice")
+          .children(
+            typeof error === "number"
+              ? text.limited(waitOf(error))
+              : text.browsersFailed
+          );
       const end = (what: typeof Ending.Type) =>
         BrowserListMessage.AskedEnd({ ending: what });
-      return h.section
-        .attr("aria-labelledby", h.id("title"))
-        .class("flex min-h-0 flex-1 flex-col")
-        .children(
-          h.header
-            .class(
-              "flex h-15 flex-none items-center pr-2.5 pl-5.5 md:mt-2 md:pr-4 md:pl-14"
-            )
-            .children(
-              h.h2
-                .id(h.id("title"))
-                .class("font-bold text-fg text-xl")
-                .children(text.browsers),
-              h.a
-                .attrs({
-                  "aria-label": text.close,
-                  href: AppRoute.Capture.href(),
-                })
-                .class(
-                  "ml-auto grid size-11.5 place-items-center rounded-xl text-text"
-                )
-                .children(Icon(h, "close"))
-            ),
-          h.div
-            .class(
-              "min-h-0 flex-1 overflow-y-auto px-5.5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] md:px-14"
-            )
-            .children(
-              h.div.class("max-w-160").children(
-                AsyncResult.match(h.queries.browsers, {
-                  onFailure: () =>
-                    h.p
-                      .attr("role", "alert")
-                      .class("text-pretty py-3 text-notice")
-                      .children(text.browsersFailed),
-                  onInitial: () =>
-                    h.p
-                      .attr("role", "status")
-                      .class("py-3 text-soft")
-                      .children(text.connecting),
-                  onSuccess: ({ value }) => {
-                    const mine = value.filter(({ current }) => current);
-                    const others = value.filter(({ current }) => !current);
-                    return [
-                      h.ul(
-                        [...mine, ...others].map((approved) =>
-                          row(h, approved, collections, end)
-                        )
-                      ),
-                      others.length > 1 &&
-                        h.button
-                          .attr("type", "button")
-                          .class(
-                            "mt-3 min-h-12 rounded-xl bg-control px-4 font-semibold text-fg max-md:w-full"
-                          )
-                          .on("click", end(Ending.Others()))
-                          .children(text.endOthers),
-                      others.length === 0 &&
-                        h.p
-                          .class("text-pretty text-[0.9375rem] text-soft")
-                          .children(text.addBrowserHint),
-                    ];
-                  },
-                })
-              )
-            ),
-          AlertDialog(h, {
-            onEmit: {
-              RequestedClose: () => BrowserListMessage.RequestedClose(),
-              RequestedOpen: () => undefined,
-              Settled: () => undefined,
-            },
-            props: { open },
-            view: (dialog) =>
-              h.div(
-                ending &&
-                  sheet(
-                    h,
-                    dialog,
-                    ending._tag === "One"
-                      ? text.endOneTitle(ending.name, ending.personal)
-                      : text.endOthersTitle,
-                    [
-                      dialog
-                        .description(
-                          h.p.class(
-                            "mt-1.5 mb-4 text-pretty text-[0.9375rem] leading-5.5"
-                          )
-                        )
-                        .children(
-                          ending._tag === "One" && [
-                            h.span
-                              .class("mb-1.5 block text-fg")
-                              .children(ending.details),
-                            text.endOneHint,
-                          ],
-                          ending._tag === "Others" && text.endOthersHint
-                        ),
-                      failed &&
-                        h.p
-                          .attr("role", "alert")
-                          .class(
-                            "mb-3 text-[0.9375rem] text-notice leading-5.5"
-                          )
-                          .children(text.failed),
-                      h.div
-                        .class("flex gap-2.5")
-                        .children(
-                          dialog
-                            .close(
-                              dialog.initialFocus(
-                                h.button.class(sheetAnswer.plain)
-                              )
-                            )
-                            .children(text.cancel),
-                          h.button
-                            .attr("type", "button")
-                            .disabled(h.isRunning(EndAccess))
-                            .class(sheetAnswer.main)
-                            .on("click", BrowserListMessage.ClickedEnd())
-                            .children(text.endAccess)
-                        ),
-                    ]
+      const question = ending && {
+        details:
+          ending._tag === "One"
+            ? [
+                h.span.class("mb-1.5 block text-fg").children(ending.details),
+                text.endOneHint,
+                ` ${text.copiedStays}`,
+              ]
+            : [text.endOthersHint, ` ${text.copiedStays}`],
+        more:
+          (ending._tag === "Others" || ending.personal) &&
+          googleHint(h, text.lostDevice),
+        title:
+          ending._tag === "One"
+            ? text.endOneTitle(ending.name, ending.personal)
+            : text.endOthersTitle,
+      };
+      return h.div.class("contents").children(
+        menuScreen(
+          h,
+          { close: h.props.close, title: text.browsers },
+          AsyncResult.matchWithError(h.queries.browsers, {
+            onDefect: () => failed("Failed"),
+            onError: failed,
+            onInitial: () =>
+              h.p
+                .attr("role", "status")
+                .class("py-3 text-soft")
+                .children(text.connecting),
+            onSuccess: ({ value }) => {
+              const mine = value.filter(({ current }) => current);
+              const others = value.filter(({ current }) => !current);
+              return [
+                h.ul(
+                  [...mine, ...others].map((approved) =>
+                    row(h, approved, collections, end)
                   )
-              ),
+                ),
+                others.length > 1 &&
+                  h.button
+                    .attr("type", "button")
+                    .class(
+                      "mt-3 min-h-12 rounded-xl bg-control px-4 font-semibold text-fg max-md:w-full md:mr-3"
+                    )
+                    .on("click", end(Ending.Others()))
+                    .children(text.endOthers),
+                h.a
+                  .attr("href", AppRoute.Allow.href())
+                  .class(
+                    "press mt-3 flex min-h-12 items-center justify-center gap-2.5 rounded-xl bg-control px-4 font-semibold text-fg md:inline-flex"
+                  )
+                  .children(Icon(h, "computer"), text.allowWork),
+                others.length === 0 &&
+                  h.p
+                    .class("mt-4 text-pretty text-[0.9375rem] text-soft")
+                    .children(text.addBrowserHint),
+              ];
+            },
           })
-        );
+        ),
+        askFirst(h, {
+          action: text.endAccess,
+          busy: h.isRunning(EndAccess),
+          cancelled: BrowserListMessage.RequestedClose(),
+          confirmed: BrowserListMessage.ClickedEnd(),
+          open,
+          problem,
+          question,
+        })
+      );
     },
   })
   .pipe(

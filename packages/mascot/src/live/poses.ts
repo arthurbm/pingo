@@ -114,6 +114,18 @@ export const poses: Record<Gesture, PoseAt> = {
     lift: -1.5 * context.wave(1.8),
     roll: -9 + context.wave(1.8) * 4,
   }),
+  glance: ({ base }, age) => {
+    const look = ease((age - 0.06) / 0.2) * (1 - ease((age - 0.76) / 0.3));
+    // Small as he is in a header, the whole face has to turn.
+    return {
+      ...base,
+      gazeX: base.gazeX + (1 - base.gazeX) * look,
+      gazeY: base.gazeY + (0.95 - base.gazeY) * look,
+      pitch: base.pitch - 0.34 * look,
+      roll: base.roll + 6 * look,
+      yaw: base.yaw + 0.48 * look,
+    };
+  },
   idle: (context, age) => {
     const rest = context.rest();
     // One curious lean on an empty page before he dozes off.

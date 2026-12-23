@@ -1,22 +1,22 @@
 import type {
   APIResponse,
-  Browser,
   BrowserContext,
-  BrowserContextOptions,
   Page,
   Request,
   Response,
 } from "@playwright/test";
+import {
+  computer,
+  leftOnDevice,
+  NOTHING,
+  openBoth,
+  SERVER,
+} from "./at-work.ts";
 import { expect, PHONE, test } from "./browsers.ts";
 import { away } from "./device.ts";
-import { activate, invite, newPerson, readPin, seed } from "./people.ts";
+import { askAtWork, enter, newPerson, seed } from "./people.ts";
 import { atRest } from "./sheet.ts";
 
-const computer = {
-  locale: "pt-BR",
-  permissions: ["clipboard-read", "clipboard-write"],
-  viewport: { height: 800, width: 1280 },
-};
 const FIRST = "Prompt:  resuma\n\n\t#123 @você ";
 const REST = "e diga  o que falta 🧡";
 const SHARED = FIRST + REST;
@@ -32,14 +32,10 @@ const MINUTE = 60_000;
 const HOLD = "Aparece no trabalho em";
 const QUESTION = "Continuar nesta nota de Trabalho?";
 const KEPT = [/segredo/u, /para a reunião, e mais/u];
+/** All that a QR code may hold, after the address of the app. */
+const REQUEST = /^\/allow\/[\w-]{22}$/u;
 const NUMBER = /^Número \d\d$/u;
 const PRIVATE_PLACE = "Destino: Inbox. Só aparelhos pessoais";
-/** Google sends a personal browser back here. The work browser never goes. */
-const SERVER = `http://localhost:${process.env.PINGO_E2E_PORT ?? "5199"}`;
-
-// One at a time: the emails do not say whose PIN they carry.
-test.describe.configure({ mode: "default" });
-
 const bodyOf = (page: Page) =>
   page.getByRole("textbox", { name: "Texto da nota" });
 const caretOf = (page: Page) =>
@@ -124,17 +120,6 @@ const dictate = async (page: Page, pieces: readonly string[]) => {
   await keyboard.detach();
 };
 
-/** What the site left on the device. */
-const leftOnDevice = (page: Page) =>
-  page.evaluate(async () => ({
-    caches: await caches.keys(),
-    databases: (await indexedDB.databases()).length,
-    install: document.querySelector("link[rel=manifest]"),
-    local: localStorage.length,
-    session: sessionStorage.length,
-    workers: (await navigator.serviceWorker.getRegistrations()).length,
-  }));
-
 test("the first real test: dictated on the phone, found and copied at work", async ({
   openBrowser,
 }) => {
@@ -158,9 +143,8 @@ test("the first real test: dictated on the phone, found and copied at work", asy
 
   await app.goto("/");
   const email = await newPerson(app);
-  await invite(email);
   await app.goto(SERVER);
-  await activate(app, email);
+  await enter(app, email);
   // From here on, the app as a phone has it: with its service worker.
   await app.goto("/");
   await app.evaluate(() => navigator.serviceWorker.ready);
@@ -206,38 +190,34 @@ test("the first real test: dictated on the phone, found and copied at work", asy
   const [sharedId = "", privateId = ""] = written.keys();
 
   await work.goto("/");
-  await work
-    .getByRole("button", { name: "Este é um computador do trabalho" })
-    .click();
-  await work.getByRole("textbox", { name: "E-mail da sua conta" }).fill(email);
-  const since = Date.now() - 1000;
-  await work.getByRole("button", { name: "Enviar código" }).click();
-  const code = work.getByRole("textbox", { name: "Código de 6 números" });
-  await expect(code).toBeFocused();
-  const pin = await readPin(since);
-  await code.fill(pin === "000000" ? "111111" : "000000");
-  await work.getByRole("button", { name: "Continuar" }).click();
-  await expect(work.getByText("Este código não funcionou.")).toBeVisible();
-  await code.fill(pin);
-  await work.getByRole("button", { name: "Continuar" }).click();
-
+  // The code holds the request and nothing about whose it may become.
+  const scanned = await askAtWork(work);
+  expect(new URL(scanned).pathname).toMatch(REQUEST);
+  expect(scanned).toBe(new URL(new URL(scanned).pathname, work.url()).href);
   const number = await work.getByLabel(NUMBER).innerText();
-  await app.getByRole("button", { name: "Um navegador quer entrar" }).click();
-  const sheet = app.getByRole("dialog", {
-    name: "Acesso só às coleções que você escolher",
-  });
-  await expect(sheet).toContainText(number);
-  await expect(sheet.getByRole("button", { name: "30 dias" })).toHaveAttribute(
+  await app.goto(scanned);
+  await expect(
+    app.getByRole("heading", { name: "Liberar Chrome no Windows?" })
+  ).toBeVisible();
+  await expect(app.getByText(number, { exact: true })).toBeVisible();
+  await expect(
+    app.getByText("Libere só um computador que está na sua frente.")
+  ).toBeVisible();
+  await expect(app.getByRole("button", { name: "30 dias" })).toHaveAttribute(
     "aria-pressed",
     "true"
   );
-  await atRest(sheet);
-  const allow = sheet.getByRole("button", { name: "Permitir acesso" });
-  await expect(allow).toBeDisabled();
-  await sheet.getByRole("button", { name: "Trabalho" }).click();
-  await expect(sheet).toContainText("1 nota de Trabalho e as próximas");
-  expect(traffic.api()).not.toContain("Trabalho");
-  await allow.click();
+  const permit = app.getByRole("button", { name: "Permitir acesso" });
+  await expect(permit).toBeDisabled();
+  await app.getByRole("button", { name: "Trabalho" }).click();
+  await expect(app.getByText("1 nota de Trabalho e as próximas")).toBeVisible();
+  for (const secret of ["Trabalho", email]) {
+    expect(traffic.api()).not.toContain(secret);
+  }
+  await permit.click();
+  await expect(
+    app.getByRole("heading", { name: "Computador liberado" })
+  ).toBeVisible();
 
   await expect(work.getByText("Vê só Trabalho, até ")).toBeVisible();
   const notes = work.getByRole("navigation", { name: "Notas" });
@@ -260,6 +240,13 @@ test("the first real test: dictated on the phone, found and copied at work", asy
   await expect(
     search.getByText("Este navegador busca só em Trabalho.")
   ).toBeVisible();
+  // A mistake in a word of these notes is told. One in a private word is not.
+  await field.fill("reunaio");
+  await expect(search.getByRole("status")).toHaveText(
+    "Nada com “reunaio”. 1 com palavras parecidas"
+  );
+  await field.fill("aniversaroi");
+  await expect(search.getByRole("status")).toHaveText("Nada com “aniversaroi”");
   await field.fill("");
   await expect(results).toHaveCount(2);
   await work.keyboard.type("DIGA O QUE");
@@ -272,12 +259,11 @@ test("the first real test: dictated on the phone, found and copied at work", asy
     SHARED
   );
 
-  // Read there too, but not edited.
+  // Read there too.
   await notes.getByRole("link", { name: "Reunião de sexta" }).click();
   await expect(
-    work.getByRole("heading", { name: "Reunião de sexta" })
+    work.getByRole("article").getByRole("heading", { name: "Reunião de sexta" })
   ).toBeVisible();
-  await expect(work.getByRole("link", { name: "Editar" })).toHaveCount(0);
   await work.evaluate(() => navigator.clipboard.writeText("de antes"));
   await work
     .getByRole("article")
@@ -296,7 +282,8 @@ test("the first real test: dictated on the phone, found and copied at work", asy
   await expect(work.getByRole("option", { selected: true })).toContainText(
     "Reunião de sexta"
   );
-  await app.getByRole("link", { name: "Notas" }).click();
+  await app.getByRole("link", { name: "Voltar às notas" }).click();
+  await app.getByRole("link", { exact: true, name: "Notas" }).click();
   await app.getByRole("link", { name: "Reunião de sexta" }).click();
   await app.getByRole("link", { name: "Editar" }).click();
   await expect(destination(app)).toHaveAccessibleName(
@@ -334,14 +321,9 @@ test("the first real test: dictated on the phone, found and copied at work", asy
     expect(requests).toEqual([]);
   }
   expect(traffic.api()).not.toMatch(COUNTS);
-  expect(await leftOnDevice(work)).toEqual({
-    caches: [],
-    databases: 0,
-    install: null,
-    local: 0,
-    session: 0,
-    workers: 0,
-  });
+  expect(await leftOnDevice(work)).toEqual(NOTHING);
+  // An answer still on its way would be cut when this browser closes.
+  await workContext.unrouteAll({ behavior: "wait" });
 });
 
 test("text kept by an app without destinations is sent to the inbox", async ({
@@ -402,54 +384,6 @@ const moveTo = async (page: Page, name: string) => {
   await destination(page).click();
   const sheet = await atRest(page.getByRole("dialog", { name: "Guardar em" }));
   await sheet.getByRole("button", { name }).click();
-};
-
-/**
- * A phone and a work browser that may see Trabalho for eight hours, both open.
- * Their clocks can be moved.
- */
-const openBoth = async (
-  open: (
-    owner: undefined,
-    options: BrowserContextOptions
-  ) => ReturnType<Browser["newContext"]>
-) => {
-  const app = await (await open(undefined, PHONE)).newPage();
-  const work = await (await open(undefined, computer)).newPage();
-  await Promise.all([app.clock.install(), work.clock.install()]);
-  await app.goto(SERVER);
-  const email = await newPerson(app);
-  await invite(email);
-  await activate(app, email);
-
-  // The screens of this part have a test of their own.
-  const headers = { origin: SERVER };
-  const made = await app.request.put(
-    `${SERVER}/api/collections/${crypto.randomUUID()}`,
-    { data: { color: "blue", icon: "briefcase", name: "Trabalho" }, headers }
-  );
-  expect(made.ok()).toBe(true);
-  const since = Date.now() - 1000;
-  await work.request.post("/api/auth/email-otp/send-verification-otp", {
-    data: { email },
-    headers,
-  });
-  const signedIn = await work.request.post("/api/auth/sign-in/email-otp", {
-    data: { email, pin: await readPin(since) },
-    headers,
-  });
-  expect(signedIn.ok()).toBe(true);
-  await work.goto("/");
-  await app.getByRole("button", { name: "Um navegador quer entrar" }).click();
-  const sheet = app.getByRole("dialog", {
-    name: "Acesso só às coleções que você escolher",
-  });
-  await atRest(sheet);
-  await sheet.getByRole("button", { name: "Trabalho" }).click();
-  await sheet.getByRole("button", { name: "8 horas" }).click();
-  await sheet.getByRole("button", { name: "Permitir acesso" }).click();
-  await expect(work.getByText("Vê só Trabalho, até ")).toBeVisible();
-  return { app, work };
 };
 
 test("a destination chosen by mistake can be undone before anyone sees it", async ({
@@ -576,6 +510,18 @@ test("work access warns, ends on time and ends from the phone", async ({
   await app.clock.fastForward(6000);
   await app.context().setOffline(false);
   await expect(listed(work)).toHaveCount(1);
+  // Said where the note leaves work.
+  await destination(app).click();
+  const picker = app.getByRole("dialog", { name: "Guardar em" });
+  await expect(picker).toContainText("O texto que já foi copiado não volta.");
+  await picker.press("Escape");
+  await expect(picker).toHaveCount(0);
+  // With room for the grid, its card tells the owner. Work is told nothing.
+  const { height = 0, width = 0 } = app.viewportSize() ?? {};
+  await app.setViewportSize({ height: 800, width: 1280 });
+  await expect(listed(app)).toContainText("Visível no trabalho");
+  await expect(listed(work)).not.toContainText("Visível");
+  await app.setViewportSize({ height, width });
   await listed(work).getByRole("link").click();
   const reading = work.getByRole("article").getByText("ata da reunião");
   await expect(reading).toBeVisible();
@@ -606,16 +552,23 @@ test("work access warns, ends on time and ends from the phone", async ({
   await expect(reading).toBeVisible();
 
   await app.getByRole("button", { name: "Pingo, menu" }).click();
-  await app.getByRole("menuitem", { name: "Navegadores" }).click();
+  await app.getByRole("menuitem", { name: "Aparelhos com acesso" }).click();
   await app.getByRole("button", { name: "Encerrar acesso" }).click();
   const sure = app.getByRole("alertdialog", {
     name: "Encerrar o acesso de trabalho",
   });
   await expect(sure).toContainText("Vê só Trabalho, até ");
+  await expect(sure).toContainText("O texto que já foi copiado não volta.");
   await atRest(sure);
   await sure.getByRole("button", { name: "Encerrar acesso" }).click();
   await expect(
-    work.getByRole("heading", { name: "O acesso deste navegador" })
+    work.getByRole("heading", { name: "O acesso deste computador" })
   ).toBeVisible();
   await expect(work.getByText("ata da reunião")).toHaveCount(0);
+
+  // Whoever said by mistake that it is of work can still answer again.
+  await work.getByRole("button", { name: "Voltar" }).click();
+  await expect(
+    work.getByRole("heading", { name: "De quem é este aparelho?" })
+  ).toBeVisible();
 });

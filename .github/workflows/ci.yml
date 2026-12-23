@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-  # A push to main is checked by publish.yml, which calls this one.
+  # A push to dev or main is checked by publish.yml, which calls this one.
   push:
     branches: [ pingo-v0 ]
   workflow_call:
@@ -16,10 +16,11 @@ permissions:
   contents: read
 
 # When called, `github.workflow` is the caller. The prefix keeps this group apart
-# from the caller's, or the two would wait for each other.
+# from the caller's, or the two would wait for each other. What publish.yml
+# started is never cancelled.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.workflow == 'CI' }}
 
 env:
   CF_SEND_TELEMETRY: "false"

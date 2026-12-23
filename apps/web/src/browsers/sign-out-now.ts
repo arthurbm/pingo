@@ -1,38 +1,46 @@
-import { LoginApi } from "@pingo/domain";
-import { Effect, Layer, Schema } from "effect";
-import { FetchHttpClient } from "effect/http";
-import { HttpApiClient } from "effect/http-api";
+import { Effect, Schema } from "effect";
 import { Command } from "effect/ui";
+import { whyNot } from "#failure";
 import { NoteStore } from "#notes/note-store";
-import { forgetOwner } from "#this-browser";
+import { NoteSync } from "#notes/note-sync";
+import { Server } from "#server";
+import { forgetOwner, ThisBrowser } from "#this-browser";
 
-/** Ends this browser's login. Its access waits for the same owner. */
+/** Ends this browser's login and its access, if they are of this page's owner. */
 export class SignOutNow extends Command.Service<SignOutNow>()(
   "browsers/SignOutNow",
   {
-    /** `leaving` once the browser is on its way to the first screen. */
-    success: Schema.Literals(["leaving", "failed"]),
+    /**
+     * What went wrong, in words. `null` once the browser is on its way to the
+     * first screen.
+     */
+    success: Schema.NullOr(Schema.String),
   }
 ) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const store = yield* NoteStore;
-      const { login } = yield* HttpApiClient.make(LoginApi, {
-        baseUrl: location.origin,
-      });
+      const { owner } = yield* ThisBrowser;
+      const { login } = yield* Server;
+      const sync = yield* NoteSync;
       return () =>
-        login.end().pipe(
+        sync.finishThrowing.pipe(
+          Effect.andThen(login.end()),
           Effect.timeout("15 seconds"),
+          // Somebody else is signed in here by now. They stay in, and only what
+          // this page has goes.
+          Effect.catchTag("Unauthenticated", () => Effect.void),
           Effect.andThen(Effect.promise(store.flush)),
-          Effect.andThen(forgetOwner),
+          Effect.andThen(forgetOwner(owner)),
           Effect.andThen(
             Effect.sync(() => {
+              sync.abandon();
               location.replace("/");
-              return "leaving" as const;
             })
           ),
-          Effect.catch(() => Effect.succeed("failed" as const))
+          Effect.as(null),
+          Effect.catch((error) => Effect.succeed(whyNot(error)))
         );
     })
-  ).pipe(Layer.provide(FetchHttpClient.layer));
+  );
 }
