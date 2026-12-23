@@ -30,6 +30,7 @@ import {
   Deadlines,
 } from "./deadlines.ts";
 import { Departure } from "./departure.ts";
+import { ExportHandlers } from "./export-handlers.ts";
 import { Grants } from "./grants.ts";
 import { CURRENT, routeOf } from "./identity.ts";
 import { LabelHandlers } from "./label-handlers.ts";
@@ -206,6 +207,7 @@ const routes = (owner: string) =>
         BrowserHandlers(owner),
         BrowsersHandlers(owner),
         CollectionHandlers,
+        ExportHandlers,
         LabelHandlers,
         NoteHandlers,
       ])

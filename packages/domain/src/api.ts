@@ -14,6 +14,7 @@ import {
   CollectionsFull,
   NewCollection,
 } from "./collections.ts";
+import { OwnerExport } from "./export.ts";
 import {
   LabelGone,
   LabelName,
@@ -196,6 +197,21 @@ export const PingoApi = HttpApi.make("pingo")
         })
       )
       .prefix("/api/account")
+  )
+  .add(
+    HttpApiGroup.make("export")
+      .add(
+        /**
+         * Everything the owner has, to take along. What is in **Trash** only
+         * comes if asked for. Only for a personal browser.
+         */
+        HttpApiEndpoint.get("all", "/", {
+          error: [...Refused, Unapproved],
+          query: { trash: Schema.optionalKey(Schema.Literal("true")) },
+          success: OwnerExport,
+        })
+      )
+      .prefix("/api/export")
   )
   .add(
     /** The owner's browsers. Only a personal one may use these. */
