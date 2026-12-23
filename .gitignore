@@ -12,3 +12,10 @@ apps/web/flow-map/output/
 apps/site/.astro/
 apps/site/dist/
 apps/site/dist-open/
+# What docs/backup.md downloads and writes down, if it lands here by mistake.
+*.sqlite
+*.sqlite-*
+before.bookmark
+before.time
+before.version
+d1-restore.json
