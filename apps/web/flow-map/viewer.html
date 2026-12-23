@@ -770,7 +770,16 @@
     const laneOf = (id) =>
       lanes.find((lane) => lane.rows.includes(screens[id].row));
 
-    const bounds = { x: -300, y: -155, right: 2115, bottom: 2155 };
+    const bounds = {
+      x: -300,
+      y: -155,
+      right:
+        95 +
+        Math.max(
+          ...Object.values(screens).map(({ row, x }) => x + rows[row].width)
+        ),
+      bottom: 2155,
+    };
     lanes.forEach((lane, index) => {
       const last = rows[lane.rows.at(-1)];
       const previous = lanes[index - 1] && rows[lanes[index - 1].rows.at(-1)];
@@ -850,6 +859,11 @@
       if (from.side === to.side) {
         if (from.side === "top") {
           const y = Math.min(from.y, to.y) - (from.y < 0 ? 108 : 26);
+          return [from, { x: from.x, y }, { x: to.x, y }, to];
+        }
+        if (from.side === "bottom") {
+          // Below both, further down for a later turn.
+          const y = Math.max(from.y, to.y) + 24 + 72 * turn;
           return [from, { x: from.x, y }, { x: to.x, y }, to];
         }
         const x = Math.min(from.x, to.x) - 84;

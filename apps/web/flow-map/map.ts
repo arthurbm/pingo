@@ -138,7 +138,7 @@ export const screens = {
   },
   "work-notes": {
     about:
-      "Os mesmos cartões, só com a coleção liberada e até a hora marcada. Dá para ler e copiar, mas não para editar.",
+      "Os mesmos cartões, só com a coleção liberada e até a hora marcada. Dá para ler, copiar e escrever.",
     row: "work",
     title: "Notas no trabalho",
     x: 1620,
@@ -199,6 +199,92 @@ export const screens = {
     row: "phone",
     title: "Conta apagada",
     x: 0,
+  },
+  "work-write": {
+    about:
+      "O que você escreve no trabalho fica na coleção liberada e chega ao seu celular. Nada fica guardado neste computador.",
+    row: "work",
+    title: "Escrever no trabalho",
+    x: 2160,
+  },
+  "computer-read": {
+    about:
+      "A nota abre por cima dos cartões. Daqui você copia, edita, fixa, arquiva ou põe etiquetas, e Esc volta ao mesmo lugar.",
+    row: "computer",
+    title: "Nota aberta",
+    x: 2160,
+  },
+  "computer-focus": {
+    about:
+      "Mostra só uma coleção, ou só uma etiqueta, para o resto não distrair. Muda só o que você vê, nunca quem vê.",
+    row: "computer",
+    title: "Só uma coleção",
+    x: 2700,
+  },
+  "note-menu": {
+    about:
+      "Os três pontos de cada nota: fixar no topo, pôr etiquetas, arquivar ou mover para a Lixeira.",
+    row: "phone",
+    title: "Menu da nota",
+    x: 2162,
+  },
+  "label-picker": {
+    about:
+      "Uma nota pode ter várias etiquetas. Elas ajudam a achar e nunca mudam quem vê a nota.",
+    row: "phone",
+    title: "Etiquetas",
+    x: 2471,
+  },
+  undo: {
+    about:
+      "Tudo o que tira uma nota da lista pode ser desfeito na hora. No computador, Ctrl Z também desfaz.",
+    row: "phone",
+    title: "Desfazer",
+    x: 2780,
+  },
+  "both-versions": {
+    about:
+      "A mesma nota mudou em dois aparelhos? As duas versões ficam. A sua vira uma cópia privada, e você continua nela.",
+    door: "Mudou em dois lugares",
+    row: "phone",
+    title: "As duas versões",
+    x: 3089,
+  },
+  menu: {
+    about:
+      "Tocar no Pingo abre o que não é sobre uma nota só: computador do trabalho, aparelhos, coleções, etiquetas, arquivo, Lixeira e aparência.",
+    door: "Toque no Pingo",
+    row: "phone-2",
+    title: "Menu do Pingo",
+    x: 2162,
+  },
+  collections: {
+    about:
+      "Crie coleções com nome, ícone e cor. As favoritas aparecem primeiro. Excluir uma coleção mantém as notas dela.",
+    row: "phone-2",
+    title: "Coleções",
+    x: 2471,
+  },
+  trash: {
+    about:
+      "O que você joga fora fica aqui por 30 dias. Restaurar devolve a nota à Inbox, que é privada.",
+    row: "phone-2",
+    title: "Lixeira",
+    x: 2780,
+  },
+  appearance: {
+    about:
+      "Dois temas, Mel e Grafite, e seis cores para o Pingo. Cada tema lembra a cor que você escolheu.",
+    row: "phone-2",
+    title: "Aparência",
+    x: 3089,
+  },
+  export: {
+    about:
+      "Baixa todas as notas em um ZIP, uma por arquivo, com o texto exato. Serve de cópia de segurança ou para ir embora.",
+    row: "phone-2",
+    title: "Exportar notas",
+    x: 3398,
   },
   ended: {
     about:
@@ -500,6 +586,123 @@ export const flows: readonly Flow[] = [
     steps: ["work-notes", "ending", "browsers", "ended"],
     summary:
       "O acesso do trabalho acaba sozinho na hora marcada, ou antes, quando você quiser.",
+  },
+  {
+    arrows: [
+      {
+        ...right(0.36),
+        from: "computer-notes",
+        label: "Clica em uma nota",
+        labelWidth: 120,
+        to: "computer-read",
+      },
+      {
+        ...left(0.62),
+        from: "computer-read",
+        label: "Esc",
+        labelSide: "below",
+        side: true,
+        to: "computer-notes",
+      },
+      {
+        enter: ["top", 0.5],
+        from: "computer-notes",
+        label: "Escolhe Trabalho no topo",
+        leave: ["top", 0.7],
+        to: "computer-focus",
+      },
+    ],
+    name: "Ler e focar no computador",
+    start: "computer-read",
+    steps: ["computer-notes", "computer-read", "computer-focus"],
+    summary:
+      "No computador o Pingo serve para achar e reaproveitar. Escrever também dá, com Ctrl Enter.",
+  },
+  {
+    arrows: [
+      {
+        enter: ["top", 0.5],
+        from: "list",
+        label: "Toca nos três pontos",
+        leave: ["top", 0.7],
+        to: "note-menu",
+      },
+      {
+        ...right(0.5),
+        from: "note-menu",
+        label: "Etiquetas",
+        to: "label-picker",
+      },
+      {
+        enter: ["bottom", 0.5],
+        from: "note-menu",
+        label: "Move para a Lixeira",
+        leave: ["bottom", 0.5],
+        to: "undo",
+        turn: 0.15,
+      },
+    ],
+    name: "Organizar uma nota",
+    start: "note-menu",
+    steps: ["list", "note-menu", "label-picker", "undo"],
+    summary:
+      "Fixar, etiquetar, arquivar ou jogar fora, sempre com um jeito de voltar atrás.",
+  },
+  {
+    arrows: [
+      {
+        ...right(0.5),
+        from: "work-notes",
+        label: "Aperta +",
+        to: "work-write",
+      },
+    ],
+    name: "Escrever no trabalho",
+    start: "work-write",
+    steps: ["work-notes", "work-write"],
+    summary:
+      "Responder ou continuar um texto no trabalho, sempre dentro da coleção liberada.",
+  },
+  {
+    arrows: [],
+    name: "Mudou em dois aparelhos",
+    start: "both-versions",
+    steps: ["both-versions"],
+    summary:
+      "Nenhum texto se perde quando a mesma nota muda em dois lugares ao mesmo tempo.",
+  },
+  {
+    arrows: [
+      { ...right(0.5), from: "menu", label: "Coleções", to: "collections" },
+      {
+        enter: ["top", 0.5],
+        from: "menu",
+        label: "Lixeira",
+        leave: ["top", 0.8],
+        to: "trash",
+        turn: 0.75,
+      },
+      {
+        enter: ["bottom", 0.5],
+        from: "menu",
+        label: "Aparência",
+        leave: ["bottom", 0.7],
+        to: "appearance",
+        turn: 0.1,
+      },
+      {
+        enter: ["bottom", 0.5],
+        from: "menu",
+        label: "Exportar notas",
+        leave: ["bottom", 0.3],
+        to: "export",
+        turn: 0.75,
+      },
+    ],
+    name: "Cuidar do Pingo",
+    start: "menu",
+    steps: ["menu", "collections", "trash", "appearance", "export"],
+    summary: "O que não é sobre uma nota só fica no menu, no rosto do Pingo.",
   },
   {
     arrows: [
