@@ -92,31 +92,41 @@ Always pair each file with its own environment. Changing `BETTER_AUTH_SECRET` la
 
 ## 5. Deploy
 
-This is the app. The page at `pingonotes.com` has [its own guide](publish.md).
+This is the first deployment of the app, from a computer. It gives the Worker its secrets and its address. After that, [a push publishes it](publish.md), and the Worker keeps the secrets it has. The page at `pingonotes.com` is in the same guide.
 
 Run every check first. Deploy development, look at it, then deploy production.
 
 ```sh
 pnpm check
-pnpm deploy:development .local/pingo/secrets/development.env
-pnpm deploy:production .local/pingo/secrets/production.env
+pnpm deploy:development .local/pingo/secrets/development.env --take dev.pingonotes.com
+pnpm deploy:production .local/pingo/secrets/production.env --take app.pingonotes.com
 ```
+
+`--take` connects an address that the Worker does not have yet, and replaces its DNS record if there is one. Later deployments go without it. They need the file only to change a secret.
 
 Each command can be repeated. It does this in order and stops at the first problem:
 
 1. Builds the Worker and checks the result. It refuses the development identity, the emulated Google and the settings of another environment.
-2. Creates the identity database if the account has none with that name, and applies the migrations that are missing.
-3. Uploads exactly the files it checked, with the secrets, and connects the domains. In production that is only `app.`. The root of the domain belongs to the landing page, which is deployed on its own.
+2. Refuses to go on if another Worker has the address.
+3. Creates the identity database if the account has none with that name, and applies the migrations that are missing. Without a secrets file it never creates one.
+4. Uploads exactly the files it checked, and connects the domains. In production that is only `app.`. The root of the domain belongs to the landing page, which is deployed on its own.
+5. Checks what is online for up to three minutes: the app opens, nobody without a session gets data, and signing in leads to Google.
 
 Database IDs stay out of the repository, because the commands find each database by name. A migration runs before the new Worker, so it must also suit the Worker that is still live: only add tables and columns, and remove them in a later deployment. The Durable Objects migrate themselves when they start.
 
-To check a deployment without signing in:
+To publish from GitHub, the repository needs the [Cloudflare token](publish.md#replace-the-token) in both environments. Create them first, each for one branch only:
 
 ```sh
-curl -s -o /dev/null -w '%{http_code}\n' https://dev.pingonotes.com/api/browser                  # 401
-curl -s -o /dev/null -w '%{http_code}\n' https://dev.pingonotes.com/api/auth/sign-up/email       # 404
-curl -s -o /dev/null -w '%{http_code}\n' -b pingo-dev-owner=dev https://dev.pingonotes.com/api/browser  # 401
+for pair in development:dev production:main; do
+  gh api repos/{owner}/{repo}/environments/${pair%:*} --method PUT --input - > /dev/null \
+    <<< '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}'
+  gh api repos/{owner}/{repo}/environments/${pair%:*}/deployment-branch-policies -f name=${pair#*:} > /dev/null
+  gh secret set CLOUDFLARE_ACCOUNT_ID --env ${pair%:*}
+  gh secret set CLOUDFLARE_API_TOKEN --env ${pair%:*}
+done
 ```
+
+Then [protect `main`](publish.md#protect-main).
 
 ## 6. Accounts and limits
 

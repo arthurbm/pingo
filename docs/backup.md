@@ -32,7 +32,7 @@ DB=$(cf d1 list 2>/dev/null | jq -er --arg name $DATABASE '.[] | select(.name ==
 
 The answers of `cf` hold IDs and addresses, so keep them out of logs and issues.
 
-**Before each deployment**, keep where to go back to:
+**Before each deployment of production**, keep where to go back to. A push to `main` is one, so do it before you merge:
 
 ```sh
 cf workers deployments list --worker $WORKER 2>/dev/null | jq -er '.deployments[0].versions[0].version_id' > before.version
@@ -103,21 +103,21 @@ A backup knows nothing of an access that was ended after it. In the rehearsal, a
    workAccessSince: "2027-01-31T12:40:00Z",
    ```
 
-2. Deploy, and wait two minutes.
+2. Deploy, and wait two minutes. `pnpm deploy:production` on a computer also works while GitHub has the app on hold.
 3. **Commit it, and leave it there.** Without it, the older accesses would be good again until each one expires, up to 90 days later.
 
 Every work computer let in before that time says that its access is over, even if it was open. Text that was not sent stays there to copy. People let their computers in again with a new QR code. Personal devices notice nothing.
 
 ## Go back to the version before
 
-The first answer to a problem that came with a deployment. It takes seconds and builds nothing:
+The first answer to a problem that came with a deployment. It takes seconds and builds nothing. If you kept nothing before it, the version that was online before is `.deployments[1]` in the first command of [Prepare the terminal](#prepare-the-terminal), or [find it by its commit](publish.md#go-back-to-an-earlier-version):
 
 ```sh
 cf workers deployments create --worker $WORKER --strategy percentage \
   --versions "[{\"version_id\":\"$(cat before.version)\",\"percentage\":100}]" > /dev/null
 ```
 
-For up to 5 minutes the old and the new version answer side by side, and some requests get a 503. The app keeps the text and tries again. Never leave the traffic split between two versions.
+For up to 5 minutes the old and the new version answer side by side, and some requests get a 503. The app keeps the text and tries again. Never leave the traffic split between two versions. The next push that changes the app publishes over it, so [put production on hold](publish.md#turn-the-app-on-in-production) until the fix is ready.
 
 **Do not touch D1 or the objects.** Migrations only add, so the version before works with the newer tables. What it does not know waits: labels and pins do not show, and notes in the archive or in Trash show as active. None of them appears at work because of that.
 

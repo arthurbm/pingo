@@ -50,7 +50,7 @@ After changing the word, the first sentence or Pingo's face, run `pnpm --filter 
 | `pnpm deploy:dry-run` | Builds and checks both deployments of the app and of the page, without credentials or uploads |
 | `pnpm flow-map` | Photographs the running app and draws every flow in one page, `apps/web/flow-map/output/pingo-flow-map.html` |
 | `pnpm motion` | Plays every gesture and moment at <http://localhost:5180/motion-gallery/>. It needs no other server |
-| `pnpm deploy:development <secrets file>` | Checks, migrates and deploys the app. `deploy:production` does the same there |
+| `pnpm deploy:development` | Builds, checks, migrates and publishes the app to development, then checks it live. `deploy:production` does the same there. The first time needs a secrets file |
 | `pnpm restore:notes` | Takes the notes of one person back in time, as the [backup guide](docs/backup.md) says |
 | `pnpm deploy:site <environment>` | Builds, checks and publishes the landing page to `development` or `production`, then checks it live |
 
@@ -65,6 +65,7 @@ Install the test browser once with `pnpm --filter @pingo/web exec playwright ins
 - `apps/worker` is the Worker and the Durable Object that holds each owner's data. `src/access.ts` alone decides what a session may read and write. `src/session.ts` marks a work browser, which can never become a personal one. `src/work-requests.ts` holds what work computers ask for. `src/login-routes.ts` lists the only Better Auth routes that are served. `src/site.ts` renders the public pages. `src/sign-up.ts` decides who may open an account, `src/usage.ts` limits what a person keeps and saves, `src/departure.ts` deletes an account, and `src/receipts.ts` is how a repeated save is recognized. `src/restore` is only in a deployment that takes somebody's notes back in time. The numbers of every limit are in `apps/web/limits.ts`.
 - `packages/mascot` is [Pingo's living face](packages/mascot/README.md): his gestures, his movement and the rule that only one of him moves. It depends on no framework and nothing of the app, so the landing page uses it too. `apps/web/src/mascot` puts it on the app's screens, and loads what moves him only after the editor accepts text.
 - `packages/theme` has [Pingo's look](packages/theme/README.md): the font, the curves and the Mel colors with the orange drop.
+- `packages/publishing` has the rules for publishing both: what changed, who has an address, what a log may show and how long to wait for the new version. [Publish Pingo](docs/publish.md) says how to use them.
 - `packages/domain` has the schemas, the HTTP contract and the live events both sides share.
 
 ## Environments
@@ -83,9 +84,9 @@ The landing page has its own Workers, and stores nothing:
 | `development` | `site-dev.pingonotes.com` | `pingo-site-dev` |
 | `production` | `pingonotes.com` and `www.pingonotes.com` | `pingo-site` |
 
-A push to `main` publishes the page when something it uses changed. [Publish the landing page](docs/publish.md) covers that, publishing from a computer and going back.
+A push to `dev` publishes what changed to development, and a push to `main` to production. The app waits for [one switch](docs/publish.md#turn-the-app-on-in-production) there. [Publish Pingo](docs/publish.md) covers that, publishing from a computer and going back.
 
-To create the accounts and credentials a deployment needs, deploy it, and watch the free plan, follow the [setup guide](docs/setup.md). To restore something or go back to the version before, follow the [backup guide](docs/backup.md).
+To create the accounts and credentials a deployment needs, deploy it for the first time, and watch the free plan, follow the [setup guide](docs/setup.md). To restore something or go back to the version before, follow the [backup guide](docs/backup.md).
 
 ## Dependencies
 
