@@ -44,7 +44,8 @@ export const reach = (fetch: Fetch) => {
           problems.add(result.reason.message);
         }
       }
-      return [...problems];
+      // In one order, whichever answer came first.
+      return [...problems].sort();
     },
   };
 };
