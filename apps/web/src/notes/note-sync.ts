@@ -51,6 +51,7 @@ import {
   isInTrash,
   isToTell,
   isUnsent,
+  joined,
   LocalNote,
   labelChanged,
   labelled,
@@ -1013,18 +1014,21 @@ export class NoteSync extends Context.Service<
       const resume = (kept: readonly NoteRecord[]) => {
         for (const record of kept) {
           const here = records.get(record.id);
-          if (here && isUnsent(here) && record.unconfirmed) {
-            // Both windows changed the same note. This one's text goes on and
-            // the other becomes a note of its own, so neither is lost.
-            const id = crypto.randomUUID();
-            change(id, (empty) => typed(empty, textOf(record), now()));
-            send(id);
+          const both =
+            here && isUnsent(here)
+              ? joined(here, record, now())
+              : resumed(record, here);
+          if (both) {
+            // Even if it says nothing new: the row it came from goes with this.
+            put(both);
+            send(record.id);
             continue;
           }
-          if (!(here && isUnsent(here))) {
-            put(resumed(record, here));
-          }
-          send(record.id);
+          // Both windows wrote in the same note. This one's text goes on and
+          // the other becomes a note of its own, so neither is lost.
+          const id = crypto.randomUUID();
+          change(id, (empty) => typed(empty, textOf(record), now()));
+          send(id);
         }
       };
       store.watch({

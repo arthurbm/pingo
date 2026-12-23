@@ -1065,6 +1065,36 @@ export const resumed = (
 };
 
 /**
+ * What `here` becomes with what another window left of the same **Note**.
+ * `undefined` if both have text of their own, which one note cannot hold.
+ */
+export const joined = (
+  here: NoteRecord,
+  { unconfirmed: theirs }: NoteRecord,
+  now: number
+): NoteRecord | undefined => {
+  if (!theirs) {
+    return here;
+  }
+  const { saved, unconfirmed: mine } = here;
+  const move =
+    mine?.collection === undefined && theirs.collection !== undefined
+      ? { collection: theirs.collection }
+      : {};
+  const isKnown =
+    theirs.moveOnly ||
+    sameText(theirs, textOf(here)) ||
+    (saved !== undefined && sameText(theirs, saved));
+  if (isKnown) {
+    return typed(here, move, now);
+  }
+  // Only a move is here, of the very text that they went on from.
+  return mine?.moveOnly && mine.baseRevision === theirs.baseRevision
+    ? typed(here, { ...move, body: theirs.body, title: theirs.title }, now)
+    : undefined;
+};
+
+/**
  * The person gave up the text the server refused. Taking the note away from
  * work is not part of that.
  */
