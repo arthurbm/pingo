@@ -16,7 +16,7 @@
       font-weight: 200 800;
       src: url("%FONT%") format("woff2-variations");
     }
-    /* Mel, from prototypes/palettes.css. Blue is for what crosses devices. */
+    /* Mel, as the app has it. Blue is for what crosses devices. */
     :root {
       --bg: #231c19;
       --fg: #fff4e6;
@@ -31,8 +31,30 @@
       --on: #1b1715;
       --across: #90ccee;
       --edge: #77604f;
+      --behind: #1a1412;
+      --band-0: #342821;
+      --band-1: #2a211d;
+      --band-2: #342821;
+      --band-3: #2a211d;
       --mark: 24px;
       color-scheme: dark;
+    }
+    /* Grafite with its Creme drop. The bands that are always Mel keep its brown. */
+    :root[data-theme="grafite"] {
+      --bg: #161719;
+      --fg: #f5f5f6;
+      --text: #e2e3e6;
+      --soft: #abb0b9;
+      --line: #393c41;
+      --panel: #202124;
+      --tint: #2a2c30;
+      --control: #303237;
+      --accent: #fae7c3;
+      --solid: #ffe8bc;
+      --edge: #656a73;
+      --behind: #0e0f10;
+      --band-1: #1d1f22;
+      --band-2: #26282c;
     }
     * {
       box-sizing: border-box;
@@ -100,6 +122,54 @@
       font-size: 0.92rem;
       color: var(--soft);
     }
+    .themes {
+      display: flex;
+      flex: none;
+      gap: 0.2rem;
+      min-width: 0;
+      padding: 0.2rem;
+      margin: 0;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 0.9rem;
+    }
+    .themes button {
+      display: flex;
+      flex: 1;
+      gap: 0.45rem;
+      align-items: center;
+      justify-content: center;
+      min-height: 2.4rem;
+      padding: 0 0.8rem;
+      color: var(--soft);
+      background: none;
+      border: 0;
+      border-radius: 0.7rem;
+    }
+    .themes button[aria-pressed="true"] {
+      font-weight: 650;
+      color: var(--fg);
+      background: var(--control);
+    }
+    /* Pingo's own drop, in the color he has in each theme. */
+    .themes i {
+      width: 0.8rem;
+      height: 0.8rem;
+      background: #ff8b40;
+      border-radius: 0 50% 50%;
+      transform: translateY(0.1rem) rotate(45deg);
+    }
+    .themes [data-wear="grafite"] i {
+      background: #ffe8bc;
+    }
+    .guide > .themes {
+      margin: 0 1.1rem;
+    }
+    .guide > .always {
+      padding: 0.4rem 1.1rem 0.6rem;
+      font-size: 0.85rem;
+      line-height: 1.35;
+    }
     .flows {
       display: grid;
       flex: 1;
@@ -129,6 +199,13 @@
       font-weight: 650;
       color: var(--fg);
       background: var(--tint);
+    }
+    @media (pointer: fine) {
+      .flow,
+      .whole {
+        min-height: 2.25rem;
+        padding-block: 0.2rem;
+      }
     }
     .number {
       display: inline-flex;
@@ -223,6 +300,11 @@
     .lane-name svg {
       width: 56px;
       height: 56px;
+    }
+    .lane-name small {
+      font-size: calc(var(--type) * 0.78);
+      font-weight: 400;
+      line-height: 1.25;
     }
     .icon {
       fill: none;
@@ -467,7 +549,7 @@
       min-height: 0;
       padding: 1.5rem;
       margin: 0;
-      background: #1a1412;
+      background: var(--behind);
     }
     .large figure img {
       max-width: 100%;
@@ -481,12 +563,15 @@
       flex-direction: column;
       gap: 0.6rem;
       min-height: 0;
-      padding: 4.2rem 1.4rem 1.4rem;
+      padding: 4.7rem 1.4rem 1.4rem;
       overflow: auto;
     }
     .large .where {
       font-size: 0.95rem;
       color: var(--soft);
+    }
+    .large .where::first-letter {
+      text-transform: uppercase;
     }
     .large h2 {
       font-size: 1.6rem;
@@ -495,6 +580,15 @@
     }
     .large .about {
       font-size: 1.1rem;
+    }
+    .large .always {
+      font-size: 0.95rem;
+      color: var(--soft);
+    }
+    .large .themes {
+      position: absolute;
+      top: 1rem;
+      right: 4.5rem;
     }
     .large h3 {
       margin: 0.8rem 0 0;
@@ -581,11 +675,23 @@
       }
       .guide header {
         grid-row: 1;
+        grid-column: 1;
         padding: 0.7rem 1rem 0.5rem;
       }
       .guide > p,
       .legend {
         display: none;
+      }
+      .guide > .themes {
+        grid-row: 1;
+        grid-column: 1;
+        align-self: center;
+        justify-self: end;
+        margin: 0.1rem 0.7rem 0 0;
+      }
+      .themes button {
+        min-height: 2.5rem;
+        padding: 0 0.65rem;
       }
       .canvas {
         grid-row: 2;
@@ -594,6 +700,7 @@
       .flows {
         display: flex;
         grid-row: 3;
+        grid-column: 1;
         gap: 0.4rem;
         padding: 0.6rem 0.8rem calc(0.6rem + env(safe-area-inset-bottom));
         overflow: auto hidden;
@@ -638,6 +745,11 @@
         max-height: 48dvh;
         padding: 1rem 1.1rem calc(1rem + env(safe-area-inset-bottom));
       }
+      .large .themes {
+        position: static;
+        align-self: start;
+        order: -1;
+      }
       .large h2 {
         font-size: 1.35rem;
       }
@@ -646,6 +758,17 @@
       }
       .large h3 {
         margin-top: 0.3rem;
+      }
+    }
+    @media (max-width: 359px) {
+      .guide h1 {
+        font-size: 1.05rem;
+      }
+      .guide > .themes i {
+        display: none;
+      }
+      .guide > .themes button {
+        padding: 0 0.45rem;
       }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -665,8 +788,12 @@
         <h1>Mapa do Pingo</h1>
       </header>
       <p>
-        O app inteiro em três aparelhos. Escolha um caminho ou toque em uma
+        A página inicial e o app inteiro. Escolha um caminho ou toque em uma
         tela.
+      </p>
+      <fieldset aria-label="Tema" class="themes"></fieldset>
+      <p class="always">
+        A página inicial e o computador do trabalho são sempre Mel.
       </p>
       <ol class="flows"></ol>
       <section aria-live="polite" class="now" hidden>
@@ -681,7 +808,7 @@
       </div>
     </nav>
     <main
-      aria-label="Mapa. Setas movem, mais e menos aproximam e afastam, zero mostra tudo."
+      aria-label="Mapa. Setas movem, mais e menos aproximam e afastam, zero mostra tudo, T troca o tema."
       class="canvas"
     >
       <div class="world"></div>
@@ -714,12 +841,15 @@
           <p class="where"></p>
           <h2 id="large-title">Tela</h2>
           <p class="about"></p>
+          <p class="always"></p>
           <h3>Daqui você vai para</h3>
           <div class="exits"></div>
           <div class="steps">
             <button type="button">Anterior</button
             ><button type="button">Próxima</button>
           </div>
+          <!-- Last, so that the keyboard starts at the ways out. -->
+          <fieldset aria-label="Tema" class="themes"></fieldset>
         </div>
       </div>
       <button aria-label="Fechar" class="close" type="button"></button>
@@ -753,6 +883,8 @@
       close: "M6 6l12 12M6 18 18 6",
       computer:
         "M4 4h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V6q0-2 2-2M12 18v3m-4 0h8",
+      globe:
+        "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3.5 9.5h17M3.5 14.5h17M12 3c-5 5.5-5 12.5 0 18 5-5.5 5-12.5 0-18",
       in: "M12 5v14M5 12h14",
       out: "M5 12h14",
       phone:
@@ -763,6 +895,10 @@
 
     /* What is drawn */
 
+    let theme = "mel";
+    /** Most screens have one photograph for each theme. */
+    const photoOf = (id) => photos[id][theme] ?? photos[id].mel;
+
     /** Screen names at their largest take this much above the screen. */
     const TITLE = 40;
     const LARGEST_TYPE = 25;
@@ -772,28 +908,36 @@
 
     const bounds = {
       x: -300,
-      y: -155,
+      y: -115,
       right:
         95 +
         Math.max(
           ...Object.values(screens).map(({ row, x }) => x + rows[row].width)
         ),
-      bottom: 2155,
+      bottom:
+        42 +
+        Math.max(...Object.values(rows).map(({ height, y }) => y + height)),
     };
     lanes.forEach((lane, index) => {
       const last = rows[lane.rows.at(-1)];
       const previous = lanes[index - 1] && rows[lanes[index - 1].rows.at(-1)];
       // What crosses between two bands is written in the lower one.
-      const top = previous ? previous.y + previous.height + 32 : bounds.y;
+      const top = previous
+        ? previous.y + previous.height + 8 + (previous.below ?? 24)
+        : bounds.y;
       const bottom = lanes[index + 1]
-        ? last.y + last.height + 24
+        ? last.y + last.height + (last.below ?? 24)
         : bounds.bottom;
-      lane.color = index % 2 ? "#342821" : "#2a211d";
+      lane.top = top;
+      lane.color = `var(--band-${index})`;
       const band = make("div", "lane");
       band.style.cssText = `left:${bounds.x}px;top:${top}px;width:${bounds.right - bounds.x}px;height:${bottom - top}px;background:${lane.color}`;
       const name = make("div", "lane-name");
       name.innerHTML = icon(lane.icon);
       name.append(make("span", "", lane.name));
+      if (lane.always) {
+        name.append(make("small", "", lane.always));
+      }
       name.style.cssText = `left:${bounds.x + 30}px;top:${(top + bottom) / 2 - 80}px`;
       world.append(band, name);
     });
@@ -809,14 +953,14 @@
       );
       node.setAttribute(
         "aria-label",
-        `${screen.title}. ${laneOf(id).name}. Ampliar`
+        `${screen.title}, ${rows[screen.row].where}. Ampliar`
       );
       node.style.cssText = `left:${box.x}px;top:${box.y}px;width:${box.width}px;height:${box.height}px`;
       const image = make("img", "", "", {
         alt: "",
         decoding: "async",
         draggable: false,
-        src: photos[id],
+        src: photoOf(id),
       });
       node.append(make("span", "title", screen.title), image);
       if (screen.door) {
@@ -834,6 +978,7 @@
     /** A point on a side of a screen. Above it, arrows stop at the name. */
     const anchor = (id, [side, along], isEnd) => {
       const box = boxOf(id);
+      const { rise = 26 } = box;
       const gap = isEnd ? 7 : 2;
       if (side === "left" || side === "right") {
         return {
@@ -848,6 +993,7 @@
       }
       const { offsetWidth } = nodes.get(id).querySelector(".title");
       return {
+        rise,
         side,
         x,
         y: box.y - (x < box.x + offsetWidth + 10 ? TITLE : gap),
@@ -858,7 +1004,7 @@
     const corners = (from, to, turn = 0.5) => {
       if (from.side === to.side) {
         if (from.side === "top") {
-          const y = Math.min(from.y, to.y) - (from.y < 0 ? 108 : 26);
+          const y = Math.min(from.y, to.y) - from.rise;
           return [from, { x: from.x, y }, { x: to.x, y }, to];
         }
         if (from.side === "bottom") {
@@ -927,7 +1073,7 @@
       flow.parts = flow.steps.map((id) => nodes.get(id));
       flow.points = [];
       for (const arrow of flow.arrows) {
-        const across = laneOf(arrow.from) !== laneOf(arrow.to);
+        const across = boxOf(arrow.from).device !== boxOf(arrow.to).device;
         const [kind = ""] = [arrow.side && " side", across && " across"].filter(
           Boolean
         );
@@ -983,9 +1129,7 @@
     });
 
     function laneAt(y) {
-      return (
-        lanes.findLast((lane) => y > rows[lane.rows[0]].y - 160) ?? lanes[0]
-      );
+      return lanes.findLast((lane) => y > lane.top - 8) ?? lanes[0];
     }
 
     /* The camera */
@@ -1006,7 +1150,7 @@
       );
       world.style.setProperty("--k", String(Math.max(k, 0.12)));
       world.classList.toggle("small-type", type * k < 8);
-      world.classList.toggle("tiny-type", type * k < 6);
+      world.classList.toggle("tiny-type", type * k < 5.5);
       $(".zoom output").textContent = `${Math.round(k * 100)}%`;
     };
     const stop = () => cancelAnimationFrame(moving);
@@ -1219,23 +1363,25 @@
       const flow = flows[path];
       const step = flow.steps.indexOf(id);
       const screen = screens[id];
-      $(".large img").src = photos[id];
+      $(".large img").src = photoOf(id);
       $(".large img").alt = `Tela: ${screen.title}`;
       $(".where").textContent =
-        `${laneOf(id).name}. ${flow.name}, passo ${step + 1} de ${flow.steps.length}`;
+        `${rows[screen.row].where}. ${flow.name}, passo ${step + 1} de ${flow.steps.length}`;
       $("#large-title").textContent = screen.title;
       $(".about").textContent = screen.about;
+      const { always = "" } = laneOf(id);
+      $(".large .always").textContent = always;
+      $(".large .always").hidden = !always;
       const exits = flows
         .flatMap(({ arrows }) => arrows)
         .filter(({ from }) => from === id)
         .map((arrow) => {
           const button = make("button", "", arrow.label, { type: "button" });
+          const { title } = screens[arrow.to];
+          const { where } = boxOf(arrow.to);
+          const isHere = where === boxOf(id).where;
           button.append(
-            make(
-              "small",
-              "",
-              `${screens[arrow.to].title}, no ${laneOf(arrow.to).name.toLowerCase()}`
-            )
+            make("small", "", isHere ? title : `${title}, ${where}`)
           );
           button.addEventListener("click", () => enlarge(arrow.to));
           return button;
@@ -1256,8 +1402,8 @@
         enlarge(next);
       }
     };
-    $(".steps").firstChild.addEventListener("click", () => walk(-1));
-    $(".steps").lastChild.addEventListener("click", () => walk(1));
+    $(".steps").firstElementChild.addEventListener("click", () => walk(-1));
+    $(".steps").lastElementChild.addEventListener("click", () => walk(1));
     $(".close").innerHTML = icon("close");
     $(".close").addEventListener("click", () => dialog.close());
     dialog.addEventListener("keydown", (event) => {
@@ -1270,6 +1416,61 @@
       nodes.get(shown).focus({ preventScroll: true });
       reveal(shown);
     });
+
+    /* Themes */
+
+    /** Each photograph stays until the other one is ready to be seen. */
+    const swap = async (id, find) => {
+      const chosen = theme;
+      if (find().src === photoOf(id)) {
+        return;
+      }
+      const next = find().cloneNode();
+      next.src = photoOf(id);
+      await next.decode();
+      const image = theme === chosen && find();
+      if (image) {
+        image.replaceWith(next);
+      }
+    };
+    /**
+     * Changes the photographs where they are, and the colors around them.
+     * Nothing else: the path, the camera and the large screen stay.
+     */
+    const wear = (chosen) => {
+      theme = chosen;
+      document.documentElement.dataset.theme = theme;
+      if (dialog.open) {
+        const id = shown;
+        swap(id, () => shown === id && $(".large img"));
+      }
+      for (const [id, node] of nodes) {
+        swap(id, () => node.querySelector("img"));
+      }
+      for (const button of document.querySelectorAll("[data-wear]")) {
+        button.setAttribute(
+          "aria-pressed",
+          String(button.dataset.wear === theme)
+        );
+      }
+    };
+    // The large screen covers the map, so it has the control too.
+    for (const group of document.querySelectorAll(".themes")) {
+      for (const [name, label] of [
+        ["mel", "Mel"],
+        ["grafite", "Grafite"],
+      ]) {
+        const button = make("button", "", "", {
+          title: "Trocar o tema (T)",
+          type: "button",
+        });
+        button.dataset.wear = name;
+        button.append(make("i", ""), label);
+        button.addEventListener("click", () => wear(name));
+        group.append(button);
+      }
+    }
+    wear(theme);
 
     /* Hands */
 
@@ -1368,7 +1569,14 @@
     );
 
     addEventListener("keydown", (event) => {
-      if (dialog.open || event.ctrlKey || event.metaKey || event.altKey) {
+      if (event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+      if (event.key.toLowerCase() === "t" && !event.repeat) {
+        wear(theme === "mel" ? "grafite" : "mel");
+        return;
+      }
+      if (dialog.open) {
         return;
       }
       const step = 90;

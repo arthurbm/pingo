@@ -1,17 +1,19 @@
-import type { Page } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 import { devices } from "@playwright/test";
 import { CHROME, expect, PHONE, test } from "../e2e/browsers.ts";
 import { rowOf } from "../e2e/card.ts";
 import { away } from "../e2e/device.ts";
 import { asPage, pickAccount, seed } from "../e2e/people.ts";
 import { atRest } from "../e2e/sheet.ts";
-import type { ScreenId } from "./map.ts";
-import { PHOTOS } from "./map.ts";
+import { baseURL as siteURL } from "../playwright.flow-map.config.ts";
+import type { SceneId, ScreenId } from "./map.ts";
+import { PHOTOS, photosOf, scenes } from "./map.ts";
 
 /**
- * Draws the map of the app: `pnpm flow-map`. Ana, who does not exist, goes
- * through every flow in map.ts on three devices, and each screen is
- * photographed on the way. Nothing here is a test of the app.
+ * Draws the map: `pnpm flow-map`. Ana, who does not exist, goes through every
+ * flow of the app in map.ts on three devices, and each screen is photographed
+ * on the way, in both themes where it has two. At the same time somebody else
+ * reads the landing page. Nothing here is a test of the app.
  */
 
 const ANA = "ana@example.com";
@@ -64,20 +66,93 @@ const saved = (page: Page) =>
     page.getByRole("status").getByText("Salvo", { exact: true })
   ).toBeVisible();
 
-test("draw the map", async ({ openBrowser }) => {
+type Theme = ReturnType<typeof photosOf>[number]["theme"];
+/** Changes the theme as another window of the same browser would: at once. */
+const wear = async (page: Page, theme: Theme) => {
+  await page.evaluate((chosen) => {
+    const key = "pingo-appearance";
+    localStorage.setItem(key, JSON.stringify({ theme: chosen }));
+    dispatchEvent(new StorageEvent("storage", { key }));
+  }, theme);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+};
+/** Or in the open sheet, which marks what was picked. */
+const pick = async (page: Page, theme: Theme) => {
+  await page
+    .getByRole("radio", { name: theme === "mel" ? "Mel" : "Grafite" })
+    .click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+};
+
+const photograph = async (page: Page, screen: ScreenId, change = wear) => {
+  await page.evaluate(() => document.fonts.ready);
+  const photos = photosOf(screen);
+  for (const { name, theme } of photos) {
+    // biome-ignore-start lint/performance/noAwaitInLoops: one theme, then the other.
+    if (theme !== "mel") {
+      await change(page, theme);
+    }
+    await page.screenshot({
+      animations: "disabled",
+      path: `${PHOTOS}/${name}.png`,
+    });
+    // biome-ignore-end lint/performance/noAwaitInLoops: one theme, then the other.
+  }
+  if (photos.length > 1) {
+    await change(page, "mel");
+  }
+};
+
+/** Each scene of the landing page, finished, from where its word begins. */
+for (const [row, options] of Object.entries({
+  site: {
+    // As large as the others in the end, with the layout of a computer.
+    deviceScaleFactor: 1.5,
+    locale: "pt-BR",
+    viewport: { height: 827, width: 1280 },
+  },
+  "site-phone": { ...PHONE, ...SHARP },
+}) as ["site" | "site-phone", Parameters<Browser["newContext"]>[0]][]) {
+  test(`photograph ${row}`, async ({ browser }) => {
+    // Whoever asks for less motion gets every scene as it ends.
+    const context = await browser.newContext({
+      ...options,
+      reducedMotion: "reduce",
+    });
+    const page = await context.newPage();
+    await page.goto(`${siteURL}/pt/`);
+    await expect(
+      page.locator("[data-main-button]", { hasText: "Abrir o Pingo" })
+    ).toHaveCount(2);
+    for (const id of Object.keys(scenes) as SceneId[]) {
+      const scene = page.locator(`[data-scene="${id}"]`);
+      // biome-ignore-start lint/performance/noAwaitInLoops: one scene, then the next.
+      await scene.evaluate(async (node) => {
+        const start = node.querySelector(".poster") ?? node;
+        start.scrollIntoView({ behavior: "instant" });
+        if (node.matches('[data-scene="insist"]')) {
+          // Past the feet of the word before, which hang over it.
+          scrollBy({ behavior: "instant", top: innerHeight * 0.03 });
+        }
+        await Promise.allSettled(
+          document.getAnimations().map(({ finished }) => finished)
+        );
+      });
+      await expect(scene.locator("[data-pingo]:visible")).toHaveCount(1);
+      await photograph(page, `${row}-${id}`);
+      // biome-ignore-end lint/performance/noAwaitInLoops: one scene, then the next.
+    }
+    await context.close();
+  });
+}
+
+test("photograph the app", async ({ openBrowser }) => {
   test.setTimeout(180_000);
   const open = async (options: Parameters<typeof openBrowser>[1]) => {
     const page = await (await openBrowser(undefined, options)).newPage();
     await page.clock.install();
     await page.goto("/");
     return page;
-  };
-  const photograph = async (page: Page, screen: ScreenId) => {
-    await page.evaluate(() => document.fonts.ready);
-    await page.screenshot({
-      animations: "disabled",
-      path: `${PHOTOS}/${screen}.png`,
-    });
   };
 
   // First use, on the phone.
@@ -294,7 +369,38 @@ test("draw the map", async ({ openBrowser }) => {
   await photograph(phone, "menu");
   await phone.getByRole("menuitem", { name: "Aparência" }).click();
   await atRest(phone.getByRole("dialog", { name: "Aparência" }));
-  await photograph(phone, "appearance");
+  await photograph(phone, "appearance", pick);
+
+  // The same on her computer, in panels over her notes.
+  await button(laptop, "Mostrar tudo").click();
+  await laptop.keyboard.press("Control+k");
+  await laptop.keyboard.type("filtro");
+  await expect(laptop.getByRole("option", { selected: true })).toBeVisible();
+  await photograph(laptop, "computer-search");
+  await laptop.keyboard.press("Escape");
+  await button(laptop, "Pingo, menu").click();
+  await expect(laptop.getByRole("menu")).toBeVisible();
+  await photograph(laptop, "computer-menu");
+  await laptop.getByRole("menuitem", { name: "Aparência" }).click();
+  await atRest(laptop.getByRole("dialog", { name: "Aparência" }));
+  await photograph(laptop, "computer-appearance", pick);
+  await laptop.keyboard.press("Escape");
+  for (const [screen, item, there] of [
+    ["computer-collections", "Coleções", "Favorita: Trabalho"],
+    ["computer-labels", "Etiquetas", "Editar: cozinha"],
+    ["computer-archive", "Arquivo", "Tirar do arquivo: Tamanho do filtro"],
+    ["computer-trash", "Lixeira", "Restaurar: Comprar pilha AA"],
+  ] as const) {
+    // biome-ignore-start lint/performance/noAwaitInLoops: one panel, then the next.
+    await button(laptop, "Pingo, menu").click();
+    await laptop.getByRole("menuitem", { exact: true, name: item }).click();
+    await expect(button(laptop, there)).toBeVisible();
+    await laptop.mouse.move(0, 0);
+    await photograph(laptop, screen);
+    await laptop.keyboard.press("Escape");
+    await expect(button(laptop, there)).toBeHidden();
+    // biome-ignore-end lint/performance/noAwaitInLoops: one panel, then the next.
+  }
 
   // The same note changed on both of her devices.
   const shared = crypto.randomUUID();

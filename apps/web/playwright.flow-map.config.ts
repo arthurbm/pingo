@@ -1,15 +1,24 @@
 import { defineConfig } from "@playwright/test";
+import landing from "../site/playwright.config.ts";
 import tests from "./playwright.config.ts";
 
-const [server] = [tests.webServer ?? []].flat();
-if (!server) {
-  throw new Error("The browser tests start no server to photograph.");
-}
+/** The first server of a suite: the running app, or the published page. */
+const serverOf = ({ webServer }: typeof tests) => {
+  const [server] = [webServer ?? []].flat();
+  if (!server) {
+    throw new Error("The browser tests start no server to photograph.");
+  }
+  return server;
+};
+const app = serverOf(tests);
 
 /** Its own data, new each time, so that Ana always starts from nothing. */
 const STATE = ".cloudflare/flow-map-state";
 
-/** Runs flow-map/draw.ts against the server that the browser tests use. */
+/** Where the landing page answers. */
+export const baseURL = landing.use?.baseURL;
+
+/** Runs flow-map/draw.ts against the servers that the browser tests use. */
 export default defineConfig({
   ...tests,
   forbidOnly: false,
@@ -17,8 +26,8 @@ export default defineConfig({
   projects: [{ name: "flow map", testMatch: "draw.ts" }],
   testDir: "flow-map",
   use: { ...tests.use, actionTimeout: 10_000 },
-  webServer: {
-    ...server,
-    env: { ...server.env, PINGO_STATE: STATE },
-  },
+  webServer: [
+    { ...app, env: { ...app.env, PINGO_STATE: STATE } },
+    { ...serverOf(landing), cwd: "../site" },
+  ],
 });
