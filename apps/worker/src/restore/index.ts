@@ -1,4 +1,5 @@
 import { exports } from "cloudflare:workers";
+import { Option, Schema } from "effect";
 import { knownBrowser } from "../identity.ts";
 import { keyedHash } from "../keyed-hash.ts";
 import { OwnerObject as DeployedOwnerObject } from "../owner-object.ts";
@@ -14,18 +15,26 @@ const PATH = "/api/maintenance/restore";
 /** How long the proof of a request is good. */
 const PROOF_MILLIS = 5 * 60 * 1000;
 
-interface Moment {
-  /** In milliseconds since 1970, and about half a minute exact. */
-  readonly at?: number;
-  /** The exact point. */
-  readonly bookmark?: string;
-}
+const proven = { now: Schema.Finite, owner: Schema.NonEmptyString };
+/** What it takes, and nothing that only looks like it. */
+const Asked = Schema.fromJsonString(
+  Schema.Union([
+    /** The exact point. */
+    Schema.Struct({ ...proven, bookmark: Schema.NonEmptyString }),
+    /** In milliseconds since 1970, and about half a minute exact. */
+    Schema.Struct({ ...proven, at: Schema.Finite }),
+  ])
+);
+const decode = Schema.decodeUnknownOption(Asked);
 
 export class OwnerObject extends DeployedOwnerObject {
   /** Replaces everything in it by what it held then. `undo` leads back. */
-  async restore({ at, bookmark }: Moment) {
+  async restore(moment: typeof Asked.Type) {
     const { storage } = this.ctx;
-    const to = bookmark ?? (await storage.getBookmarkForTime(at ?? 0));
+    const to =
+      "bookmark" in moment
+        ? moment.bookmark
+        : await storage.getBookmarkForTime(moment.at);
     const undo = await storage.onNextSessionRestoreBookmark(to);
     // The next request starts it again, at that point.
     this.ctx.waitUntil(
@@ -44,8 +53,10 @@ const wanted = async (request: Request) => {
   if (proof !== (await keyedHash("maintenance", body))) {
     return;
   }
-  const asked = JSON.parse(body) as Moment & { now: number; owner: string };
-  return Math.abs(Date.now() - asked.now) < PROOF_MILLIS ? asked : undefined;
+  const moment = Option.getOrUndefined(decode(body));
+  return moment && Math.abs(Date.now() - moment.now) < PROOF_MILLIS
+    ? moment
+    : undefined;
 };
 
 export default {

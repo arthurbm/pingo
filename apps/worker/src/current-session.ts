@@ -1,3 +1,4 @@
+import { Unapproved } from "@pingo/domain";
 import { Effect } from "effect";
 import { HttpServerRequest } from "effect/http";
 import { Access } from "./access.ts";
@@ -39,4 +40,13 @@ export const currentDescription = Effect.map(
 export const currentAccess = Effect.gen(function* () {
   const access = yield* Access;
   return yield* access.of(yield* currentSession);
+});
+
+/**
+ * The same, for what only a personal browser may do. It refuses before anything
+ * looks at the request, so that nobody can ask with a guess.
+ */
+export const personalAccess = Effect.gen(function* () {
+  const access = yield* currentAccess;
+  return access.personal ? access : yield* new Unapproved();
 });

@@ -1,20 +1,12 @@
-import { PingoApi, Unapproved } from "@pingo/domain";
+import { PingoApi } from "@pingo/domain";
 import { Context, Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import type { Access } from "./access.ts";
 import { CollectionRemoval } from "./collection-removal.ts";
 import { Collections } from "./collections.ts";
-import { currentAccess } from "./current-session.ts";
+import { personalAccess } from "./current-session.ts";
 import { announceCollections } from "./deadlines.ts";
 import { LiveSockets } from "./live-sockets.ts";
-
-/** Only a personal browser decides which **Collections** there are. */
-const requirePersonal = Effect.gen(function* () {
-  const { personal } = yield* currentAccess;
-  if (!personal) {
-    return yield* new Unapproved();
-  }
-});
 
 /** What the owner does with **Collections**, and who hears of it. */
 export const CollectionHandlers = HttpApiBuilder.group(
@@ -30,7 +22,7 @@ export const CollectionHandlers = HttpApiBuilder.group(
     return handlers.handleAll({
       change: Effect.fn(
         function* ({ params: { id }, payload }) {
-          yield* requirePersonal;
+          yield* personalAccess;
           if (yield* collections.change(id, payload)) {
             yield* announceCollections((seen) =>
               seen.some((collection) => collection.id === id)
@@ -42,7 +34,7 @@ export const CollectionHandlers = HttpApiBuilder.group(
       ),
       create: Effect.fn(
         function* ({ params, payload }) {
-          yield* requirePersonal;
+          yield* personalAccess;
           if (yield* collections.create(params.id, payload)) {
             yield* announceCollections();
           }
@@ -52,7 +44,7 @@ export const CollectionHandlers = HttpApiBuilder.group(
       ),
       remove: Effect.fn(
         function* ({ params: { id } }) {
-          yield* requirePersonal;
+          yield* personalAccess;
           const removal = yield* removals.remove(id);
           if (!removal) {
             return;

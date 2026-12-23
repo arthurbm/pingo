@@ -4,7 +4,6 @@ import { SqliteClient } from "@effect/sql-sqlite-do";
 import {
   LIVE_PATH,
   PingoApi,
-  Unapproved,
   Unauthenticated,
   WriteRefused,
 } from "@pingo/domain";
@@ -22,6 +21,7 @@ import {
   currentAccess,
   currentConnection,
   currentSession,
+  personalAccess,
 } from "./current-session.ts";
 import {
   announceArrivals,
@@ -72,10 +72,7 @@ const NoteHandlers = HttpApiBuilder.group(
       ),
       erase: Effect.fn(
         function* ({ payload }) {
-          const { personal } = yield* currentAccess;
-          if (!personal) {
-            return yield* new Unapproved();
-          }
+          yield* personalAccess;
           yield* announceErased(yield* notes.erase(payload.notes));
         },
         Effect.catchTag("SqlError", Effect.die),
@@ -104,10 +101,7 @@ const NoteHandlers = HttpApiBuilder.group(
       ),
       pin: Effect.fn(
         function* ({ params: { id }, payload }) {
-          const access = yield* currentAccess;
-          if (!access.personal) {
-            return yield* new Unapproved();
-          }
+          const access = yield* personalAccess;
           const before = yield* notes.pinned;
           const after = yield* notes.pin(id, payload);
           if (!after) {
@@ -121,10 +115,7 @@ const NoteHandlers = HttpApiBuilder.group(
       ),
       unpin: Effect.fn(
         function* ({ params: { id } }) {
-          const access = yield* currentAccess;
-          if (!access.personal) {
-            return yield* new Unapproved();
-          }
+          const access = yield* personalAccess;
           const before = yield* notes.pinned;
           const after = yield* notes.unpin(id);
           yield* announcePins(before, after);

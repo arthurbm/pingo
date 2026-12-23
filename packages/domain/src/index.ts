@@ -1,5 +1,6 @@
 export * from "./api.ts";
 export * from "./browser.ts";
+export * from "./browser-description.ts";
 export * from "./collections.ts";
 export * from "./export.ts";
 export * from "./labels.ts";
