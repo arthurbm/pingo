@@ -6,6 +6,7 @@ import type {
 } from "@pingo/domain";
 import { CollectionIcon, CollectionName } from "@pingo/domain";
 import { Schema } from "effect";
+import { nameOf } from "#browsers/list-browsers";
 import type { IconName } from "#icons";
 import { text } from "#text";
 
@@ -56,6 +57,14 @@ const isFirst = Schema.is(CollectionIcon);
 export const iconFor = (symbol: CollectionSymbol): CollectionIcon =>
   isFirst(symbol) ? symbol : "briefcase";
 
+/** On which browser work sees it, in words that fit in one line. */
+const seenIn = ({ seenBy = [] }: Pick<Collection, "seenBy">) => {
+  const [last, ...others] = seenBy;
+  return last
+    ? text.visibleOn(nameOf(last), others.length)
+    : text.visibleAtWork;
+};
+
 const describe = (collection: Collection): Destination => {
   const { color, id, name, sharedUntil } = collection;
   const shared = isShared({ sharedUntil });
@@ -65,7 +74,7 @@ const describe = (collection: Collection): Destination => {
     id,
     name,
     shared,
-    visibility: shared ? text.visibleAtWork : text.onlyPersonal,
+    visibility: shared ? seenIn(collection) : text.onlyPersonal,
   };
 };
 

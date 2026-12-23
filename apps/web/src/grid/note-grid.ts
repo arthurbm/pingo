@@ -857,7 +857,7 @@ export const NoteGrid = Html.component({
                 h.button
                   .attr("type", "button")
                   .class(
-                    "min-h-10 rounded-full border border-toast-line bg-toast px-4 font-semibold text-fg text-sm"
+                    "min-h-10 rounded-full border border-toast-line bg-toast px-4 font-semibold text-fg text-sm transition-[opacity,scale] duration-swap ease-out starting:opacity-0"
                   )
                   .on("click", NoteGridMessage.ClickedShowNew())
                   .children(text.newNotes(arrived))

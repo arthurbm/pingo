@@ -21,6 +21,7 @@ import { NoteReader } from "#notes/note-reader";
 import type { NoteBook } from "#notes/note-sync";
 import { NoteSync } from "#notes/note-sync";
 import { PaperPlane } from "#notes/paper-plane";
+import { unsentIn } from "#notes/send-unsent";
 import { isEmpty } from "#notes/start-note";
 import { Visit } from "#notes/visit";
 import { Whereabouts } from "#notes/whereabouts";
@@ -34,7 +35,6 @@ import { Toast, ToastView, toast } from "#toast";
 import { Undo } from "#undo";
 import { LeftTexts } from "./left-texts.ts";
 import { StartAtWork } from "./start-at-work.ts";
-import { unsentIn } from "./unsent.ts";
 import { UnsentPill } from "./unsent-pill.ts";
 
 const WorkMessage = UiSchema.TaggedEnum({

@@ -12,7 +12,7 @@ import { SqlClient } from "effect/sql";
 import type { NoteAccess } from "./access.ts";
 import { Grants } from "./grants.ts";
 
-const { sharedUntil: _, ...told } = Collection.fields;
+const { seenBy: _browsers, sharedUntil: _until, ...told } = Collection.fields;
 const Row = Schema.Struct({
   ...told,
   favorite: Schema.BooleanFromBit,
@@ -117,13 +117,18 @@ export class Collections extends Context.Service<
         seenBy: Effect.gen(function* () {
           const active = yield* grants.active;
           const shown = (yield* all).map((row) => {
-            const ends = active
-              .filter(({ collections }) => collections.includes(row.id))
-              .map(({ expiresAt }) => expiresAt);
-            return {
-              ...row,
-              sharedUntil: ends.length === 0 ? null : Math.max(...ends),
-            };
+            const seeing = active.filter(({ collections }) =>
+              collections.includes(row.id)
+            );
+            return seeing.length === 0
+              ? { ...row, sharedUntil: null }
+              : {
+                  ...row,
+                  seenBy: seeing.map(({ name, system }) => ({ name, system })),
+                  sharedUntil: Math.max(
+                    ...seeing.map(({ expiresAt }) => expiresAt)
+                  ),
+                };
           });
           return (access) =>
             shown.flatMap((collection) => access.collection(collection) ?? []);

@@ -121,7 +121,7 @@ export class CreateFirst extends Command.Service<CreateFirst>()(
         Effect.as(AllowMessage.Created()),
         Effect.catch((reason) =>
           Effect.succeed(
-            AllowMessage.Failed({ words: collectionFailure[reason] })
+            AllowMessage.Failed({ words: collectionFailure(reason) })
           )
         )
       );

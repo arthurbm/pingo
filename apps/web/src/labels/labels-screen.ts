@@ -67,7 +67,7 @@ export const LabelsScreen = Html.component({
               )
               // What had the cursor before is not there any more.
               .run(HtmlCommand.Focus.make({ ref: Hint }).pipe(Command.asNoop))
-          : $.evolve({ problem: labelProblem[outcome] }),
+          : $.evolve({ problem: labelProblem(outcome) }),
     },
     view: (h, { editing, problem, removing }) => {
       const book = bookOf(h.queries.book);

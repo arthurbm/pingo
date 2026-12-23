@@ -1,9 +1,9 @@
-import { PingoApi, Unapproved } from "@pingo/domain";
+import { PingoApi } from "@pingo/domain";
 import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import { Access } from "./access.ts";
 import { Collections } from "./collections.ts";
-import { currentAccess } from "./current-session.ts";
+import { personalAccess } from "./current-session.ts";
 import { Notes } from "./notes.ts";
 
 /** Hands an owner everything that is theirs, on a personal browser only. */
@@ -17,10 +17,7 @@ export const ExportHandlers = HttpApiBuilder.group(
     return handlers.handleAll({
       all: Effect.fn(
         function* ({ query }) {
-          const reader = yield* currentAccess;
-          if (!reader.personal) {
-            return yield* new Unapproved();
-          }
+          const reader = yield* personalAccess;
           const list = yield* notes.list(reader);
           return {
             collections: (yield* collections.seenBy)(reader),

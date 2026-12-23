@@ -9,13 +9,6 @@ import { isPending } from "#notes/note-sync";
 export const isUndecided = (note: LocalNote): boolean =>
   note.draft && note.collection === null && !isBlank(note);
 
-const isUnsent = (note: LocalNote): boolean =>
-  note.state._tag !== "Confirmed" && !(note.draft && isBlank(note));
-
-/** Every **Note** the server does not have as it is here. */
-export const unsentIn = ({ notes }: NoteBook): readonly LocalNote[] =>
-  Array.from(notes.values()).filter(isUnsent);
-
 /** Whether waiting alone will not send it. */
 export const isStuck = (book: NoteBook, note: LocalNote): boolean =>
   isUndecided(note) || note.state._tag === "Refused" || isPending(book, note);

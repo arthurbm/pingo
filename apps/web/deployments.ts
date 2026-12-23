@@ -13,7 +13,7 @@ interface Settings {
   readonly name: string;
   /**
    * Ends every work access given before this moment, of everyone. Set it to the
-   * present after restoring a backup, which can bring back an access that its
+   * present before restoring a backup, which can bring back an access that its
    * owner ended. It stays here, or the older ones would be good again. See
    * docs/backup.md. Such as "2027-01-31T12:00:00Z".
    */

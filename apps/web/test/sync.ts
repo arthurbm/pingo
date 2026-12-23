@@ -55,7 +55,7 @@ export const collections = [
  * With `deaf`, writes arrive and nobody hears the answers. With `slow`, each
  * answer takes five seconds. With `full`, the owner is at a limit. With
  * `refusing`, this browser has no access any more. With `limited`, too many
- * requests came in the last minute.
+ * requests came, for two minutes.
  */
 type Network = "deaf" | "full" | "limited" | "off" | "on" | "refusing" | "slow";
 
@@ -196,15 +196,12 @@ export const makeServer = ({
     return { copy };
   };
 
-  const answer = <A>(value: A) =>
-    Effect.gen(function* () {
-      if (network === "slow") {
-        yield* Effect.sleep("5 seconds");
-      }
-      return network === "deaf"
-        ? yield* Effect.fail("offline" as const)
-        : value;
-    });
+  const answer = Effect.fnUntraced(function* <A>(value: A) {
+    if (network === "slow") {
+      yield* Effect.sleep("5 seconds");
+    }
+    return network === "deaf" ? yield* Effect.fail("offline" as const) : value;
+  });
   const refuse = (reason: RefusalReason) =>
     Effect.flatMap(answer(reason), () =>
       Effect.fail(new WriteRefused({ reason }))
@@ -221,7 +218,7 @@ export const makeServer = ({
   /** The Worker refuses it before it reaches the owner. */
   const counted = Effect.suspend(() =>
     network === "limited"
-      ? Effect.fail(new TooManyAttempts({ seconds: 60 }))
+      ? Effect.fail(new TooManyAttempts({ seconds: 120 }))
       : Effect.void
   );
 
@@ -260,84 +257,86 @@ export const makeServer = ({
       : { _tag: "NotFound", ...kept };
   };
 
-  const write = (id: string, payload: NoteWrite) =>
-    Effect.gen(function* () {
-      yield* reached;
-      heard.push(payload);
-      yield* counted;
-      const receipt = receipts.get(payload.operationId);
-      if (receipt) {
-        return isHere(id, payload) || !payload.keepBoth
-          ? yield* answer(receipt)
-          : yield* refuse({ _tag: "NotFound", copy: null });
-      }
-      const reason = reasonAgainst(id, payload);
-      if (reason) {
-        return yield* refuse(reason);
-      }
-      const note = apply(id, payload);
-      receipts.set(payload.operationId, note);
-      tell(newsOf(note));
-      return yield* answer(note);
-    });
+  const write = Effect.fnUntraced(function* (id: string, payload: NoteWrite) {
+    yield* reached;
+    heard.push(payload);
+    yield* counted;
+    const receipt = receipts.get(payload.operationId);
+    if (receipt) {
+      return isHere(id, payload) || !payload.keepBoth
+        ? yield* answer(receipt)
+        : yield* refuse({ _tag: "NotFound", copy: null });
+    }
+    const reason = reasonAgainst(id, payload);
+    if (reason) {
+      return yield* refuse(reason);
+    }
+    const note = apply(id, payload);
+    receipts.set(payload.operationId, note);
+    tell(newsOf(note));
+    return yield* answer(note);
+  });
 
-  const changeState = (id: string, change: NoteStateChange) =>
-    Effect.gen(function* () {
-      yield* reached;
-      moves.push(change);
-      yield* counted;
-      const { operationId, state } = change;
-      const saved = notes.get(id);
-      const allowed =
-        saved &&
-        isShown(saved) &&
-        (state !== "active" || saved.archived === true);
-      if (!saved || (sees && !allowed)) {
-        return yield* refuse({ _tag: "NotFound" });
-      }
-      if (receipts.has(operationId) || lifecycleOf(saved) === state) {
-        return yield* answer(saved);
-      }
-      const note = move(id, state, yield* Clock.currentTimeMillis);
-      receipts.set(operationId, note);
-      return yield* answer(note);
-    });
+  const changeState = Effect.fnUntraced(function* (
+    id: string,
+    change: NoteStateChange
+  ) {
+    yield* reached;
+    moves.push(change);
+    yield* counted;
+    const { operationId, state } = change;
+    const saved = notes.get(id);
+    const allowed =
+      saved &&
+      isShown(saved) &&
+      (state !== "active" || saved.archived === true);
+    if (!saved || (sees && !allowed)) {
+      return yield* refuse({ _tag: "NotFound" });
+    }
+    if (receipts.has(operationId) || lifecycleOf(saved) === state) {
+      return yield* answer(saved);
+    }
+    const note = move(id, state, yield* Clock.currentTimeMillis);
+    receipts.set(operationId, note);
+    return yield* answer(note);
+  });
 
-  const label = (id: string, change: NoteLabelChange) =>
-    Effect.gen(function* () {
-      yield* reached;
-      labelled.push(change);
-      yield* counted;
-      const saved = notes.get(id);
-      if (!saved || isTrashed(saved)) {
-        return yield* refuse({ _tag: "NotFound" });
-      }
-      if (network === "full") {
-        return yield* refuse({ _tag: "LabelsFull" });
-      }
-      if (receipts.has(change.operationId)) {
-        return yield* answer(saved);
-      }
-      const note = relabel(id, change.add, change.remove);
-      receipts.set(change.operationId, note);
-      return yield* answer(note);
-    });
+  const label = Effect.fnUntraced(function* (
+    id: string,
+    change: NoteLabelChange
+  ) {
+    yield* reached;
+    labelled.push(change);
+    yield* counted;
+    const saved = notes.get(id);
+    if (!saved || isTrashed(saved)) {
+      return yield* refuse({ _tag: "NotFound" });
+    }
+    if (network === "full") {
+      return yield* refuse({ _tag: "LabelsFull" });
+    }
+    if (receipts.has(change.operationId)) {
+      return yield* answer(saved);
+    }
+    const note = relabel(id, change.add, change.remove);
+    receipts.set(change.operationId, note);
+    return yield* answer(note);
+  });
 
-  const pin = (id: string, place: PinPlace | null) =>
-    Effect.gen(function* () {
-      yield* reached;
-      yield* counted;
-      const saved = notes.get(id);
-      if (place && !(saved && lifecycleOf(saved) === "active")) {
-        return yield* refuse({ _tag: "NotFound" });
-      }
-      setPins(
-        place
-          ? placePin(pins.notes, id, place)
-          : pins.notes.filter((other) => other !== id)
-      );
-      return yield* answer(pins);
-    });
+  const pin = Effect.fnUntraced(function* (id: string, place: PinPlace | null) {
+    yield* reached;
+    yield* counted;
+    const saved = notes.get(id);
+    if (place && !(saved && lifecycleOf(saved) === "active")) {
+      return yield* refuse({ _tag: "NotFound" });
+    }
+    setPins(
+      place
+        ? placePin(pins.notes, id, place)
+        : pins.notes.filter((other) => other !== id)
+    );
+    return yield* answer(pins);
+  });
 
   const inState = (state: LifecycleState) =>
     [...notes.values()].filter(

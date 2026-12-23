@@ -5,7 +5,7 @@ import { arrivals } from "#notes/arrivals";
 import { delivered } from "#notes/deliveries";
 import type { NoteSync } from "#notes/note-sync";
 import { troubleOf } from "#notes/note-trouble";
-import { makeServer, onPhone } from "./sync.ts";
+import { atWork, FAMILY, makeServer, onPhone, WORK } from "./sync.ts";
 
 const ID = "3f6c1f0e-0d3c-4a2e-9d55-0a51e4f0a001";
 const OTHER = "3f6c1f0e-0d3c-4a2e-9d55-0a51e4f0a002";
@@ -94,6 +94,30 @@ it("tells what another browser wrote, and not what was written here", () => {
       server.movedElsewhere(THIRD, "active", { tell: true });
       yield* TestClock.adjust(0);
       expect(said).toEqual([[THIRD]]);
+    }).pipe(Effect.scoped)
+  );
+});
+
+it("calls nothing new at work that was written there", () => {
+  const server = makeServer({ sees: [WORK, FAMILY] });
+  return atWork(server, (sync) =>
+    Effect.gen(function* () {
+      const said = yield* listen(arrivals(sync.changes));
+      sync.start(ID);
+      yield* TestClock.adjust(0);
+      sync.edit(ID, { body: "daqui" });
+      sync.edit(ID, { collection: FAMILY });
+      yield* TestClock.adjust("10 seconds");
+      expect(server.saved(ID)?.body).toBe("daqui");
+      expect(said).toEqual([]);
+
+      server.elsewhere(
+        OTHER,
+        { body: "do celular", collection: WORK },
+        { tell: true }
+      );
+      yield* TestClock.adjust(0);
+      expect(said).toEqual([[OTHER]]);
     }).pipe(Effect.scoped)
   );
 });

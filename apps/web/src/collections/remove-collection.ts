@@ -5,7 +5,6 @@ import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { askFirst } from "#ask-first";
 import { ListBrowsers, nameOf } from "#browsers/list-browsers";
-import { isInFocus } from "#focus/focus";
 import { bookOf, LiveNotes } from "#notes/live-notes";
 import { listOf, text } from "#text";
 import { Toast, toast } from "#toast";
@@ -125,14 +124,14 @@ export const RemoveCollection = Html.component({
     ])
   );
 
-/** How many **Notes** a person finds there. */
+/** How many **Notes** it has. The archived ones lose it too. */
 export const countIn = (
   book: ReturnType<typeof bookOf>,
   id: string
 ): number => {
   let count = 0;
   for (const note of book?.notes.values() ?? []) {
-    count += isInFocus({ collection: id }, note) && !note.draft ? 1 : 0;
+    count += note.collection === id && !note.draft ? 1 : 0;
   }
   return count;
 };

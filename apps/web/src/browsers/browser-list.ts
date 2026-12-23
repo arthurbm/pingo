@@ -4,7 +4,6 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { askFirst } from "#ask-first";
-import { LIMIT_SECONDS } from "#failure";
 import { Icon } from "#icons";
 import { menuScreen } from "#menu-screen";
 import { namesOf } from "#notes/destination";
@@ -155,13 +154,13 @@ export const BrowserList = Html.component({
         onInitial: () => [],
         onSuccess: ({ value }) => value.collections,
       });
-      const failed = (error: "Failed" | "Limited") =>
+      const failed = (error: number | "Failed") =>
         h.p
           .attr("role", "alert")
           .class("text-pretty py-3 text-notice")
           .children(
-            error === "Limited"
-              ? text.limited(waitOf(LIMIT_SECONDS))
+            typeof error === "number"
+              ? text.limited(waitOf(error))
               : text.browsersFailed
           );
       const end = (what: typeof Ending.Type) =>
@@ -172,8 +171,9 @@ export const BrowserList = Html.component({
             ? [
                 h.span.class("mb-1.5 block text-fg").children(ending.details),
                 text.endOneHint,
+                ` ${text.copiedStays}`,
               ]
-            : text.endOthersHint,
+            : [text.endOthersHint, ` ${text.copiedStays}`],
         more:
           (ending._tag === "Others" || ending.personal) &&
           googleHint(h, text.lostDevice),

@@ -1,5 +1,6 @@
 // biome-ignore-all lint/style/noExcessiveClassesPerFile: an error of the contract is one short class.
 import { Schema } from "effect";
+import { BrowserDescription } from "./browser-description.ts";
 import { CollectionId } from "./collections.ts";
 
 /** The request carries no login this deployment accepts. */
@@ -36,15 +37,6 @@ export const BrowserStatus = Schema.TaggedUnion({
   },
 });
 export type BrowserStatus = typeof BrowserStatus.Type;
-
-/** A browser in terms its owner recognizes. `null` is something unknown. */
-export const BrowserDescription = Schema.Struct({
-  /** Such as "Chrome". */
-  name: Schema.NullOr(Schema.String),
-  /** Such as "Windows". */
-  system: Schema.NullOr(Schema.String),
-});
-export type BrowserDescription = typeof BrowserDescription.Type;
 
 /** What an approved browser may see. */
 export const BrowserAccess = Schema.TaggedUnion({

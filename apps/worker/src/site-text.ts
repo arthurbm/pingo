@@ -92,7 +92,7 @@ const en: Catalog = {
       {
         heading: "Deleting your account",
         paragraphs: [
-          "You can delete your account from any device of yours: open the menu on Pingo's face and choose “Delete account”. Your notes, your Collections, your Labels, the access of every device and work computer, your email address and your Google account identifier are erased, and nothing brings them back.",
+          "You can delete your account from any device of yours: open the menu on Pingo's face and choose “Delete account”. Your notes, your Collections, your Labels, the access of every device and work computer, your email address and your Google account identifier are erased, and you cannot bring them back.",
           "A device that is offline erases its own copy when it connects again. To tell it so, Pingo keeps the random identifiers of those browsers, with nothing that says whose they were, for up to 400 days.",
         ],
       },
@@ -214,7 +214,7 @@ const ptBR: Catalog = {
       {
         heading: "Apagar sua conta",
         paragraphs: [
-          "Você pode apagar sua conta em qualquer aparelho seu: abra o menu no rosto do Pingo e escolha “Apagar conta”. Suas notas, suas coleções, suas etiquetas, o acesso de todos os aparelhos e computadores do trabalho, seu e-mail e o identificador da sua conta Google são apagados, e nada traz isso de volta.",
+          "Você pode apagar sua conta em qualquer aparelho seu: abra o menu no rosto do Pingo e escolha “Apagar conta”. Suas notas, suas coleções, suas etiquetas, o acesso de todos os aparelhos e computadores do trabalho, seu e-mail e o identificador da sua conta Google são apagados, e você não consegue trazer isso de volta.",
           "Um aparelho sem conexão apaga a cópia dele quando se conectar de novo. Para avisar esse aparelho, o Pingo mantém os identificadores aleatórios desses navegadores, sem nada que diga de quem eram, por até 400 dias.",
         ],
       },

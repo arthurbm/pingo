@@ -8,22 +8,24 @@ import { isPending, NoteSync } from "./note-sync.ts";
 
 /**
  * What the screen says about saving a **Note**. `blank` is an editor with
- * nothing to save. `offline` text waits for a connection, `limited` text for the
- * end of a limit on requests, and `signedOut` text for its owner. A **Note** in
+ * nothing to save. `offline` text waits for a connection and `signedOut` text for
+ * its owner. A number is how many seconds a limit on requests makes it wait. A **Note** in
  * **Trash** has nothing to save. `undecided` text is of a work browser and has no
  * **Collection** yet. The others are refusals.
  */
-export const SaveStatus = Schema.Literals([
-  "blank",
-  "saving",
-  "saved",
-  "retrying",
-  "offline",
-  "limited",
-  "signedOut",
-  "trashed",
-  "undecided",
-  ...Refusal.literals,
+export const SaveStatus = Schema.Union([
+  Schema.Number,
+  Schema.Literals([
+    "blank",
+    "saving",
+    "saved",
+    "retrying",
+    "offline",
+    "signedOut",
+    "trashed",
+    "undecided",
+    ...Refusal.literals,
+  ]),
 ]);
 export type SaveStatus = typeof SaveStatus.Type;
 
@@ -42,8 +44,8 @@ const statusOf = (book: NoteBook, id: string): SaveStatus => {
     if (book.connection === "signedOut") {
       return "signedOut";
     }
-    if (book.limited) {
-      return "limited";
+    if (book.limited !== null) {
+      return book.limited;
     }
     if (book.connection !== "live") {
       return "offline";

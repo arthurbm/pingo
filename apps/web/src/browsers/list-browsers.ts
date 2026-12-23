@@ -12,7 +12,8 @@ export const BrowsersTag = Query.Tag("browsers");
 export class ListBrowsers extends Query.Service<ListBrowsers>()(
   "browsers/ListBrowsers",
   {
-    error: Schema.Literals(["Failed", "Limited"]),
+    /** A number is how many seconds a limit on requests lasts. */
+    error: Schema.Union([Schema.Literal("Failed"), Schema.Number]),
     // While someone looks, who is connected stays true.
     refetchInterval: "15 seconds",
     staleTime: 0,
@@ -27,8 +28,8 @@ export class ListBrowsers extends Query.Service<ListBrowsers>()(
         () =>
           api.browsers.list().pipe(
             Effect.timeout("10 seconds"),
-            Effect.mapError(({ _tag }) =>
-              _tag === "TooManyAttempts" ? "Limited" : "Failed"
+            Effect.mapError((error) =>
+              error._tag === "TooManyAttempts" ? error.seconds : "Failed"
             )
           )
     )

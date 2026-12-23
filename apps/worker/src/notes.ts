@@ -688,24 +688,23 @@ export class Notes extends Context.Service<
               RETURNING id, title, body, receipts`
           );
         }).pipe(settled),
-        list: (access) =>
-          Effect.gen(function* () {
-            const known = yield* labels.all;
-            const kept = decodeNotes(yield* sql`${keptNotes}`, known);
-            const seen = kept.filter(access.mayRead).map(({ note }) => note);
-            const list = {
-              archive: seen.filter(({ archived }) => archived),
-              notes: seen.filter(({ archived }) => !archived),
-              pins: pinsSeen(access, yield* pinnedNow),
-            };
-            return access.personal
-              ? {
-                  ...list,
-                  labels: sortedNames(known.values()),
-                  trash: kept.map(({ note }) => note).filter(isTrashed),
-                }
-              : list;
-          }),
+        list: Effect.fnUntraced(function* (access) {
+          const known = yield* labels.all;
+          const kept = decodeNotes(yield* sql`${keptNotes}`, known);
+          const seen = kept.filter(access.mayRead).map(({ note }) => note);
+          const list = {
+            archive: seen.filter(({ archived }) => archived),
+            notes: seen.filter(({ archived }) => !archived),
+            pins: pinsSeen(access, yield* pinnedNow),
+          };
+          return access.personal
+            ? {
+                ...list,
+                labels: sortedNames(known.values()),
+                trash: kept.map(({ note }) => note).filter(isTrashed),
+              }
+            : list;
+        }),
         nextErasure: Effect.map(
           sql`SELECT MIN(erase_at) AS next FROM notes WHERE erase_at IS NOT NULL`,
           (rows) => decodeMoments(rows)[0]?.next ?? undefined
