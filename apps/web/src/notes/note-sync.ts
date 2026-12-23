@@ -509,6 +509,20 @@ export class NoteSync extends Context.Service<
         return after;
       };
 
+      /**
+       * What the person decided about a note, which comes once and not letter by
+       * letter. The device keeps it right away: Safari drops what a page still
+       * had to keep when it goes away.
+       */
+      const decided = (
+        id: string,
+        transition: (record: NoteRecord) => NoteRecord
+      ) => {
+        const after = change(id, transition);
+        store.flush();
+        return after;
+      };
+
       const isPrivateNow = (id: string | null) => isPrivate(book, id);
       const stepOf = (record: NoteRecord | undefined) =>
         record && (browser.personal || !isUndecided(record))
@@ -1233,7 +1247,7 @@ export class NoteSync extends Context.Service<
           abandoned = true;
         },
         archive: (id) => {
-          change(id, (record) => putAway(record, "archived"));
+          decided(id, (record) => putAway(record, "archived"));
           send(id);
         },
         changes: watch,
@@ -1343,7 +1357,7 @@ export class NoteSync extends Context.Service<
           }
         },
         label: (id, edit) => {
-          change(id, (record) => labelled(record, edit));
+          decided(id, (record) => labelled(record, edit));
           if (book.labelsFull) {
             publish({ ...book, labelsFull: false });
           }
@@ -1380,7 +1394,7 @@ export class NoteSync extends Context.Service<
             return;
           }
           const back = isPrivateNow(collection) ? collection : null;
-          const record = change(id, (before) =>
+          const record = decided(id, (before) =>
             takenBack(before, { archived, collection: back }, now())
           );
           send(id);
@@ -1390,7 +1404,7 @@ export class NoteSync extends Context.Service<
           change(id, told);
         },
         throwAway: (id) => {
-          const thrown = change(id, (record) => putAway(record, "trashed"));
+          const thrown = decided(id, (record) => putAway(record, "trashed"));
           if (!browser.personal && thrown.wanted) {
             change(id, (record) => ({ ...record, undoable: true }));
           }
