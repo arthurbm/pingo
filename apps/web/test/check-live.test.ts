@@ -1,4 +1,6 @@
 import { expect, test } from "vitest";
+import { deployments as site } from "../../site/deployments.ts";
+import { deployments } from "../deployments.ts";
 import { problemsOf } from "../scripts/check-live.ts";
 
 const built = {
@@ -132,4 +134,11 @@ test("signing in is only tried when the rest is right", async () => {
     return except("/", () => respond("<html>"))(request);
   });
   expect(asked).not.toContain("/api/auth/sign-in/social");
+});
+
+test("the app never asks for an address of the landing page", () => {
+  const landing = Object.values(site).flatMap(({ domains }) => domains);
+  const app = Object.values(deployments).flatMap(({ domains }) => domains);
+  expect(landing).toContain("pingonotes.com");
+  expect(app.filter((domain) => landing.includes(domain))).toEqual([]);
 });
