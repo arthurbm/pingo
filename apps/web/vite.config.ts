@@ -44,6 +44,15 @@ const local = (deployed: CloudflareConfig): CloudflareConfig => {
   };
 };
 
+/** The deployment that can also restore a person's notes. See build.ts. */
+const withRestore = (deployed: CloudflareConfig): CloudflareConfig => ({
+  ...deployed,
+  worker: {
+    ...(deployed.worker as object),
+    entrypoint: "../worker/src/restore/index.ts",
+  } as never,
+});
+
 const LOCAL_ONLY =
   /\/worker\/src\/dev\/|\/emulated-google\/|\/@emulators\/|\/motion-gallery\//u;
 
@@ -76,6 +85,8 @@ export default defineConfig(({ command }) => ({
       ...((command === "serve" || process.env.PINGO_PROVE_REFUSAL) && {
         config: local,
       }),
+      ...(command === "build" &&
+        process.env.PINGO_WITH_RESTORE && { config: withRestore }),
       inspectorPort: false,
       persistState: { path: LOCAL_STATE },
     }),

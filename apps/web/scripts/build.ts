@@ -17,6 +17,9 @@ const LOCAL_ONLY = [
   "motion-gallery/",
 ];
 
+/** What only a deployment that restores somebody's notes may contain. */
+const RESTORE = "/api/maintenance/restore";
+
 /** What a Worker that signs in through the real Google always contains. */
 const REQUIRED = [
   "https://accounts.google.com/o/oauth2/v2/auth",
@@ -28,7 +31,9 @@ const REQUIRED = [
  * local-only modules (vite.config.ts). This looks at the result, so a mistake
  * there is still caught.
  */
-export const build = (deployment: Deployment) => {
+export const build = (deployment: Deployment, withRestore = false) => {
+  // vite.config.ts reads it.
+  process.env.PINGO_WITH_RESTORE = withRestore ? "1" : "";
   run("deploy", "--dry-run", "--mode", deployment);
 
   // Source maps list every module that went in, so they are searched too.
@@ -48,6 +53,14 @@ export const build = (deployment: Deployment) => {
   const missing = REQUIRED.find((address) => !worker.includes(address));
   if (missing) {
     throw new Error(`The ${deployment} Worker does not contain ${missing}`);
+  }
+
+  if (worker.includes(RESTORE) !== withRestore) {
+    throw new Error(
+      withRestore
+        ? "The build cannot restore notes"
+        : `The ${deployment} build can restore notes, and nobody asked for it`
+    );
   }
 
   if (!files.some(({ file }) => file === "assets/sw.js")) {

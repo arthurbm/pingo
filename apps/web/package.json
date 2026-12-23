@@ -11,6 +11,7 @@
     "dev": "node scripts/migrate-local.ts && cf dev",
     "flow-map": "playwright test -c playwright.flow-map.config.ts && node flow-map/write-map.ts",
     "motion": "vite --config motion-gallery/vite.config.ts",
+    "restore:notes": "node scripts/restore-notes.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "typecheck": "tsc && tsc -p tsconfig.node.json && tsc -p tsconfig.service-worker.json",

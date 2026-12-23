@@ -4,17 +4,22 @@ import { deployments, isDeployment } from "../deployments.ts";
 import { build } from "./build.ts";
 import { ask, findDatabase, MIGRATIONS, run } from "./cf.ts";
 
-const [deployment, secretsFile] = process.argv.slice(2);
-if (!(isDeployment(deployment) && secretsFile)) {
+const [deployment, secretsFile, option] = process.argv.slice(2);
+/** For as long as a restore takes. See docs/setup.md. */
+const withRestore = option === "--with-restore";
+if (
+  !(isDeployment(deployment) && secretsFile) ||
+  (option !== undefined && !withRestore)
+) {
   throw new Error(
-    "Usage: pnpm deploy:development <secrets file> or pnpm deploy:production <secrets file>"
+    "Usage: pnpm deploy:development <secrets file> or pnpm deploy:production <secrets file>, and --with-restore to restore notes"
   );
 }
 // pnpm runs scripts in the package. A relative path means where you typed it.
 const secrets = resolve(process.env.INIT_CWD ?? ".", secretsFile);
 accessSync(secrets);
 
-build(deployment);
+build(deployment, withRestore);
 
 const { database } = deployments[deployment];
 const id =

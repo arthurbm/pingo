@@ -14,6 +14,7 @@
     "flow-map": "pnpm --filter @pingo/web flow-map",
     "lint": "biome check",
     "motion": "pnpm --filter @pingo/web motion",
+    "restore:notes": "pnpm --filter @pingo/web run restore:notes",
     "test": "turbo run test",
     "test:e2e": "turbo run test:e2e",
     "typecheck": "turbo run typecheck"
