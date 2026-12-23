@@ -76,7 +76,7 @@ Only an object can take itself back, so this needs a deployment with one more ro
 
    **Keep the bookmark that it prints.** `--bookmark <it>` instead of `--at` undoes the restore, and is the only exact way back.
 5. Deploy once more without `--with-restore`, which takes the route away. Commit the time, and leave it there.
-6. Ask the person to open Pingo again. **A device that had a restored note open still shows its newer, damaged version**, and ignores what other devices write in it until they pass that revision. Open another note on it and reload.
+6. Ask the person to open Pingo again. **A device that had a restored note open still shows the damaged version**, and ignores what other devices write in it for a while. On that device, open another note and reload.
 7. Ask them to open **Aparelhos com acesso** and end whatever they do not know. A personal device that they had ended is listed again. It cannot get in, because its login is gone.
 
 If it says that the time is before the database existed, the object is only minutes old and has no past yet.
