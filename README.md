@@ -56,7 +56,7 @@ After changing the word, the first sentence or Pingo's face, run `pnpm --filter 
 
 Turborepo runs these for the app and the page. To run one of them for one project, add `--filter=@pingo/site` or `--filter=@pingo/web`. With `--affected`, as in CI, only what changed since `main` runs. The dry run and the browser tests of the page write to the same folders, so do not start both at once.
 
-Install the test browser once with `pnpm --filter @pingo/web exec playwright install chromium`. The page also needs `firefox webkit`. Its tests use ports 5210 and 5211, and `PINGO_SITE_PORT` changes the first. The app's use ports 5199 and 5200. Set `PINGO_E2E_PORT` to change the first. The capture and work browser tests run on a build of the web app, because the development server has no service worker.
+Install the test browser once with `pnpm --filter @pingo/web exec playwright install chromium`. The page also needs `firefox webkit`. The export test opens the downloaded file with `python3`. Its tests use ports 5210 and 5211, and `PINGO_SITE_PORT` changes the first. The app's use ports 5199 and 5200. Set `PINGO_E2E_PORT` to change the first. The capture and work browser tests run on a build of the web app, because the development server has no service worker.
 
 ## Layout
 
