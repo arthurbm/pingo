@@ -138,7 +138,8 @@ for (const [row, options] of Object.entries({
           document.getAnimations().map(({ finished }) => finished)
         );
       });
-      await expect(scene.locator("[data-pingo]:visible")).toHaveCount(1);
+      const pingo = scene.locator("[data-pingo]").filter({ visible: true });
+      await expect(pingo).toHaveCount(1);
       await photograph(page, `${row}-${id}`);
       // biome-ignore-end lint/performance/noAwaitInLoops: one scene, then the next.
     }
