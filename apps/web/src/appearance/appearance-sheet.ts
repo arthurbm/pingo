@@ -107,7 +107,9 @@ export const AppearanceSheet = Html.component({
                 view: (group) =>
                   group
                     .root(h.div.attr("aria-label", text.theme))
-                    .class("mt-4 grid grid-cols-2 gap-2.5")
+                    .class(
+                      "mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(8rem,100%),1fr))] gap-2.5"
+                    )
                     .children(
                       themes.map((theme) =>
                         group
@@ -163,7 +165,7 @@ export const AppearanceSheet = Html.component({
                   group
                     .root(h.div.attr("aria-label", text.dropColor))
                     .class(
-                      "-mx-1.5 grid grid-cols-3 gap-1 min-[22rem]:grid-cols-6"
+                      "-mx-1.5 grid grid-cols-[repeat(auto-fit,minmax(3.25rem,1fr))] gap-1"
                     )
                     .children(
                       drops.map((drop) =>

@@ -116,7 +116,9 @@ export const LabelsScreen = Html.component({
                       .children(
                         h.span.class("text-soft").children(Icon(h, "label")),
                         h.span
-                          .class("min-w-0 flex-1 truncate font-medium text-fg")
+                          .class(
+                            "wrap-anywhere line-clamp-2 min-w-0 flex-1 font-medium text-fg"
+                          )
                           .children(name),
                         h.span
                           .class("text-soft [&_svg]:size-4")

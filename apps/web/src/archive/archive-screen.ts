@@ -25,10 +25,10 @@ const row = <M>(h: Html.H<M>, note: LocalNote, place: string) => {
     .children(
       h.a
         .attr("href", AppRoute.ReadNote.href({ params: { id: note.id } }))
-        .class("-outline-offset-2 min-w-40 flex-1 rounded-lg")
+        .class("-outline-offset-2 min-w-[min(10rem,100%)] flex-1 rounded-lg")
         .children(
           h.span
-            .class("line-clamp-2 font-medium text-fg leading-5.5")
+            .class("wrap-anywhere line-clamp-2 font-medium text-fg leading-5.5")
             .children(name),
           h.span
             .class("block truncate text-sm text-soft leading-5")

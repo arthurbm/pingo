@@ -73,8 +73,9 @@ export const pinnedCards = <M>(
     },
     (sortable, { grip, moving }) =>
       sortable
-        .root(h.ul)
-        .attr("aria-label", text.pinned)
+        // Its rows are between it and the cards, where no `ul` may have them.
+        .root(h.div)
+        .attrs({ "aria-label": text.pinned, role: "list" })
         .attr("data-above", `${above * LINE}`)
         .class("relative")
         .style({ height: `${placed.lines * LINE - GAP}rem` })

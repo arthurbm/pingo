@@ -123,7 +123,7 @@ export const LabelForm = Html.component({
                       .class("mt-2 text-[0.9375rem] text-notice leading-5.5")
                       .children(problem),
                   h.div
-                    .class("mt-4 flex gap-2.5")
+                    .class("mt-4 flex flex-wrap gap-2.5")
                     .children(
                       dialog
                         .close(h.button.class(sheetAnswer.plain))

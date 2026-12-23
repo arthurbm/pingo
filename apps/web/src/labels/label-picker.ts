@@ -51,7 +51,7 @@ const matching = (names: readonly string[], typed: string) => {
 /** How many show at a time. */
 const ROWS = 6;
 const rowLook =
-  "flex min-h-12 w-full items-center gap-3 rounded-xl px-2.5 text-left text-fg hover:bg-tint active:scale-100 disabled:opacity-70";
+  "flex min-h-12 w-full items-center gap-3 -outline-offset-2 rounded-xl px-2.5 text-left text-fg hover:bg-tint active:scale-100 disabled:opacity-70";
 
 /**
  * Chooses the **Labels** of a **Note**. Each tap counts at once. It opens over
@@ -217,7 +217,9 @@ export const LabelPicker = Html.component({
                                 : "border-soft"
                             )
                             .children(on && Icon(h, "check")),
-                          h.span.class("min-w-0 truncate").children(each)
+                          h.span
+                            .class("wrap-anywhere line-clamp-2 min-w-0")
+                            .children(each)
                         );
                     }),
                     all.length === 0 &&

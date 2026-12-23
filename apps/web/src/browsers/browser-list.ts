@@ -66,12 +66,12 @@ const row = <M>(
   return h.li
     .key(id)
     .class(
-      "flex items-start gap-3.5 border-line border-t py-3.5 text-soft first:border-t-0"
+      "flex flex-wrap items-start gap-3.5 border-line border-t py-3.5 text-soft first:border-t-0"
     )
     .children(
       h.span.class("mt-0.5").children(Icon(h, current ? "lock" : "computer")),
       h.div
-        .class("min-w-0 flex-1 text-sm leading-5")
+        .class("min-w-[min(8rem,75%)] flex-1 text-sm leading-5")
         .children(
           h.b
             .class("block font-semibold text-base text-fg leading-5.5")

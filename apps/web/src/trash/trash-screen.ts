@@ -74,10 +74,10 @@ const row = <M>(
     .children(
       h.a
         .attr("href", AppRoute.ReadNote.href({ params: { id: note.id } }))
-        .class("min-w-40 flex-1 rounded-lg")
+        .class("min-w-[min(10rem,100%)] flex-1 rounded-lg")
         .children(
           h.span
-            .class("line-clamp-2 font-medium text-fg leading-5.5")
+            .class("wrap-anywhere line-clamp-2 font-medium text-fg leading-5.5")
             .children(name),
           h.span
             .class("block text-sm text-soft leading-5")
@@ -175,7 +175,9 @@ export const TrashScreen = Html.component({
               )
               .children(
                 h.p
-                  .class("min-w-52 flex-1 text-pretty text-soft leading-5.5")
+                  .class(
+                    "min-w-[min(13rem,100%)] flex-1 text-pretty text-soft leading-5.5"
+                  )
                   .children(text.trashHint),
                 h.button
                   .attr("type", "button")

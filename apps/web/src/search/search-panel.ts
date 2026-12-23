@@ -89,12 +89,12 @@ const row = <M>(
   return [
     h.span
       .class(
-        "flex items-baseline gap-3.5 font-medium text-[0.9375rem] text-fg leading-5.25"
+        "flex flex-wrap items-baseline gap-x-3.5 font-medium text-[0.9375rem] text-fg leading-5.25"
       )
       .children(
         h.span
           .class(
-            "min-w-0",
+            "min-w-[min(9rem,100%)] flex-1",
             whole && active ? "wrap-anywhere line-clamp-3" : "truncate"
           )
           .children(
@@ -102,19 +102,21 @@ const row = <M>(
           ),
         h.span
           .class(
-            "ml-auto flex flex-none items-center gap-3.5 self-start font-normal text-[0.8125rem] text-soft"
+            "ml-auto flex min-w-0 items-center gap-3.5 self-start font-normal text-[0.8125rem] text-soft"
           )
           .children(
             !atWork &&
               place.id !== null &&
               h.span
-                .class("flex max-w-32 items-center gap-1.5 [&_svg]:size-3.5")
+                .class(
+                  "flex min-w-0 max-w-32 items-center gap-1.5 [&_svg]:size-3.5"
+                )
                 .children(
                   h.span.class(place.color).children(Icon(h, place.icon)),
                   h.span.class("truncate").children(place.name)
                 ),
-            note.archived && text.archived,
-            whenOf(note.editedAt)
+            note.archived && h.span.class("flex-none").children(text.archived),
+            h.span.class("flex-none").children(whenOf(note.editedAt))
           )
       ),
     byLabel.match !== "" &&
@@ -185,11 +187,11 @@ const nothingFound = <M>(
   hint: string
 ) =>
   h.div
-    .class("flex items-center gap-4.5 px-3.5 py-4")
+    .class("flex flex-wrap items-center gap-4.5 px-3.5 py-4")
     .children(
       h.span.class("size-19.5 flex-none").children(pingo),
       h.div
-        .class("min-w-0")
+        .class("min-w-[min(10rem,100%)] flex-1")
         .children(
           h.p
             .class("wrap-anywhere font-semibold text-fg")

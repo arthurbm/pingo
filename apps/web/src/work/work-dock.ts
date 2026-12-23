@@ -184,7 +184,15 @@ export const WorkDock = Html.component({
                   .children(text.nextNoteWaits)
             ),
           UndoMove(h, { props: { id } }),
-          h.div.class("min-w-0 flex-1 md:flex-none").children(destination()),
+          h.div
+            .class(
+              "min-w-0 md:max-w-full",
+              // The names to choose from take a row of their own.
+              !chosen && places.length > 1 && places.length <= AT_HAND
+                ? "w-full"
+                : "flex-1 md:flex-none"
+            )
+            .children(destination()),
           LabelsButton(h, { props: { id, look: "dock" } }),
           asks && DiscardButton(h, { props: { id } }),
           h.div

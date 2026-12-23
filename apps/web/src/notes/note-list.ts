@@ -241,28 +241,33 @@ export const NoteList = Html.component({
         .children(
           h.header
             .class(
-              "flex h-15 flex-none items-center gap-3 pr-2.5 pl-5.5 md:h-13 md:px-5"
+              "@container flex h-15 flex-none items-center gap-3 pr-2.5 pl-5.5 md:h-13 md:px-5"
             )
             .children(
-              h.h2
+              h.h1
                 .class("font-bold text-fg text-xl md:font-semibold md:text-lg")
                 .children(text.notes),
               h.span
-                .class("ml-auto text-[0.8125rem] text-soft")
+                // Large text on a small phone needs the room for the buttons.
+                .class(
+                  "ml-auto text-[0.8125rem] text-soft @max-[14rem]:sr-only"
+                )
                 .children(
                   connection === "lost" &&
                     (book?.limited ? text.limitedBriefly : text.reconnecting),
                   connection === "connecting" && text.connecting,
                   connection === "live" && total > 0 && text.noteCount(total)
                 ),
-              h.div.class("flex-none").children(SearchButton(h, {})),
+              h.div
+                .class("flex-none @max-[14rem]:ml-auto")
+                .children(SearchButton(h, {})),
               h.a
                 .attrs({
                   "aria-label": text.close,
                   href: AppRoute.Capture.href(),
                 })
                 .class(
-                  "press grid size-11.5 place-items-center rounded-xl text-text"
+                  "press grid size-11.5 flex-none place-items-center rounded-xl text-text"
                 )
                 .children(Icon(h, "close"))
             ),
@@ -312,7 +317,7 @@ export const NoteList = Html.component({
                   ),
               pinned.length > 0 &&
                 h.section.key("pinned").children(
-                  h.h3.class(headingLook).children(text.pinned),
+                  h.h2.class(headingLook).children(text.pinned),
                   sortPins(
                     h,
                     {
@@ -348,7 +353,7 @@ export const NoteList = Html.component({
                 h.section
                   .key(day)
                   .children(
-                    h.h3.class(headingLook).children(day),
+                    h.h2.class(headingLook).children(day),
                     h.ul(
                       notes.map((note) =>
                         h.lazy(

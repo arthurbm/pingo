@@ -30,7 +30,7 @@ import { SearchButton } from "#search/search-button";
 import { SearchView } from "#search/search-view";
 import { Server } from "#server";
 import { listOf, text, timeOf, untilOf } from "#text";
-import { Toast, ToastView } from "#toast";
+import { Toast, ToastView, toast } from "#toast";
 import { Undo } from "#undo";
 import { LeftTexts } from "./left-texts.ts";
 import { StartAtWork } from "./start-at-work.ts";
@@ -52,8 +52,8 @@ const WorkMessage = UiSchema.TaggedEnum({
     id: Schema.String,
     left: Schema.NullOr(Schema.String),
   },
-  /** On its way out, or not. Either way there is nothing to change here. */
-  TriedSignOut: {},
+  /** `null` once it is on its way out. Otherwise why it is not, in words. */
+  TriedSignOut: { problem: Schema.NullOr(Schema.String) },
 });
 
 const Navigation = Router.navigable(AppRoute);
@@ -146,7 +146,7 @@ const topBar = (
   const isOpen = access === "open" || access === "ending";
   return h.header
     .class(
-      "flex min-h-15 flex-none items-center gap-3 border-line border-b px-3.5"
+      "flex min-h-15 flex-none flex-wrap items-center gap-x-3 border-line border-b px-3.5 max-md:py-1.5"
     )
     .children(
       h.span.class("size-10 flex-none").children(
@@ -160,6 +160,8 @@ const topBar = (
         .attr("role", "status")
         .class(
           "min-w-0 flex-1 text-pretty text-[0.9375rem] leading-5",
+          // Under the buttons, or the names would be a column of words.
+          "max-md:order-last max-md:basis-full max-md:pb-1 max-md:empty:hidden",
           access === "ending" ? "text-notice" : "text-soft"
         )
         .children(
@@ -168,7 +170,7 @@ const topBar = (
               ? text.accessEndsAt(names, timeOf(until))
               : text.seesOnly(names, untilOf(until)))
         ),
-      isOpen && SearchButton(h, {}),
+      isOpen && h.div.class("max-md:ml-auto").children(SearchButton(h, {})),
       isOpen &&
         complete &&
         h.div.class(leaving !== null && "max-md:hidden").children(
@@ -281,7 +283,7 @@ export const WorkApp = Html.component({
           ? $.evolve({ signingOut: true })
           : $.run(
               SignOutNow.make().pipe(
-                Command.map(() => WorkMessage.TriedSignOut())
+                Command.map((problem) => WorkMessage.TriedSignOut({ problem }))
               )
             );
       },
@@ -304,7 +306,10 @@ export const WorkApp = Html.component({
           ? next
           : next.send(Keeping, keeping.LeftNote({ by, id: left }));
       },
-      TriedSignOut: ($) => $.model,
+      TriedSignOut: ($, { problem }) =>
+        problem === null
+          ? $.model
+          : $.send(Toast, toast.Said({ mood: "serious", words: problem })),
     },
     view: (h, { heldBack, reading, route, signingOut }) => {
       const book = bookOf(h.queries.book);

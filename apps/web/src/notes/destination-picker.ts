@@ -190,7 +190,7 @@ export const DestinationPicker = Html.component({
         .on("submit", ({ fields }) =>
           PickerMessage.SubmittedNew({ name: fields.name ?? "" })
         )
-        .class("mt-1.5 flex gap-2.5")
+        .class("mt-1.5 flex flex-wrap gap-2.5")
         .children(
           h.input
             .attrs({
@@ -203,14 +203,14 @@ export const DestinationPicker = Html.component({
               type: "text",
             })
             .class(
-              "h-12.5 min-w-0 flex-1 rounded-xl border border-line bg-bg px-3.5 text-[1.0625rem] text-fg"
+              "h-12.5 min-w-[min(10rem,100%)] flex-1 rounded-xl border border-line bg-bg px-3.5 text-[1.0625rem] text-fg"
             )
             .onMount(TakeCursor()),
           h.button
             .attr("type", "submit")
             .disabled(h.isRunning(Choose))
             .class(
-              "min-h-12.5 rounded-xl bg-solid px-4 font-semibold text-on disabled:opacity-70"
+              "min-h-12.5 flex-auto rounded-xl bg-solid px-4 font-semibold text-on disabled:opacity-70 md:flex-none"
             )
             .children(text.create)
         );

@@ -105,7 +105,7 @@ export const CollectionsScreen = Html.component({
           )
           .children(Icon(h, "star"));
         const details = h.span
-          .class("block truncate text-sm leading-5")
+          .class("block text-sm leading-5")
           .class(shared ? "text-notice" : "text-soft")
           .children(
             [
@@ -136,7 +136,9 @@ export const CollectionsScreen = Html.component({
                   .class("min-w-0 flex-1")
                   .children(
                     h.b
-                      .class("block truncate font-semibold text-fg leading-5.5")
+                      .class(
+                        "wrap-anywhere line-clamp-2 font-semibold text-fg leading-5.5"
+                      )
                       .children(name),
                     details
                   )

@@ -88,7 +88,7 @@ const choices = (
   chosen: readonly string[],
   hours: AccessHours
 ) => [
-  h.h3
+  h.h2
     .class("mt-5 mb-1 font-semibold text-fg text-sm")
     .children(text.whatItSees),
   h.div.class("-mx-2.5").children(
@@ -114,8 +114,8 @@ const choices = (
         );
     })
   ),
-  h.h3.class("mt-3 mb-2 font-semibold text-fg text-sm").children(text.howLong),
-  h.div.class("flex gap-2").children(
+  h.h2.class("mt-3 mb-2 font-semibold text-fg text-sm").children(text.howLong),
+  h.div.class("flex flex-wrap gap-2").children(
     DURATIONS.map((duration) =>
       h.button
         .key(String(duration))
@@ -308,7 +308,7 @@ export const AllowWork = Html.component({
           h.p.class("mt-3", look.text).children(text.allowInFront),
           ...options(),
           said,
-          h.div.class("mt-4 flex gap-2.5").children(
+          h.div.class("mt-4 flex flex-wrap gap-2.5").children(
             h.button
               .attr("type", "button")
               .disabled(busy)
@@ -378,42 +378,38 @@ export const AllowWork = Html.component({
         }
       };
 
-      return h.section
-        .attr("aria-labelledby", h.id("title"))
-        .class("flex min-h-0 flex-1 flex-col")
-        .children(
-          h.header
-            .class(
-              "flex min-h-15 flex-none items-center gap-3 pr-2.5 pl-5.5 md:mt-2 md:pr-4 md:pl-14"
-            )
-            .children(
-              h.h2
-                .id(h.id("title"))
-                .class(
-                  "min-w-0 text-balance font-bold text-fg text-xl leading-6"
-                )
-                .children(titleOf(step)),
-              h.a
-                .attrs({
-                  "aria-label": h.props.close,
-                  href: AppRoute.Capture.href(),
-                })
-                .class(
-                  "ml-auto grid size-11.5 flex-none place-items-center rounded-xl text-text"
-                )
-                .children(Icon(h, "close"))
-            ),
-          h.div
-            .class(
-              "min-h-0 flex-1 overflow-y-auto px-5.5 pt-2 pb-[calc(1.5rem+env(safe-area-inset-bottom))] [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] md:px-14"
-            )
-            .children(
-              h.div
-                .key(step._tag)
-                .class("max-w-110")
-                .children(...content())
-            )
-        );
+      return h.div.class("flex min-h-0 flex-1 flex-col").children(
+        h.header
+          .class(
+            "flex min-h-15 flex-none items-center gap-3 py-1.5 pr-2.5 pl-5.5 md:mt-2 md:pr-4 md:pl-14"
+          )
+          .children(
+            h.h1
+              .class(
+                "wrap-break-word min-w-0 text-balance font-bold text-fg text-xl leading-6"
+              )
+              .children(titleOf(step)),
+            h.a
+              .attrs({
+                "aria-label": h.props.close,
+                href: AppRoute.Capture.href(),
+              })
+              .class(
+                "ml-auto grid size-11.5 flex-none place-items-center rounded-xl text-text"
+              )
+              .children(Icon(h, "close"))
+          ),
+        h.div
+          .class(
+            "min-h-0 flex-1 overflow-y-auto px-5.5 pt-2 pb-[calc(1.5rem+env(safe-area-inset-bottom))] [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] md:px-14"
+          )
+          .children(
+            h.div
+              .key(step._tag)
+              .class("max-w-110")
+              .children(...content())
+          )
+      );
     },
   })
   .pipe(

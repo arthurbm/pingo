@@ -14,13 +14,13 @@ export const EmptyGrid = <M>(
 ) =>
   h.div
     .class(
-      "mx-auto grid min-h-full max-w-102 content-center justify-items-center pb-15 text-center"
+      "mx-auto grid min-h-full max-w-102 grid-cols-[minmax(0,1fr)] content-center justify-items-center pb-15 text-center"
     )
     .children(
       h.div
         .class("w-84 max-w-full")
         .children(PingoFlight(h, gradientId, { shown: true })),
-      h.h3
+      h.h2
         .class("mt-6 text-balance font-bold text-2xl text-fg leading-tight")
         .children(text.emptyGrid),
       h.p

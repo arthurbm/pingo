@@ -20,23 +20,23 @@ export const menuScreen = <M, R = never>(
   },
   ...content: readonly View.Input<M, R>[]
 ) =>
-  h.section
-    .attr("aria-labelledby", h.id("title"))
+  h.div
     .class("flex min-h-0 flex-1 flex-col")
     .children(
       h.header
         .class(
-          "flex h-15 flex-none items-center pr-2.5 pl-5.5 md:mt-2 md:pr-4 md:pl-14"
+          "flex min-h-15 flex-none items-center gap-3 py-1.5 pr-2.5 pl-5.5 md:mt-2 md:pr-4 md:pl-14"
         )
         .children(
-          h.h2
-            .id(h.id("title"))
-            .class("font-bold text-fg text-xl")
+          h.h1
+            .class(
+              "wrap-break-word min-w-0 text-balance font-bold text-fg text-xl leading-6"
+            )
             .children(title),
           h.a
             .attrs({ "aria-label": close, href: AppRoute.Capture.href() })
             .class(
-              "press ml-auto grid size-11.5 place-items-center rounded-xl text-text"
+              "press ml-auto grid size-11.5 flex-none place-items-center rounded-xl text-text"
             )
             .children(Icon(h, "close"))
         ),

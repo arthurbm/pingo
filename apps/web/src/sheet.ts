@@ -1,6 +1,7 @@
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import type { AlertDialogParts } from "effect/ui/kit";
+import { KeepsFocusInSight } from "#focus-in-sight";
 import { CoversPingo } from "#mascot/covers";
 
 /**
@@ -48,7 +49,8 @@ export const sheet = <M>(
                 )
                 .children(title),
               ...content,
-              h.span.attr("hidden", "").onMount(CoversPingo())
+              h.span.attr("hidden", "").onMount(CoversPingo()),
+              h.span.attr("hidden", "").onMount(KeepsFocusInSight())
             )
         )
     );

@@ -694,7 +694,7 @@ export const NoteGrid = Html.component({
               "flex min-h-12 flex-none flex-wrap items-center gap-x-3 px-6 max-md:px-4"
             )
             .children(
-              h.h2.class("font-semibold text-fg text-lg").children(text.notes),
+              h.h1.class("font-semibold text-fg text-lg").children(text.notes),
               h.span
                 .class("text-[0.8125rem] text-soft")
                 .children(standing(book, total + arrived)),
@@ -740,7 +740,7 @@ export const NoteGrid = Html.component({
                   .children(
                     h.p
                       .attr("role", "status")
-                      .class("min-w-50 flex-1")
+                      .class("min-w-[min(12.5rem,100%)] flex-1")
                       .children(missing),
                     connection !== "signedOut" && RetryButton(h, {})
                   ),
@@ -757,7 +757,7 @@ export const NoteGrid = Html.component({
                 size &&
                 places &&
                 pinned.length > 0 && [
-                  h.h3
+                  h.h2
                     .key("pinned")
                     .class(headingLook)
                     .style({ height: `${HEADING * LINE}rem` })
@@ -795,7 +795,7 @@ export const NoteGrid = Html.component({
                       )
                   ),
                   notes.length > 0 &&
-                    h.h3
+                    h.h2
                       .key("others")
                       .class(headingLook)
                       .style({

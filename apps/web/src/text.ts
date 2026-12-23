@@ -24,7 +24,7 @@ const en = {
   archiveEmptyHint:
     "Archive a note to take it off the list. Search still finds it.",
   archiveHint:
-    "These notes are off the list. Search still finds them, and who saw them at work still does.",
+    "These notes are off the list. Search still finds them, and whoever saw them at work still does.",
   archiveNote: "Archive",
   archived: "In the archive",
   backToArchive: "Back to the archive",
@@ -77,7 +77,7 @@ const en = {
   browsersLoseIt: (names: string, count: number) =>
     `${names} ${count === 1 ? "stops" : "stop"} seeing it at once.`,
   browsersUnknown:
-    "We could not check which work browsers see it. Check your connection.",
+    "Pingo could not check which work browsers see it. Check your connection.",
   collectionCreated: "Collection created",
   collectionDeleted: (count: number) =>
     count === 0
@@ -181,7 +181,7 @@ const en = {
   deleteAccountFailed:
     "Nothing was deleted. Check your connection and try again.",
   deleteAccountHint:
-    "Every note and Collection is erased for good, and every device and work computer loses access. One that is offline erases its copy when it connects. If you want to keep some text, copy it first.",
+    "Every note and Collection is erased for good, and every device and work computer loses access. One that is offline erases its copy when it connects. To keep your notes, export them first.",
   deleteAccountSignIn:
     "Nothing was deleted. Sign in again with the account of these notes, then try once more.",
   deleteAccountSure: "I want to erase everything",
@@ -247,7 +247,7 @@ const en = {
   googleDevices: "Devices in your Google account",
   lostDevice:
     "If you lost it, take it off your Google account as well. Otherwise whoever has it can sign in again.",
-  requestGone: "This request is no longer good",
+  requestGone: "This request is no longer valid",
   requestGoneHint:
     "It was answered already, or its 10 minutes passed. Show another code on the computer.",
   requestNotFound:
@@ -443,7 +443,8 @@ const en = {
 type Catalog = typeof en;
 
 const ptBR: Catalog = {
-  exportCare: "Quem abrir o arquivo lê suas notas. Guarde em um lugar seguro.",
+  exportCare:
+    "Quem abrir o arquivo consegue ler suas notas. Guarde em um lugar seguro.",
   exported: (count) =>
     count === 1
       ? "Pronto. O arquivo tem 1 nota."
@@ -625,7 +626,7 @@ const ptBR: Catalog = {
   deleteAccount: "Apagar conta",
   deleteAccountFailed: "Nada foi apagado. Confira sua conexão e tente de novo.",
   deleteAccountHint:
-    "Todas as notas e coleções são apagadas para sempre, e todos os aparelhos e computadores do trabalho perdem o acesso. Quem estiver sem conexão apaga a cópia dele quando se conectar. Se quiser guardar algum texto, copie antes.",
+    "Todas as notas e coleções são apagadas para sempre, e todos os aparelhos e computadores do trabalho perdem o acesso. Quem estiver sem conexão apaga a cópia dele quando se conectar. Para guardar suas notas, exporte antes.",
   deleteAccountSignIn:
     "Nada foi apagado. Entre de novo com a conta destas notas e tente outra vez.",
   deleteAccountSure: "Quero apagar tudo",

@@ -11,9 +11,9 @@ const STYLE = `
 ${mel}@font-face{font-family:"Atkinson Hyperlegible Next";font-weight:200 800;font-display:swap;src:url("${font}") format("woff2-variations")}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:1rem/1.6 "Atkinson Hyperlegible Next",system-ui,sans-serif}
-.page{max-width:38rem;margin:0 auto;padding:3rem 1.5rem 2.5rem}
+.page{max-width:38rem;margin:0 auto;padding:3rem min(1.5rem,7vw) 2.5rem;overflow-wrap:break-word}
 svg{display:block;width:72px;height:72px;margin:0 0 .75rem -.5rem}
-h1{margin:0;color:var(--fg);font-size:2rem;line-height:1.2;letter-spacing:-.02em}
+h1{margin:0;hyphens:auto;color:var(--fg);font-size:2rem;line-height:1.2;letter-spacing:-.02em}
 h2{margin:2.25rem 0 .375rem;color:var(--fg);font-size:1.125rem;line-height:1.4}
 p{margin:0 0 .75rem;text-wrap:pretty}
 .lead{margin-top:.5rem;color:var(--soft)}

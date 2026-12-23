@@ -168,7 +168,7 @@ export const ArrivalNotice = Html.component({
                         .attr("role", "alert")
                         .class("mb-3 text-[0.9375rem] text-notice leading-5.5")
                         .children(problem),
-                    h.div.class("flex gap-2.5").children(
+                    h.div.class("flex flex-wrap gap-2.5").children(
                       h.button
                         .attr("type", "button")
                         .disabled(busy)

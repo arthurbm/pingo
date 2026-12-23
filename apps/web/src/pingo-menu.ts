@@ -46,7 +46,7 @@ const items = [
 ];
 
 const itemLook =
-  "flex min-h-12 cursor-pointer items-center gap-3.5 rounded-xl px-3 font-medium text-fg outline-none data-highlighted:bg-tint [&_svg]:text-soft";
+  "flex min-h-12 cursor-pointer items-center gap-3.5 rounded-xl px-3 py-1.5 leading-5.5 font-medium text-fg outline-none data-highlighted:bg-tint [&_svg]:text-soft";
 
 /** How he shows what the words beside him say. */
 const faceOf: Record<NonNullable<Trouble>, Gesture> = {
@@ -153,7 +153,7 @@ export const PingoMenu = Html.component({
                   menu
                     .popup(
                       h.div.class(
-                        "max-h-(--available-height) w-76 origin-(--transform-origin) overflow-y-auto rounded-2xl border border-line bg-panel p-1.25 text-base text-text shadow-[0_14px_36px_var(--shadow)] outline-none transition duration-swap ease-out data-ending-style:scale-97 data-starting-style:scale-97 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none"
+                        "max-h-(--available-height) w-76 max-w-[calc(100vw-1rem)] origin-(--transform-origin) overflow-y-auto rounded-2xl border border-line bg-panel p-1.25 text-base text-text shadow-[0_14px_36px_var(--shadow)] outline-none transition duration-swap ease-out data-ending-style:scale-97 data-starting-style:scale-97 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none"
                       )
                     )
                     .children(

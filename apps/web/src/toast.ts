@@ -162,14 +162,14 @@ export const ToastView = Html.component({
     const { mood, shown, turn, undo, words } = h.reads.toast;
     return h.div
       .class(
-        "-translate-x-1/2 pointer-events-none fixed bottom-7 left-1/2 z-10 max-md:bottom-24"
+        "-translate-x-1/2 pointer-events-none fixed bottom-7 left-1/2 z-10 w-max max-w-[calc(100vw-1rem)] max-md:bottom-24"
       )
       .attr("role", "status")
       .children(
         words !== null &&
           h.div
             .class(
-              "flex items-center gap-2 rounded-xl border border-toast-line bg-toast py-1.5 pr-4 pl-2 text-fg transition duration-swap ease-out motion-safe:starting:translate-y-2 starting:opacity-0",
+              "flex flex-wrap items-center gap-2 rounded-xl border border-toast-line bg-toast py-1.5 pr-4 pl-2 text-fg transition duration-swap ease-out motion-safe:starting:translate-y-2 starting:opacity-0",
               undo && "pointer-events-auto",
               !shown && "opacity-0 motion-safe:translate-y-2"
             )
@@ -192,7 +192,7 @@ export const ToastView = Html.component({
                   quietly: true,
                 })
               ),
-              h.span.class("whitespace-nowrap").children(words),
+              h.span.class("min-w-0").children(words),
               undo &&
                 h.button
                   .attr("type", "button")

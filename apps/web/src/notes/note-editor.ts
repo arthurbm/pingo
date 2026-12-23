@@ -179,6 +179,7 @@ export const NoteEditor = Html.component({
         .on("submit", () => undefined, { preventDefault: "always" })
         .class("@container flex min-h-0 flex-1 flex-col")
         .children(
+          h.h1.class("sr-only").children(text.writing),
           h.header
             .class(
               "flex h-15 flex-none items-center gap-1.5 pr-2.5 pl-3.5 md:mt-2 md:h-13 md:pr-4 md:pl-14"
@@ -318,17 +319,20 @@ export const NoteEditor = Html.component({
                       )
                   )
             ),
-          work
-            ? Preserved(h, { props: { id } })
-            : BothVersions(h, { props: { id } }),
-          refusal &&
-            RefusedNote(h, {
-              props: { atWork: work !== null, id, reason: refusal },
-            }),
-          atRisk && DeviceNotice(h, { props: { id } }),
-          trouble === "unreachable" &&
-            !atRisk &&
-            OfflineNotice(h, { props: { id } }),
+          // With large text they never take the place of the text and of **+**.
+          h.div.class("max-h-1/2 flex-none overflow-y-auto").children(
+            work
+              ? Preserved(h, { props: { id } })
+              : BothVersions(h, { props: { id } }),
+            refusal &&
+              RefusedNote(h, {
+                props: { atWork: work !== null, id, reason: refusal },
+              }),
+            atRisk && DeviceNotice(h, { props: { id } }),
+            trouble === "unreachable" &&
+              !atRisk &&
+              OfflineNotice(h, { props: { id } })
+          ),
           under(h, id, status, work)
         );
     },

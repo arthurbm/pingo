@@ -14,6 +14,7 @@ import type { Over } from "./grid/desk.ts";
 import { Desk } from "./grid/desk.ts";
 import { LabelsScreen } from "./labels/labels-screen.ts";
 import { LetGo } from "./let-go.ts";
+import { menuScreen } from "./menu-screen.ts";
 import { millisOf } from "./motion.ts";
 import { CopyPill } from "./notes/both-versions.ts";
 import { CopyNotice } from "./notes/copy-notice.ts";
@@ -591,7 +592,12 @@ export const App = Html.component({
               .class(pane)
               .children(TrashScreen(h, { props: { close: text.close } })),
           route._tag === "NotFound" &&
-            h.p.class(pane, "p-6").children(text.notFound)
+            h.div
+              .key("not-found")
+              .class(pane)
+              .children(
+                menuScreen(h, { close: text.close, title: text.notFound })
+              )
         );
       };
 
@@ -685,7 +691,10 @@ export const App = Html.component({
                   route._tag === "Trash" &&
                     TrashScreen(h, { props: { close: text.backToNotes } }),
                   route._tag === "NotFound" &&
-                    h.p.class("p-6").children(text.notFound)
+                    menuScreen(h, {
+                      close: text.backToNotes,
+                      title: text.notFound,
+                    })
                 )
               ),
           SearchView(h, { props: { atWork: false } }),

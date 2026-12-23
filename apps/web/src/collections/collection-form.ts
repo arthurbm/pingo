@@ -200,7 +200,9 @@ export const CollectionForm = Html.component({
                     view: (group) =>
                       group
                         .root(h.div.attr("aria-label", text.icon))
-                        .class("-mx-1 grid grid-cols-6 gap-1")
+                        .class(
+                          "-mx-1 grid grid-cols-[repeat(auto-fit,minmax(2.75rem,1fr))] gap-1"
+                        )
                         .children(
                           CollectionSymbol.literals.map((value) =>
                             group
@@ -235,7 +237,9 @@ export const CollectionForm = Html.component({
                     view: (group) =>
                       group
                         .root(h.div.attr("aria-label", text.color))
-                        .class("-mx-1 grid grid-cols-5 gap-1")
+                        .class(
+                          "-mx-1 grid grid-cols-[repeat(auto-fit,minmax(3.25rem,1fr))] gap-1"
+                        )
                         .children(
                           CollectionColor.literals.map((value) =>
                             group
@@ -258,7 +262,7 @@ export const CollectionForm = Html.component({
                           )
                         ),
                   }),
-                  h.div.class("mt-5 flex gap-2.5").children(
+                  h.div.class("mt-5 flex flex-wrap gap-2.5").children(
                     dialog
                       .close(
                         takesCursor
