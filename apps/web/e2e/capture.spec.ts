@@ -479,6 +479,97 @@ test("two windows never send the same pending text twice", async ({
   expect(await serverNotes(desktop)).toEqual(["aberta aqui"]);
 });
 
+/** Two windows of the phone, offline, with the same note open in both. */
+const twoWindowsOffline = async (phone: BrowserContext, text: string) => {
+  const first = await openPersonal(phone);
+  await first.keyboard.type(text);
+  await expect(saved(first)).toBeVisible();
+  const second = await phone.newPage();
+  await second.goto("/notes");
+  await rows(second).filter({ hasText: text }).getByRole("link").first().tap();
+  await second.getByRole("link", { name: "Editar" }).tap();
+  await expect(bodyOf(second)).toHaveValue(text);
+  await phone.setOffline(true);
+  return { first, second };
+};
+/** Adds to the text at its end, and waits until the device has it. */
+const addTo = async (page: Page, more: string) => {
+  await bodyOf(page).focus();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type(more);
+  await keptOnDevice(page, more);
+};
+
+test("a window leaves alone what another one did not send", async ({
+  desktop,
+  phone,
+}) => {
+  const { first, second } = await twoWindowsOffline(phone, "lista");
+  await addTo(second, " da segunda janela");
+  // While it is open, each retry would write the text again.
+  await killed(second);
+
+  // The first window is done with that note, and keeps the next one instead.
+  await first.bringToFront();
+  await plus(first).tap();
+  await first.keyboard.type("outra ideia");
+  await keptOnDevice(first, "outra ideia");
+  await killed(first);
+
+  const again = await phone.newPage();
+  await again.goto("/notes");
+  await expect(
+    rows(again).filter({ hasText: "lista da segunda janela" })
+  ).toHaveCount(1);
+  await phone.setOffline(false);
+  await expect(rows(again).filter({ hasText: PENDING })).toHaveCount(0);
+  expect(await serverNotes(desktop)).toEqual([
+    "lista da segunda janela",
+    "outra ideia",
+  ]);
+});
+
+test("the texts of two windows for one note both outlive them, once each", async ({
+  desktop,
+  phone,
+}) => {
+  const { first, second } = await twoWindowsOffline(phone, "lista");
+  await addTo(second, " dois");
+  await killed(second);
+  await addTo(first, " um");
+  await killed(first);
+
+  // One that takes both over and dies before the device keeps anything of it.
+  const brief = await phone.newPage();
+  await brief.addInitScript(() => {
+    const { transaction } = IDBDatabase.prototype;
+    IDBDatabase.prototype.transaction = function (stores, mode, options) {
+      if (options?.durability === "strict") {
+        throw new DOMException("full", "QuotaExceededError");
+      }
+      return transaction.call(this, stores, mode, options);
+    };
+  });
+  await brief.goto("/");
+  // Whoever comes back finds the text of the window that they left last.
+  await expect(bodyOf(brief)).toHaveValue("lista um");
+  await openList(brief);
+  await expect(rows(brief)).toHaveCount(2);
+  await expect(statusWith(brief, "só nesta janela")).toBeVisible();
+  await killed(brief);
+
+  const again = await phone.newPage();
+  await again.goto("/notes");
+  await expect(rows(again).filter({ hasText: PENDING })).toHaveCount(2);
+  await phone.setOffline(false);
+  await expect(rows(again).filter({ hasText: PENDING })).toHaveCount(0);
+  await again.close();
+  expect(await serverNotes(desktop)).toEqual(["lista dois", "lista um"]);
+  // Nothing is left to be sent once more.
+  await (await phone.newPage()).goto("/notes");
+  expect(await serverNotes(desktop)).toEqual(["lista dois", "lista um"]);
+});
+
 test("text the device refuses to keep can be copied and tried again", async ({
   phone,
 }) => {

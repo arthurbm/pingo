@@ -677,6 +677,13 @@ export class NoteSync extends Context.Service<
               if (reason._tag === "LabelsFull") {
                 change(id, (record) => labelsTold(record, undefined));
                 publish({ ...book, labelsFull: true });
+              } else if (browser.personal) {
+                // It is in **Trash**, or gone for good. The live connection says
+                // which, and nobody can label it there.
+                change(id, (record) => ({
+                  ...labelsTold(record, undefined),
+                  labels: undefined,
+                }));
               } else {
                 drop(id);
                 show(id);

@@ -295,3 +295,22 @@ it("says at work that a note is gone when its Collection was deleted before the 
     })
   );
 });
+
+it("keeps a note in Trash that went there while a label waited here", () => {
+  const server = withNotes(ID);
+  return onPhone(server, (sync) =>
+    Effect.gen(function* () {
+      server.turn("off");
+      sync.label(ID, add("Prompt"));
+      yield* TestClock.adjust(SETTLED);
+      server.movedElsewhere(ID, "trashed", { tell: true });
+      server.turn("on");
+      yield* TestClock.adjust("1 minute");
+
+      const { notes, trash } = sync.current();
+      expect(notes.has(ID)).toBe(false);
+      expect(trash.get(ID)?.body).toBe("texto 1");
+      expect(trash.get(ID)?.state).toEqual({ _tag: "Confirmed" });
+    })
+  );
+});

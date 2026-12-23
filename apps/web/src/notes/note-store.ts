@@ -78,7 +78,8 @@ const openPages = async () => {
 
 /**
  * Takes over what closed windows left. Two open windows never answer for the
- * same record, or both would send it as different writes.
+ * same record, or both would send it as different writes. The rows stay as they
+ * are until this window kept their text in its own, see `takenOver`.
  */
 const claim = async (
   database: IDBPDatabase<NoteDatabase>,
@@ -104,7 +105,12 @@ const claim = async (
     notes.index("owner").getAll(owner),
     places.get(owner),
   ]);
-  const free = kept.filter(isFree);
+  // Of two texts for one note, the window that a person left last goes first:
+  // its text stays in that note, where they come back to.
+  const isLast = (row: { readonly page: string }) => row.page === where?.page;
+  const free = kept
+    .filter(isFree)
+    .sort((a, b) => Number(isLast(b)) - Number(isLast(a)));
   const place = where && isFree(where) ? where.place : undefined;
   await Promise.all([
     ...free.map((row) => notes.put({ ...row, page })),
@@ -113,6 +119,7 @@ const claim = async (
   return {
     busy,
     leftovers: { place, records: free.map(({ record }) => record) },
+    rows: free.map(({ id }) => id),
   };
 };
 
@@ -127,6 +134,22 @@ const openStore = async (owner: string): Promise<typeof NoteStore.Service> => {
   let latestPlace: LastPlace | undefined;
   /** What may be on the device, so only that is ever removed. */
   const stored = new Set<string>();
+  /**
+   * A row of this window alone. Another one can have the same note open, and
+   * writing or removing its row could erase the only copy of a text.
+   */
+  const rowOf = (id: string) => `${id} ${page}`;
+  /**
+   * Rows of closed windows. They go in the same change that keeps here what
+   * they had, so there is no moment without either.
+   */
+  const takenOver = new Set<string>();
+  /** Only once their text waits to be kept here, or a write could be early. */
+  const replace = (rows: readonly string[]) => {
+    for (const row of rows) {
+      takenOver.add(row);
+    }
+  };
   let failed = false;
   let askedToPersist = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -163,6 +186,8 @@ const openStore = async (owner: string): Promise<typeof NoteStore.Service> => {
     if (records.size === 0 && !place) {
       return;
     }
+    const replaced = [...takenOver];
+    takenOver.clear();
     waiting = new Map();
     waitingPlace = undefined;
     try {
@@ -175,14 +200,16 @@ const openStore = async (owner: string): Promise<typeof NoteStore.Service> => {
       });
       const notes = change.objectStore("notes");
       const work: Promise<unknown>[] = [];
+      const gone = [...replaced];
       for (const [id, record] of records) {
         if (record) {
           stored.add(id);
-          work.push(notes.put({ id, owner, page, record }));
+          work.push(notes.put({ id: rowOf(id), owner, page, record }));
         } else {
-          work.push(notes.delete([owner, id]));
+          gone.push(rowOf(id));
         }
       }
+      work.push(...gone.map((row) => notes.delete([owner, row])));
       if (place) {
         work.push(change.objectStore("places").put({ owner, page, place }));
       }
@@ -201,6 +228,7 @@ const openStore = async (owner: string): Promise<typeof NoteStore.Service> => {
       if (place === latestPlace) {
         waitingPlace = place;
       }
+      replace(replaced);
       settled(true);
     }
   };
@@ -221,11 +249,13 @@ const openStore = async (owner: string): Promise<typeof NoteStore.Service> => {
 
   const take = async () => {
     const database = await connect();
-    const { busy, leftovers } = await alone(() => claim(database, owner, page));
+    const { busy, leftovers, rows } = await alone(() =>
+      claim(database, owner, page)
+    );
     for (const { id } of leftovers.records) {
       stored.add(id);
     }
-    return { busy, leftovers };
+    return { busy, leftovers, rows };
   };
 
   let opened = nothing;
@@ -242,14 +272,16 @@ const openStore = async (owner: string): Promise<typeof NoteStore.Service> => {
   const inherit = async (from: string) => {
     // Granted when that window is gone, and given back so it counts as closed.
     await navigator.locks.request(lockOf(from), () => undefined);
-    const { leftovers } = await take();
+    const { leftovers, rows } = await take();
     for (const { found } of watchers) {
       found(leftovers);
     }
+    replace(rows);
   };
   try {
-    const { busy, leftovers } = await take();
+    const { busy, leftovers, rows } = await take();
     opened = leftovers;
+    replace(rows);
     for (const other of busy) {
       inherit(other).catch(() => undefined);
     }
