@@ -2,7 +2,7 @@ import { runInDurableObject } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { LIVE_PATH } from "@pingo/domain";
 import { afterEach, expect, it, vi } from "vitest";
-import { hibernate, ring } from "./client.ts";
+import { hibernate, makeClient, ring } from "./client.ts";
 import {
   askAtWork,
   DAY,
@@ -17,6 +17,9 @@ import {
   statusOf,
   write,
 } from "./work.ts";
+
+const FIREFOX =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -63,11 +66,20 @@ it("lets a work browser see one collection for as long as the phone says", async
     personal: false,
     restricted: true,
   });
-  // The phone now says who can see each one.
+  // The phone now says who can see each one, the last used first. The laptop
+  // was not told that there is another.
+  await letIn(phone, [work], 8, makeClient({ userAgent: FIREFOX }));
   const seen = await (await phone.connect()).next();
   expect(seen).toMatchObject({
     collections: [
-      { id: work, sharedUntil: status.expiresAt },
+      {
+        id: work,
+        seenBy: [
+          { name: "Firefox", system: "Windows" },
+          { name: null, system: null },
+        ],
+        sharedUntil: expect.any(Number),
+      },
       { id: family, sharedUntil: null },
     ],
   });

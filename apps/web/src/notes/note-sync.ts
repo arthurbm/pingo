@@ -7,7 +7,13 @@ import type {
   Pins,
   RefusalReason,
 } from "@pingo/domain";
-import { Collection, isTrashed, labelKeyOf, placePin } from "@pingo/domain";
+import {
+  Collection,
+  isTrashed,
+  labelKeyOf,
+  placePin,
+  TooManyAttempts,
+} from "@pingo/domain";
 import {
   Clock,
   Context,
@@ -45,6 +51,7 @@ import {
   isInTrash,
   isToTell,
   isUnsent,
+  joined,
   LocalNote,
   labelChanged,
   labelled,
@@ -71,8 +78,8 @@ import { NoteStore } from "./note-store.ts";
 import {
   goneAtWork,
   isAtRisk,
-  isUndecided,
   leftOf,
+  needsCollection,
   refusedAtWork,
   typedAtWork,
   withWayBackIn,
@@ -136,10 +143,10 @@ export const NoteBook = Schema.Struct({
     })
   ),
   /**
-   * Whether the server answered that too many requests came. It is there, and
-   * takes text again within `LIMIT_SECONDS`.
+   * The server answered that too many requests came. It is there, and takes text
+   * again after this many seconds. `null` without a limit.
    */
-  limited: Schema.Boolean,
+  limited: Schema.NullOr(Schema.Number),
   /** What a person finds in lists and by searching, the archive included. */
   notes: Schema.ReadonlyMap(Schema.String, LocalNote),
   /** The pinned **Notes** in the order set by hand. All of them are active. */
@@ -149,16 +156,20 @@ export const NoteBook = Schema.Struct({
 });
 export type NoteBook = typeof NoteBook.Type;
 
+/** How many seconds a limit on requests lasts, as the server says. */
+const LimitSeconds = Schema.Number;
+
 /** Why there is no new **Collection**. */
-export const CollectionFailure = Schema.Literals(["Failed", "Full", "Limited"]);
+export const CollectionFailure = Schema.Union([
+  Schema.Literals(["Failed", "Full"]),
+  LimitSeconds,
+]);
 export type CollectionFailure = typeof CollectionFailure.Type;
 
 /** Why a **Label** was not changed. `Taken` is a name that another one has. */
-export const LabelFailure = Schema.Literals([
-  "Failed",
-  "Gone",
-  "Limited",
-  "Taken",
+export const LabelFailure = Schema.Union([
+  Schema.Literals(["Failed", "Gone", "Taken"]),
+  LimitSeconds,
 ]);
 export type LabelFailure = typeof LabelFailure.Type;
 
@@ -384,7 +395,7 @@ export class NoteSync extends Context.Service<
         labels: [],
         labelsFull: false,
         left: [],
-        limited: false,
+        limited: null,
         notes: new Map(),
         pins: [],
         trash: new Map(),
@@ -410,7 +421,7 @@ export class NoteSync extends Context.Service<
         }
       };
 
-      const setLimited = (limited: boolean) => {
+      const setLimited = (limited: number | null) => {
         if (book.limited !== limited) {
           publish({ ...book, limited });
         }
@@ -525,7 +536,7 @@ export class NoteSync extends Context.Service<
 
       const isPrivateNow = (id: string | null) => isPrivate(book, id);
       const stepOf = (record: NoteRecord | undefined) =>
-        record && (browser.personal || !isUndecided(record))
+        record && (browser.personal || !needsCollection(record))
           ? nextStep(record, isPrivateNow)
           : undefined;
       const type = (id: string, what: NoteChange) =>
@@ -677,6 +688,13 @@ export class NoteSync extends Context.Service<
               if (reason._tag === "LabelsFull") {
                 change(id, (record) => labelsTold(record, undefined));
                 publish({ ...book, labelsFull: true });
+              } else if (browser.personal) {
+                // It is in **Trash**, or gone for good. The live connection says
+                // which, and nobody can label it there.
+                change(id, (record) => ({
+                  ...labelsTold(record, undefined),
+                  labels: undefined,
+                }));
               } else {
                 drop(id);
                 show(id);
@@ -711,7 +729,7 @@ export class NoteSync extends Context.Service<
         while (records.has(id)) {
           yield* allowed.await;
           const settle = yield* request();
-          setLimited(typeof settle === "number");
+          setLimited(typeof settle === "number" ? settle : null);
           if (typeof settle === "function") {
             newerThanSnapshot.add(id);
             settle();
@@ -942,7 +960,7 @@ export class NoteSync extends Context.Service<
           ...book,
           complete: true,
           connection: "live",
-          limited: false,
+          limited: null,
           ...everything(),
         });
         fork(nudge.release);
@@ -996,18 +1014,21 @@ export class NoteSync extends Context.Service<
       const resume = (kept: readonly NoteRecord[]) => {
         for (const record of kept) {
           const here = records.get(record.id);
-          if (here && isUnsent(here) && record.unconfirmed) {
-            // Both windows changed the same note. This one's text goes on and
-            // the other becomes a note of its own, so neither is lost.
-            const id = crypto.randomUUID();
-            change(id, (empty) => typed(empty, textOf(record), now()));
-            send(id);
+          const both =
+            here && isUnsent(here)
+              ? joined(here, record, now())
+              : resumed(record, here);
+          if (both) {
+            // Even if it says nothing new: the row it came from goes with this.
+            put(both);
+            send(record.id);
             continue;
           }
-          if (!(here && isUnsent(here))) {
-            put(resumed(record, here));
-          }
-          send(record.id);
+          // Both windows wrote in the same note. This one's text goes on and
+          // the other becomes a note of its own, so neither is lost.
+          const id = crypto.randomUUID();
+          change(id, (empty) => typed(empty, textOf(record), now()));
+          send(id);
         }
       };
       store.watch({
@@ -1076,8 +1097,9 @@ export class NoteSync extends Context.Service<
               location.replace("/");
               return;
             }
-            setLimited(signIn === "limited");
-            if (signIn !== "unknown" && signIn !== "limited") {
+            const limit = typeof signIn === "number";
+            setLimited(limit ? signIn : null);
+            if (signIn !== "unknown" && !limit) {
               publish({
                 ...book,
                 connection: signIn === "current" ? "lost" : "signedOut",
@@ -1195,7 +1217,7 @@ export class NoteSync extends Context.Service<
             () => {
               // An open socket can take minutes to notice.
               lost();
-              setLimited(false);
+              setLimited(null);
               Queue.offerUnsafe(restarts, undefined);
             },
             { signal }
@@ -1207,19 +1229,20 @@ export class NoteSync extends Context.Service<
 
       /** Runs a change of **Labels** themselves, which needs the server. */
       const decide = <A>(
-        request: Effect.Effect<A, { readonly _tag: string }>
+        request: Effect.Effect<A, { readonly _tag: string } | TooManyAttempts>
       ): Effect.Effect<void, LabelFailure> =>
         request.pipe(
           Effect.timeout("15 seconds"),
           Effect.asVoid,
-          Effect.mapError(({ _tag }): LabelFailure => {
-            switch (_tag) {
+          Effect.mapError((error): LabelFailure => {
+            if (error instanceof TooManyAttempts) {
+              return error.seconds;
+            }
+            switch (error._tag) {
               case "LabelGone":
                 return "Gone";
               case "LabelTaken":
                 return "Taken";
-              case "TooManyAttempts":
-                return "Limited";
               default:
                 return "Failed";
             }
@@ -1274,11 +1297,11 @@ export class NoteSync extends Context.Service<
             return id;
           },
           Effect.timeout("15 seconds"),
-          Effect.mapError(({ _tag }): CollectionFailure => {
-            if (_tag === "TooManyAttempts") {
-              return "Limited";
+          Effect.mapError((error): CollectionFailure => {
+            if (error._tag === "TooManyAttempts") {
+              return error.seconds;
             }
-            return _tag === "CollectionsFull" ? "Full" : "Failed";
+            return error._tag === "CollectionsFull" ? "Full" : "Failed";
           })
         ),
         current: () => book,

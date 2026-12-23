@@ -70,7 +70,7 @@ const AppMessage = UiSchema.TaggedEnum({
     captureId: Schema.String,
     left: Schema.NullOr(Schema.String),
   },
-  /** The open **Note** went to **Trash**. */
+  /** The open **Note** went to **Trash** or the archive. */
   ThrewAway: {},
   WritingChanged: { news: WritingNews },
 });
@@ -422,7 +422,12 @@ export const App = Html.component({
             );
       },
       // Going back leads to what was open before, not to an open **Trash**.
-      ThrewAway: ($) => $.run(Navigation.Notes.replace().pipe(Command.asNoop)),
+      ThrewAway: ($) =>
+        $.run(
+          ($.model.fromArchive ? Navigation.Archive : Navigation.Notes)
+            .replace()
+            .pipe(Command.asNoop)
+        ),
       WritingChanged: ($, { news }) => {
         const { captureId, previous, renamed, route } = $.model;
         if (news._tag === "LostCapture") {

@@ -2,7 +2,6 @@ import { Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Component, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
-import { LIMIT_SECONDS } from "#failure";
 import { Icon } from "#icons";
 import { LabelsButton } from "#labels/labels-button";
 import { PingoFlight } from "#mascot/scene";
@@ -25,10 +24,9 @@ import type { SaveStatus } from "./save-status.ts";
 import { NoteSaveStatus } from "./save-status.ts";
 import { WaitingNotes } from "./waiting-notes.ts";
 
-const words: Record<SaveStatus, string | undefined> = {
+const words: Record<Exclude<SaveStatus, number>, string | undefined> = {
   blank: undefined,
   Full: text.notSaved,
-  limited: text.pendingLimited(waitOf(LIMIT_SECONDS)),
   NotFound: text.notSaved,
   offline: text.pendingOffline,
   Paused: text.notSaved,
@@ -41,6 +39,11 @@ const words: Record<SaveStatus, string | undefined> = {
   undecided: text.undecided,
   trashed: text.inTrash,
 };
+
+const wordsOf = (status: SaveStatus) =>
+  typeof status === "number"
+    ? text.pendingLimited(waitOf(status))
+    : words[status];
 
 /** What an empty editor says of the other notes. Its own words win over it. */
 const newsOf = (others: number, slow: boolean) => {
@@ -221,7 +224,7 @@ export const NoteEditor = Html.component({
                   // The mark on "Notas" already shows it on a phone.
                   blank && outcome === "kept" && "max-md:sr-only"
                 )
-                .children(blank ? news : words[status]),
+                .children(blank ? news : wordsOf(status)),
               h.a
                 .attr("href", AppRoute.Notes.href())
                 .class(
@@ -264,7 +267,7 @@ export const NoteEditor = Html.component({
           h.div
             .class(
               // Scrolls only when large text leaves no room for two lines of body.
-              "relative flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-5.5 pt-3 [scrollbar-width:none] md:px-14 md:pt-3.5"
+              "relative flex min-h-10 flex-1 flex-col overflow-y-auto overflow-x-hidden px-5.5 pt-3 [scrollbar-width:none] md:px-14 md:pt-3.5"
             )
             .children(
               h.textarea
@@ -319,8 +322,9 @@ export const NoteEditor = Html.component({
                       )
                   )
             ),
-          // With large text they never take the place of the text and of **+**.
-          h.div.class("max-h-1/2 flex-none overflow-y-auto").children(
+          // With large text they never take the place of the text and of **+**:
+          // they are the only part that gives way, and scroll.
+          h.div.class("max-h-1/2 min-h-0 overflow-y-auto").children(
             work
               ? Preserved(h, { props: { id } })
               : BothVersions(h, { props: { id } }),

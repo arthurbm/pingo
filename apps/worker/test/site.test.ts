@@ -75,6 +75,9 @@ test("both say what the product does today, with an address for each language", 
   expect(pages[1]?.privacy).toContain("fica 30 dias na Lixeira");
   expect(pages[0]?.privacy).toContain("Label that the note had stays");
   expect(pages[1]?.privacy).toContain("etiqueta que a nota tinha continua");
+  // The operator can, for up to 30 days, as the next section says.
+  expect(pages[0]?.privacy).toContain("you cannot bring them back");
+  expect(pages[1]?.privacy).toContain("você não consegue trazer isso de volta");
   expect(pages[1]?.terms).toContain("Qualquer pessoa com uma conta Google");
 });
 

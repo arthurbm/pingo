@@ -286,6 +286,20 @@ export const screens = {
     title: "Exportar notas",
     x: 3398,
   },
+  labels: {
+    about:
+      "Todas as suas etiquetas, para mudar o nome ou excluir. As notas continuam onde estão.",
+    row: "phone-2",
+    title: "Organizar etiquetas",
+    x: 3707,
+  },
+  archive: {
+    about:
+      "As notas que saíram da lista. A busca ainda encontra todas, e um toque traz cada uma de volta.",
+    row: "phone-2",
+    title: "Arquivo",
+    x: 4016,
+  },
   ended: {
     about:
       "As notas somem do computador do trabalho quando o prazo acaba ou quando você encerra pelo celular. Para voltar, é preciso liberar de novo.",
@@ -685,8 +699,16 @@ export const flows: readonly Flow[] = [
       {
         enter: ["bottom", 0.5],
         from: "menu",
+        label: "Etiquetas",
+        leave: ["bottom", 0.35],
+        to: "labels",
+        turn: 0.7,
+      },
+      {
+        enter: ["bottom", 0.5],
+        from: "menu",
         label: "Aparência",
-        leave: ["bottom", 0.7],
+        leave: ["bottom", 0.75],
         to: "appearance",
         turn: 0.1,
       },
@@ -694,14 +716,30 @@ export const flows: readonly Flow[] = [
         enter: ["bottom", 0.5],
         from: "menu",
         label: "Exportar notas",
-        leave: ["bottom", 0.3],
+        leave: ["bottom", 0.55],
         to: "export",
-        turn: 0.75,
+        turn: 0.4,
+      },
+      {
+        enter: ["bottom", 0.5],
+        from: "menu",
+        label: "Arquivo",
+        leave: ["bottom", 0.15],
+        to: "archive",
+        turn: 1,
       },
     ],
     name: "Cuidar do Pingo",
     start: "menu",
-    steps: ["menu", "collections", "trash", "appearance", "export"],
+    steps: [
+      "menu",
+      "collections",
+      "trash",
+      "appearance",
+      "export",
+      "labels",
+      "archive",
+    ],
     summary: "O que não é sobre uma nota só fica no menu, no rosto do Pingo.",
   },
   {

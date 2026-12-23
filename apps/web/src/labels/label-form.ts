@@ -3,7 +3,6 @@ import { Schema } from "effect";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
-import { LIMIT_SECONDS } from "#failure";
 import { Icon } from "#icons";
 import { sheet, sheetAnswer } from "#sheet";
 import { text, waitOf } from "#text";
@@ -25,14 +24,17 @@ const FormEvents = UiSchema.TaggedEnum({
 });
 
 /** Why the last try did not work, in words. */
-export const labelProblem: Record<
-  Exclude<typeof LabelOutcome.Type, "Done">,
-  string
-> = {
-  Failed: text.failed,
-  Gone: text.labelGone,
-  Limited: text.tooMany(waitOf(LIMIT_SECONDS)),
-  Taken: text.labelTaken,
+export const labelProblem = (
+  why: Exclude<typeof LabelOutcome.Type, "Done">
+): string => {
+  if (typeof why === "number") {
+    return text.tooMany(waitOf(why));
+  }
+  return {
+    Failed: text.failed,
+    Gone: text.labelGone,
+    Taken: text.labelTaken,
+  }[why];
 };
 
 /**
@@ -61,7 +63,7 @@ export const LabelForm = Html.component({
               Toast,
               toast.Said({ mood: "glad", words: text.labelRenamed })
             )
-          : $.evolve({ problem: labelProblem[outcome] }),
+          : $.evolve({ problem: labelProblem(outcome) }),
       AskedRemove: ($) => $.evolve({ open: false, removing: true }),
       Closed: ($) =>
         $.emit(

@@ -252,6 +252,9 @@ test("draw the map", async ({ openBrowser }) => {
   await phone.getByRole("menuitem", { name: "Mover para a Lixeira" }).click();
   await expect(button(phone, "Desfazer")).toBeVisible();
   await photograph(phone, "undo");
+  await menuOf("Tamanho do filtro");
+  await phone.getByRole("menuitem", { name: "Arquivar" }).click();
+  await expect(rowOf(phone, "Tamanho do filtro")).toBeHidden();
 
   // Pingo's own menu, and what is in it.
   for (const [name, color, symbol] of [
@@ -274,6 +277,14 @@ test("draw the map", async ({ openBrowser }) => {
   await phone.goto("/trash");
   await expect(button(phone, "Restaurar: Comprar pilha AA")).toBeVisible();
   await photograph(phone, "trash");
+  await phone.goto("/labels");
+  await expect(button(phone, "Editar: cozinha")).toBeVisible();
+  await photograph(phone, "labels");
+  await phone.goto("/archive");
+  await expect(
+    button(phone, "Tirar do arquivo: Tamanho do filtro")
+  ).toBeVisible();
+  await photograph(phone, "archive");
   await phone.goto("/export");
   await expect(button(phone, "Baixar")).toBeVisible();
   await photograph(phone, "export");

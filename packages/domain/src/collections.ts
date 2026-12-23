@@ -1,5 +1,6 @@
 // biome-ignore-all lint/style/noExcessiveClassesPerFile: an error of the contract is one short class.
 import { Schema } from "effect";
+import { BrowserDescription } from "./browser-description.ts";
 
 /** Chosen by the browser that creates the **Collection**. */
 export const CollectionId = Schema.String.check(Schema.isUUID());
@@ -84,6 +85,11 @@ export const Collection = Schema.Struct({
   /** One of those that come first. Absent if it is not. */
   favorite: Schema.optionalKey(Schema.Boolean),
   id: CollectionId,
+  /**
+   * The browsers of the **Restricted Sessions** that see it, the last used
+   * first. Absent without any, and a **Restricted Session** is never told.
+   */
+  seenBy: Schema.optionalKey(Schema.Array(BrowserDescription)),
   /**
    * When the last **Restricted Session** that sees it expires. `null` while
    * only personal browsers do. A **Restricted Session** only learns its own.

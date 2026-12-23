@@ -1,6 +1,15 @@
-import type { Page } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 import { expect, PHONE, test } from "./browsers.ts";
 import { asPage, seed } from "./people.ts";
+
+/** Every active note, as the server has it. */
+const savedNotes = async (browser: BrowserContext) => {
+  const answer = await browser.request.get("/api/export", {
+    headers: await asPage(browser.request),
+  });
+  const { notes } = await answer.json();
+  return notes as { id: string; revision: number }[];
+};
 
 /**
  * Every screen on the smallest phone, with text twice as large. What a person
@@ -41,6 +50,78 @@ const outOfReach = (page: Page) =>
           : [];
       });
   }, CONTROLS);
+
+/** The live connection also says that a new device came in. */
+const withArrival = (page: Page) =>
+  page.routeWebSocket("**/api/live**", (socket) => {
+    const server = socket.connectToServer();
+    server.onMessage((message) => {
+      const event = JSON.parse(String(message));
+      const arrival = {
+        arrivedAt: Date.now(),
+        browser: { name: "Samsung Internet", system: "Android" },
+        id: "someone",
+      };
+      socket.send(
+        event._tag === "Snapshot"
+          ? JSON.stringify({ ...event, arrivals: [arrival] })
+          : message
+      );
+    });
+  });
+
+test("+ stays on screen whatever else the editor has to say", async ({
+  openBrowser,
+  owner,
+}) => {
+  const phone = await openBrowser(owner, SMALL);
+  const collection = crypto.randomUUID();
+  await phone.request.put(`/api/collections/${collection}`, {
+    data: { color: "blue", icon: "briefcase", name: "Trabalho" },
+    headers: await asPage(phone.request),
+  });
+  const page = await phone.newPage();
+  await withArrival(page);
+  await page.goto("/");
+  const body = page.getByRole("textbox", { name: "Texto da nota" });
+  await body.fill("base");
+  await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
+
+  // Another device changes it first, so both versions stay.
+  const [note] = await savedNotes(phone);
+  await page.route("**/api/notes/*", (route) => route.abort());
+  await body.fill("daqui");
+  const other = await phone.request.put(`/api/notes/${note?.id}`, {
+    data: {
+      baseRevision: note?.revision,
+      body: "de lá",
+      operationId: crypto.randomUUID(),
+      title: "",
+    },
+    headers: await asPage(phone.request),
+  });
+  expect(other.ok()).toBe(true);
+  await page.unroute("**/api/notes/*");
+  await expect(page.getByText("As duas versões foram guardadas")).toBeVisible();
+  await expect(page.getByText("Um novo aparelho entrou")).toBeVisible();
+
+  const plus = page.getByRole("button", { name: "Nova nota" });
+  for (const [width, height, size] of [
+    [320, 640, 200],
+    [412, 839, 200],
+    [320, 640, 100],
+    [412, 839, 100],
+  ] as const) {
+    // biome-ignore lint/performance/noAwaitInLoops: one size after another.
+    await page.setViewportSize({ height, width });
+    await page.evaluate((percent) => {
+      document.documentElement.style.fontSize = `${percent}%`;
+    }, size);
+    await expect.soft(plus, `${width} px, ${size}%`).toBeInViewport({
+      ratio: 1,
+    });
+  }
+});
 
 test("large text on a small phone leaves every action within reach", async ({
   openBrowser,

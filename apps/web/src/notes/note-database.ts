@@ -9,6 +9,10 @@ const NAME = "pingo";
 const OPEN_MILLIS = 3000;
 
 interface Kept {
+  /**
+   * Of the row. A window has its own for each note, see `NoteStore`. An app from
+   * before used the ID of the note, which is in the record.
+   */
   readonly id: string;
   readonly owner: string;
   /** The window that answers for the record. See `claim`. */

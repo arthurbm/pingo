@@ -58,10 +58,10 @@ it("stays with its owner when the end is of somebody who used it before", async 
 });
 
 it("tells a limit apart from a lost connection", async () => {
-  const fetch = answer(new TooManyAttempts({ seconds: 60 }), 429);
+  const fetch = answer(new TooManyAttempts({ seconds: 90 }), 429);
   const browser = await open();
   await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
-  expect(await Effect.runPromise(browser.checkSignIn)).toBe("limited");
+  expect(await Effect.runPromise(browser.checkSignIn)).toBe(90);
 });
 
 it("takes only the ID of a request from the address", () => {

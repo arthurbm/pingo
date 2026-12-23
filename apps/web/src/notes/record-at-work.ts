@@ -17,8 +17,8 @@ import {
  * server did not confirm is only in the memory of this page.
  */
 
-/** Whether a new **Note** still needs one of the **Collections**. */
-export const isUndecided = (record: NoteRecord): boolean =>
+/** Whether a new **Note**, even an empty one, still needs a **Collection**. */
+export const needsCollection = (record: NoteRecord): boolean =>
   !(record.saved || record.sending) && destinationOf(record) === null;
 
 /** `typed`, where a new **Note** has no **Inbox** to start in or go back to. */
@@ -29,7 +29,7 @@ export const typedAtWork = (
   /** The **Collection** to start in. `undefined` if there are several. */
   only: string | undefined
 ): NoteRecord => {
-  const starts = isUndecided(record) && change.collection === undefined;
+  const starts = needsCollection(record) && change.collection === undefined;
   const next = typed(
     record,
     starts && only !== undefined ? { ...change, collection: only } : change,

@@ -5,6 +5,7 @@ import { expect, it } from "vitest";
 import { missingFrom } from "#notes/absence";
 import { NoteHold } from "#notes/hold-left";
 import { NoteSync } from "#notes/note-sync";
+import type { SaveStatus } from "#notes/save-status";
 import { NoteSaveStatus } from "#notes/save-status";
 import { makeServer, onPhone, WORK } from "./sync.ts";
 
@@ -22,12 +23,12 @@ const onScreen = (
   server: ReturnType<typeof makeServer>,
   test: (
     sync: NoteSync["Service"],
-    said: { readonly holds: unknown[]; readonly statuses: string[] }
+    said: { readonly holds: unknown[]; readonly statuses: SaveStatus[] }
   ) => Effect.Effect<void>
 ) =>
   onPhone(server, (sync) =>
     Effect.gen(function* () {
-      const said = { holds: [] as unknown[], statuses: [] as string[] };
+      const said = { holds: [] as unknown[], statuses: [] as SaveStatus[] };
       const holds = (yield* NoteHold)({ id: ID });
       const statuses = (yield* NoteSaveStatus)({ id: ID });
       yield* Effect.forkScoped(
@@ -113,14 +114,15 @@ it("says that a limit was reached, and sends the text once it is over", () => {
       server.turn("limited");
       sync.edit(ID, { body: "depressa demais" });
       yield* pass(10_000);
-      expect(statuses.at(-1)).toBe("limited");
-      expect(missingFrom(sync.current())).toContain("Too many requests");
+      expect(statuses.at(-1)).toBe(120);
+      // As long as the server says, and not what the app believes.
+      expect(missingFrom(sync.current())).toContain("tries again in 2 min");
       expect(missingFrom(sync.current())).not.toContain("Offline");
-      // It said a minute, so nothing asks before that.
+      // Nothing asks before that.
       expect(server.heard).toHaveLength(1);
 
       server.turn("on");
-      yield* pass(55_000);
+      yield* pass(115_000);
       expect(statuses.at(-1)).toBe("saved");
       expect(missingFrom(sync.current())).toBeUndefined();
     })

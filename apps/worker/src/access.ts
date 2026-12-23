@@ -89,7 +89,8 @@ const isShared = (
 };
 
 const only = (grant: Grant, now: number): NoteAccess => ({
-  collection: (collection) =>
+  // Which other browsers see it is for the owner to know.
+  collection: ({ seenBy: _, ...collection }) =>
     grant.collections.includes(collection.id)
       ? { ...collection, sharedUntil: grant.expiresAt }
       : undefined,
@@ -113,7 +114,8 @@ const only = (grant: Grant, now: number): NoteAccess => ({
  * snapshot, write and broadcast asks again, so a changed permission applies to
  * the next message of a connection that is already open.
  *
- * To audit the boundary, read this file, then see that `Notes`, `Collections`
+ * To audit the boundary, read this file and `personalAccess` in
+ * current-session.ts, then see that `Notes`, `Collections`
  * and `LiveSockets.broadcast` give out nothing without a `NoteAccess`.
  */
 export class Access extends Context.Service<

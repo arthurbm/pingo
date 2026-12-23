@@ -279,11 +279,15 @@ export const DestinationPicker = Html.component({
                         )
                   ),
                   naming && creation,
-                  failed &&
+                  atWork &&
+                    h.p
+                      .class("mt-3 text-[0.9375rem] text-soft leading-5.5")
+                      .children(text.copiedStays),
+                  failed !== null &&
                     h.p
                       .attr("role", "alert")
                       .class("mt-3 text-[0.9375rem] text-notice leading-5.5")
-                      .children(collectionFailure[failed]),
+                      .children(collectionFailure(failed)),
                 ])
               ),
         })

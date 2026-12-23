@@ -1,7 +1,8 @@
 // biome-ignore-all lint/style/noExcessiveClassesPerFile: an error of the contract is one short class.
 import { Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
-import { BrowserDescription, TooManyAttempts } from "./browser.ts";
+import { TooManyAttempts } from "./browser.ts";
+import { BrowserDescription } from "./browser-description.ts";
 import { CollectionId } from "./collections.ts";
 
 /**

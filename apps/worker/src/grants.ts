@@ -28,7 +28,7 @@ const encodeCollections = Schema.encodeSync(Row.fields.collections);
 
 /**
  * Grants from before this are over, whatever they say. The operator sets it
- * after restoring a backup. See `workAccessSince` in apps/web/deployments.ts.
+ * when restoring a backup. See `workAccessSince` in apps/web/deployments.ts.
  */
 const validSince = () => Date.parse(env.WORK_ACCESS_SINCE) || 0;
 

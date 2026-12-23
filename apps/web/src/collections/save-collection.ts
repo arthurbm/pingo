@@ -22,7 +22,10 @@ export class SaveCollection extends Command.Service<SaveCollection>()(
       id: Schema.NullOr(Schema.String),
       look: Look,
     },
-    success: Schema.Literals(["Gone", "Saved", ...CollectionFailure.literals]),
+    success: Schema.Union([
+      Schema.Literals(["Gone", "Saved"]),
+      CollectionFailure,
+    ]),
   }
 ) {
   static readonly layer = this.toLayer(
@@ -41,11 +44,11 @@ export class SaveCollection extends Command.Service<SaveCollection>()(
           : api.collections.change({ params: { id }, payload }).pipe(
               Effect.timeout("15 seconds"),
               Effect.match({
-                onFailure: ({ _tag }) => {
-                  if (_tag === "TooManyAttempts") {
-                    return "Limited" as const;
+                onFailure: (error) => {
+                  if (error._tag === "TooManyAttempts") {
+                    return error.seconds;
                   }
-                  return _tag === "CollectionGone"
+                  return error._tag === "CollectionGone"
                     ? ("Gone" as const)
                     : ("Failed" as const);
                 },

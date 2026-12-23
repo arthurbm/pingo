@@ -1,7 +1,9 @@
-import type { NoteWrite } from "@pingo/domain";
+import type { Note, NoteWrite } from "@pingo/domain";
 import { Effect } from "effect";
 import { TestClock } from "effect/testing";
 import { expect, it } from "vitest";
+import type { NoteRecord } from "#notes/note-record";
+import { emptyRecord, startWrite, typed } from "#notes/note-record";
 import { makeServer, onPhone, WORK } from "./sync.ts";
 
 const ID = "3f6c1f0e-0d3c-4a2e-9d55-0a51e4f0a001";
@@ -358,5 +360,91 @@ it("takes in a new connection without touching the notes that did not change", (
       // What was read and measured of a long text is kept with this object.
       expect(notes.get(ID)).toBe(before.get(ID));
     })
+  );
+});
+
+/** What two windows that died left of one note: one only had it open. */
+const base: NoteRecord = {
+  ...emptyRecord(ID),
+  saved: {
+    body: "lista",
+    collection: null,
+    editedAt: 0,
+    id: ID,
+    revision: 1,
+    title: "",
+  },
+};
+const wrote = (body: string) => typed(base, { body }, 0);
+const moved = typed(base, { collection: WORK }, 0);
+it.each([
+  ["open, then written", [base, wrote("lista um")], ["lista um"]],
+  ["written, then open", [wrote("lista um"), base], ["lista um"]],
+  [
+    "written in both",
+    [wrote("lista um"), wrote("lista dois")],
+    ["lista um", "lista dois"],
+  ],
+  ["the same in both", [wrote("lista um"), wrote("lista um")], ["lista um"]],
+])("takes over one note from two windows: %s", (_, records, texts) => {
+  const server = makeServer();
+  server.elsewhere(ID, { body: "lista" });
+  return onPhone(
+    server,
+    (sync) =>
+      Effect.gen(function* () {
+        yield* TestClock.adjust(SETTLED);
+        expect(server.savedAll().map(({ body }) => body)).toEqual(texts);
+        expect(sync.get(ID)?.body).toBe(texts[0]);
+      }),
+    records
+  );
+});
+
+it.each([
+  ["written, then moved", [wrote("lista um"), moved]],
+  ["moved, then written", [moved, wrote("lista um")]],
+  [
+    "moved on its way, then written",
+    [startWrite(moved, "1"), wrote("lista um")],
+  ],
+])(
+  "takes over the text of one window and the move of another: %s",
+  (_, records) => {
+    const server = makeServer();
+    server.elsewhere(ID, { body: "lista" });
+    return onPhone(
+      server,
+      () =>
+        Effect.gen(function* () {
+          yield* TestClock.adjust(SETTLED);
+          expect(server.savedAll()).toMatchObject([
+            { body: "lista um", collection: WORK },
+          ]);
+        }),
+      records
+    );
+  }
+);
+
+it("makes no copy of a text that the other window went on from", () => {
+  const server = makeServer();
+  server.elsewhere(ID, { body: "lista" });
+  server.elsewhere(ID, { body: "lista um" });
+  const saved: Note = {
+    ...(base.saved as Note),
+    body: "lista um",
+    revision: 2,
+  };
+  const wroteOn = typed({ ...base, saved }, { body: "lista um, dois" }, 0);
+  return onPhone(
+    server,
+    () =>
+      Effect.gen(function* () {
+        yield* TestClock.adjust(SETTLED);
+        const texts = server.savedAll().map(({ body }) => body);
+        expect(texts).toEqual(["lista um, dois"]);
+      }),
+    [wroteOn, wrote("lista um")]
   );
 });

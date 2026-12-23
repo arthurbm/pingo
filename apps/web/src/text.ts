@@ -312,11 +312,14 @@ const en = {
     count === 0
       ? `No note in ${names} yet. The next ones will be visible until ${until}.`
       : `${count === 1 ? "1 note" : `${count} notes`} in ${names}, and the next ones, will be visible until ${until}.`,
+  copiedStays: "Text that was already copied cannot be taken back.",
   onlyPersonal: "Personal devices only",
   seesOnly: (names: string, until: string) =>
     `Sees only ${names}, until ${until}`,
   tomorrow: "tomorrow",
   visibleAtWork: "Visible at work",
+  visibleOn: (browser: string, others: number) =>
+    `Visible at work: ${browser}${others > 0 ? ` and ${others} more` : ""}`,
   whatItSees: "What it can see",
   howLong: "For how long",
   accessEnded: "Access ended",
@@ -755,10 +758,13 @@ const ptBR: Catalog = {
     count === 0
       ? `Nenhuma nota em ${names} ainda. As próximas ficam visíveis até ${until}.`
       : `${count === 1 ? "1 nota" : `${count} notas`} de ${names} e as próximas ficam visíveis até ${until}.`,
+  copiedStays: "O texto que já foi copiado não volta.",
   onlyPersonal: "Só aparelhos pessoais",
   seesOnly: (names, until) => `Vê só ${names}, até ${until}`,
   tomorrow: "amanhã",
   visibleAtWork: "Visível no trabalho",
+  visibleOn: (browser, others) =>
+    `Visível no trabalho: ${browser}${others > 0 ? ` e mais ${others}` : ""}`,
   whatItSees: "O que ele pode ver",
   howLong: "Por quanto tempo",
   accessEnded: "Acesso encerrado",

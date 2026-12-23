@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseEnv } from "node:util";
 import { fail } from "@pingo/publishing";
+import { Schema } from "effect";
 import { deployments, isDeployment } from "../deployments.ts";
 
 /**
@@ -10,6 +11,9 @@ import { deployments, isDeployment } from "../deployments.ts";
  * is replaced. It only works on a deployment made with `--with-restore`.
  * docs/backup.md has the whole order.
  */
+const decodeRestored = Schema.decodeUnknownSync(
+  Schema.Struct({ bookmark: Schema.String, undo: Schema.String })
+);
 const [deployment, secretsFile, owner, how, value] = process.argv.slice(2);
 if (
   !(
@@ -56,9 +60,6 @@ if (!response.ok) {
       : `Nothing was restored: HTTP ${response.status} ${await response.text()}`
   );
 }
-const { bookmark, undo } = (await response.json()) as {
-  bookmark: string;
-  undo: string;
-};
+const { bookmark, undo } = decodeRestored(await response.json());
 console.log(`Restored to ${bookmark}`);
 console.log(`Keep this. It is the only exact way back:\n--bookmark ${undo}`);

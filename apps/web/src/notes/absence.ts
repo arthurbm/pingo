@@ -1,9 +1,10 @@
-import { LIMIT_SECONDS } from "#failure";
 import { text, waitOf } from "#text";
 import type { NoteBook } from "./note-sync.ts";
 import { isPending } from "./note-sync.ts";
 
-const limited = text.limited(waitOf(LIMIT_SECONDS));
+/** What there is to say while a limit lasts, or `undefined` without one. */
+const limitIn = ({ limited }: NoteBook) =>
+  limited === null ? undefined : text.limited(waitOf(limited));
 
 /** Why some **Notes** may not be here yet, or `undefined` if all of them are. */
 export const absence = (
@@ -15,7 +16,7 @@ export const absence = (
   }
   switch (book?.connection) {
     case "lost":
-      return book.limited ? limited : `${text.offline} ${text.offlineList}`;
+      return limitIn(book) ?? `${text.offline} ${text.offlineList}`;
     case "signedOut":
       return signedOut;
     default:
@@ -35,13 +36,14 @@ export const missingFrom = (book: NoteBook): string | undefined => {
     isPending(book, note)
   );
   const signedOut = book.connection === "signedOut";
+  const limited = limitIn(book);
   if (
-    !(signedOut || book.limited || book.connection === "lost") ||
+    !(signedOut || limited || book.connection === "lost") ||
     (book.complete && !waiting)
   ) {
     return;
   }
-  if (book.limited && !signedOut) {
+  if (limited && !signedOut) {
     return waiting ? `${limited} ${where[book.device]}` : limited;
   }
   return [

@@ -49,5 +49,5 @@ A file with every **Note** of an owner, archived ones included, that needs no Pi
 _Avoid_: Backup, Download
 
 **Focus Mode**:
-A view that shows only the **Notes** of one **Collection**, or of the **Inbox**. Changing the view leaves the permissions of the **Session** unchanged, and a new **Note** still starts where it would without it: in the **Inbox**, or at work in an approved **Collection**.
+A view that shows only the **Notes** of one **Collection**, of the **Inbox** or with one **Label**. Changing the view leaves the permissions of the **Session** unchanged, and a new **Note** still starts where it would without it: in the **Inbox**, or at work in an approved **Collection**.
 _Avoid_: Restricted access
