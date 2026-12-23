@@ -139,7 +139,7 @@ export const migrations = SqliteMigrator.layer({
         WHERE erase_at IS NOT NULL`;
       // The mark that a note leaves when it is erased for good. It holds
       // nothing of the note, and it stays: a browser may come back with an old
-      // write after months. For the same reason `note_writes` keeps its rows.
+      // write after months.
       yield* sql`CREATE TABLE erased_notes (
         id TEXT PRIMARY KEY,
         erased_at INTEGER NOT NULL
@@ -172,6 +172,21 @@ export const migrations = SqliteMigrator.layer({
         revision INTEGER NOT NULL
       )`;
       // `state` can also be `archived` from now on.
+    }),
+    "0013_receipts": Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      // The last changes of each browser. See `receipts.ts`. Nothing is added to
+      // `note_writes` any more. What it has from before is still read, because a
+      // browser may repeat it, and goes away with its note.
+      yield* sql`ALTER TABLE notes ADD COLUMN receipts TEXT`;
+      // The random IDs of those changes, as a JSON array. With them, repeating
+      // one does not look like new words, which would get a copy of their own.
+      yield* sql`ALTER TABLE erased_notes ADD COLUMN operations TEXT`;
+      yield* sql`UPDATE erased_notes SET operations =
+        (SELECT json_group_array(operation_id) FROM note_writes
+          WHERE note_id = erased_notes.id)`;
+      yield* sql`DELETE FROM note_writes
+        WHERE note_id IN (SELECT id FROM erased_notes)`;
     }),
   }),
 });

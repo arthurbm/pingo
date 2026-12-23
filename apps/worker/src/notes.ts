@@ -34,11 +34,13 @@ import { Hold, holdAfter } from "./hold.ts";
 import type { LabelNames, Renamed } from "./labels.ts";
 import { makeLabels, namesOf, sortedNames } from "./labels.ts";
 import { makePins } from "./pins.ts";
+import { Receipts, withReceipt } from "./receipts.ts";
 import type { Usage } from "./usage.ts";
 import { makeUsage } from "./usage.ts";
 
 const LabelIds = Schema.fromJsonString(Schema.Array(Schema.String));
 const encodeLabels = Schema.encodeSync(LabelIds);
+const encodeReceipts = Schema.encodeSync(Receipts);
 
 const { archived: _archived, ...told } = Note.fields;
 const Row = Schema.Struct({
@@ -48,6 +50,7 @@ const Row = Schema.Struct({
   heldSince: Schema.NullOr(Hold.fields.since),
   heldUntil: Schema.NullOr(Hold.fields.until),
   labels: Schema.NullOr(LabelIds),
+  receipts: Schema.optionalKey(Schema.NullOr(Receipts)),
   settled: Schema.NullOr(Schema.Number),
   state: LifecycleState,
 });
@@ -60,6 +63,7 @@ const decodeNotes = (rows: unknown, known: LabelNames): readonly KeptNote[] =>
       heldSince,
       heldUntil,
       labels,
+      receipts,
       settled,
       state,
       ...note
@@ -75,6 +79,7 @@ const decodeNotes = (rows: unknown, known: LabelNames): readonly KeptNote[] =>
         ...(state === "archived" ? { archived: true } : {}),
         ...toldLabels(labels ?? [], known),
       },
+      receipts: receipts ?? [],
       settled: settled ?? note.revision,
     })
   );
@@ -85,8 +90,21 @@ const decodeMoments = Schema.decodeUnknownSync(
 const decodeReceipts = Schema.decodeUnknownSync(Schema.Array(NoteReceipt));
 const decodeErased = Schema.decodeUnknownSync(
   Schema.Array(
-    Schema.Struct({ body: Schema.String, id: NoteId, title: Schema.String })
+    Schema.Struct({
+      body: Schema.String,
+      id: NoteId,
+      receipts: Schema.NullOr(Receipts),
+      title: Schema.String,
+    })
   )
+);
+const Operations = Schema.fromJsonString(Schema.Array(Schema.String));
+const encodeOperations = Schema.encodeSync(Operations);
+const decodeMarks = Schema.decodeUnknownSync(
+  Schema.Array(Schema.Struct({ operations: Schema.NullOr(Operations) }))
+);
+const decodeOperations = Schema.decodeUnknownSync(
+  Schema.Array(Schema.Struct({ operationId: Schema.String }))
 );
 
 /** The **Labels** of a **Note** by their names, if it has any. */
@@ -285,17 +303,18 @@ export class Notes extends Context.Service<
       const labels = makeLabels(sql);
       const pins = makePins(sql);
       const usage = makeUsage(sql);
-      /** Every **Note** with its hold. A `WHERE` may follow. */
-      const keptNotes = sql.literal(
-        `SELECT id, revision, title, body, collection_id AS collection,
+      const columns = `id, revision, title, body, collection_id AS collection,
         edited_at AS editedAt, erase_at AS eraseAt, state, labels, settled,
         holds.from_collections AS heldFrom,
-        holds.since AS heldSince, holds.until AS heldUntil
-        FROM notes LEFT JOIN holds ON holds.note_id = notes.id`
-      );
+        holds.since AS heldSince, holds.until AS heldUntil`;
+      const source = "FROM notes LEFT JOIN holds ON holds.note_id = notes.id";
+      /** Every **Note** with its hold. A `WHERE` may follow. */
+      const keptNotes = sql.literal(`SELECT ${columns} ${source}`);
+      /** One of them with its receipts, to change it. */
       const find = Effect.fnUntraced(function* (id: string) {
         return decodeNotes(
-          yield* sql`${keptNotes} WHERE id = ${id}`,
+          yield* sql`${sql.literal(`SELECT ${columns}, receipts ${source}`)}
+            WHERE id = ${id}`,
           yield* labels.all
         )[0];
       });
@@ -330,35 +349,60 @@ export class Notes extends Context.Service<
       const newName = Effect.fnUntraced(function* ({ from, id, to }: Renamed) {
         return yield* newsOf(yield* labelled(id), { renamed: { from, to } });
       });
+      /** The changes that an erased **Note** took. `undefined` if it is not. */
+      const erasedAfter = (id: string) =>
+        Effect.map(
+          sql`SELECT operations FROM erased_notes WHERE id = ${id}`,
+          (rows) => {
+            const [mark] = decodeMarks(rows);
+            return mark && (mark.operations ?? []);
+          }
+        );
       const isErased = (id: string) =>
-        Effect.map(
-          sql`SELECT 1 FROM erased_notes WHERE id = ${id}`,
-          (rows) => rows.length > 0
-        );
-      const receiptOf = (id: string, operationId: string) =>
-        Effect.map(
-          sql`SELECT revision, edited_at AS editedAt FROM note_writes
-            WHERE note_id = ${id} AND operation_id = ${operationId}`,
-          (rows) => decodeReceipts(rows)[0]
-        );
-      const keepReceipt = (id: string, operationId: string, receipt: Note) =>
-        sql`INSERT INTO note_writes
-          (note_id, operation_id, revision, edited_at)
-          VALUES (${id}, ${operationId}, ${receipt.revision}, ${receipt.editedAt})`;
+        Effect.map(erasedAfter(id), (operations) => operations !== undefined);
+      /** The answer to a change that this **Note** took already. */
+      const receiptOf = Effect.fnUntraced(function* (
+        { note, receipts = [] }: KeptNote,
+        operationId: string
+      ) {
+        const known = receipts.find((each) => each.operationId === operationId);
+        if (known) {
+          return { editedAt: known.editedAt, revision: known.revision };
+        }
+        // From before the notes kept their own.
+        const rows =
+          yield* sql`SELECT revision, edited_at AS editedAt FROM note_writes
+            WHERE note_id = ${note.id} AND operation_id = ${operationId}`;
+        return decodeReceipts(rows)[0];
+      });
+      /** It took this change. For who saves it next. */
+      const took = (
+        kept: KeptNote,
+        { session }: NoteAccess,
+        operationId: string
+      ): KeptNote => {
+        const { editedAt, revision } = kept.note;
+        const receipt = { editedAt, operationId, revision, session };
+        return {
+          ...kept,
+          receipts: withReceipt(kept.receipts ?? [], receipt),
+        };
+      };
       /** `used` counts it as a save of the person. A move is none. */
       const save = Effect.fnUntraced(function* (
-        { hold, labels: ids, note, settled: since }: KeptNote,
+        { hold, labels: ids, note, receipts, settled: since }: KeptNote,
         used?: Usage
       ) {
         const { body, collection, editedAt, id, revision, title } = note;
         const eraseAt = note.eraseAt ?? null;
         yield* sql`INSERT INTO notes
           (id, revision, title, body, collection_id, edited_at, state, erase_at,
-            labels, settled, saved_day, day_saves)
+            labels, settled, receipts, saved_day, day_saves)
           VALUES (${id}, ${revision}, ${title}, ${body}, ${collection},
             ${editedAt}, ${lifecycleOf(note)}, ${eraseAt},
             ${ids.length === 0 ? null : encodeLabels(ids)},
-            ${since === revision ? null : since}, ${used?.day ?? null}, ${used?.saves ?? null})
+            ${since === revision ? null : since},
+            ${receipts?.length ? encodeReceipts(receipts) : null}, ${used?.day ?? null}, ${used?.saves ?? null})
           ON CONFLICT (id) DO UPDATE SET
             collection_id = excluded.collection_id,
             revision = excluded.revision,
@@ -369,6 +413,7 @@ export class Notes extends Context.Service<
             erase_at = excluded.erase_at,
             labels = excluded.labels,
             settled = excluded.settled,
+            receipts = excluded.receipts,
             saved_day = COALESCE(excluded.saved_day, saved_day),
             day_saves = COALESCE(excluded.day_saves, day_saves)`;
         yield* hold
@@ -396,9 +441,16 @@ export class Notes extends Context.Service<
       const markErased = Effect.fnUntraced(function* (rows: unknown) {
         const now = yield* Clock.currentTimeMillis;
         const erased = decodeErased(rows);
-        for (const { id } of erased) {
-          yield* sql`INSERT INTO erased_notes (id, erased_at)
-            VALUES (${id}, ${now})`;
+        for (const { id, receipts } of erased) {
+          const older = decodeOperations(
+            yield* sql`DELETE FROM note_writes WHERE note_id = ${id}
+              RETURNING operation_id AS operationId`
+          );
+          const operations = [...older, ...(receipts ?? [])].map(
+            ({ operationId }) => operationId
+          );
+          yield* sql`INSERT INTO erased_notes (id, erased_at, operations)
+            VALUES (${id}, ${now}, ${encodeOperations(operations)})`;
         }
         yield* usage.release(erased);
         return erased.map(({ id }) => id);
@@ -447,7 +499,7 @@ export class Notes extends Context.Service<
       });
       /** Writes the next revision. Whoever asks checked that it may. */
       const apply = Effect.fnUntraced(function* (
-        { personal }: NoteAccess,
+        access: NoteAccess,
         id: string,
         write: NoteWrite,
         before: KeptNote | undefined,
@@ -460,7 +512,7 @@ export class Notes extends Context.Service<
         // A hold gives time to undo showing a private note. One that starts at
         // work was never private.
         const hold =
-          before || personal
+          before || access.personal
             ? holdAfter(before, { body, collection, title }, write.hold, now)
             : undefined;
         const receipt = {
@@ -469,14 +521,15 @@ export class Notes extends Context.Service<
         };
         // An edit changes neither its Labels nor whether it is archived.
         const note = { ...saved, body, collection, id, title, ...receipt };
-        const after = {
+        const written = {
+          ...before,
           hold,
           labels: before?.labels ?? [],
           note,
           settled: note.revision,
         };
+        const after = took(written, access, write.operationId);
         yield* save(after, used);
-        yield* keepReceipt(id, write.operationId, note);
         return { change: { after, before }, receipt };
       });
       /** Whether there is, or can be, such a **Note** for this **Session**. */
@@ -497,6 +550,23 @@ export class Notes extends Context.Service<
         ...(change ? { change } : {}),
         refusal: { ...refusal, ...kept } as RefusalReason,
       });
+      /** What a write that came before was told, if this one repeats it. */
+      const answered = Effect.fnUntraced(function* (
+        id: string,
+        { keepBoth, operationId }: NoteWrite,
+        before: KeptNote | undefined,
+        here: boolean
+      ): Effect.fn.Return<Outcome | undefined, SqlError.SqlError> {
+        const receipt = before && (yield* receiptOf(before, operationId));
+        if (receipt && (here || !keepBoth)) {
+          return { receipt };
+        }
+        const erased = before ? undefined : yield* erasedAfter(id);
+        // The note took this text before it went away, and with it.
+        return receipt || erased?.includes(operationId)
+          ? refuse({ _tag: "NotFound" }, keepBoth ? { copy: null } : {})
+          : undefined;
+      });
 
       return {
         changeState: Effect.fn("Notes.changeState")(function* (
@@ -508,7 +578,7 @@ export class Notes extends Context.Service<
           if (!before) {
             return;
           }
-          const repeated = yield* receiptOf(id, operationId);
+          const repeated = yield* receiptOf(before, operationId);
           const allowed = repeated
             ? access.personal || access.mayRead(before)
             : access.mayMoveTo(before, state);
@@ -519,13 +589,13 @@ export class Notes extends Context.Service<
             return { note: before.note };
           }
           if (lifecycleOf(before.note) === state) {
-            yield* keepReceipt(id, operationId, before.note);
+            yield* save(took(before, access, operationId));
             return { note: before.note };
           }
-          const after = movedTo(before, state, yield* Clock.currentTimeMillis);
+          const now = yield* Clock.currentTimeMillis;
+          const after = took(movedTo(before, state, now), access, operationId);
           yield* save(after);
           yield* pins.remove(id);
-          yield* keepReceipt(id, operationId, after.note);
           return {
             change: { after, before },
             // Who has no **Trash** hears nothing of what happens there.
@@ -542,7 +612,7 @@ export class Notes extends Context.Service<
           if (!(before && access.mayLabel(before))) {
             return;
           }
-          if (yield* receiptOf(id, operationId)) {
+          if (yield* receiptOf(before, operationId)) {
             return { news: [], note: before.note };
           }
           const seen = access.personal
@@ -586,9 +656,9 @@ export class Notes extends Context.Service<
             ...toldLabels(ids, known),
             revision: rest.revision + 1,
           };
-          const after = { ...before, labels: ids, note };
+          const changed = { ...before, labels: ids, note };
+          const after = took(changed, access, operationId);
           yield* save(after);
-          yield* keepReceipt(id, operationId, note);
           return { change: { after, before }, news, note };
         }, sql.withTransaction),
         detach: Effect.fn("Notes.detach")(function* (collection) {
@@ -605,7 +675,7 @@ export class Notes extends Context.Service<
                 yield* sql`DELETE FROM notes WHERE id = ${id}
                   AND revision = ${revision}
                   AND state = ${"trashed" satisfies LifecycleState}
-                  RETURNING id, title, body`
+                  RETURNING id, title, body, receipts`
               ))
             );
           }
@@ -615,7 +685,7 @@ export class Notes extends Context.Service<
           const now = yield* Clock.currentTimeMillis;
           return yield* markErased(
             yield* sql`DELETE FROM notes WHERE erase_at <= ${now}
-              RETURNING id, title, body`
+              RETURNING id, title, body, receipts`
           );
         }).pipe(settled),
         list: (access) =>
@@ -696,12 +766,9 @@ export class Notes extends Context.Service<
           if (!(access.personal || (here && access.mayKeepIn(collection)))) {
             return refuse({ _tag: "NotFound" });
           }
-          const repeated = yield* receiptOf(id, write.operationId);
+          const repeated = yield* answered(id, write, before, here);
           if (repeated) {
-            // The note took this text before it went away, and with it.
-            return here || !write.keepBoth
-              ? { receipt: repeated }
-              : refuse({ _tag: "NotFound" }, { copy: null });
+            return repeated;
           }
           if (isTooLong(write)) {
             return refuse({ _tag: "TooLong" });

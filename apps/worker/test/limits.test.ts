@@ -154,7 +154,9 @@ it("gives a page, not data, to whoever reaches the limit coming back from Google
   const landed = await ida.follow(back);
 
   expect(landed.status).toBe(302);
-  expect(landed.headers.get("location")).toBe("/sign-in?error=too_many_requests");
+  expect(landed.headers.get("location")).toBe(
+    "/sign-in?error=too_many_requests"
+  );
 });
 
 it("does not let a browser without access spend what its person may ask", async () => {

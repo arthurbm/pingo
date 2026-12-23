@@ -6,6 +6,7 @@ import {
   NOT_COUNTING,
 } from "@pingo/domain";
 import { Schema } from "effect";
+import type { Receipt } from "./receipts.ts";
 
 /**
  * The time between moving a **Note** to a **Collection** and showing it to a
@@ -30,6 +31,8 @@ export interface KeptNote {
   /** The IDs of its **Labels**. `note` has their names. */
   readonly labels: readonly string[];
   readonly note: Note;
+  /** Its last changes. Only read for the note that somebody changes. */
+  readonly receipts?: readonly Receipt[];
   /**
    * The oldest revision with this text in this place. The archive and **Labels**
    * change neither, so an edit based on a revision from before them is no

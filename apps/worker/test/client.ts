@@ -260,6 +260,13 @@ export const nextRing = (owner: string) =>
 /** What undoes each later migration, the newest first. */
 const UNDO: readonly (readonly [number, readonly string[]])[] = [
   [
+    13,
+    [
+      "ALTER TABLE notes DROP COLUMN receipts",
+      "ALTER TABLE erased_notes DROP COLUMN operations",
+    ],
+  ],
+  [
     12,
     [
       "DROP TABLE labels",

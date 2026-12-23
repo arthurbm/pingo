@@ -41,6 +41,8 @@ export interface NoteAccess {
    * **Trash**, take a **Note** out of it, and decide about other browsers.
    */
   readonly personal: boolean;
+  /** Whose access this is. */
+  readonly session: Session;
   /**
    * Whether it sees a **Note** only since the hold ended. Whoever saw it all
    * along must not learn that there was one.
@@ -50,15 +52,16 @@ export interface NoteAccess {
 
 const isKept = ({ note }: KeptNote) => !isTrashed(note);
 
-const everything: NoteAccess = {
+const everything = (session: Session): NoteAccess => ({
   collection: (collection) => collection,
   mayKeepIn: () => true,
   mayLabel: isKept,
   mayMoveTo: () => true,
   mayRead: isKept,
   personal: true,
+  session,
   waitedFor: () => false,
-};
+});
 
 /**
  * Whether a **Restricted Session** with this grant sees a **Note** now. Every
@@ -98,6 +101,7 @@ const only = (grant: Grant, now: number): NoteAccess => ({
     (state !== "active" || lifecycleOf(kept.note) === "archived"),
   mayRead: (kept) => isShared(grant, kept, now),
   personal: false,
+  session: grant.session,
   waitedFor: (kept) =>
     kept.hold !== undefined &&
     isShared(grant, kept, now) &&
@@ -136,7 +140,7 @@ export class Access extends Context.Service<
               : yield* new Unapproved();
           }
           return (yield* browsers.isTrusted(session))
-            ? everything
+            ? everything(session)
             : yield* new Unapproved();
         }),
       };

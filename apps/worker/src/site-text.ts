@@ -63,7 +63,7 @@ const en: Catalog = {
       {
         heading: "What Pingo stores",
         paragraphs: [
-          "The notes, Collections and Labels you write, and when you changed them.",
+          "The notes, Collections and Labels you write, and when you changed them. With each note, random codes of its last changes and of the browsers that made them, so that a change sent twice counts once.",
           "Your email address and your Google account identifier, which Google sends when you sign in. Pingo uses them only to recognize you. Your name and your picture are not kept.",
           "Each browser with access: a random identifier, a name such as Chrome on Windows and when it was last used. For a work computer, also which Collections it may see and until when. A work computer that asks for access is remembered for about a day.",
           "How many attempts came from a network, to limit abuse. The IP address itself is not stored, only a code made from it with a secret, and the count is good for a day at most.",
@@ -86,7 +86,7 @@ const en: Catalog = {
         heading: "Deleting a note",
         paragraphs: [
           "A deleted note stays in Trash for 30 days, where you can restore it or erase it right away. After that it is erased, even if you do not open Pingo.",
-          "Of an erased note, only its random identifier and dates remain: when it was saved and when it was erased, with random codes that tell one change from another. Nothing of what you wrote is among them. They stop a device that was offline from bringing the note back, and go away with your account. A Label that the note had stays in your list of Labels until you delete it.",
+          "Of an erased note, only its random identifier remains, with the date it was erased and the random codes of its last changes. Nothing of what you wrote is among them. They stop a device that was offline from bringing the note back, and go away with your account. A Label that the note had stays in your list of Labels until you delete it.",
         ],
       },
       {
@@ -185,7 +185,7 @@ const ptBR: Catalog = {
       {
         heading: "O que o Pingo guarda",
         paragraphs: [
-          "As notas, coleções e etiquetas que você escreve, e quando você mudou cada nota.",
+          "As notas, coleções e etiquetas que você escreve, e quando você mudou cada nota. Junto de cada nota, códigos aleatórios das últimas mudanças dela e dos navegadores que as fizeram, para que uma mudança enviada duas vezes conte uma vez só.",
           "Seu e-mail e o identificador da sua conta Google, que o Google envia quando você entra. O Pingo usa os dois só para reconhecer você. Seu nome e sua foto não ficam guardados.",
           "Cada navegador com acesso: um identificador aleatório, um nome como Chrome no Windows e quando ele foi usado pela última vez. De um computador do trabalho, também quais coleções ele pode ver e até quando. O pedido de um computador do trabalho fica guardado por cerca de um dia.",
           "Quantas tentativas vieram de uma rede, para limitar abusos. O endereço IP não é guardado, só um código feito a partir dele com um segredo, e a contagem vale por no máximo um dia.",
@@ -208,7 +208,7 @@ const ptBR: Catalog = {
         heading: "Apagar uma nota",
         paragraphs: [
           "Uma nota excluída fica 30 dias na Lixeira, onde você pode restaurar ou apagar a nota na hora. Depois disso ela é apagada, mesmo que você não abra o Pingo.",
-          "De uma nota apagada restam só o identificador aleatório dela e datas: quando ela foi salva e quando foi apagada, com códigos aleatórios que distinguem uma mudança da outra. Nada do que você escreveu está ali. Eles impedem que um aparelho que estava sem conexão traga a nota de volta, e somem junto com a sua conta. Uma etiqueta que a nota tinha continua na sua lista de etiquetas até você apagar essa etiqueta.",
+          "De uma nota apagada resta só o identificador aleatório dela, com a data em que foi apagada e os códigos aleatórios das últimas mudanças. Nada do que você escreveu está ali. Eles impedem que um aparelho que estava sem conexão traga a nota de volta, e somem junto com a sua conta. Uma etiqueta que a nota tinha continua na sua lista de etiquetas até você apagar essa etiqueta.",
         ],
       },
       {
