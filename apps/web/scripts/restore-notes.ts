@@ -51,7 +51,7 @@ const response = await fetch(
 );
 if (!response.ok) {
   fail(
-    response.status === 404
+    [403, 404].includes(response.status)
       ? "Nothing was restored. Deploy with --with-restore first, and use the secrets of the same deployment."
       : `Nothing was restored: HTTP ${response.status} ${await response.text()}`
   );
