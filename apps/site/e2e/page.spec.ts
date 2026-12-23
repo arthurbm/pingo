@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import { openURL } from "../playwright.config.ts";
+import { closedURL } from "../playwright.config.ts";
 
 /** The word of the work scene when seen from the person's own devices. */
 const OTHER_VIEW = / (?:visible|visível)/u;
@@ -115,9 +115,17 @@ for (const [folder, text] of both) {
 
   test(`${folder}: the button and the way in are honest`, async ({ page }) => {
     await page.goto(`/${folder}/`);
+    await expect(page.getByText(text.account.open)).toBeVisible();
+    await expect(page.getByText(text.account.closed)).toHaveCount(0);
+    const button = page.locator("[data-main-button]");
+    await expect(button).toHaveText([text.open, text.open]);
+    for (const link of await button.all()) {
+      // biome-ignore lint/performance/noAwaitInLoops: there are two.
+      await expect(link).toHaveAttribute("href", "https://app.pingonotes.com");
+    }
+    await page.goto(`${closedURL}/${folder}/`);
     await expect(page.getByText(text.account.closed)).toBeVisible();
     await expect(page.getByText(text.account.open)).toHaveCount(0);
-    const button = page.locator("[data-main-button]");
     await expect(button).toHaveText([text.button, text.button]);
     for (const link of await button.all()) {
       // biome-ignore lint/performance/noAwaitInLoops: there are two.
@@ -125,14 +133,6 @@ for (const [folder, text] of both) {
         "href",
         "https://github.com/arthurbm/pingo"
       );
-    }
-    await page.goto(`${openURL}/${folder}/`);
-    await expect(page.getByText(text.account.open)).toBeVisible();
-    await expect(page.getByText(text.account.closed)).toHaveCount(0);
-    await expect(button).toHaveText([text.open, text.open]);
-    for (const link of await button.all()) {
-      // biome-ignore lint/performance/noAwaitInLoops: there are two.
-      await expect(link).toHaveAttribute("href", "https://app.pingonotes.com");
     }
   });
 }

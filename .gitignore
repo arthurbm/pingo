@@ -11,7 +11,7 @@ test-results/
 apps/web/flow-map/output/
 apps/site/.astro/
 apps/site/dist/
-apps/site/dist-open/
+apps/site/dist-closed/
 # What docs/backup.md downloads and writes down, if it lands here by mistake.
 *.sqlite
 *.sqlite-*

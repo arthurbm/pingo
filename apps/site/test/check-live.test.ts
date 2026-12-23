@@ -2,14 +2,14 @@ import { expect, test } from "vitest";
 import { problemsOf } from "../scripts/check-live.ts";
 import worker from "../src/worker.ts";
 
-const CODE = "https://github.com/arthurbm/pingo";
+const APP = "https://app.pingonotes.com";
 
 /** What matters of a built page, for a check. */
 const page = (tag: string, words: string) =>
   `<!DOCTYPE html><html data-theme="mel" lang="${tag}"><head><title>${words}</title>` +
   `<meta content="${words}" property="og:title">` +
   `<meta content="https://pingonotes.com/_astro/${tag}.png" property="og:image"></head>` +
-  `<a data-main-button href="${CODE}" class="button">${words}</a></html>`;
+  `<a data-main-button href="${APP}" class="button">${words}</a></html>`;
 
 const built = {
   commit: "a1b2c3",
@@ -193,12 +193,12 @@ test("a site out of reach is one problem, not one for each page", async () => {
 test("a button for the other setting is a problem, even in this build", async () => {
   const pages = {
     ...built.pages,
-    pt: built.pages.pt.replace(CODE, "https://app.pingonotes.com"),
+    pt: built.pages.pt.replace(APP, "https://github.com/arthurbm/pingo"),
   };
   const problems = await problemsOf(
     { commit: built.commit, deployment: "production", pages },
     async (address, init) =>
       internet({ ...built, pages })(new Request(address, init))
   );
-  expect(problems).toEqual([`The button of /pt/ does not lead to ${CODE}`]);
+  expect(problems).toEqual([`The button of /pt/ does not lead to ${APP}`]);
 });
