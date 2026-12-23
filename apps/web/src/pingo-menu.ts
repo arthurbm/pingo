@@ -139,7 +139,8 @@ export const PingoMenu = Html.component({
                       shown: h.props.shown,
                     })
                   ),
-                  h.props.named && "Pingo",
+                  h.props.named &&
+                    h.span.class("@max-[14rem]:sr-only").children("Pingo"),
                   h.props.named &&
                     h.span
                       .class("text-soft [&_svg]:size-3.5")

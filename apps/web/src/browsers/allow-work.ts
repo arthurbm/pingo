@@ -395,7 +395,7 @@ export const AllowWork = Html.component({
                 href: AppRoute.Capture.href(),
               })
               .class(
-                "ml-auto grid size-11.5 flex-none place-items-center rounded-xl text-text"
+                "ml-auto grid size-tap flex-none place-items-center rounded-xl text-text"
               )
               .children(Icon(h, "close"))
           ),

@@ -182,7 +182,7 @@ export const TrashScreen = Html.component({
                 h.button
                   .attr("type", "button")
                   .class(
-                    "min-h-11 flex-none rounded-xl bg-control px-4 font-semibold text-[0.9375rem] text-fg"
+                    "min-h-11 max-w-full flex-none rounded-xl bg-control px-4 font-semibold text-[0.9375rem] text-fg"
                   )
                   .on(
                     "click",

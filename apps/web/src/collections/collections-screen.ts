@@ -94,7 +94,7 @@ export const CollectionsScreen = Html.component({
             type: "button",
           })
           .class(
-            "grid size-11 flex-none place-items-center rounded-xl hover:bg-tint",
+            "grid size-tap flex-none place-items-center rounded-xl hover:bg-tint",
             favorite
               ? "text-accent [&_path]:fill-current"
               : "text-soft hover:text-fg"

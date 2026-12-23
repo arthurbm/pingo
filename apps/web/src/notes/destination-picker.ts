@@ -101,11 +101,16 @@ const Nudges = Mount.make(
 const optionLook =
   "flex min-h-14 w-full items-center gap-3.5 rounded-xl px-2.5 text-left text-fg hover:bg-tint active:scale-100";
 
-const labels = <M>(h: Html.H<M>, { name, shared, visibility }: Destination) =>
+const labels = <M>(
+  h: Html.H<M>,
+  { name, shared, visibility }: Destination,
+  /** Whether there is room for all the words on who sees it. */
+  roomy = false
+) =>
   h.span.class("min-w-0 flex-1 leading-5").children(
     h.b.class("block truncate font-semibold").children(name),
     h.span
-      .class("block truncate text-[0.8125rem] leading-4.5")
+      .class("block text-[0.8125rem] leading-4.5", !roomy && "truncate")
       .class(shared ? "text-notice" : "text-soft")
       .children(visibility)
   );
@@ -182,7 +187,7 @@ export const DestinationPicker = Html.component({
           .on("click", PickerMessage.ClickedChoose({ collection: place.id }))
           .children(
             h.span.class(place.color).children(Icon(h, place.icon)),
-            labels(h, place),
+            labels(h, place, true),
             place.id === here.id &&
               h.span.class("text-accent").children(Icon(h, "check"))
           );

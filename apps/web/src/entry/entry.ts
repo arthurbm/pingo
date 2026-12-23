@@ -179,7 +179,9 @@ const kind = <M>(
         .class("flex items-center gap-3 text-fg [&_svg]:size-6")
         .children(
           Icon(h, icon),
-          h.h2.class("font-bold text-lg leading-6").children(title)
+          h.h2
+            .class("wrap-break-word min-w-0 font-bold text-lg leading-6")
+            .children(title)
         ),
       h.p
         .class("mt-1.5 mb-1 flex-1 text-pretty text-[0.9375rem] leading-5.5")
@@ -346,7 +348,9 @@ export const Entry = Html.component({
           case "Start":
             return [
               h.div
-                .class("grid gap-3 md:grid-cols-2 md:gap-4")
+                .class(
+                  "grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2 md:gap-4"
+                )
                 .children(
                   kind(h, "phone", text.mine, text.mineHint, signIn("plain")),
                   kind(

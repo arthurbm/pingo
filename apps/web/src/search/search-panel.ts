@@ -418,7 +418,7 @@ export const SearchPanel = Html.component({
             h.button
               .attrs({ "aria-label": text.searchClose, type: "button" })
               .class(
-                "grid size-11.5 flex-none place-items-center rounded-xl text-text md:hidden"
+                "grid size-tap flex-none place-items-center rounded-xl text-text md:hidden"
               )
               .on("click", SearchPanelMessage.ClickedClose())
               .children(Icon(h, "close"))

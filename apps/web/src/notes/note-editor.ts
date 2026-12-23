@@ -189,7 +189,7 @@ export const NoteEditor = Html.component({
                 ? h.a
                     .attrs({ "aria-label": back.label, href: back.href })
                     .class(
-                      "press grid size-11.5 flex-none place-items-center rounded-xl text-text md:hidden"
+                      "press grid size-tap flex-none place-items-center rounded-xl text-text md:hidden"
                     )
                     .children(Icon(h, "back"))
                 : h.div

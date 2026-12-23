@@ -136,6 +136,15 @@
   height: calc(100dvh - var(--keyboard, 0px));
 }
 
+/*
+ * What a finger touches in a header. Large text makes it no larger than a small
+ * phone has room for, so that all of them stay on screen.
+ */
+@utility size-tap {
+  width: min(2.875rem, 14vw);
+  height: min(2.875rem, 14vw);
+}
+
 /* The text left with a tap on + fades as the plane takes it. */
 @media (prefers-reduced-motion: no-preference) {
   .leaving {

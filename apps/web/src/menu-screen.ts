@@ -36,7 +36,7 @@ export const menuScreen = <M, R = never>(
           h.a
             .attrs({ "aria-label": close, href: AppRoute.Capture.href() })
             .class(
-              "press ml-auto grid size-11.5 flex-none place-items-center rounded-xl text-text"
+              "press ml-auto grid size-tap flex-none place-items-center rounded-xl text-text"
             )
             .children(Icon(h, "close"))
         ),

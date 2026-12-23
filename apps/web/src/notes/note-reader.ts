@@ -162,7 +162,7 @@ export const NoteReader = Html.component({
           h.a
             .attrs({ "aria-label": exit.label, href: exit.href })
             .class(
-              "press grid size-11.5 place-items-center rounded-xl text-text"
+              "press grid size-tap flex-none place-items-center rounded-xl text-text"
             )
             .children(Icon(h, "back")),
           h.span
@@ -250,12 +250,13 @@ export const NoteReader = Html.component({
                 "-outline-offset-2 min-h-0 flex-1 overflow-y-auto px-5.5 pt-1.5 pb-18 [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] md:pt-3.5 md:pr-10 md:pb-15 md:pl-14 md:outline-none"
               )
               .children(
-                note.title.trim() !== "" &&
-                  h.h1
-                    .class(
-                      "wrap-anywhere mb-3 max-w-160 font-bold text-2xl text-fg leading-tight md:text-[1.625rem]"
-                    )
-                    .children(note.title),
+                note.title.trim() === ""
+                  ? h.h1.class("sr-only").children(text.reading)
+                  : h.h1
+                      .class(
+                        "wrap-anywhere mb-3 max-w-160 font-bold text-2xl text-fg leading-tight md:text-[1.625rem]"
+                      )
+                      .children(note.title),
                 h.div
                   .key(id)
                   .class(

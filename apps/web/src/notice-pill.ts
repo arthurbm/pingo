@@ -38,9 +38,11 @@ export const noticePill = <M>(
       h.span
         .class("min-w-0 md:flex md:items-baseline md:gap-2.5")
         .children(
-          h.b.class("block font-semibold leading-5.5").children(title),
+          h.b
+            .class("line-clamp-2 font-semibold leading-5.5 md:line-clamp-1")
+            .children(title),
           h.span
-            .class("block text-sm text-soft leading-5 md:truncate")
+            .class("line-clamp-2 text-sm text-soft leading-5 md:line-clamp-1")
             .children(details)
         ),
       h.span
