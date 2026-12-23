@@ -12,12 +12,12 @@ Replace `pingonotes.com` with your own domain. Never put account, zone or projec
 
 ## 1. Cloudflare CLI
 
-You need a Cloudflare account that holds the domain as an active zone, and Node with pnpm. The commands use `cf` 1.3.0. Once the project pins `cf`, use that version.
+You need a Cloudflare account that holds the domain as an active zone, and Node with pnpm. Run `pnpm install` first. The commands use the `cf` of the project.
 
 ```sh
-pnpm dlx cf@1.3.0 auth login
-pnpm dlx cf@1.3.0 auth whoami
-pnpm dlx cf@1.3.0 zones list
+pnpm --filter @pingo/web exec cf auth login
+pnpm --filter @pingo/web exec cf auth whoami
+pnpm --filter @pingo/web exec cf zones list
 ```
 
 Continue only if the domain is listed as `active`. `auth whoami` and `zones list` print addresses and IDs, so do not paste their output anywhere public.
@@ -62,7 +62,7 @@ Google requires an [owner or editor of the Cloud project](https://support.google
 2. Add it at the root of the zone:
 
    ```sh
-   pnpm dlx cf@1.3.0 -z pingonotes.com dns records create \
+   pnpm --filter @pingo/web exec cf -z pingonotes.com dns records create \
      --body '{"type":"TXT","name":"pingonotes.com","content":"\"google-site-verification=<value>\"","ttl":1}'
    ```
 
@@ -122,6 +122,8 @@ curl -s -o /dev/null -w '%{http_code}\n' -b pingo-dev-owner=dev https://dev.ping
 
 Anyone whose email address Google verified opens an account by signing in. To cap how many accounts there may be, set `maxAccounts` of a deployment in [`apps/web/deployments.ts`](../apps/web/deployments.ts) and deploy. Without it there is no cap. When the cap is reached, a new person reads that Pingo is full for now, and nothing is created for them. Whoever has an account notices nothing.
 
+Two more settings are in the same file: `domains`, and `workAccessSince`, which [ends every work access](backup.md#end-every-work-access) given before a moment.
+
 The limits per address and per person are all in [`apps/web/limits.ts`](../apps/web/limits.ts). [ADR 0010](adr/0010-open-sign-up.md) says why they are far above normal use.
 
 ## 7. Watch the free plan
@@ -147,8 +149,8 @@ Everyone shares the daily quota of the Cloudflare account. These are the Free li
 
 **When it gets tight**, set `maxAccounts`, or move to the paid plan. For a flood of requests, Free includes [one rate limiting rule](https://developers.cloudflare.com/waf/rate-limiting-rules/) per zone, which stops an address before it reaches the Worker and its quota. A rule on the path `/api/` with 1,000 requests in 10 seconds is far above what a full office needs.
 
-## 8. Restore and delete
+## 8. Backup, restore and going back
 
-D1 can go back up to 7 days on Free with [Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/). A Durable Object can go back [up to 30 days](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/), by code that asks for it. Pingo has no command for that yet.
+[Its own guide](backup.md) says what Cloudflare keeps, how to restore the notes of one person or the accounts, how to end every work access afterwards, and how to go back to the version before. Read it before the first deployment with real notes, because it starts with what to write down.
 
-People delete their own accounts in the app. If you restore the identity database to a moment before a deletion, the identity comes back and its notes do not. Write down who deleted since that moment and delete them again, because the privacy page promises it.
+People delete their own accounts in the app.

@@ -8,7 +8,7 @@ import { makeWorker } from "../worker.ts";
  * MAINTENANCE ONLY. The Worker as always, plus one route that takes the object
  * of one owner back in time, which only the object itself can do. The operator
  * deploys it for as long as a restore takes, with `--with-restore`. No other
- * build may contain it. See docs/setup.md.
+ * build may contain it. See docs/backup.md.
  */
 const PATH = "/api/maintenance/restore";
 /** How long the proof of a request is good. */

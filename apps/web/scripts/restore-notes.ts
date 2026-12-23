@@ -8,7 +8,7 @@ import { fail } from "./cf.ts";
 /**
  * Takes the notes of ONE person back to a moment. Everything they changed since
  * is replaced. It only works on a deployment made with `--with-restore`.
- * docs/setup.md has the whole order.
+ * docs/backup.md has the whole order.
  */
 const [deployment, secretsFile, owner, how, value] = process.argv.slice(2);
 if (

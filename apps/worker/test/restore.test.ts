@@ -23,5 +23,5 @@ it("restores nothing for somebody without the deployment's secret, or later", as
   expect(await ask(wanted, "")).toBe(404);
   expect(await ask(wanted, await keyedHash("attempt", "x"))).toBe(404);
   expect(await ask({ ...wanted, now: Date.now() - 6 * 60_000 })).toBe(404);
-  // What it does then only exists in a deployed object. See docs/setup.md.
+  // What it does then only exists in a deployed object. See docs/backup.md.
 });

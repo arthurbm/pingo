@@ -5,7 +5,7 @@ import { build } from "./build.ts";
 import { ask, findDatabase, MIGRATIONS, run } from "./cf.ts";
 
 const [deployment, secretsFile, option] = process.argv.slice(2);
-/** For as long as a restore takes. See docs/setup.md. */
+/** For as long as a restore takes. See docs/backup.md. */
 const withRestore = option === "--with-restore";
 if (
   !(isDeployment(deployment) && secretsFile) ||
