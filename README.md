@@ -45,7 +45,7 @@ After changing the word, the first sentence or Pingo's face, run `pnpm --filter 
 | `pnpm check` | Runs everything below |
 | `pnpm lint` | Checks formatting and lint rules. `pnpm fix` applies the safe fixes |
 | `pnpm typecheck` | Generates the Worker types and checks every package |
-| `pnpm test` | Tests the mascot and the app's rules, the app's Worker over HTTP and WebSocket in `workerd`, and the page's Worker |
+| `pnpm test` | Tests the mascot, the app's rules and those for publishing, the app's Worker over HTTP and WebSocket in `workerd`, and the page's Worker |
 | `pnpm test:e2e` | Tests the running app and the built landing page in phone and desktop browsers |
 | `pnpm deploy:dry-run` | Builds and checks both deployments of the app and of the page, without credentials or uploads |
 | `pnpm flow-map` | Photographs the running app and draws every flow in one page, `apps/web/flow-map/output/pingo-flow-map.html` |
