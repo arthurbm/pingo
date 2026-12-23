@@ -18,6 +18,7 @@ An installed app from before this rule already named the owner on every route bu
 
 ## Consequences
 
+- Letters go to the device every 300 ms, and at once when the page is hidden. Whatever a person decides, such as an archive or an undo, goes at once. WebKit, unlike the other two engines, drops what a page still had to keep when it is reloaded or left for another address, so there the last 300 ms of typing can be lost. Tried in WebKit 27.2 on Linux on 2026-12-22, not on an iPhone.
 - An expired login does not stop capture. The text waits until the same owner signs in again.
 - Each write is stored with its operation ID before it is sent. If the app dies before the answer, the next opening repeats that write and creates no duplicate.
 - Several windows can be open. Each holds a Web Lock and answers only for its own unsent text. When one closes, another takes over what it left.
