@@ -1,50 +1,167 @@
 /**
- * The flows of the app, in the words the owner reads: this is the file to edit
- * when a screen or a path changes. `draw.ts` photographs each screen,
- * `write-map.ts` puts everything in one page and `viewer.html` draws it.
+ * The flows of the app and the scenes of the landing page, in the words the
+ * owner reads: this is the file to edit when a screen or a path changes.
+ * `draw.ts` photographs each screen, `write-map.ts` puts everything in one page
+ * and `viewer.html` draws it.
  */
 
-/** Where the photographs wait, one per screen. */
+/** Where the photographs wait: one per screen and theme. */
 export const PHOTOS = "flow-map/output/photos";
 export const PAGE = "flow-map/output/pingo-flow-map.html";
 
-/** One band of the canvas per device, from top to bottom. */
-export const lanes = [
-  { icon: "computer", name: "Computador pessoal", rows: ["computer"] },
+interface Lane {
+  /** Why its screens are the same in both themes, when they are. */
+  readonly always?: string;
+  readonly icon: string;
+  readonly name: string;
+  readonly rows: readonly RowId[];
+}
+
+/** One band of the canvas per place, from top to bottom. */
+export const lanes: readonly Lane[] = [
+  {
+    always: "Sempre em Mel: a página inicial não tem outro tema.",
+    icon: "globe",
+    name: "Página inicial",
+    rows: ["site", "site-phone"],
+  },
+  {
+    icon: "computer",
+    name: "Computador pessoal",
+    rows: ["computer", "computer-2"],
+  },
   { icon: "phone", name: "Celular", rows: ["phone", "phone-2"] },
   {
+    always:
+      "Sempre em Mel, com o Pingo laranja: o computador do trabalho não guarda escolhas suas.",
     icon: "briefcase",
     name: "Computador do trabalho",
     rows: ["work", "work-2"],
   },
-] as const;
+];
 
-/** Each row: the top of its screens and their size, in canvas units. */
+interface Row {
+  /** How far its band goes on below it, for the arrows there. */
+  readonly below?: number;
+  /** An arrow to another one is drawn as passing to another device. */
+  readonly device: "computer" | "phone" | "work";
+  readonly height: number;
+  /** How far above its screens an arrow from one to another goes. */
+  readonly rise?: number;
+  /** After a screen's name, to say where it is. */
+  readonly where: string;
+  readonly width: number;
+  /** The top of its screens, in canvas units. */
+  readonly y: number;
+}
 const phone = { height: 340, width: 167 };
 const desktop = { height: 258, width: 400 };
+const personal = {
+  ...desktop,
+  device: "computer",
+  where: "no computador pessoal",
+} as const;
+const pocket = { ...phone, device: "phone", where: "no celular" } as const;
+const office = {
+  ...desktop,
+  device: "work",
+  where: "no computador do trabalho",
+} as const;
 export const rows = {
-  computer: { ...desktop, y: 0 },
-  phone: { ...phone, y: 442 },
-  "phone-2": { ...phone, y: 942 },
-  work: { ...desktop, y: 1437 },
-  "work-2": { ...desktop, y: 1855 },
-};
+  site: { ...personal, where: "na página inicial, no computador", y: 0 },
+  "site-phone": { ...pocket, where: "na página inicial, no celular", y: 348 },
+  computer: { ...personal, rise: 90, y: 970 },
+  "computer-2": { ...personal, below: 110, y: 1388 },
+  phone: { ...pocket, y: 1864 },
+  "phone-2": { ...pocket, y: 2364 },
+  work: { ...office, y: 2859 },
+  "work-2": { ...office, y: 3277 },
+} satisfies Record<string, Row>;
+type RowId = keyof typeof rows;
 
 interface Screen {
   /** One or two sentences on what the screen is for. */
   readonly about: string;
   /** Marks a door into the app, and says when somebody comes through it. */
   readonly door?: string;
-  readonly row: keyof typeof rows;
+  readonly row: RowId;
   readonly title: string;
   readonly x: number;
 }
 
+/** The scenes of the landing page, in its order, named as in apps/site. */
+export const scenes = {
+  idea: {
+    about:
+      "A página abre com a ideia que se desfaz no meio da caminhada. O Pingo segura a primeira letra, e o botão “Abrir o Pingo” já está no topo.",
+    title: "Ideia",
+  },
+  off: {
+    about:
+      "Por que o Pingo é uma caixa de entrada: quando a ideia chega, o computador está em casa, desligado. O texto espera por ele.",
+    title: "Desligado",
+  },
+  flight: {
+    about:
+      "Quem visita escreve uma nota e vê o Pingo levar o texto do celular para o computador. O que se escreve aqui não sai da página.",
+    title: "Daqui, ali",
+  },
+  pile: {
+    about:
+      "Uma ideia no meio de tantas outras. Logo abaixo, a página mostra a busca, que acha a nota por um pedaço e copia com Enter.",
+    title: "Pilha",
+  },
+  work: {
+    about:
+      "No trabalho, só aparece o que você liberou. O botão do alto troca entre o que se vê lá e o que se vê nos seus aparelhos.",
+    title: "Invisível",
+  },
+  dropped: {
+    about:
+      "O que o Pingo quase teve, como código, PIN e botão de salvar. Cada item diz o que ficou no lugar.",
+    title: "Caiu",
+  },
+  insist: {
+    about:
+      "O que o Pingo não faz: cobrar, avisar ou pedir arrumação. A ideia fica guardada até você querer.",
+    title: "Insistir",
+  },
+  name: {
+    about:
+      "De onde vem o nome. Logo abaixo, a página conta quem fez o Pingo e como ele é por dentro.",
+    title: "Pingo",
+  },
+  go: {
+    about:
+      "O convite final. “Abrir o Pingo” leva à primeira tela do app, onde basta entrar com o Google.",
+    title: "Vai",
+  },
+} as const;
+export type SceneId = keyof typeof scenes;
+const sceneIds = Object.keys(scenes) as SceneId[];
+
+const landing = <Name extends "site" | "site-phone">(
+  row: Name,
+  step: number
+) => {
+  const all = sceneIds.map((id, index): [string, Screen] => [
+    `${row}-${id}`,
+    {
+      ...scenes[id],
+      ...(index === 0 && { door: "Primeira vez" }),
+      row,
+      x: index * step,
+    },
+  ]);
+  return Object.fromEntries(all) as Record<`${Name}-${SceneId}`, Screen>;
+};
+
 export const screens = {
+  ...landing("site", 510),
+  ...landing("site-phone", 309),
   start: {
     about:
       "O Pingo pergunta de quem é o aparelho. No que é seu, basta entrar com qualquer conta Google para abrir todas as suas notas.",
-    door: "Primeira vez",
     row: "phone",
     title: "Primeira tela",
     x: 618,
@@ -221,6 +338,55 @@ export const screens = {
     title: "Só uma coleção",
     x: 2700,
   },
+  "computer-search": {
+    about:
+      "Ctrl K busca em todas as notas, também no arquivo, sem ligar para acentos. Enter copia o texto, como no trabalho.",
+    row: "computer-2",
+    title: "Busca em tudo",
+    x: 1380,
+  },
+  "computer-menu": {
+    about:
+      "O mesmo menu do celular, no rosto do Pingo. Aparelhos, exportar e sair da conta também ficam aqui e mostram as mesmas telas do celular.",
+    row: "computer-2",
+    title: "Menu no computador",
+    x: 1950,
+  },
+  "computer-collections": {
+    about:
+      "Crie, edite e escolha as favoritas, que viram atalhos no alto dos cartões. Esc volta às notas.",
+    row: "computer-2",
+    title: "Coleções no computador",
+    x: 2483,
+  },
+  "computer-labels": {
+    about:
+      "Mude o nome de uma etiqueta ou exclua. As notas continuam onde estão.",
+    row: "computer-2",
+    title: "Etiquetas no computador",
+    x: 3016,
+  },
+  "computer-archive": {
+    about:
+      "As notas que saíram dos cartões, com um botão para trazer cada uma de volta.",
+    row: "computer-2",
+    title: "Arquivo no computador",
+    x: 3549,
+  },
+  "computer-trash": {
+    about:
+      "O que foi para a Lixeira fica 30 dias. Restaurar devolve a nota à Inbox, que é privada.",
+    row: "computer-2",
+    title: "Lixeira no computador",
+    x: 4082,
+  },
+  "computer-appearance": {
+    about:
+      "Tema e cor do Pingo, só para este computador. O resto da página muda na hora, atrás do painel.",
+    row: "computer",
+    title: "Aparência no computador",
+    x: 3240,
+  },
   "note-menu": {
     about:
       "Os três pontos de cada nota: fixar no topo, pôr etiquetas, arquivar ou mover para a Lixeira.",
@@ -253,7 +419,7 @@ export const screens = {
   menu: {
     about:
       "Tocar no Pingo abre o que não é sobre uma nota só: computador do trabalho, aparelhos, coleções, etiquetas, arquivo, Lixeira e aparência.",
-    door: "Toque no Pingo",
+    door: "No Pingo",
     row: "phone-2",
     title: "Menu do Pingo",
     x: 2162,
@@ -356,6 +522,15 @@ const left = (at: number) =>
     leave: ["left", at],
   }) as const;
 
+/** From each scene of the landing page to the next one. */
+const scroll = (row: "site" | "site-phone"): readonly Arrow[] =>
+  sceneIds.slice(1).map((id, index) => ({
+    ...right(0.5),
+    from: `${row}-${sceneIds[index] ?? id}`,
+    label: "Rola",
+    to: `${row}-${id}`,
+  }));
+
 export const flows: readonly Flow[] = [
   {
     arrows: [
@@ -442,10 +617,11 @@ export const flows: readonly Flow[] = [
         to: "computer-notes",
       },
       {
-        enter: ["top", 0.5],
+        enter: ["top", 0.15],
         from: "computer-notes",
         label: "O celular avisa",
-        leave: ["bottom", 0.791],
+        labelWidth: 130,
+        leave: ["bottom", 0.645],
         to: "arrival",
       },
     ],
@@ -478,7 +654,7 @@ export const flows: readonly Flow[] = [
         leave: ["top", 0.2],
         side: true,
         to: "type-code",
-        turn: 0.35,
+        turn: 0.6,
       },
       {
         enter: ["top", 0.3],
@@ -625,10 +801,22 @@ export const flows: readonly Flow[] = [
         leave: ["top", 0.7],
         to: "computer-focus",
       },
+      {
+        enter: ["top", 0.7],
+        from: "computer-notes",
+        label: "Aperta Ctrl K",
+        leave: ["bottom", 0.1],
+        to: "computer-search",
+      },
     ],
-    name: "Ler e focar no computador",
+    name: "Ler e buscar no computador",
     start: "computer-read",
-    steps: ["computer-notes", "computer-read", "computer-focus"],
+    steps: [
+      "computer-notes",
+      "computer-read",
+      "computer-focus",
+      "computer-search",
+    ],
     summary:
       "No computador o Pingo serve para achar e reaproveitar. Escrever também dá, com Ctrl Enter.",
   },
@@ -757,4 +945,119 @@ export const flows: readonly Flow[] = [
     summary:
       "Sair do Pingo de vez, com todas as notas e todos os acessos apagados.",
   },
+  {
+    arrows: [
+      {
+        enter: ["top", 0.105],
+        from: "computer-notes",
+        label: "Clica no Pingo",
+        labelWidth: 190,
+        leave: ["bottom", 0.93],
+        to: "computer-menu",
+      },
+      {
+        ...right(0.5),
+        from: "computer-menu",
+        label: "Coleções",
+        to: "computer-collections",
+      },
+      {
+        enter: ["bottom", 0.5],
+        from: "computer-menu",
+        label: "Etiquetas",
+        leave: ["bottom", 0.75],
+        to: "computer-labels",
+        turn: 0.05,
+      },
+      {
+        enter: ["bottom", 0.5],
+        from: "computer-menu",
+        label: "Arquivo",
+        leave: ["bottom", 0.55],
+        to: "computer-archive",
+        turn: 0.5,
+      },
+      {
+        enter: ["bottom", 0.5],
+        from: "computer-menu",
+        label: "Lixeira",
+        leave: ["bottom", 0.35],
+        to: "computer-trash",
+        turn: 0.95,
+      },
+      {
+        enter: ["bottom", 0.5],
+        from: "computer-menu",
+        label: "Aparência",
+        leave: ["top", 0.8],
+        to: "computer-appearance",
+      },
+    ],
+    name: "Cuidar pelo computador",
+    start: "computer-menu",
+    steps: [
+      "computer-notes",
+      "computer-menu",
+      "computer-collections",
+      "computer-labels",
+      "computer-archive",
+      "computer-trash",
+      "computer-appearance",
+    ],
+    summary:
+      "O mesmo menu do celular, com cada lista em um painel por cima das notas.",
+  },
+  {
+    arrows: [
+      ...scroll("site"),
+      {
+        enter: ["top", 0.7],
+        from: "site-go",
+        label: "Abrir o Pingo",
+        leave: ["bottom", 0.5],
+        to: "start-computer",
+        turn: 0.754,
+      },
+    ],
+    name: "Página inicial no computador",
+    start: "site-idea",
+    steps: [...sceneIds.map((id) => `site-${id}` as const), "start-computer"],
+    summary:
+      "A história do Pingo, cena por cena, até o botão que abre o app no computador.",
+  },
+  {
+    arrows: [
+      ...scroll("site-phone"),
+      {
+        enter: ["top", 0.5],
+        from: "site-phone-go",
+        label: "Abrir o Pingo",
+        leave: ["bottom", 0.5],
+        to: "start",
+        turn: 0.055,
+      },
+    ],
+    name: "Página inicial no celular",
+    start: "site-phone-idea",
+    steps: [...sceneIds.map((id) => `site-phone-${id}` as const), "start"],
+    summary:
+      "As mesmas cenas na tela estreita, até o botão que abre o app no celular.",
+  },
 ];
+
+/** The band of a screen. */
+const laneOf = (id: ScreenId) =>
+  lanes.find((lane) => lane.rows.includes(screens[id].row));
+
+/** What a photograph is called, and its theme when it has two. */
+export const photosOf = (id: ScreenId): readonly Photo[] =>
+  laneOf(id)?.always
+    ? [{ name: id, theme: "mel" }]
+    : [
+        { name: id, theme: "mel" },
+        { name: `${id}-grafite`, theme: "grafite" },
+      ];
+interface Photo {
+  readonly name: string;
+  readonly theme: "grafite" | "mel";
+}

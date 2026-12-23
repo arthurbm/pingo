@@ -48,7 +48,7 @@ After changing the word, the first sentence or Pingo's face, run `pnpm --filter 
 | `pnpm test` | Tests the mascot, the app's rules and those for publishing, the app's Worker over HTTP and WebSocket in `workerd`, and the page's Worker |
 | `pnpm test:e2e` | Tests the running app and the built landing page in phone and desktop browsers |
 | `pnpm deploy:dry-run` | Builds and checks both deployments of the app and of the page, without credentials or uploads |
-| `pnpm flow-map` | Photographs the running app and draws every flow in one page, `apps/web/flow-map/output/pingo-flow-map.html` |
+| `pnpm flow-map` | Photographs the running app, in both themes, and the landing page, and draws every flow in one page, `apps/web/flow-map/output/pingo-flow-map.html` |
 | `pnpm motion` | Plays every gesture and moment at <http://localhost:5180/motion-gallery/>. It needs no other server |
 | `pnpm deploy:development` | Builds, checks, migrates and publishes the app to development, then checks it live. `deploy:production` does the same there. The first time needs a secrets file |
 | `pnpm restore:notes` | Takes the notes of one person back in time, as the [backup guide](docs/backup.md) says |
