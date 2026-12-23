@@ -2,7 +2,7 @@ import { Schema } from "effect";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { AlertDialog } from "effect/ui/kit";
-import { Icon } from "#icons";
+import { checkbox } from "#checkbox";
 import { sheet, sheetAnswer } from "#sheet";
 import { text } from "#text";
 import { CheckSignOut, SignOutCheck } from "./check-sign-out.ts";
@@ -92,25 +92,12 @@ export const DeleteAccount = Html.component({
                     ? text.signOutChecking
                     : check.unsent > 0 && text.unsentDeleted(check.unsent)
                 ),
-              h.button
-                .attrs({
-                  "aria-checked": sure ? "true" : "false",
-                  role: "checkbox",
-                  type: "button",
-                })
-                .class(
-                  "-mx-2.5 my-2 flex min-h-12 w-[calc(100%+1.25rem)] items-center gap-3 rounded-xl px-2.5 text-left font-medium text-fg active:scale-100"
-                )
-                .on("click", DeleteAccountMessage.ClickedSure())
-                .children(
-                  h.span
-                    .class(
-                      "grid size-6 flex-none place-items-center rounded-md border-[1.5px] [&_svg]:size-4",
-                      sure ? "border-accent bg-solid text-on" : "border-soft"
-                    )
-                    .children(sure && Icon(h, "check")),
-                  text.deleteAccountSure
-                ),
+              checkbox(
+                h,
+                sure,
+                text.deleteAccountSure,
+                DeleteAccountMessage.ClickedSure()
+              ),
               problem !== null &&
                 h.p
                   .attr("role", "alert")

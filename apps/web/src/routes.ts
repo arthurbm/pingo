@@ -19,6 +19,8 @@ export const AppRoute = Route.union({
   /** Every **Collection**, to change or delete it. */
   Collections: Route.make("/collections"),
   EditNote: Route.make("/notes/:id/edit", { params: { id: Schema.String } }),
+  /** Every **Note** in a file. */
+  Export: Route.make("/export"),
   /** Every **Label**, to rename or delete it. */
   Labels: Route.make("/labels"),
   /** Every **Note**: a list on a phone, and the grid on a computer. */

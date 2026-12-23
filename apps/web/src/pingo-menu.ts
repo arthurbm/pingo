@@ -39,6 +39,7 @@ const items = [
   { label: text.labels, value: "labels" },
   { label: text.archive, value: "archive" },
   { label: text.trash, value: "trash" },
+  { label: text.exportNotes, value: "export" },
   { label: text.appearance, value: "appearance" },
   { label: text.signOut, value: "signOut" },
   { label: text.deleteAccount, value: "delete" },
@@ -207,6 +208,14 @@ export const PingoMenu = Html.component({
                         })
                         .class(itemLook)
                         .children(Icon(h, "trash"), text.trash),
+                      menu
+                        .linkItem({
+                          closeOnClick: true,
+                          element: h.a.attr("href", AppRoute.Export.href()),
+                          value: "export",
+                        })
+                        .class(itemLook)
+                        .children(Icon(h, "download"), text.exportNotes),
                       menu
                         .item({ element: h.div, value: "appearance" })
                         .class(itemLook)

@@ -1,4 +1,24 @@
 const en = {
+  exportCare: "Whoever opens the file can read your notes. Keep it safe.",
+  exported: (count: number) =>
+    count === 1
+      ? "Done. The file has 1 note."
+      : `Done. The file has ${count} notes.`,
+  exportHint:
+    "Downloads a ZIP file with all your notes, the archived ones too. Each note is a Markdown file with the text exactly as you wrote it. Titles, dates, Collections and labels are in the file pingo.json.",
+  exporting: "Preparing the file…",
+  exportMissed: (count: number) =>
+    count === 1
+      ? "1 note has text that did not leave this device yet, and that text is not in the file. Download again once it is sent."
+      : `${count} notes have text that did not leave this device yet, and that text is not in the file. Download again once it is sent.`,
+  exportNotes: "Export notes",
+  exportNothing: "There are no notes to export yet.",
+  exportNow: "Download",
+  exportTrash: "Include Trash",
+  exportWillMiss: (count: number) =>
+    count === 1
+      ? "1 note has text that did not leave this device yet. The file only has what was sent."
+      : `${count} notes have text that did not leave this device yet. The file only has what was sent.`,
   archive: "Archive",
   archiveEmpty: "Nothing in the archive",
   archiveEmptyHint:
@@ -423,6 +443,26 @@ const en = {
 type Catalog = typeof en;
 
 const ptBR: Catalog = {
+  exportCare: "Quem abrir o arquivo lê suas notas. Guarde em um lugar seguro.",
+  exported: (count) =>
+    count === 1
+      ? "Pronto. O arquivo tem 1 nota."
+      : `Pronto. O arquivo tem ${count} notas.`,
+  exportHint:
+    "Baixa um arquivo ZIP com todas as suas notas, inclusive as arquivadas. Cada nota é um arquivo Markdown com o texto exatamente como você escreveu. Títulos, datas, coleções e etiquetas ficam no arquivo pingo.json.",
+  exporting: "Preparando o arquivo…",
+  exportMissed: (count) =>
+    count === 1
+      ? "1 nota tem texto que ainda não saiu deste aparelho, e esse texto não está no arquivo. Baixe de novo quando ele for enviado."
+      : `${count} notas têm texto que ainda não saiu deste aparelho, e esse texto não está no arquivo. Baixe de novo quando ele for enviado.`,
+  exportNotes: "Exportar notas",
+  exportNothing: "Ainda não há notas para exportar.",
+  exportNow: "Baixar",
+  exportTrash: "Incluir a Lixeira",
+  exportWillMiss: (count) =>
+    count === 1
+      ? "1 nota tem texto que ainda não saiu deste aparelho. O arquivo só leva o que já foi enviado."
+      : `${count} notas têm texto que ainda não saiu deste aparelho. O arquivo só leva o que já foi enviado.`,
   archive: "Arquivo",
   archiveEmpty: "Nada no arquivo",
   archiveEmptyHint:

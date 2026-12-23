@@ -8,6 +8,7 @@ import { BrowserList } from "./browsers/browser-list.ts";
 import { Celebration } from "./celebration.ts";
 import { CollectionsScreen } from "./collections/collections-screen.ts";
 import { SignInNotice } from "./entry/sign-in-notice.ts";
+import { ExportScreen } from "./export/export-screen.ts";
 import { Focus } from "./focus/focus.ts";
 import type { Over } from "./grid/desk.ts";
 import { Desk } from "./grid/desk.ts";
@@ -169,6 +170,7 @@ const overOn = (route: typeof AppRoute.Type): Over | null => {
           Archive: text.archive,
           Browsers: text.browsers,
           Collections: text.collections,
+          Export: text.exportNotes,
           Labels: text.labels,
           NotFound: text.notFound,
           Trash: text.trash,
@@ -502,6 +504,9 @@ export const App = Html.component({
       const menuScreens = (close: string) => [
         ...(route._tag === "Archive"
           ? [ArchiveScreen(h, { props: { close } })]
+          : []),
+        ...(route._tag === "Export"
+          ? [ExportScreen(h, { props: { close } })]
           : []),
         ...(route._tag === "Labels"
           ? [LabelsScreen(h, { props: { close } })]
