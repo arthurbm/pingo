@@ -67,7 +67,11 @@ jobs:
 
   app:
     needs: [ changes, checks ]
-    if: needs.changes.outputs.app == 'true'
+    # `changes` already looked at the switch, but it may be off by now, and
+    # "Re-run failed jobs" keeps the answer from the first time.
+    if: >-
+      needs.changes.outputs.app == 'true' &&
+      (github.ref == 'refs/heads/dev' || vars.APP_IN_PRODUCTION == 'on')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
