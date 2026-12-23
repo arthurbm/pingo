@@ -2,9 +2,10 @@ import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Deployment } from "../deployments.ts";
 import { deployments } from "../deployments.ts";
-import { run, WEB } from "./cf.ts";
+import { deploymentCalled, run, WEB } from "./cf.ts";
 
-const OUTPUT = join(WEB, ".cloudflare/output/v1/workers/default");
+/** What `cf deploy --prebuilt` would send. */
+export const OUTPUT = join(WEB, ".cloudflare/output/v1/workers/default");
 
 /** Traces of the code that only the local server and the tests may use. */
 const LOCAL_ONLY = [
@@ -70,9 +71,10 @@ export const build = (deployment: Deployment, withRestore = false) => {
   const config = JSON.parse(
     readFileSync(join(OUTPUT, "worker.config.json"), "utf8")
   );
-  const { app, database, name } = deployments[deployment];
+  const { app, database, domains, name } = deployments[deployment];
   const isRight =
     config.name === name &&
+    config.domains.join() === domains.join() &&
     config.workersDev === false &&
     config.previewUrls === false &&
     config.env.APP_ORIGIN.value === `https://${app}` &&
@@ -84,3 +86,7 @@ export const build = (deployment: Deployment, withRestore = false) => {
     throw new Error(`The ${deployment} build has the settings of another one`);
   }
 };
+
+if (import.meta.main) {
+  build(deploymentCalled(process.argv[2]));
+}

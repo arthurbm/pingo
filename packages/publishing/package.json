@@ -1,0 +1,17 @@
+{
+  "name": "@pingo/publishing",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

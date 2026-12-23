@@ -40,6 +40,8 @@ export default defineConfig(({ mode }) => {
           namespace: "2",
           simple: limits.person.requests,
         }),
+        // The tag is the commit. See scripts/upload.ts.
+        VERSION: bindings.versionMetadata(),
         // Empty for no such moment. One that is no date stops the build.
         WORK_ACCESS_SINCE: bindings.text(
           workAccessSince ? new Date(workAccessSince).toISOString() : ""

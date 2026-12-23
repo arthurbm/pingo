@@ -1,5 +1,5 @@
-import { expect, test, vi } from "vitest";
-import { problemsOf, untilFine } from "../scripts/check-live.ts";
+import { expect, test } from "vitest";
+import { problemsOf } from "../scripts/check-live.ts";
 import worker from "../src/worker.ts";
 
 const CODE = "https://github.com/arthurbm/pingo";
@@ -201,26 +201,4 @@ test("a button for the other setting is a problem, even in this build", async ()
       internet({ ...built, pages })(new Request(address, init))
   );
   expect(problems).toEqual([`The button of /pt/ does not lead to ${CODE}`]);
-});
-
-test("a new version may take a moment to be everywhere", async () => {
-  vi.useFakeTimers();
-  let left = 3;
-  const result = untilFine(() => {
-    left -= 1;
-    return Promise.resolve(left > 0 ? ["not yet"] : []);
-  });
-  await vi.runAllTimersAsync();
-  expect(await result).toEqual([]);
-  vi.useRealTimers();
-});
-
-test("it gives up after a minute and says what is wrong", async () => {
-  vi.useFakeTimers();
-  const start = Date.now();
-  const result = untilFine(() => Promise.resolve(["still wrong"]));
-  await vi.runAllTimersAsync();
-  expect(await result).toEqual(["still wrong"]);
-  expect(Date.now() - start).toBe(60_000);
-  vi.useRealTimers();
 });

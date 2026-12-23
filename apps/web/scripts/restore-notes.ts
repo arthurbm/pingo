@@ -2,8 +2,8 @@ import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseEnv } from "node:util";
+import { fail } from "@pingo/publishing";
 import { deployments, isDeployment } from "../deployments.ts";
-import { fail } from "./cf.ts";
 
 /**
  * Takes the notes of ONE person back to a moment. Everything they changed since

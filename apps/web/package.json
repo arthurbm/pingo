@@ -6,6 +6,8 @@
     "#*": "./src/*.ts"
   },
   "scripts": {
+    "build": "node scripts/build.ts",
+    "check-live": "node scripts/check-live.ts",
     "deploy": "node scripts/deploy.ts",
     "deploy:dry-run": "node scripts/dry-run.ts",
     "dev": "node scripts/migrate-local.ts && cf dev",
@@ -29,6 +31,7 @@
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.2.0",
     "@pingo/emulated-google": "workspace:*",
+    "@pingo/publishing": "workspace:*",
     "@playwright/test": "1.66.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "24.19.5",

@@ -281,9 +281,15 @@ export const makeWorker = (identify: Identify) => {
   };
 
   return {
-    fetch: (request) =>
-      Effect.runPromise(
+    fetch: async (request) => {
+      const response = await Effect.runPromise(
         handle(request).pipe(Effect.provide(CloudflareTracer.layer))
-      ),
+      );
+      if (!response.webSocket) {
+        // How a publication knows which of two versions answered.
+        response.headers.set("x-pingo-commit", env.VERSION.tag);
+      }
+      return response;
+    },
   } satisfies ExportedHandler;
 };

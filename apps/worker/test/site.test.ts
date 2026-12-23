@@ -112,3 +112,11 @@ test("a plain HTTP request is sent to HTTPS on both hosts", async () => {
     );
   }
 });
+
+test("the app and its API say which commit is online", async () => {
+  for (const path of ["/privacy", "/api/browser", "/api/auth/get-session"]) {
+    // biome-ignore lint/performance/noAwaitInLoops: one page at a time.
+    const answer = await open(`${ORIGIN}${path}`);
+    expect(answer.headers.get("x-pingo-commit"), path).toBe("a1b2c3");
+  }
+});

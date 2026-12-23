@@ -5,5 +5,9 @@
     "types": ["vite/client"]
   },
   "include": ["src", "test", "motion-gallery"],
-  "exclude": ["src/service-worker.ts", "motion-gallery/vite.config.ts"]
+  "exclude": [
+    "src/service-worker.ts",
+    "motion-gallery/vite.config.ts",
+    "test/check-live.test.ts"
+  ]
 }

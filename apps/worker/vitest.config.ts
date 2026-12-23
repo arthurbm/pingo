@@ -24,6 +24,7 @@ export default defineConfig({
             GOOGLE_CLIENT_ID: EMULATED_CLIENT.id,
             GOOGLE_CLIENT_SECRET: EMULATED_CLIENT.secret,
             MIGRATIONS: await readD1Migrations("./migrations"),
+            VERSION: { id: "", tag: "a1b2c3", timestamp: "" },
           },
           /** The Worker's whole internet. Nothing real can be reached. */
           outboundService: async (request) => {

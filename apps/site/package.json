@@ -23,6 +23,7 @@
     "@astrojs/ts-content-mapper": "0.2.1",
     "@axe-core/playwright": "4.14.1",
     "@cloudflare/vite-plugin": "2.2.0",
+    "@pingo/publishing": "workspace:*",
     "@playwright/test": "1.66.1",
     "@types/node": "24.19.5",
     "cf": "1.2.0",
