@@ -125,8 +125,13 @@ test("a note leaves for the archive from anywhere, and is still found", async ({
   await expect(page.getByRole("listitem")).toHaveCount(2);
   await page.getByRole("link", { name: "terceira" }).tap();
   await page.getByRole("link", { name: "Voltar ao arquivo" }).tap();
-  await page.getByRole("button", { name: "Tirar do arquivo: terceira" }).tap();
+  // Throwing one away leads back to the same place as closing it.
+  await page.getByRole("link", { name: "segunda" }).tap();
+  await pickHere(page, "Mover para a Lixeira");
+  await expect(page).toHaveURL("/archive");
   await expect(page.getByRole("listitem")).toHaveCount(1);
+  await page.getByRole("button", { name: "Tirar do arquivo: terceira" }).tap();
+  await expect(page.getByRole("listitem")).toHaveCount(0);
   // Somebody has the cursor on that grid, so nothing moves by itself there.
   await computer.getByRole("button", { name: "1 new note" }).click();
   await expect(card("terceira")).toBeVisible();

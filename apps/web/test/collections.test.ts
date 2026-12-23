@@ -1,6 +1,8 @@
 import { Effect } from "effect";
 import { TestClock } from "effect/testing";
 import { expect, it } from "vitest";
+import { countIn } from "#collections/remove-collection";
+import { destinationsFrom } from "#notes/destination";
 import { collections, FAMILY, makeServer, onPhone, WORK } from "./sync.ts";
 
 const ID = "3f6c1f0e-0d3c-4a2e-9d55-0a51e4f0c001";
@@ -60,4 +62,34 @@ it("sends a Pending Capture aimed at a deleted collection to the Inbox", () => {
       }
     })
   );
+});
+
+it("counts the archived notes of a collection too, and no other", () => {
+  const server = makeServer();
+  server.elsewhere(ID, { body: "à vista", collection: WORK });
+  server.elsewhere(OTHER, { body: "arquivada", collection: WORK });
+  server.movedElsewhere(OTHER, "archived");
+  return onPhone(server, (sync) =>
+    Effect.sync(() => {
+      expect(countIn(sync.current(), WORK)).toBe(2);
+      expect(countIn(sync.current(), FAMILY)).toBe(0);
+    })
+  );
+});
+
+it("says which work browser sees a collection, in a line however many there are", () => {
+  const [work] = collections;
+  const wordsFor = (...names: readonly string[]) =>
+    destinationsFrom([
+      {
+        ...work,
+        seenBy: names.map((name) => ({ name, system: "Windows" })),
+      } as (typeof collections)[number],
+    ]).at(-1)?.visibility;
+  expect(wordsFor("Chrome")).toBe("Visible at work: Chrome on Windows");
+  expect(wordsFor("Edge", "Chrome", "Firefox")).toBe(
+    "Visible at work: Edge on Windows and 2 more"
+  );
+  // From a server that does not say it yet.
+  expect(wordsFor()).toBe("Visible at work");
 });

@@ -13,7 +13,7 @@ const bookOf = (bodies: readonly string[]): NoteBook => ({
   connection: "live",
   labels: [],
   labelsFull: false,
-  limited: false,
+  limited: null,
   device: "kept",
   inbox: true,
   left: [],

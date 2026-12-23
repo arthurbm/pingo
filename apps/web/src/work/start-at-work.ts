@@ -2,7 +2,8 @@ import { Effect, Schema, Stream } from "effect";
 import { Command, UiSchema } from "effect/ui";
 import type { NoteBook } from "#notes/note-sync";
 import { NoteSync } from "#notes/note-sync";
-import { isStuck, unsentIn } from "./unsent.ts";
+import { unsentIn } from "#notes/send-unsent";
+import { isStuck } from "./unsent.ts";
 
 /** Longer than an answer usually takes, with a first retry. */
 const ANSWER_MILLIS = 10_000;

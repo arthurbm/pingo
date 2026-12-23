@@ -48,11 +48,14 @@ const http = FetchHttpClient.layer.pipe(
     Layer.succeed(FetchHttpClient.RequestInit, { cache: "no-store" })
   )
 );
-/** Why the server did not say. `Busy` passes within a minute. */
-type Silence = "Busy" | "SignedOut" | "Unreachable";
-const reasonOf = (error: { readonly _tag: string }): Silence => {
-  if (error._tag === "TooManyAttempts") {
-    return "Busy";
+/** Why the server did not say. A number is how many seconds a limit lasts. */
+type Silence = number | "SignedOut" | "Unreachable";
+const reasonOf = (error: {
+  readonly _tag: string;
+  readonly seconds?: number;
+}): Silence => {
+  if (error._tag === "TooManyAttempts" && error.seconds !== undefined) {
+    return error.seconds;
   }
   return error._tag === "Unauthenticated" ? "SignedOut" : "Unreachable";
 };
@@ -76,11 +79,11 @@ const enter: Effect.Effect<CurrentBrowser, Silence> = client.pipe(
 /**
  * Whether the owner of this page is still the one signed in. `left` is a
  * sign-out in another window of this browser. A work browser has no login: its
- * time is `over`, or its access `ended` before that. `limited` is a server that
- * is there and does not say it for a minute.
+ * time is `over`, or its access `ended` before that. A number is a server that
+ * is there and does not say it for that many seconds.
  */
 export type SignIn =
-  "current" | "ended" | "expired" | "left" | "limited" | "over" | "unknown";
+  "current" | "ended" | "expired" | "left" | number | "over" | "unknown";
 
 /**
  * Whose browser this is. `personal` is the one condition for keeping anything
@@ -208,7 +211,7 @@ const openPersonal = (owner: string) => {
       Effect.match({
         onFailure: (reason): SignIn => {
           if (reason !== "SignedOut") {
-            return reason === "Busy" ? "limited" : "unknown";
+            return typeof reason === "number" ? reason : "unknown";
           }
           // Signing out forgets the owner. An expired login does not.
           return marker.get() === undefined ? "left" : "expired";
@@ -234,7 +237,7 @@ const openWork = (owner: string) =>
           if (reason === "SignedOut") {
             return "ended";
           }
-          return reason === "Busy" ? "limited" : "unknown";
+          return typeof reason === "number" ? reason : "unknown";
         },
         onSuccess: ({ owner: now, status }): SignIn => {
           if (now !== owner) {
@@ -292,7 +295,9 @@ export const identifyBrowser = Effect.fnUntraced(function* (options: {
           ? Effect.promise(stopKeeping)
           : Effect.void
       ),
-      Effect.mapError((_tag) => barrier({ _tag }))
+      Effect.mapError((reason) =>
+        barrier({ _tag: typeof reason === "number" ? "Busy" : reason })
+      )
     );
     yield* settle(current);
     const user = marker.get();

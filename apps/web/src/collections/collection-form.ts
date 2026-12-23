@@ -18,11 +18,9 @@ const SymbolChoice = makeRadioGroup({ value: CollectionSymbol });
 const ColorChoice = makeRadioGroup({ value: CollectionColor });
 
 /** Why it was not saved. `Same` is a name that another one has. */
-const Problem = Schema.Literals([
-  ...CollectionFailure.literals,
-  "Gone",
-  "NoName",
-  "Same",
+const Problem = Schema.Union([
+  CollectionFailure,
+  Schema.Literals(["Gone", "NoName", "Same"]),
 ]);
 
 const FormMessage = UiSchema.TaggedEnum({
@@ -40,12 +38,19 @@ const FormEvents = UiSchema.TaggedEnum({
   Closed: {},
 });
 
-const words: Record<typeof Problem.Type, string> = {
-  ...collectionFailure,
-  Full: text.collectionsAtLimit,
-  Gone: text.collectionGone,
-  NoName: text.nameNeeded,
-  Same: text.nameTaken,
+const wordsOf = (problem: typeof Problem.Type): string => {
+  switch (problem) {
+    case "Full":
+      return text.collectionsAtLimit;
+    case "Gone":
+      return text.collectionGone;
+    case "NoName":
+      return text.nameNeeded;
+    case "Same":
+      return text.nameTaken;
+    default:
+      return collectionFailure(problem);
+  }
 };
 
 const isSame = (a: string, b: string) =>
@@ -179,11 +184,11 @@ export const CollectionForm = Html.component({
                           "h-full min-w-0 flex-1 rounded-r-xl bg-transparent pr-3.5 text-[1.0625rem] text-fg outline-none"
                         )
                     ),
-                  problem &&
+                  problem !== null &&
                     h.p
                       .attr("role", "alert")
                       .class("mt-2 text-[0.9375rem] text-notice leading-5.5")
-                      .children(words[problem]),
+                      .children(wordsOf(problem)),
                   h.h3.class(label).children(text.icon),
                   SymbolChoice(h, {
                     key: "symbol",

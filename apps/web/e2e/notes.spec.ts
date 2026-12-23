@@ -216,11 +216,22 @@ test("an arriving note does not move a scrolled grid", async ({
   await expect(computer.getByRole("link", { name: "nota 0" })).toBeFocused();
   await expect(row).toBeInViewport();
   const before = await row.boundingBox();
+  const fades = computer.evaluate(
+    () =>
+      new Promise<string>((resolve) => {
+        document.addEventListener("transitionrun", ({ target }) => {
+          if (target instanceof HTMLButtonElement) {
+            resolve(target.textContent);
+          }
+        });
+      })
+  );
 
   await seed(phone, ["recém-chegada"]);
 
   const counter = computer.getByRole("button", { name: "1 new note" });
   await expect(counter).toBeVisible();
+  expect(await fades).toBe("1 new note");
   expect(await row.boundingBox()).toEqual(before);
   await counter.click();
   await expect(

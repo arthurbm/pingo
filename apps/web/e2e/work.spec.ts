@@ -510,6 +510,12 @@ test("work access warns, ends on time and ends from the phone", async ({
   await app.clock.fastForward(6000);
   await app.context().setOffline(false);
   await expect(listed(work)).toHaveCount(1);
+  // Said where the note leaves work.
+  await destination(app).click();
+  const picker = app.getByRole("dialog", { name: "Guardar em" });
+  await expect(picker).toContainText("O texto que já foi copiado não volta.");
+  await picker.press("Escape");
+  await expect(picker).toHaveCount(0);
   // With room for the grid, its card tells the owner. Work is told nothing.
   const { height = 0, width = 0 } = app.viewportSize() ?? {};
   await app.setViewportSize({ height: 800, width: 1280 });
@@ -552,6 +558,7 @@ test("work access warns, ends on time and ends from the phone", async ({
     name: "Encerrar o acesso de trabalho",
   });
   await expect(sure).toContainText("Vê só Trabalho, até ");
+  await expect(sure).toContainText("O texto que já foi copiado não volta.");
   await atRest(sure);
   await sure.getByRole("button", { name: "Encerrar acesso" }).click();
   await expect(

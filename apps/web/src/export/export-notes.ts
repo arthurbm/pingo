@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { DateTime, Effect, Schema } from "effect";
 import { Command, UiSchema } from "effect/ui";
 import { whyNot } from "#failure";
 import { NoteSync } from "#notes/note-sync";
@@ -31,15 +31,6 @@ const download = (name: string, file: Blob) => {
   setTimeout(() => URL.revokeObjectURL(link.href), KEEP_MILLIS);
 };
 
-/** The day here, such as `2026-12-22`. */
-const today = (now: Date) =>
-  [
-    now.getFullYear(),
-    ...[now.getMonth() + 1, now.getDate()].map((part) =>
-      String(part).padStart(2, "0")
-    ),
-  ].join("-");
-
 /**
  * Makes the file in the page, from what the server has. It sends the last text
  * of this browser first, and says what could not be sent.
@@ -63,13 +54,17 @@ export class ExportNotes extends Command.Service<ExportNotes>()(
           if (count === 0 && unsent === 0) {
             return ExportOutcome.Nothing();
           }
-          const now = new Date();
+          const now = yield* DateTime.now;
+          // The day here, such as `2026-12-22`.
+          const today = DateTime.formatIsoDate(
+            DateTime.setZone(now, DateTime.zoneMakeLocal())
+          );
           download(
-            `pingo-${today(now)}.zip`,
+            `pingo-${today}.zip`,
             zip(
               exportFiles(exported, {
                 empty: text.emptyNote,
-                now: now.getTime(),
+                now: now.epochMilliseconds,
                 places: {
                   active: text.notes,
                   archived: text.archive,
