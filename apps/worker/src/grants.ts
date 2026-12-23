@@ -1,3 +1,4 @@
+import { env } from "cloudflare:workers";
 import { BrowserDescription } from "@pingo/domain";
 import { Clock, Context, Effect, Layer, Schema } from "effect";
 import type { SqlError } from "effect/sql";
@@ -25,6 +26,12 @@ const sessionsOf = (rows: unknown) =>
   decodeOwners(rows).map(({ session }) => session);
 const encodeCollections = Schema.encodeSync(Row.fields.collections);
 
+/**
+ * Grants from before this are over, whatever they say. The operator sets it
+ * after restoring a backup. See `workAccessSince` in apps/web/deployments.ts.
+ */
+const validSince = () => Date.parse(env.WORK_ACCESS_SINCE) || 0;
+
 type Sql<A> = Effect.Effect<A, SqlError.SqlError>;
 
 /**
@@ -37,13 +44,13 @@ type Sql<A> = Effect.Effect<A, SqlError.SqlError>;
 export class Grants extends Context.Service<
   Grants,
   {
-    /** Those that did not expire, the last used first. */
+    /** Those that are not over, the last used first. */
     readonly active: Sql<readonly Grant[]>;
     /** Removes a grant, expired or not. False if there was none. */
     readonly end: (session: Session) => Sql<boolean>;
     /** Removes all of them. Returns whose they were. */
     readonly endAll: Sql<readonly Session[]>;
-    /** **Sessions** whose grant expired. */
+    /** **Sessions** whose grant expired, or ended by `validSince`. */
     readonly expired: Sql<readonly Session[]>;
     readonly give: (
       session: Session,
@@ -60,7 +67,7 @@ export class Grants extends Context.Service<
     ) => Sql<void>;
     /** When the next one expires. */
     readonly nextExpiry: Sql<number | undefined>;
-    /** The grant of a **Session**, unless it expired. */
+    /** The grant of a **Session**, unless it is over. */
     readonly of: (session: Session) => Sql<Grant | undefined>;
   }
 >()("pingo/Grants") {
@@ -73,7 +80,8 @@ export class Grants extends Context.Service<
         return decodeRows(
           yield* sql`SELECT session, collections, expires_at AS expiresAt,
               granted_at AS grantedAt, name, system, last_used_at AS lastUsedAt
-            FROM grants WHERE expires_at > ${now}
+            FROM grants
+            WHERE expires_at > ${now} AND granted_at >= ${validSince()}
             ORDER BY last_used_at DESC, session`
         );
       });
@@ -91,7 +99,8 @@ export class Grants extends Context.Service<
         expired: Effect.gen(function* () {
           const now = yield* Clock.currentTimeMillis;
           return sessionsOf(
-            yield* sql`SELECT session FROM grants WHERE expires_at <= ${now}`
+            yield* sql`SELECT session FROM grants
+              WHERE expires_at <= ${now} OR granted_at < ${validSince()}`
           );
         }),
         give: Effect.fn("Grants.give")(function* (

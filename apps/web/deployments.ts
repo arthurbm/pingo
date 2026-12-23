@@ -11,6 +11,13 @@ interface Settings {
    */
   readonly maxAccounts?: number;
   readonly name: string;
+  /**
+   * Ends every work access given before this moment, of everyone. Set it to the
+   * present after restoring a backup, which can bring back an access that its
+   * owner ended. People then let their work computers in again. Such as
+   * "2027-01-31T12:00:00Z".
+   */
+  readonly workAccessSince?: string;
 }
 
 /**

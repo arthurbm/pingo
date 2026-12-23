@@ -8,7 +8,7 @@ import { limits } from "./limits.ts";
  * `development`, and vite.config.ts then replaces what only works deployed.
  */
 export default defineConfig(({ mode }) => {
-  const { app, database, domains, maxAccounts, name } =
+  const { app, database, domains, maxAccounts, name, workAccessSince } =
     deployments[mode === "production" ? "production" : "development"];
   return {
     worker: {
@@ -40,6 +40,10 @@ export default defineConfig(({ mode }) => {
           namespace: "2",
           simple: limits.person.requests,
         }),
+        // Empty for no such moment. One that is no date stops the build.
+        WORK_ACCESS_SINCE: bindings.text(
+          workAccessSince ? new Date(workAccessSince).toISOString() : ""
+        ),
       },
       exports: {
         OwnerObject: exports.durableObject({ storage: "sqlite" }),

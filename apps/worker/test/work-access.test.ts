@@ -1,5 +1,5 @@
 import { runInDurableObject } from "cloudflare:test";
-import { exports } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { LIVE_PATH } from "@pingo/domain";
 import { afterEach, expect, it, vi } from "vitest";
 import { hibernate, ring } from "./client.ts";
@@ -20,6 +20,7 @@ import {
 
 afterEach(() => {
   vi.useRealTimers();
+  env.WORK_ACCESS_SINCE = "";
 });
 
 it("lets a work browser see one collection for as long as the phone says", async () => {
@@ -267,6 +268,33 @@ it("keeps work access for all the time it was given, without a login", async () 
 
   pass(DAY + 1000);
   expect(await statusOf(laptop)).toEqual({ _tag: "AccessExpired" });
+});
+
+it("ends every work access of everyone from before a date the operator sets", async () => {
+  const olga = await phoneOf("olga@example.com");
+  const pedro = await phoneOf("pedro@example.com");
+  const first = await letIn(olga.phone, [olga.work]);
+  const second = await letIn(pedro.phone, [pedro.work]);
+  const live = await first.connect();
+  await live.next();
+  await hibernate(await ownerOf(pedro.phone));
+  pass(HOUR);
+
+  env.WORK_ACCESS_SINCE = new Date().toISOString();
+
+  for (const client of [first, second]) {
+    // biome-ignore lint/performance/noAwaitInLoops: two people.
+    expect(await statusOf(client)).toEqual({ _tag: "AccessExpired" });
+    await expect(client.connect()).rejects.toThrow("HTTP 403");
+  }
+  await run(write(olga.phone, { body: "nova", collection: olga.work }));
+  expect(live.raw).toHaveLength(1);
+  // The person's own devices go on, and let the computer in again.
+  expect(await run(olga.phone.api.browsers.list())).toHaveLength(1);
+  await letIn(olga.phone, [olga.work], 8, first);
+  expect(await (await first.connect()).next()).toMatchObject({
+    notes: [{ body: "nova" }],
+  });
 });
 
 it("gives up its access when it signs out", async () => {
