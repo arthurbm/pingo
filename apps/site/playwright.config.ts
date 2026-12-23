@@ -3,8 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 const port = Number(process.env.PINGO_SITE_PORT ?? 5210);
 /** What a deployment serves: the built pages behind the Worker. */
 const baseURL = `http://localhost:${port}`;
-/** The same page once anyone can sign in. See e2e/open.astro.config.ts. */
-export const openURL = `http://localhost:${port + 1}`;
+/** The same page while not everyone can sign in. See e2e/closed.astro.config.ts. */
+export const closedURL = `http://localhost:${port + 1}`;
 
 export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
@@ -33,8 +33,8 @@ export default defineConfig({
       url: `${baseURL}/pt/`,
     },
     {
-      command: `pnpm exec astro build --config e2e/open.astro.config.ts && exec pnpm exec vite preview --outDir dist-open --bypass-lock --strictPort --port ${port + 1}`,
-      url: `${openURL}/pt/`,
+      command: `pnpm exec astro build --config e2e/closed.astro.config.ts && exec pnpm exec vite preview --outDir dist-closed --bypass-lock --strictPort --port ${port + 1}`,
+      url: `${closedURL}/pt/`,
     },
   ],
   workers: 2,
