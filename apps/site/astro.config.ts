@@ -4,6 +4,7 @@ import { SITE_ADDRESS } from "./domain.ts";
 import { previewImages } from "./scripts/preview-images-route.ts";
 import { KEEP_LANGUAGE } from "./src/language.ts";
 import { START_MOVING } from "./src/moves.ts";
+import { COUNTER, COUNTER_ANSWERS } from "./src/visits.ts";
 
 const hashOf = (script: string) =>
   `sha256-${createHash("sha256").update(script).digest("base64")}` as const;
@@ -40,6 +41,7 @@ export default defineConfig({
     csp: {
       directives: [
         "default-src 'self'",
+        `connect-src 'self' ${COUNTER_ANSWERS}`,
         "base-uri 'none'",
         "form-action 'none'",
         "object-src 'none'",
@@ -47,6 +49,7 @@ export default defineConfig({
       // Astro allows its own scripts. These run before it, on purpose.
       scriptDirective: {
         hashes: [hashOf(KEEP_LANGUAGE), hashOf(START_MOVING)],
+        resources: ["'self'", COUNTER],
       },
     },
   },

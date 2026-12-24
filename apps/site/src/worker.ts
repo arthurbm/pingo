@@ -37,8 +37,8 @@ const redirect = (location: string, status: 301 | 302) =>
 /** Google's consent screen points here, and the app has the pages. */
 const IN_THE_APP = /^\/(?:privacy|terms)(?=\/?$)/u;
 
-/** Icons are for the browser, and speak no language. */
-const ICON = /^\/pingo-[a-z0-9-]+\.png$/u;
+/** Icons and the sitemap are for machines, and speak no language. */
+const FOR_MACHINES = /^\/(?:pingo-[a-z0-9-]+\.png|sitemap\.xml)$/u;
 
 const IN_A_LANGUAGE = /^\/(?:pt|en)(?:\/|$)/u;
 
@@ -54,7 +54,7 @@ export default {
     if (inTheApp) {
       return redirect(`${APP_ADDRESS}${inTheApp}${url.search}`, 302);
     }
-    if (IN_A_LANGUAGE.test(url.pathname) || ICON.test(url.pathname)) {
+    if (IN_A_LANGUAGE.test(url.pathname) || FOR_MACHINES.test(url.pathname)) {
       return env.ASSETS.fetch(request);
     }
 

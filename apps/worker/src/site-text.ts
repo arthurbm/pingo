@@ -51,7 +51,7 @@ const en: Catalog = {
   openApp: "Open Pingo",
   otherLanguage: "Português",
   privacy: {
-    lead: "Last changed on December 22, 2026.",
+    lead: "Last changed on December 24, 2026.",
     sections: [
       {
         heading: "Who can read your notes",
@@ -74,6 +74,12 @@ const en: Catalog = {
         heading: "Cookies",
         paragraphs: [
           "Pingo uses cookies only to sign you in and to recognize a browser with access. There are no analytics or advertising cookies.",
+        ],
+      },
+      {
+        heading: "Visits to the home page",
+        paragraphs: [
+          "On pingonotes.com, the page that presents Pingo, Cloudflare counts visits: the page, the site you came from, your country, your type of device, system and browser, and how fast the page loaded. It does so without cookies and without identifying you, and what you type there is not sent. The app, where your notes are, has no such counter.",
         ],
       },
       {
@@ -173,7 +179,7 @@ const ptBR: Catalog = {
   openApp: "Abrir o Pingo",
   otherLanguage: "English",
   privacy: {
-    lead: "Última mudança em 22 de dezembro de 2026.",
+    lead: "Última mudança em 24 de dezembro de 2026.",
     sections: [
       {
         heading: "Quem pode ler suas notas",
@@ -196,6 +202,12 @@ const ptBR: Catalog = {
         heading: "Cookies",
         paragraphs: [
           "O Pingo usa cookies só para você entrar e para reconhecer um navegador com acesso. Não há cookies de análise nem de publicidade.",
+        ],
+      },
+      {
+        heading: "Visitas à página inicial",
+        paragraphs: [
+          "Em pingonotes.com, a página que apresenta o Pingo, a Cloudflare conta as visitas: a página, o site de onde você veio, seu país, o tipo do seu aparelho, sistema e navegador e a rapidez com que a página abriu. Ela faz isso sem cookies e sem identificar você, e o que você escreve ali não é enviado. O app, onde ficam suas notas, não tem esse contador.",
         ],
       },
       {

@@ -2,6 +2,8 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { closedURL } from "../playwright.config.ts";
 
+const MOVES = /moves/u;
+
 /** The word of the work scene when seen from the person's own devices. */
 const OTHER_VIEW = / (?:visible|visível)/u;
 
@@ -231,4 +233,55 @@ test("nobody can frame the page, and a new release shows at once", async ({
   const headers = (await request.get("/pt/")).headers();
   expect(headers["content-security-policy"]).toContain("frame-ancestors");
   expect(headers["cache-control"]).toContain("must-revalidate");
+});
+
+test("only the public address counts the visit, and what is typed stays", async ({
+  baseURL,
+  page,
+}) => {
+  const counted: string[] = [];
+  // A counter that answers at once, as the real one would.
+  await page.route("https://*.cloudflareinsights.com/**", (route) => {
+    counted.push(route.request().url());
+    return route.fulfill({
+      body: `const { cfBeacon } = document.querySelector("script[data-cf-beacon]").dataset;
+        await fetch("https://cloudflareinsights.com/cdn-cgi/rum", { body: cfBeacon, method: "POST", mode: "no-cors" });
+        document.documentElement.dataset.counted = "yes";`,
+      contentType: "text/javascript",
+      headers: { "access-control-allow-origin": "*" },
+    });
+  });
+  const sent: string[] = [];
+  await page.route("https://cloudflareinsights.com/**", (route) => {
+    sent.push(route.request().postData() ?? "");
+    return route.fulfill({ status: 204 });
+  });
+  await page.route(`${SITE}/**`, async (route) => {
+    const { pathname } = new URL(route.request().url());
+    await route.fulfill({
+      response: await route.fetch({ url: `${baseURL}${pathname}` }),
+    });
+  });
+
+  await page.goto("/en/", { waitUntil: "load" });
+  await expect(page.locator("html")).toHaveClass(MOVES);
+  expect(counted).toEqual([]);
+
+  await page.goto(`${SITE}/en/`);
+  await expect(page.locator("html")).toHaveAttribute("data-counted", "yes");
+  await page.getByLabel(languages.en.field).fill("only mine");
+  expect(counted).toHaveLength(1);
+  expect(sent).toHaveLength(1);
+  expect(JSON.parse(sent[0] ?? "")).toEqual({ token: expect.any(String) });
+});
+
+test("search engines find both languages in the sitemap", async ({
+  request,
+}) => {
+  const answer = await request.get("/sitemap.xml");
+  expect(answer.headers()["content-type"]).toContain("xml");
+  const found = [
+    ...(await answer.text()).matchAll(/<loc>(?<address>[^<]*)<\/loc>/gu),
+  ].map(({ groups }) => groups?.address);
+  expect(found).toEqual([`${SITE}/pt/`, `${SITE}/en/`]);
 });
