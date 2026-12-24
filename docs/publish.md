@@ -186,14 +186,17 @@ Both environments have **the same token** today. So someone who can push to `dev
 3. Publish with it, first `gh workflow run publish.yml --ref dev` and then `--ref main`.
 4. Only after both work, delete the old token in Cloudflare. Write the new date here.
 
-## Once: turn off Cloudflare's own analytics
+## Once: count visits only on the landing page
 
-Cloudflare adds its Web Analytics script to every page it sends to a browser, and [that is on by default](https://developers.cloudflare.com/web-analytics/get-started/). Pingo has no analytics, and its content policy stops the script before it loads. What stays is an error in the console of every visitor. In the dashboard, open **Web Analytics > Manage site** for the domain and choose **Disable**. This also covers the app.
+Cloudflare adds its Web Analytics script to [every page of the domain by default](https://developers.cloudflare.com/web-analytics/get-started/), the app included. The Free plan [has no rules](https://developers.cloudflare.com/web-analytics/limits/) to leave the app out. So the page brings the script itself, and Cloudflare must add none:
 
-`Cache-Control: no-transform` would stop it from this repository, but Cloudflare then also [stops compressing the page](https://developers.cloudflare.com/speed/optimization/content/compression/). Tried on `site-dev` on 2026-12-22: the script was gone, and the page went from 24 KB to 98 KB.
+1. In the dashboard, open **Web Analytics > Manage site** for the domain, choose **Enable with JS Snippet installation** and select **Update**.
+2. The snippet shown there has a `token`, which is public. For your own copy, put it in `COUNTER_SITE` of `apps/site/src/visits.ts`.
 
-To see whether it is off, this must print `0`:
+This was done for `pingonotes.com` on 2026-12-24. To see that Cloudflare adds nothing, this must print `0`:
 
 ```sh
-curl -s -A 'Mozilla/5.0' -H 'accept: text/html' https://pingonotes.com/ | grep -c cloudflareinsights
+curl -s -A 'Mozilla/5.0' -H 'accept: text/html' https://app.pingonotes.com/ | grep -c cloudflareinsights
 ```
+
+This way also counts visitors from the European Union, whom the automatic one left out. The privacy page of the app says what is counted, so change both together.
