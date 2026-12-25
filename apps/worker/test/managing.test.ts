@@ -58,7 +58,6 @@ const readUpToNow = async (
   await run(write(phone, { body: marker, collection }));
   const events: string[] = [];
   while (true) {
-    // biome-ignore lint/performance/noAwaitInLoops: events come in order.
     const event = await live.next();
     if (event._tag === "NoteWritten" && event.note.body === marker) {
       return events;

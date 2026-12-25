@@ -129,7 +129,6 @@ const expectStill = async (page: Page) => {
   await expect(pingo(page)).toBeHidden();
   const scenes = page.locator("[data-scene]");
   for (const scene of await scenes.all()) {
-    // biome-ignore lint/performance/noAwaitInLoops: one scene at a time.
     await expect(scene.locator("[data-pingo]:visible")).toHaveCount(1);
   }
 };
@@ -433,7 +432,6 @@ test.describe("with a finger", () => {
       });
     await touch("touchStart", 0);
     for (let step = 1; step <= 10; step += 1) {
-      // biome-ignore lint/performance/noAwaitInLoops: one move after the other.
       await touch("touchMove", step * 19);
     }
     await expect(pingo(page)).toHaveAttribute("data-held");

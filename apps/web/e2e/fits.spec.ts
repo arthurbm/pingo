@@ -112,7 +112,6 @@ test("+ stays on screen whatever else the editor has to say", async ({
     [320, 640, 100],
     [412, 839, 100],
   ] as const) {
-    // biome-ignore lint/performance/noAwaitInLoops: one size after another.
     await page.setViewportSize({ height, width });
     await page.evaluate((percent) => {
       document.documentElement.style.fontSize = `${percent}%`;
@@ -160,7 +159,6 @@ test("large text on a small phone leaves every action within reach", async ({
     "/sign-in?error=x",
     "/privacy",
   ]) {
-    // biome-ignore lint/performance/noAwaitInLoops: one screen after another.
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeAttached();
     await fits();

@@ -55,7 +55,6 @@ export const openBoth = async (
   // The screens of this part have a test of their own.
   const headers = await asPage(app.request, SERVER);
   for (const name of collections) {
-    // biome-ignore lint/performance/noAwaitInLoops: they keep this order.
     const made = await app.request.put(
       `${SERVER}/api/collections/${crypto.randomUUID()}`,
       { data: { color: "blue", icon: "briefcase", name }, headers }

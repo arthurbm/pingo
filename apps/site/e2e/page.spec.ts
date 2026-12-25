@@ -105,7 +105,6 @@ for (const [folder, text] of both) {
     const scenes = page.locator("[data-scene]");
     await expect(scenes).toHaveCount(9);
     for (const scene of await scenes.all()) {
-      // biome-ignore lint/performance/noAwaitInLoops: one scene at a time.
       await expect(scene.locator("[data-pingo]:visible")).toHaveCount(1);
     }
     await expect(page.getByRole("button", { name: text.carry })).toBeHidden();
@@ -122,7 +121,6 @@ for (const [folder, text] of both) {
     const button = page.locator("[data-main-button]");
     await expect(button).toHaveText([text.open, text.open]);
     for (const link of await button.all()) {
-      // biome-ignore lint/performance/noAwaitInLoops: there are two.
       await expect(link).toHaveAttribute("href", "https://app.pingonotes.com");
     }
     await page.goto(`${closedURL}/${folder}/`);
@@ -130,7 +128,6 @@ for (const [folder, text] of both) {
     await expect(page.getByText(text.account.open)).toHaveCount(0);
     await expect(button).toHaveText([text.button, text.button]);
     for (const link of await button.all()) {
-      // biome-ignore lint/performance/noAwaitInLoops: there are two.
       await expect(link).toHaveAttribute(
         "href",
         "https://github.com/arthurbm/pingo"

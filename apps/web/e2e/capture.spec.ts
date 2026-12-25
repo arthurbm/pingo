@@ -134,12 +134,10 @@ test("the offline copy opens only the app's own screens", async ({ phone }) => {
   const app = await openPersonal(phone);
   // Pages the Worker writes, and where a sign-in ends.
   for (const path of ["/privacy", "/terms", "/sign-in?error=denied"]) {
-    // biome-ignore lint/performance/noAwaitInLoops: One tab opens one page at a time.
     const response = await app.goto(path);
     expect(response?.fromServiceWorker(), path).toBe(false);
   }
   for (const path of ["/", "/notes", "/notes/some-note", "/trash"]) {
-    // biome-ignore lint/performance/noAwaitInLoops: One tab opens one page at a time.
     const response = await app.goto(path);
     expect(response?.fromServiceWorker(), path).toBe(true);
   }
@@ -154,7 +152,6 @@ test("a personal browser can install Pingo", async ({ phone }) => {
   const manifest = JSON.parse(data ?? "{}");
   expect(manifest).toMatchObject({ display: "standalone", start_url: "/" });
   for (const { sizes, src } of manifest.icons) {
-    // biome-ignore lint/performance/noAwaitInLoops: three small images.
     const size = await app.evaluate(async (url) => {
       const image = await createImageBitmap(await (await fetch(url)).blob());
       return `${image.width}x${image.height}`;

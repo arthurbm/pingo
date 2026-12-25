@@ -24,7 +24,6 @@ const connection = (outcome: "fails" | "opens", turns: number) =>
     }
     async settle() {
       for (let passed = 0; passed < turns; passed += 1) {
-        // biome-ignore lint/performance/noAwaitInLoops: One turn after another.
         await turn();
       }
       if (outcome === "fails") {
@@ -88,7 +87,6 @@ const moments = Array.from({ length: 60 }, (_, index) => index + 1);
 
 it("hears at once that there is no connection, however slow the page", async () => {
   for (const turns of moments) {
-    // biome-ignore lint/performance/noAwaitInLoops: They share one global.
     const heard = await hear(connection("fails", turns));
     expect(heard, `after ${turns} turns`).toEqual(["lost"]);
   }
@@ -96,7 +94,6 @@ it("hears at once that there is no connection, however slow the page", async () 
 
 it("hears the notes at once, however slow the page", async () => {
   for (const turns of moments) {
-    // biome-ignore lint/performance/noAwaitInLoops: They share one global.
     const heard = await hear(connection("opens", turns));
     expect(heard, `after ${turns} turns`).toEqual(["Snapshot"]);
   }

@@ -153,7 +153,6 @@ it("stops looking codes up after ten tries of one person", async () => {
 
   const tries: string[] = [];
   for (let count = 0; count < 11; count += 1) {
-    // biome-ignore lint/performance/noAwaitInLoops: the order decides which one is refused.
     tries.push(await failure(find(phone, wrong)));
   }
 

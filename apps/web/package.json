@@ -15,7 +15,7 @@
     "motion": "vite --config motion-gallery/vite.config.ts",
     "restore:notes": "node scripts/restore-notes.ts",
     "test": "vitest run",
-    "test:e2e": "playwright test",
+    "test:e2e": "node ../../scripts/browser-tests.ts",
     "typecheck": "tsc && tsc -p tsconfig.node.json && tsc -p tsconfig.service-worker.json",
     "typegen": "cf workers types --quiet"
   },

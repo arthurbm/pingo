@@ -87,7 +87,6 @@ const lost = (page: Page, walks: readonly string[], end: "dialog" | "text") =>
       const acts: Record<string, () => unknown> = {
         c: async () => {
           while (!document.querySelector("[role=option]")) {
-            // biome-ignore lint/performance/noAwaitInLoops: one task at a time.
             await task();
           }
           press("Enter");
@@ -105,7 +104,6 @@ const lost = (page: Page, walks: readonly string[], end: "dialog" | "text") =>
       const settled = async () => {
         let still = 0;
         for (let at = 0; at < 200 && still < 4; at += 1) {
-          // biome-ignore lint/performance/noAwaitInLoops: one frame at a time.
           await frame();
           const leaving = document.querySelector(
             "[role=dialog]:not([data-open])"
@@ -124,7 +122,6 @@ const lost = (page: Page, walks: readonly string[], end: "dialog" | "text") =>
         document.execCommand("insertText", false, START);
         text.setSelectionRange(4, 8);
         for (const [at, step] of Array.from(steps).entries()) {
-          // biome-ignore lint/performance/noAwaitInLoops: one step at a time.
           await gaps[at - 1]?.[1]();
           await acts[step]?.();
         }
@@ -156,7 +153,6 @@ const lost = (page: Page, walks: readonly string[], end: "dialog" | "text") =>
         }
         while (openNow() > 0) {
           press("Escape");
-          // biome-ignore lint/performance/noAwaitInLoops: one dialog at a time.
           await settled();
         }
       };
@@ -173,7 +169,6 @@ const lost = (page: Page, walks: readonly string[], end: "dialog" | "text") =>
         );
         spacings.push(between.map(() => ["two frames", twoFrames]));
         for (const gaps of spacings) {
-          // biome-ignore lint/performance/noAwaitInLoops: one walk at a time.
           await walk(steps, gaps);
         }
       }
@@ -225,7 +220,6 @@ test("a closed dialog does not take the cursor from where the person went", asyn
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.evaluate(async () => {
       for (let drawn = 0; drawn < 4; drawn += 1) {
-        // biome-ignore lint/performance/noAwaitInLoops: one frame at a time.
         await new Promise(requestAnimationFrame);
       }
     });

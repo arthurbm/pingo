@@ -106,7 +106,6 @@ test("a keyboard reaches everything, in reading order @path", async ({
     });
   };
   for (let step = 0; step < 19; step += 1) {
-    // biome-ignore lint/performance/noAwaitInLoops: one key after the other.
     seen.push(await next());
   }
   expect(seen).toEqual([

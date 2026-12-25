@@ -52,7 +52,6 @@ const pinned = async (
 ) => {
   const ids: string[] = [];
   for (const collection of collections) {
-    // biome-ignore lint/performance/noAwaitInLoops: the order matters.
     const id = await run(write(phone, { body: `n${ids.length}`, collection }));
     await run(pin(phone, id, { after: ids.at(-1) ?? null }));
     ids.push(id);

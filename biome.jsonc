@@ -13,5 +13,23 @@
       "!prototypes",
       "!skills-lock.json"
     ]
-  }
+  },
+  "overrides": [
+    {
+      // What people run. Tests and our own tools read only what we wrote.
+      "includes": ["apps/*/src/**/*.ts", "packages/domain/src/**/*.ts"],
+      "plugins": ["./lint/clock-in-effect.grit", "./lint/unchecked-json.grit"]
+    },
+    {
+      // Here one step waits for the one before it, almost always on purpose.
+      "includes": [
+        "**/e2e/**",
+        "**/test/**",
+        "**/scripts/**",
+        "**/flow-map/**",
+        "**/motion-gallery/**"
+      ],
+      "linter": { "rules": { "performance": { "noAwaitInLoops": "off" } } }
+    }
+  ]
 }

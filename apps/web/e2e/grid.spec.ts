@@ -59,7 +59,6 @@ test("a computer opens on the grid, where the keyboard finds, reads and copies",
   await expect(cardOf(page, 0)).toBeFocused();
   await expect(cardOf(page, 0)).toBeInViewport();
   for (const key of ["ArrowUp", "ArrowUp", "ArrowUp", "ArrowDown"]) {
-    // biome-ignore lint/performance/noAwaitInLoops: one key after another.
     await page.keyboard.press(key);
   }
   const card = page.locator("[data-card]:focus");

@@ -8,7 +8,6 @@ export const atRest = async (sheet: Locator) => {
   await sheet.evaluate(async (node) => {
     // It starts to move one frame after it is drawn.
     while (node.matches("[data-starting-style]")) {
-      // biome-ignore lint/performance/noAwaitInLoops: one frame at a time.
       await new Promise(requestAnimationFrame);
     }
     await Promise.allSettled(

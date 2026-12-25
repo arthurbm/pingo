@@ -146,7 +146,6 @@ test("pins are put in order by mouse, keyboard and finger, the same on both", as
   const page = await desktop.newPage();
   await page.goto("/");
   for (const name of ["quatro", "três", "dois", "um"]) {
-    // biome-ignore lint/performance/noAwaitInLoops: each goes on top.
     await pick(page, name, "Pin");
   }
   await expect

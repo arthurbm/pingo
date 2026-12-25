@@ -63,7 +63,6 @@ it("archives a note where it is, for everyone who sees it, and brings it back", 
 
   expect(archived).toMatchObject({ archived: true, collection: work, id });
   for (const { live } of [mine, theirs]) {
-    // biome-ignore lint/performance/noAwaitInLoops: one after another is enough.
     expect(await live.next()).toEqual({ _tag: "NoteRemoved", archived, id });
   }
   expect(await found(phone)).toEqual({ archive: ["ata"], notes: [] });

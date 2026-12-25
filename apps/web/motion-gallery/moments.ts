@@ -215,7 +215,6 @@ export const moments: readonly Moment[] = [
     label: "Arquivar dez seguidas",
     play: async ({ click, wait }) => {
       for (let index = 0; index < 10; index += 1) {
-        // biome-ignore lint/performance/noAwaitInLoops: one after the other.
         await click("[data-item]:nth-child(2) [title='Arquivar']");
         await wait(160);
       }
@@ -309,7 +308,6 @@ export const moments: readonly Moment[] = [
       await click("Aparência");
       await wait(700);
       for (const name of ["Menta", "Goiaba", "Céu", "Laranja"]) {
-        // biome-ignore lint/performance/noAwaitInLoops: one after the other.
         await click(name);
         await wait(800);
       }

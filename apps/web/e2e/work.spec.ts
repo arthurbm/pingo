@@ -109,7 +109,6 @@ const dictate = async (page: Page, pieces: readonly string[]) => {
   const keyboard = await page.context().newCDPSession(page);
   for (const text of pieces) {
     const end = { selectionEnd: text.length, selectionStart: text.length };
-    // biome-ignore lint/performance/noAwaitInLoops: words come one after another.
     await keyboard.send("Input.imeSetComposition", {
       ...end,
       text: text.slice(0, 4),

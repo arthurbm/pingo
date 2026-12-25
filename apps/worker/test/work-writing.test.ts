@@ -90,7 +90,6 @@ it("creates and edits notes in an approved collection, seen at once", async () =
   // It was never private, so nobody at work waits for it.
   for (const live of [mine, theirs, personal]) {
     for (const body of ["do trabalho", "do trabalho, e mais"]) {
-      // biome-ignore lint/performance/noAwaitInLoops: events come in order.
       expect(await live?.next()).toMatchObject({
         _tag: "NoteWritten",
         note: { body, collection: work, id },
@@ -116,7 +115,6 @@ it("gives one answer for everything that is out of its reach", async () => {
     write(phone, { baseRevision: 1, body: PRIVATE, collection: null }, left)
   );
   for (const id of [thrown, erased]) {
-    // biome-ignore lint/performance/noAwaitInLoops: one after another is enough.
     await move(phone, id, "trashed");
   }
   await run(
@@ -302,7 +300,6 @@ it("refuses a write that its access did not outlive, whatever it is about", asyn
     [expiring, "AccessExpired"],
     [ended, "Ended"],
   ] as const) {
-    // biome-ignore lint/performance/noAwaitInLoops: one browser after the other.
     const answers = await Promise.all([
       // The very write that was accepted before, whose answer was lost.
       retry(client),
@@ -389,7 +386,6 @@ it("puts nothing in a collection that is deleted during a write, nor anywhere el
   await run(write(phone, { body: "marca", collection: family }));
   let heard = await live.next();
   while (!(heard._tag === "NoteWritten" && heard.note.body === "marca")) {
-    // biome-ignore lint/performance/noAwaitInLoops: events come in order.
     heard = await live.next();
   }
   expect(live.raw.join("")).not.toContain("só do celular");

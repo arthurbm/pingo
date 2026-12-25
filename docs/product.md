@@ -4,7 +4,7 @@
 
 A private, real-time inbox for thoughts, prompts and snippets across your devices.
 
-**v0 is complete · 2026-12-22.** Everything in the [v0 spec](https://github.com/arthurbm/pingo/issues/1) is built. The [glossary](../GLOSSARY.md) defines terms. The first stage is live on `app.pingonotes.com`, the rest waits for the owner to publish it, and the [landing page](adr/0011-landing-page.md) is on `pingonotes.com`. `pnpm flow-map` draws every screen and how they connect. What nobody has tried yet is a [real phone and a real work computer](try-it.md).
+**v0 is complete · 2026-12-22.** Everything in the [v0 spec](https://github.com/arthurbm/pingo/issues/1) is built. The [glossary](../GLOSSARY.md) defines terms. The app is live on `app.pingonotes.com`, open to any Google account, and the [landing page](adr/0011-landing-page.md) is on `pingonotes.com`. `pnpm flow-map` draws every screen and how they connect. What nobody has tried yet is a [real phone and a real work computer](try-it.md).
 
 The phone is often the easiest place to dictate a thought. Its destination might be a closed laptop or a managed browser that cannot install software. Save quickly even when the next use is unknown, then retrieve exactly what is needed without exposing unrelated notes.
 

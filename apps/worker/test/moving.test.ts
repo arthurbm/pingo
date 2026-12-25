@@ -127,7 +127,6 @@ it("never makes a browser that used an email PIN personal", async () => {
   const { laptop, over, stranger } = await before("caio@example.com");
 
   for (const client of [laptop, over, stranger]) {
-    // biome-ignore lint/performance/noAwaitInLoops: one browser after another.
     expect(await failure(client.api.browser.enter())).toBe("Unapproved");
     expect(await run(client.api.browser.current())).toMatchObject({
       personal: false,
@@ -158,7 +157,6 @@ it("keeps an invited person and every note once anyone can sign in", async () =>
   const owner = await ownerOf(phone);
   const texts = Array.from({ length: 30 }, (_, index) => `nota ${index} ção`);
   for (const [index, body] of texts.entries()) {
-    // biome-ignore lint/performance/noAwaitInLoops: they keep their order.
     await run(write(phone, { body, collection: index % 2 ? work : null }));
   }
   const read = async (client: Client) => {

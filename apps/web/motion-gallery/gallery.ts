@@ -157,7 +157,6 @@ const handsOn = (page: Page): Device => {
   const click = async (name: string) => {
     let element = find(name);
     for (let tries = 0; !element && tries < 20; tries += 1) {
-      // biome-ignore lint/performance/noAwaitInLoops: it asks again until it is there.
       await wait(50);
       element = find(name);
     }
@@ -189,7 +188,6 @@ const handsOn = (page: Page): Device => {
       const STEPS = 60;
       for (let step = 1; step <= STEPS; step += 1) {
         const part = step / STEPS;
-        // biome-ignore lint/performance/noAwaitInLoops: a hand moves a little at a time.
         await wait(16);
         paper.dispatchEvent(
           new PointerEvent("pointermove", {
@@ -227,7 +225,6 @@ const handsOn = (page: Page): Device => {
       field?.focus();
       for (const letter of text) {
         paper.execCommand("insertText", false, letter);
-        // biome-ignore lint/performance/noAwaitInLoops: a person types one letter at a time.
         await wait(45);
       }
     },
@@ -263,7 +260,6 @@ const restart = async ({
     if (calm.matches && page.document.querySelector("textarea[name=body]")) {
       break;
     }
-    // biome-ignore lint/performance/noAwaitInLoops: it asks again until it is there.
     await wait(50);
   }
   return handsOn(page);

@@ -318,7 +318,6 @@ test("photograph the app", async ({ openBrowser }) => {
   await phone.getByRole("menuitem", { name: "Etiquetas" }).click();
   const labels = phone.getByRole("dialog", { name: "Etiquetas" });
   for (const label of ["cozinha", "família"]) {
-    // biome-ignore lint/performance/noAwaitInLoops: one label after another.
     await labels.getByRole("textbox").fill(label);
     await labels.getByRole("button", { name: `Criar “${label}”` }).click();
   }
@@ -337,7 +336,6 @@ test("photograph the app", async ({ openBrowser }) => {
     ["Ideias", "green", "bulb"],
     ["Leituras", "olive", "book"],
   ] as const) {
-    // biome-ignore lint/performance/noAwaitInLoops: they keep this order.
     await phone.request.put(`/api/collections/${crypto.randomUUID()}`, {
       data: { color, icon: symbol, name },
       headers: await asPage(phone.request),
