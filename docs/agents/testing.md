@@ -23,6 +23,14 @@ For looks, movement, wording and how a new screen feels, open the app and use it
 
 `agent-browser` is good for this. If it says "No usable sandbox", give it the installed Chrome with `AGENT_BROWSER_EXECUTABLE_PATH`.
 
+## Review the movement of the landing page
+
+`pnpm --filter @pingo/site watch-motion` scrolls the built page on a phone and on a computer. It prints where Pingo covers text, how long he is away and how busy the page keeps a slow phone, and leaves numbered pictures in `apps/site/motion-report`.
+
+1. Look at every sheet. Search for text he covers, stretches where nothing happens, two things that ask for attention at once, and jumps between two pictures.
+2. Fix, and run it again with the same options. Compare the numbers with the first run on the same computer, since a busy one makes them worse.
+3. Then use the page by hand: scroll back, stop halfway, turn the phone, send an idea.
+
 ## A test that fails without a reason
 
 Find what it waits for. Wait for that, not for a time. A longer limit or a second try on one test hides the cause. The one limit of each suite is in its configuration.

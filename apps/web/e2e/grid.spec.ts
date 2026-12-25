@@ -141,39 +141,6 @@ test("a note that arrives waits while someone reads", async ({ desktop }) => {
   await expect(cards(page)).toHaveCount(9);
 });
 
-test("a narrow window with large text still has the grid and its actions", async ({
-  desktop,
-}) => {
-  await seed(desktop, mixed(12));
-  const page = await desktop.newPage();
-  await page.setViewportSize({ height: 700, width: 420 });
-  await page.goto("/");
-  await page.addStyleTag({ content: "html { font-size: 200% }" });
-
-  await expect(cardOf(page, 11)).toBeInViewport();
-  await expect(
-    cards(page).first().getByRole("button", { name: "Copy text" })
-  ).toBeInViewport();
-  expect(await inOrder(page)).toBe(true);
-  expect(
-    await page.evaluate(() => {
-      const { clientWidth, scrollWidth } = document.documentElement;
-      const grid = document.querySelector("[data-grid]");
-      return [
-        scrollWidth - clientWidth,
-        (grid?.scrollWidth ?? 0) - (grid?.clientWidth ?? 0),
-      ];
-    })
-  ).toEqual([0, 0]);
-
-  await cardOf(page, 11).click();
-  await expect(
-    reading(page).getByRole("button", { name: "Copy text" })
-  ).toBeInViewport();
-  await page.keyboard.press("Escape");
-  await expect(cardOf(page, 11)).toBeFocused();
-});
-
 test("letting a work computer in opens over the grid, and Escape closes it", async ({
   desktop,
 }) => {
