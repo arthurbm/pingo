@@ -136,7 +136,6 @@ test("deleting a collection says what work loses, and work loses it at once", as
     ["Trabalho", "ata da reunião"],
     ["Família", "receita"],
   ] as const) {
-    // biome-ignore lint/performance/noAwaitInLoops: they keep the order they were created in.
     const collection = await create(phone, name);
     await seed(phone, [text], { collection, hold: 0 });
   }

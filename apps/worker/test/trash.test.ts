@@ -233,7 +233,6 @@ it("erases only what the person saw in Trash", async () => {
   );
   const seen: Note[] = [];
   for (const id of [gone, back, again]) {
-    // biome-ignore lint/performance/noAwaitInLoops: one after another, as a person does.
     seen.push(await trash(phone, id ?? ""));
   }
   await restore(laptop, back ?? "");

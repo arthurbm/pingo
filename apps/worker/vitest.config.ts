@@ -82,5 +82,8 @@ export default defineConfig({
     fsModuleCache: false,
     maxWorkers: 2,
     setupFiles: ["./test/setup.ts"],
+    // Each takes about a second, but the first of a file also starts `workerd`.
+    // On a busy computer that alone passed the usual five.
+    testTimeout: 20_000,
   },
 });

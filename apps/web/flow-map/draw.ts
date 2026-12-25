@@ -88,7 +88,6 @@ const photograph = async (page: Page, screen: ScreenId, change = wear) => {
   await page.evaluate(() => document.fonts.ready);
   const photos = photosOf(screen);
   for (const { name, theme } of photos) {
-    // biome-ignore-start lint/performance/noAwaitInLoops: one theme, then the other.
     if (theme !== "mel") {
       await change(page, theme);
     }
@@ -96,7 +95,6 @@ const photograph = async (page: Page, screen: ScreenId, change = wear) => {
       animations: "disabled",
       path: `${PHOTOS}/${name}.png`,
     });
-    // biome-ignore-end lint/performance/noAwaitInLoops: one theme, then the other.
   }
   if (photos.length > 1) {
     await change(page, "mel");
@@ -126,7 +124,6 @@ for (const [row, options] of Object.entries({
     ).toHaveCount(2);
     for (const id of Object.keys(scenes) as SceneId[]) {
       const scene = page.locator(`[data-scene="${id}"]`);
-      // biome-ignore-start lint/performance/noAwaitInLoops: one scene, then the next.
       await scene.evaluate(async (node) => {
         const start = node.querySelector(".poster") ?? node;
         start.scrollIntoView({ behavior: "instant" });
@@ -141,7 +138,6 @@ for (const [row, options] of Object.entries({
       const pingo = scene.locator("[data-pingo]").filter({ visible: true });
       await expect(pingo).toHaveCount(1);
       await photograph(page, `${row}-${id}`);
-      // biome-ignore-end lint/performance/noAwaitInLoops: one scene, then the next.
     }
     await context.close();
   });
@@ -318,7 +314,6 @@ test("photograph the app", async ({ openBrowser }) => {
   await phone.getByRole("menuitem", { name: "Etiquetas" }).click();
   const labels = phone.getByRole("dialog", { name: "Etiquetas" });
   for (const label of ["cozinha", "família"]) {
-    // biome-ignore lint/performance/noAwaitInLoops: one label after another.
     await labels.getByRole("textbox").fill(label);
     await labels.getByRole("button", { name: `Criar “${label}”` }).click();
   }
@@ -337,7 +332,6 @@ test("photograph the app", async ({ openBrowser }) => {
     ["Ideias", "green", "bulb"],
     ["Leituras", "olive", "book"],
   ] as const) {
-    // biome-ignore lint/performance/noAwaitInLoops: they keep this order.
     await phone.request.put(`/api/collections/${crypto.randomUUID()}`, {
       data: { color, icon: symbol, name },
       headers: await asPage(phone.request),
@@ -392,7 +386,6 @@ test("photograph the app", async ({ openBrowser }) => {
     ["computer-archive", "Arquivo", "Tirar do arquivo: Tamanho do filtro"],
     ["computer-trash", "Lixeira", "Restaurar: Comprar pilha AA"],
   ] as const) {
-    // biome-ignore-start lint/performance/noAwaitInLoops: one panel, then the next.
     await button(laptop, "Pingo, menu").click();
     await laptop.getByRole("menuitem", { exact: true, name: item }).click();
     await expect(button(laptop, there)).toBeVisible();
@@ -400,7 +393,6 @@ test("photograph the app", async ({ openBrowser }) => {
     await photograph(laptop, screen);
     await laptop.keyboard.press("Escape");
     await expect(button(laptop, there)).toBeHidden();
-    // biome-ignore-end lint/performance/noAwaitInLoops: one panel, then the next.
   }
 
   // The same note changed on both of her devices.

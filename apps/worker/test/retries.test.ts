@@ -35,7 +35,6 @@ const goOn = async (
   saves: number
 ) => {
   for (let revision = from; revision < from + saves; revision += 1) {
-    // biome-ignore lint/performance/noAwaitInLoops: each is based on the one before.
     await run(send(client, id, save(revision, `texto ${revision}`)));
   }
 };

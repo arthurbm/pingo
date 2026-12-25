@@ -12,6 +12,7 @@ apps/web/flow-map/output/
 apps/site/.astro/
 apps/site/dist/
 apps/site/dist-closed/
+apps/site/motion-report/
 # What docs/backup.md downloads and writes down, if it lands here by mistake.
 *.sqlite
 *.sqlite-*

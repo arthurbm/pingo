@@ -16,7 +16,6 @@ try {
   });
   const images = new Map<string, Buffer>();
   for (const folder of ["pt", "en"]) {
-    // biome-ignore lint/performance/noAwaitInLoops: one page, one after the other.
     await page.goto(
       `http://localhost:${server.address.port}/preview/${folder}/`
     );

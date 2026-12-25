@@ -41,7 +41,6 @@ test("typing keeps its text and caret while other windows save", async ({
 
   // Pauses let this note save too, so the screen renders again and again.
   for (const word of ["um ", "dois ", "três "]) {
-    // biome-ignore lint/performance/noAwaitInLoops: typing is sequential.
     await app.keyboard.type(word, { delay: 30 });
     await bodyOf(computer).pressSequentially(`outra ${word}`);
     await Promise.all([
@@ -72,7 +71,6 @@ test("both versions of a conflict are kept, and writing goes on in the copy", as
     open(desktop),
   ]);
   for (const page of [app, computer]) {
-    // biome-ignore lint/performance/noAwaitInLoops: two short navigations.
     await page.getByRole("link", { name: "base" }).click();
     await page.getByRole("article").getByRole("link", { name: EDIT }).click();
   }

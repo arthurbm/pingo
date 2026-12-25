@@ -55,7 +55,6 @@ export const allow = async (
 ) => {
   await phone.goto(scanned);
   for (const name of collections) {
-    // biome-ignore lint/performance/noAwaitInLoops: one tap after the other.
     await phone.getByRole("button", { name }).click();
   }
   await phone.getByRole("button", { name: hours }).click();
@@ -90,7 +89,6 @@ export const seed = async (
 ) => {
   const headers = await asPage(browser.request);
   for (const body of texts) {
-    // biome-ignore lint/performance/noAwaitInLoops: the order of the notes matters.
     const response = await browser.request.put(
       `/api/notes/${crypto.randomUUID()}`,
       {

@@ -116,7 +116,6 @@ it("deletes an account with everything in it", async () => {
     4401, 4401, 4401,
   ]);
   for (const client of [phone, tablet, laptop]) {
-    // biome-ignore lint/performance/noAwaitInLoops: one browser after another.
     expect(await statusOf(client)).toEqual(DELETED);
     expect(await raw(client, newNote(), noteFor(owner))).toMatch(SIGNED_OUT);
     expect(await failure(client.api.browser.enter())).toBe("Unauthenticated");
@@ -223,7 +222,6 @@ it("tells every browser of a deleted account, whoever used it before", async () 
   pass(31 * DAY);
   const laptop = await signedIn("lina@example.com");
   for (const client of [phone, tablet, laptop]) {
-    // biome-ignore lint/performance/noAwaitInLoops: one browser after another.
     await enterAs("joana@example.com", client);
   }
   // This one is somebody else's by now.

@@ -10,8 +10,9 @@
     "dev": "astro dev",
     "preview-images": "node scripts/preview-images.ts",
     "test": "vitest run",
-    "test:e2e": "playwright test",
-    "typecheck": "astro sync && tsc --runExternalCode && tsc -p tsconfig.node.json"
+    "test:e2e": "node ../../scripts/browser-tests.ts",
+    "typecheck": "astro sync && tsc --runExternalCode && tsc -p tsconfig.node.json",
+    "watch-motion": "node scripts/watch-motion.ts"
   },
   "dependencies": {
     "@pingo/mascot": "workspace:*",

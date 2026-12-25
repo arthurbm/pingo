@@ -175,7 +175,6 @@ it("does not let a browser without access spend what its person may ask", async 
   const answers: number[] = [];
   for (const client of [laptop, lost]) {
     for (let count = 0; count < 6; count += 1) {
-      // biome-ignore lint/performance/noAwaitInLoops: the order decides which one is refused.
       answers.push((await client.fetch("/api/browser")).status);
     }
   }

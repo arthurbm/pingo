@@ -67,7 +67,6 @@ test("a person deletes the account and every open browser lets go of it", async 
   await confirm.click();
 
   for (const open of [page, other, laptop]) {
-    // biome-ignore lint/performance/noAwaitInLoops: one browser after another.
     await expect(
       open.getByRole("heading", { name: "Sua conta foi apagada" })
     ).toBeVisible();
@@ -161,7 +160,6 @@ test("a page left open does nothing to whoever signed in after it", async ({
   await atRest(leaving);
   await leaving.getByRole("button", { name: "Sair" }).click();
   for (const page of [ana, bruno]) {
-    // biome-ignore lint/performance/noAwaitInLoops: one window after another.
     await page.getByRole("link", { exact: true, name: "Notas" }).click();
     await expect(page.getByRole("link", { name: "do Bruno" })).toBeVisible();
     await expect(page.getByText("da Ana")).toHaveCount(0);

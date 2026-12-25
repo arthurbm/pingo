@@ -82,7 +82,6 @@ test("Trash says when, restores, and erases only after asking", async ({
   await seed(phone, ["um", "dois", "três"]);
   const page = await open(phone, "/notes");
   for (const text of ["um", "dois", "três"]) {
-    // biome-ignore lint/performance/noAwaitInLoops: one tap after another.
     await pick(page, text, DELETE);
   }
   await page.getByRole("link", { name: "Voltar ao texto" }).tap();

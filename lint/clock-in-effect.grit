@@ -1,0 +1,14 @@
+language js
+
+// Effect has a clock that tests can move. The one of the system hides from them.
+or {
+  `Date.now()`,
+  `new Date()`
+} as $clock where {
+  $clock <: or {
+    within `Effect.gen($_)`,
+    within `Effect.fn($_)($_)`,
+    within `Effect.fn($_)`
+  },
+  register_diagnostic(span=$clock, message="Inside an Effect, read the time from `DateTime.now` or `Clock`, so a test can choose it.", severity="error")
+}

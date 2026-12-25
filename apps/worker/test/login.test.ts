@@ -207,7 +207,6 @@ it("changes nothing when another site opens an address of the app", async () => 
     // A sign-in somebody else started, to put their account here.
     theirs,
   ]) {
-    // biome-ignore lint/performance/noAwaitInLoops: each may change the next.
     const answer = await gabi.follow(address);
     expect(answer.headers.getSetCookie().join(), address).not.toContain(
       "pingo-browser"

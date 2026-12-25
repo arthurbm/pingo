@@ -175,7 +175,6 @@ it("does not tell a work browser that anything happened out of its sight", async
   // The phone hears of all of it.
   const heard: string[] = [];
   while (heard.at(-1) !== "NoteWritten marca") {
-    // biome-ignore lint/performance/noAwaitInLoops: events come in order.
     const event = await personal.next();
     heard.push(
       event._tag === "NoteWritten"
@@ -295,7 +294,6 @@ it("ends every work access of everyone from before a date the operator sets", as
   env.WORK_ACCESS_SINCE = new Date().toISOString();
 
   for (const client of [first, second]) {
-    // biome-ignore lint/performance/noAwaitInLoops: two people.
     expect(await statusOf(client)).toEqual({ _tag: "AccessExpired" });
     await expect(client.connect()).rejects.toThrow("HTTP 403");
   }

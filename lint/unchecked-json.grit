@@ -1,0 +1,9 @@
+language js
+
+// A type assertion says what the text should be. It does not look.
+or {
+  `JSON.parse($text) as $type`,
+  `(await $response.json()) as $type`
+} as $claim where {
+  register_diagnostic(span=$claim, message="Decode it with a Schema instead of asserting its type: what comes from outside can be anything.", severity="error")
+}

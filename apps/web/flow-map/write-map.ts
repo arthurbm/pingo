@@ -40,7 +40,6 @@ const waiting = (Object.keys(screens) as ScreenId[]).flatMap((id) => {
 });
 const work = async () => {
   for (let photo = waiting.pop(); photo; photo = waiting.pop()) {
-    // biome-ignore lint/performance/noAwaitInLoops: four at a time are enough.
     const picture = await develop(photo.name);
     Object.assign(photos[photo.id] ?? {}, { [photo.theme]: picture });
   }

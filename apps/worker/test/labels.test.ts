@@ -272,7 +272,6 @@ it("keeps labels through Trash, a conflict and another Collection", async () => 
     minha: ["prazo"],
   });
   for (const state of ["trashed", "active"] as const) {
-    // biome-ignore lint/performance/noAwaitInLoops: the order matters.
     await run(
       phone.api.notes.changeState({
         params: { id },

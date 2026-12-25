@@ -83,7 +83,6 @@ test("both say what the product does today, with an address for each language", 
 
 test("the app serves the same privacy and terms before anyone signs in", async () => {
   for (const path of ["/privacy", "/terms"]) {
-    // biome-ignore lint/performance/noAwaitInLoops: one page at a time.
     const page = await open(`${ORIGIN}${path}`);
     expect(page.status).toBe(200);
     expect(page.headers.get("content-security-policy")).toContain(
@@ -100,14 +99,12 @@ test("the public site has neither the app nor its API", async () => {
     "/api/live",
     "/api/auth/get-session",
   ]) {
-    // biome-ignore lint/performance/noAwaitInLoops: one page at a time.
     expect((await open(`${SITE}${path}`)).status, path).toBe(404);
   }
 });
 
 test("a plain HTTP request is sent to HTTPS on both hosts", async () => {
   for (const host of ["pingo.test", "site.test"]) {
-    // biome-ignore lint/performance/noAwaitInLoops: one page at a time.
     const answer = await open(`http://${host}/privacy?lang=en`);
     expect(answer.status).toBe(308);
     expect(answer.headers.get("location")).toBe(
@@ -118,7 +115,6 @@ test("a plain HTTP request is sent to HTTPS on both hosts", async () => {
 
 test("the app and its API say which commit is online", async () => {
   for (const path of ["/privacy", "/api/browser", "/api/auth/get-session"]) {
-    // biome-ignore lint/performance/noAwaitInLoops: one page at a time.
     const answer = await open(`${ORIGIN}${path}`);
     expect(answer.headers.get("x-pingo-commit"), path).toBe("a1b2c3");
   }

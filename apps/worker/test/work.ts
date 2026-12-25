@@ -65,7 +65,6 @@ export const phoneOf = async (email: string) => {
     [work, "Trabalho"],
     [family, `${PRIVATE} da família`],
   ] as const) {
-    // biome-ignore lint/performance/noAwaitInLoops: they keep the order they were created in.
     await run(
       phone.api.collections.create({
         params: { id },
