@@ -253,13 +253,11 @@ test("the offline copy only takes one whole version", async ({ phone }) => {
   ];
 
   for (const [url, answer] of mixes) {
-    // biome-ignore-start lint/performance/noAwaitInLoops: One mix after another.
     await phone.route(url, answer);
     expect(await installAgain(app), url).toBe("redundant");
     await phone.unroute(url);
     await app.reload();
     await expect(bodyOf(app)).toBeFocused();
-    // biome-ignore-end lint/performance/noAwaitInLoops: One mix after another.
   }
   expect(await installAgain(app)).toBe("activated");
 });

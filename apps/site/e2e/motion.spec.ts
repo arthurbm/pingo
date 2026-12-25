@@ -116,11 +116,9 @@ test("he stays on his letter when the screen turns or gets another size", async 
   await showWord(page, "off");
   await expect.poll(() => offTheLetter(page, "off")).toBe(ON_THE_LETTER);
   for (const size of [{ height: 390, width: 844 }, DESKTOP, PHONE]) {
-    // biome-ignore-start lint/performance/noAwaitInLoops: one size, then the next.
     await page.setViewportSize(size);
     await showWord(page, "off");
     await expect.poll(() => offTheLetter(page, "off")).toBe(ON_THE_LETTER);
-    // biome-ignore-end lint/performance/noAwaitInLoops: one size, then the next.
   }
 });
 
@@ -280,10 +278,8 @@ test("a phone that turns has one Pingo on his feet, and one who listens", async 
     1
   );
   for (let turn = 0; turn < 5; turn += 1) {
-    // biome-ignore-start lint/performance/noAwaitInLoops: one turn, then back.
     await page.setViewportSize(side);
     await page.setViewportSize(PHONE);
-    // biome-ignore-end lint/performance/noAwaitInLoops: one turn, then back.
   }
   await showWord(page, "flight");
   await expect.poll(() => offTheLetter(page, "flight")).toBe(ON_THE_LETTER);
@@ -314,7 +310,6 @@ test("stopping the motion among the words that come back shows the name", async 
         Math.round((poster.getBoundingClientRect().top / innerHeight) * 100)
       );
   for (const part of [0.1, 0.5, 0.9]) {
-    // biome-ignore-start lint/performance/noAwaitInLoops: one place, then the next.
     await page.locator("[data-echo]").evaluate((echo, along) => {
       const { height, top: from } = echo.getBoundingClientRect();
       scrollBy(0, from + (height - innerHeight) * along);
@@ -325,7 +320,6 @@ test("stopping the motion among the words that come back shows the name", async 
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await expect(pingo(page)).toBeVisible();
     expect(await top()).toBe(10);
-    // biome-ignore-end lint/performance/noAwaitInLoops: one place, then the next.
   }
 });
 
