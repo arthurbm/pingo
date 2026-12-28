@@ -77,9 +77,14 @@ const drawn = (page: Page) =>
     await new Promise(requestAnimationFrame);
   });
 
-/** What a phone does when it needs memory: the page hears nothing about it. */
+/**
+ * What a phone does when it needs memory: the page hears nothing about it. It
+ * sends nothing more either. A page without a connection gets it back for a
+ * moment while Chromium closes it, and one more try would reach the server.
+ */
 const killed = async (page: Page) => {
   await page.evaluate(() => {
+    window.fetch = () => new Promise(() => undefined);
     for (const farewell of ["visibilitychange", "pagehide"]) {
       window.addEventListener(
         farewell,
