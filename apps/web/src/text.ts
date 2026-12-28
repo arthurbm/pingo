@@ -470,7 +470,7 @@ const ptBR: Catalog = {
   archive: "Arquivo",
   archiveEmpty: "Nada no arquivo",
   archiveEmptyHint:
-    "Arquive uma nota para tirar da lista. A busca continua encontrando.",
+    "Arquive uma nota para tirar da grade. A busca continua encontrando.",
   archiveHint:
     "Estas notas saíram da grade. A busca ainda encontra todas, e quem via no trabalho continua vendo.",
   archiveNote: "Arquivar",
