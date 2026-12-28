@@ -6,12 +6,10 @@ import { Deliveries } from "./deliveries.ts";
 import type { NoteBook } from "./note-sync.ts";
 import { isPending, NoteSync } from "./note-sync.ts";
 
-/** The paper plane is close enough to landing for the mark to answer it. */
-const LANDING_MILLIS = 340;
 /** Without an answer by then, the honest word is pending. */
 const ANSWER_MILLIS = 2000;
 
-/** How a new **Note** was asked for. Only a tap sends the paper plane. */
+/** How a new **Note** was asked for. Pingo only nods after a tap. */
 export const NewNoteBy = Schema.Literals(["keys", "tap"]);
 
 const KeepingMessage = UiSchema.TaggedEnum({
@@ -50,14 +48,10 @@ export class AwaitAnswer extends Command.Service<AwaitAnswer>()(
       NoteSync,
       (sync) =>
         ({ by, id }) =>
-          Effect.sleep(by === "tap" ? LANDING_MILLIS : 0).pipe(
-            Effect.andThen(
-              sync.changes.pipe(
-                Stream.map((book) => outcomeOf(book, id)),
-                Stream.filter((outcome) => outcome !== undefined),
-                Stream.runHead
-              )
-            ),
+          sync.changes.pipe(
+            Stream.map((book) => outcomeOf(book, id)),
+            Stream.filter((outcome) => outcome !== undefined),
+            Stream.runHead,
             Effect.timeoutOption(ANSWER_MILLIS),
             Effect.map((answer) =>
               KeepingMessage.Answered({
@@ -91,8 +85,6 @@ const Nod = Command.make("PingoNods", {}, () =>
 export const Keeping = Component.define({
   message: KeepingMessage,
   model: Schema.Struct({
-    /** Grows with each paper plane. */
-    flight: Schema.Number,
     /** How many **Notes** the outcome is about. */
     notes: Schema.Number,
     outcome: Schema.NullOr(Schema.Literals(["kept", "pending"])),
@@ -110,9 +102,8 @@ export const Keeping = Component.define({
   },
   shares: { receives: ["LeftNote"], value: ({ model }) => model },
 }).make({
-  init: () => ({ flight: 0, notes: 1, outcome: null }),
+  init: () => ({ notes: 1, outcome: null }),
   update: {
-    // Without a tap there was no plane, so the mark says it all.
     Answered: ($, { by, outcome }) => {
       const next = $.evolve({ notes: 1, outcome }).run(Expire.make());
       return by === "tap" && outcome === "kept" ? next.run(Nod) : next;
@@ -121,10 +112,7 @@ export const Keeping = Component.define({
       $.evolve({ notes, outcome: "kept" }).run(Expire.make(), Nod),
     Expired: ($) => $.evolve({ outcome: null }),
     LeftNote: ($, { by, id }) =>
-      $.evolve({
-        flight: (flight) => (by === "tap" ? flight + 1 : flight),
-        outcome: null,
-      }).run(AwaitAnswer.make({ by, id })),
+      $.evolve({ outcome: null }).run(AwaitAnswer.make({ by, id })),
   },
 });
 

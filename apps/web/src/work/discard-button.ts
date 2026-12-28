@@ -1,10 +1,11 @@
 import { Schema } from "effect";
-import { Command, Component, Router, UiSchema } from "effect/ui";
+import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { askFirst } from "#ask-first";
 import { DiscardText } from "#notes/discard-text";
 import { AppRoute } from "#routes";
 import { text } from "#text";
+import { Leave } from "#way-out";
 
 const DiscardButtonMessage = UiSchema.TaggedEnum({
   Cancelled: {},
@@ -12,8 +13,6 @@ const DiscardButtonMessage = UiSchema.TaggedEnum({
   Confirmed: {},
   Discarded: { left: Schema.Boolean },
 });
-
-const Navigation = Router.navigable(AppRoute);
 
 /**
  * Gives up text that is nowhere else, once the person is sure. With nothing left
@@ -37,7 +36,11 @@ export const DiscardButton = Html.component({
           )
         ),
       Discarded: ($, { left }) =>
-        left ? $.model : $.run(Navigation.Notes.replace().pipe(Command.asNoop)),
+        left
+          ? $.model
+          : $.run(
+              Leave.make({ to: AppRoute.Home.href() }).pipe(Command.asNoop)
+            ),
     },
     view: (h, { open }) =>
       h.div.class("contents").children(
@@ -57,4 +60,4 @@ export const DiscardButton = Html.component({
         })
       ),
   })
-  .pipe(Component.provide(DiscardText.layer));
+  .pipe(Component.provide([DiscardText.layer, Leave.layer]));

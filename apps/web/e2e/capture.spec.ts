@@ -1,10 +1,14 @@
 import type { BrowserContext, Page, Route } from "@playwright/test";
-import { expect, test } from "./browsers.ts";
-import { startNote } from "./computer.ts";
-import { keptOnDevice } from "./device.ts";
+import { expect, PHONE, test } from "./browsers.ts";
+import { pick } from "./card.ts";
+import { backToNotes, inTheApp, startNote } from "./computer.ts";
+import { copiedOnDevice, keptOnDevice } from "./device.ts";
+import { seed } from "./people.ts";
 
 const WRITES = "**/api/notes/*";
 const PENDING = /Pendente/u;
+const FROM_ICON = [/^pelo ícone/u];
+const QUICK = [/^quase tudo/u];
 const MINUTE = 60_000;
 /** The script of the app, in its page. */
 const INDEX = /\/assets\/index-[\w-]+\.js/u;
@@ -21,24 +25,30 @@ const openPersonal = async (
   }
   await page.goto("/");
   await page.evaluate(() => navigator.serviceWorker.ready);
-  await expect(bodyOf(page)).toBeFocused();
+  await inTheApp(page);
+  return page;
+};
+
+/** The same, with a new note to write in. */
+const openWriting = async (...asked: Parameters<typeof openPersonal>) => {
+  const page = await openPersonal(...asked);
+  await startNote(page);
   return page;
 };
 
 const bodyOf = (page: Page) =>
   page.getByRole("textbox", { name: "Texto da nota" });
-const plus = (page: Page) => page.getByRole("button", { name: "Nova nota" });
 const rows = (page: Page) => page.getByRole("listitem");
 const saved = (page: Page) =>
   page.getByRole("status").getByText("Salvo", { exact: true });
 /** By role, because the editor just left stays in place, hidden. */
 const statusWith = (page: Page, text: string) =>
   page.getByRole("status").filter({ hasText: text });
-/** The mark on "Notas" says what became of the note just left. */
-const mark = (page: Page, outcome: "kept" | "pending") =>
-  page.locator(`[data-mark=${outcome}]:visible`);
-const openList = (page: Page) =>
-  page.getByRole("link", { exact: true, name: "Notas" }).tap();
+/** From one note to the next, as a phone does it. */
+const nextNote = async (page: Page) => {
+  await backToNotes(page);
+  await startNote(page);
+};
 
 /**
  * Acts while the page's clock stands still, until the server confirmed `text`.
@@ -67,9 +77,14 @@ const drawn = (page: Page) =>
     await new Promise(requestAnimationFrame);
   });
 
-/** What a phone does when it needs memory: the page hears nothing about it. */
+/**
+ * What a phone does when it needs memory: the page hears nothing about it. It
+ * sends nothing more either. A page without a connection gets it back for a
+ * moment while Chromium closes it, and one more try would reach the server.
+ */
 const killed = async (page: Page) => {
   await page.evaluate(() => {
+    window.fetch = () => new Promise(() => undefined);
     for (const farewell of ["visibilitychange", "pagehide"]) {
       window.addEventListener(
         farewell,
@@ -108,7 +123,7 @@ const serverNotes = async (browser: BrowserContext) => {
 test("the offline copy holds no private response and leaves the API alone", async ({
   phone,
 }) => {
-  const app = await openPersonal(phone);
+  const app = await openWriting(phone);
   await app.keyboard.type("privado");
   await expect(saved(app)).toBeVisible();
   await app.reload();
@@ -150,7 +165,11 @@ test("a personal browser can install Pingo", async ({ phone }) => {
   const { data, errors } = await devtools.send("Page.getAppManifest");
   expect(errors).toEqual([]);
   const manifest = JSON.parse(data ?? "{}");
-  expect(manifest).toMatchObject({ display: "standalone", start_url: "/" });
+  expect(manifest).toMatchObject({
+    display: "standalone",
+    shortcuts: [{ name: "Nova nota", url: "/new" }],
+    start_url: "/",
+  });
   for (const { sizes, src } of manifest.icons) {
     const size = await app.evaluate(async (url) => {
       const image = await createImageBitmap(await (await fetch(url)).blob());
@@ -257,7 +276,7 @@ test("the offline copy only takes one whole version", async ({ phone }) => {
     expect(await installAgain(app), url).toBe("redundant");
     await phone.unroute(url);
     await app.reload();
-    await expect(bodyOf(app)).toBeFocused();
+    await inTheApp(app);
   }
   expect(await installAgain(app)).toBe("activated");
 });
@@ -265,12 +284,12 @@ test("the offline copy only takes one whole version", async ({ phone }) => {
 test("a browser that stops being personal removes what it kept", async ({
   phone,
 }) => {
-  const app = await openPersonal(phone);
+  const app = await openWriting(phone);
   await app.keyboard.type("já está no servidor");
   await expect(saved(app)).toBeVisible();
   await expect
     .poll(() => leftOnDevice(app))
-    .toMatchObject({ rows: [2], workers: 1 });
+    .toMatchObject({ rows: [2, 2], workers: 1 });
   await app.evaluate(() =>
     localStorage.setItem("pingo-appearance", '{"theme":"grafite"}')
   );
@@ -280,19 +299,24 @@ test("a browser that stops being personal removes what it kept", async ({
 
   await expect
     .poll(() => leftOnDevice(app).catch(() => undefined))
-    .toEqual({ caches: [], install: null, rows: [0], storage: [], workers: 0 });
+    .toEqual({
+      caches: [],
+      install: null,
+      rows: [0, 0],
+      storage: [],
+      workers: 0,
+    });
 });
 
 test("captures made offline survive a restart and arrive once", async ({
   desktop,
   phone,
 }) => {
-  const app = await openPersonal(phone);
+  const app = await openWriting(phone);
   await phone.setOffline(true);
   await app.keyboard.type("primeira ideia");
-  await plus(app).tap();
+  await nextNote(app);
   await expect(bodyOf(app)).toHaveValue("");
-  await expect(bodyOf(app)).toBeFocused();
   await app.keyboard.type("segunda ideia");
   await expect(statusWith(app, "Pendente. Sem conexão")).toBeVisible();
   await keptOnDevice(app, "segunda ideia");
@@ -303,7 +327,7 @@ test("captures made offline survive a restart and arrive once", async ({
 
   await expect(bodyOf(again)).toBeFocused();
   await expect(bodyOf(again)).toHaveValue("segunda ideia");
-  await openList(again);
+  await backToNotes(again);
   await expect(rows(again).filter({ hasText: PENDING })).toHaveCount(2);
   await expect(again.getByText("Sem conexão.")).toBeVisible();
 
@@ -320,7 +344,7 @@ test("a killed app loses at most the last second and sends no duplicate", async 
   desktop,
   phone,
 }) => {
-  const app = await openPersonal(phone);
+  const app = await openWriting(phone);
   // The server applies the write and the phone never hears about it.
   await phone.route(WRITES, async (route) => {
     await route.fetch();
@@ -345,7 +369,7 @@ test("a killed app loses at most the last second and sends no duplicate", async 
 test("a reload right after a word loses nothing, even behind a slow write", async ({
   phone,
 }) => {
-  const app = await openPersonal(phone);
+  const app = await openWriting(phone);
   await app.evaluate(
     () =>
       new Promise<void>((resolve) => {
@@ -395,7 +419,7 @@ test("pending text waits for the owner who wrote it", async ({
   phone,
 }) => {
   const other = `${owner}-other`;
-  const app = await openPersonal(phone);
+  const app = await openWriting(phone);
   await phone.setOffline(true);
   await app.keyboard.type("segredo de quem escreveu");
   await keptOnDevice(app, "segredo de quem escreveu");
@@ -412,9 +436,7 @@ test("pending text waits for the owner who wrote it", async ({
   );
   await theirs.goto("/");
   await connected;
-  await expect(bodyOf(theirs)).toHaveValue("");
-  await openList(theirs);
-  await expect(theirs.getByText("Nenhuma nota aqui")).toBeVisible();
+  await expect(theirs.getByText("Suas notas aparecem aqui")).toBeVisible();
   await Promise.all([app.close(), theirs.close()]);
   expect(await serverNotes(await openBrowser(other))).toEqual([]);
 
@@ -431,16 +453,24 @@ test("an expired login keeps capturing and sends once the owner is back", async 
   owner,
   phone,
 }) => {
-  await (await openPersonal(phone)).close();
+  await seed(phone, ["já estava aqui"]);
+  const before = await openPersonal(phone);
+  await copiedOnDevice(before, "já estava aqui");
+  await before.close();
   await signInAs(phone, "");
 
   const app = await phone.newPage();
   await app.goto("/");
-  await expect(bodyOf(app)).toBeFocused();
+  await startNote(app);
   await app.keyboard.type("escrita sem login");
   await expect(statusWith(app, "Pendente. Entre de novo")).toBeVisible();
-  await openList(app);
+  await backToNotes(app);
   await expect(app.getByText("Sua entrada expirou.")).toBeVisible();
+  // Whoever has the phone now sees nothing but what is written here.
+  await expect(app.getByText("já estava aqui")).toHaveCount(0);
+  await app.reload();
+  await expect(app.getByText("escrita sem login")).toBeVisible();
+  await expect(app.getByText("já estava aqui")).toHaveCount(0);
   await expect(app.getByText("guardado neste aparelho")).toBeVisible();
   await expect(rows(app).filter({ hasText: PENDING })).toHaveCount(1);
 
@@ -450,23 +480,26 @@ test("an expired login keeps capturing and sends once the owner is back", async 
     document.dispatchEvent(new Event("visibilitychange"))
   );
   await expect(rows(app).filter({ hasText: PENDING })).toHaveCount(0);
-  expect(await serverNotes(desktop)).toEqual(["escrita sem login"]);
+  await expect(app.getByText("já estava aqui")).toBeVisible();
+  expect(await serverNotes(desktop)).toEqual([
+    "escrita sem login",
+    "já estava aqui",
+  ]);
 });
 
 test("two windows never send the same pending text twice", async ({
   desktop,
   phone,
 }) => {
-  const first = await openPersonal(phone);
+  const first = await openWriting(phone);
   await phone.setOffline(true);
   await first.keyboard.type("aberta aqui");
   await keptOnDevice(first, "aberta aqui");
 
   const second = await phone.newPage();
   await second.goto("/");
-  await expect(bodyOf(second)).toHaveValue("");
+  await inTheApp(second);
   await first.close();
-  await openList(second);
   await expect(rows(second).filter({ hasText: "aberta aqui" })).toBeVisible();
 
   await phone.setOffline(false);
@@ -476,7 +509,7 @@ test("two windows never send the same pending text twice", async ({
 
 /** Two windows of the phone, offline, with the same note open in both. */
 const twoWindowsOffline = async (phone: BrowserContext, text: string) => {
-  const first = await openPersonal(phone);
+  const first = await openWriting(phone);
   await first.keyboard.type(text);
   await expect(saved(first)).toBeVisible();
   const second = await phone.newPage();
@@ -506,7 +539,7 @@ test("a window leaves alone what another one did not send", async ({
 
   // The first window is done with that note, and keeps the next one instead.
   await first.bringToFront();
-  await plus(first).tap();
+  await nextNote(first);
   await first.keyboard.type("outra ideia");
   await keptOnDevice(first, "outra ideia");
   await killed(first);
@@ -548,7 +581,7 @@ test("the texts of two windows for one note both outlive them, once each", async
   await brief.goto("/");
   // Whoever comes back finds the text of the window that they left last.
   await expect(bodyOf(brief)).toHaveValue("lista um");
-  await openList(brief);
+  await backToNotes(brief);
   await expect(rows(brief)).toHaveCount(2);
   await expect(statusWith(brief, "só nesta janela")).toBeVisible();
   await killed(brief);
@@ -569,7 +602,7 @@ test("text the device refuses to keep can be copied and tried again", async ({
   phone,
 }) => {
   await phone.grantPermissions(["clipboard-read", "clipboard-write"]);
-  const app = await openPersonal(phone);
+  const app = await openWriting(phone);
   await app.evaluate(() => {
     const { put } = IDBObjectStore.prototype;
     IDBObjectStore.prototype.put = () => {
@@ -587,7 +620,9 @@ test("text the device refuses to keep can be copied and tried again", async ({
   const notice = app.getByRole("alert");
   await expect(notice).toContainText("só nesta janela");
   await expect(bodyOf(app)).toHaveValue("não cabe");
-  await expect(plus(app)).toBeInViewport({ ratio: 1 });
+  await expect(
+    app.getByRole("link", { name: "Voltar às notas" })
+  ).toBeInViewport({ ratio: 1 });
   await app.getByRole("button", { name: "Copiar meu texto" }).tap();
   await expect(app.getByText("Texto copiado")).toBeVisible();
   expect(await app.evaluate(() => navigator.clipboard.readText())).toBe(
@@ -609,26 +644,25 @@ test("text the device refuses to keep can be copied and tried again", async ({
   await expect(bodyOf(again)).toHaveValue("não cabe");
 });
 
-test("+ keeps the last keystroke and a double tap creates nothing", async ({
+test("going back keeps the last keystroke, and an empty note leaves nothing", async ({
   desktop,
   phone,
 }) => {
-  const app = await openPersonal(phone);
+  const app = await openWriting(phone);
   await app.keyboard.type("quase tud");
   // The last letter and the tap reach the page with nothing in between.
   await bodyOf(app).evaluate((node: HTMLTextAreaElement) => {
     node.setRangeText("o", node.value.length, node.value.length, "end");
     node.dispatchEvent(new InputEvent("input", { inputType: "insertText" }));
-    const button = node
+    node
       .closest("form")
-      ?.querySelector<HTMLButtonElement>('button[aria-label="Nova nota"]');
-    button?.click();
-    button?.click();
+      ?.querySelector<HTMLAnchorElement>("a[data-way-out]")
+      ?.click();
   });
-  await expect(bodyOf(app)).toHaveValue("");
-  await expect(bodyOf(app)).toBeFocused();
-  await plus(app).tap();
-  await plus(app).tap();
+  await expect(rows(app)).toHaveText(QUICK);
+  await startNote(app);
+  await backToNotes(app);
+  await startNote(app);
   await app.keyboard.type("outra");
   await expect(saved(app)).toBeVisible();
 
@@ -668,89 +702,75 @@ test("Ctrl+Enter starts a private note from one being edited", async ({
   ).toBeVisible();
 });
 
-test("a word the keyboard delivers after + is never lost", async ({
+/** A word that the keyboard did not finish. */
+const unfinished = (text: string) => ({
+  selectionEnd: text.length,
+  selectionStart: text.length,
+  text,
+});
+
+test("a word the keyboard delivers after the next note began is never lost", async ({
   desktop,
+  openBrowser,
+  owner,
   phone,
 }) => {
-  const app = await openPersonal(phone);
-  const devtools = await phone.newCDPSession(app);
-  /** Leaves a word unfinished in the keyboard and asks for another note. */
-  const composeThenPlus = async (text: string) => {
-    await devtools.send("Input.imeSetComposition", {
-      selectionEnd: text.length,
-      selectionStart: text.length,
-      text,
-    });
-    await plus(app).tap();
+  const tablet = await openBrowser(owner, {
+    ...PHONE,
+    viewport: { height: 768, width: 1024 },
+  });
+  const app = await tablet.newPage();
+  await app.goto("/");
+  await startNote(app);
+  const devtools = await tablet.newCDPSession(app);
+  /** The bar over the note has **+**, which leaves the cursor in the text. */
+  const next = () => app.getByRole("button", { name: "Nova nota" }).tap();
+  const composeThenNext = async (text: string) => {
+    await devtools.send("Input.imeSetComposition", unfinished(text));
+    await next();
     await expect(bodyOf(app)).toHaveValue("");
   };
   const insert = (text: string) => devtools.send("Input.insertText", { text });
 
   // The same word again: the first note has it, so the second stays empty.
   await app.keyboard.type("um ");
-  await composeThenPlus("lembrete");
+  await composeThenNext("lembrete");
   await insert("lembrete");
   await expect(bodyOf(app)).toHaveValue("");
 
   // A different word may be new text. It stays where it landed.
   await app.keyboard.type("dois ");
-  await composeThenPlus("recad");
+  await composeThenNext("recad");
   await insert("recado");
   await expect(bodyOf(app)).toHaveValue("recado");
 
   // Text for the old text area is saved in the old note.
   await app.keyboard.type(" três");
   const old = await bodyOf(app).elementHandle();
-  await plus(app).tap();
+  await next();
   await expect(bodyOf(app)).toHaveValue("");
   await old?.evaluate((node) => {
     (node as HTMLTextAreaElement).value += " atrasado";
     node.dispatchEvent(new InputEvent("input", { inputType: "insertText" }));
   });
 
+  // A phone goes back with the word still in its keyboard.
+  const small = await openWriting(phone);
+  await small.keyboard.type("quatro ");
+  await (await phone.newCDPSession(small)).send(
+    "Input.imeSetComposition",
+    unfinished("ditado")
+  );
+  await backToNotes(small);
+
   await expect
     .poll(() => serverNotes(desktop))
-    .toEqual(["dois recad", "recado três atrasado", "um lembrete"]);
-});
-
-test("+ confirms what was kept, and only calls it kept once it is", async ({
-  phone,
-}) => {
-  const app = await openPersonal(phone, { clock: true });
-  await app.keyboard.type("guardada");
-  await answered(app, "guardada", async () => {
-    await plus(app).tap();
-    await app.keyboard.type("já dá para escrever");
-  });
-  await expect(mark(app, "kept")).toBeVisible();
-  await expect(bodyOf(app)).toHaveValue("já dá para escrever");
-  await expect(mark(app, "kept")).toBeHidden();
-
-  await app.evaluate(() => {
-    const seen = new Set<string | undefined>();
-    Object.assign(window, { seen });
-    new MutationObserver(() => {
-      for (const node of document.querySelectorAll<HTMLElement>(
-        "[data-mark]"
-      )) {
-        seen.add(node.dataset.mark);
-      }
-    }).observe(document.body, { attributes: true, subtree: true });
-  });
-  await phone.setOffline(true);
-  await app.keyboard.type(" offline");
-  await plus(app).tap();
-  await expect(
-    app.getByRole("status").getByText("1 nota pendente")
-  ).toBeVisible();
-  await app.clock.fastForward(2500);
-  // Only this editor is left on screen. The other one took its mark with it.
-  await expect(mark(app, "pending")).toHaveCount(1);
-  expect(
-    await app.evaluate(() =>
-      Array.from((window as unknown as { seen: Set<string> }).seen)
-    )
-  ).not.toContain("kept");
+    .toEqual([
+      "dois recad",
+      "quatro ditado",
+      "recado três atrasado",
+      "um lembrete",
+    ]);
 });
 
 /** Moves the page's clock, as if the phone had stayed in a pocket. */
@@ -763,7 +783,7 @@ const later = (page: Page, millis: number) =>
 test("coming back within 15 minutes restores the note and the caret", async ({
   phone,
 }) => {
-  const app = await openPersonal(phone);
+  const app = await openWriting(phone);
   await app.keyboard.type("linha\n".repeat(60));
   await bodyOf(app).evaluate((node: HTMLTextAreaElement) => {
     node.setSelectionRange(200, 205);
@@ -791,10 +811,8 @@ test("coming back within 15 minutes restores the note and the caret", async ({
   const late = await phone.newPage();
   await later(late, 30 * MINUTE);
   await late.goto("/");
-  await expect(bodyOf(late)).toBeFocused();
-  await expect(bodyOf(late)).toHaveValue("");
-  await openList(late);
   await expect(rows(late)).toHaveCount(1);
+  await expect(bodyOf(late)).toHaveCount(0);
 });
 
 /** What the browser reports when the app leaves the screen and returns. */
@@ -816,20 +834,18 @@ const away = async (page: Page, millis: number) => {
   await turn("visible", millis);
 };
 
-test("an open app starts fresh after 15 minutes, except while reading", async ({
+test("an open app goes back to the grid after 15 minutes, except while reading", async ({
   phone,
 }) => {
-  const app = await openPersonal(phone);
+  const app = await openWriting(phone);
   await app.keyboard.type("texto de antes");
   await away(app, 14 * MINUTE);
   await drawn(app);
   await expect(bodyOf(app)).toHaveValue("texto de antes");
 
   await away(app, 15 * MINUTE);
-  await expect(bodyOf(app)).toHaveValue("");
-  await expect(bodyOf(app)).toBeFocused();
+  await expect(bodyOf(app)).toHaveCount(0);
 
-  await openList(app);
   await rows(app).getByRole("link", { name: "texto de antes" }).tap();
   const reading = app.getByRole("article").getByText("texto de antes");
   await expect(reading).toBeVisible();
@@ -850,34 +866,38 @@ test("an open app starts fresh after 15 minutes, except while reading", async ({
   ).toBeVisible();
 });
 
-test("+ stays on screen on a small phone with large text", async ({
-  openBrowser,
-  owner,
+test("the notes of the last time are there at once, also without a connection", async ({
+  phone,
 }) => {
-  // What is left of a 320 px phone above the keyboard.
-  const small = await openBrowser(owner, {
-    hasTouch: true,
-    isMobile: true,
-    locale: "pt-BR",
-    viewport: { height: 330, width: 320 },
-  });
-  const app = await openPersonal(small);
-  await app.addStyleTag({ content: "html { font-size: 200% }" });
-  await expect(plus(app)).toBeInViewport({ ratio: 1 });
+  await seed(phone, ["código do portão: 1234", "lista de compras"]);
+  const app = await openPersonal(phone);
+  await copiedOnDevice(app, "código do portão");
+  await killed(app);
 
-  await app
-    .getByRole("textbox", { name: "Título opcional" })
-    .fill("um título bem comprido que ocupa várias linhas ".repeat(4));
-  await bodyOf(app).fill("texto longo ".repeat(300));
-  await small.setOffline(true);
-  await bodyOf(app).pressSequentially("fim");
-  await expect(statusWith(app, "Pendente. Sem conexão")).toBeVisible();
+  await phone.setOffline(true);
+  const again = await phone.newPage();
+  await again.goto("/");
+  await expect(rows(again)).toHaveCount(2);
+  await rows(again).getByRole("link", { name: "código do portão" }).tap();
+  await expect(again.getByRole("article")).toContainText("1234");
+  await backToNotes(again);
 
-  await expect(plus(app)).toBeInViewport({ ratio: 1 });
-  // Text never runs under the button: a tap in its middle reaches it.
-  await plus(app).tap();
-  await expect(bodyOf(app)).toHaveValue("");
-  expect(
-    await app.evaluate(() => document.documentElement.scrollWidth)
-  ).toBeLessThanOrEqual(320);
+  // What goes away on another device leaves here with the first answer.
+  await phone.setOffline(false);
+  const other = await phone.newPage();
+  await other.goto("/");
+  await pick(other, "lista de compras", "Mover para a Lixeira");
+  await expect(rows(again)).toHaveCount(1);
+});
+
+test("the icon of the app starts a note, with the grid under it", async ({
+  phone,
+}) => {
+  const app = await openPersonal(phone);
+  await phone.setOffline(true);
+  await app.goto("/new");
+  await expect(bodyOf(app)).toBeFocused();
+  await app.keyboard.type("pelo ícone");
+  await app.goBack();
+  await expect(rows(app)).toHaveText(FROM_ICON);
 });

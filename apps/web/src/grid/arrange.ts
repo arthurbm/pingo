@@ -174,6 +174,23 @@ const UNUSED = 0.5;
 /** Cards that all have the same width make a dull row. */
 const DULL = 3;
 
+/**
+ * On a phone, how much worse a short text is alone in its row than beside
+ * another one, and how many lines it may have there to count as short.
+ */
+const ALONE = 14;
+const SHORT = 4;
+
+/** What a row costs more because its only card could share it. */
+const aloneIn = (shapes: readonly Shape[], start: number, columns: number) => {
+  const half = shapes[start]?.at[NARROWEST];
+  const isShort = half !== undefined && half.lines <= SHORT;
+  // The last one of all has nobody to share with.
+  return columns === 2 * NARROWEST && isShort && start < shapes.length - 1
+    ? ALONE
+    : 0;
+};
+
 const rowOf = (
   shapes: readonly Shape[],
   start: number,
@@ -307,7 +324,9 @@ class Search {
       );
       for (const row of rows) {
         const count = row.spans.length;
-        const cost = row.cost + this.costAt(start + count);
+        const alone =
+          count === 1 ? aloneIn(this.#shapes, start, this.#columns) : 0;
+        const cost = row.cost + alone + this.costAt(start + count);
         offer(cost, count, () => ({
           cost,
           count,

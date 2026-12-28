@@ -1,11 +1,10 @@
-import { Effect, Schema } from "effect";
+import { Schema } from "effect";
 import { Command, Router, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
 import { CoversPingo } from "#mascot/covers";
 import { CopyNotice, copyNotice } from "#notes/copy-notice";
 import { FocusReader } from "#notes/focus-reader";
-import { appearAtOnce } from "#notes/slide";
 import { AppRoute } from "#routes";
 import { text } from "#text";
 import { Toast, toast } from "#toast";
@@ -20,13 +19,6 @@ const SearchViewMessage = UiSchema.TaggedEnum({
   Opened: { id: Schema.String },
   PressedShortcut: {},
 });
-
-/** Whoever searches wants the text, not a way through the list. */
-const AppearAtOnce = Command.make("AppearAtOnce", {}, () =>
-  Effect.sync(appearAtOnce)
-)
-  .make()
-  .pipe(Command.asNoop);
 
 const goOn = GoOn.make().pipe(Command.asNoop);
 const Navigation = Router.navigable(AppRoute);
@@ -68,13 +60,11 @@ export const SearchView = Html.component({
         .send(Toast, toast.Withdrawn())
         .run(
           goOn,
-          AppearAtOnce,
           Navigation.ReadNote.push({ params: { id } }).pipe(Command.asNoop)
         ),
     Opened: ($, { id }) =>
       $.send(Search, search.Closed()).run(
         goOn,
-        AppearAtOnce,
         Navigation.ReadNote.push({ params: { id } }).pipe(Command.asNoop),
         FocusReader.make({ id }).pipe(Command.asNoop)
       ),

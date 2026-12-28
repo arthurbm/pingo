@@ -100,9 +100,17 @@ const wrap = (lines: readonly Line[], width: number) => {
   return { count, written };
 };
 
-/** How many columns fit in this width, in rem. */
-export const columnsIn = (width: number) =>
-  Math.max(1, Math.floor((width + GAP) / COLUMN));
+/** The least room for two cards beside each other, in rem: a small phone. */
+const PAIR = 19;
+
+/**
+ * How many columns fit in this width, in rem. On a phone they are narrower, so
+ * that two short notes share a row there too.
+ */
+export const columnsIn = (width: number) => {
+  const columns = Math.max(1, Math.floor((width + GAP) / COLUMN));
+  return width >= PAIR ? Math.max(2 * NARROWEST, columns) : columns;
+};
 
 /** Its lines, ready to break at any width. */
 const measured = ({ brief, start, title }: Preview, widthOf: WidthOf) => {

@@ -5,22 +5,27 @@ const BODY = /Note text|Texto da nota/u;
 const NEW = /New note|Nova nota/u;
 const NOTES = /^(?:Notes|Notas)$/u;
 
-/** The grid, which is what a computer shows. */
+/** The grid, which is where the app opens. */
 export const gridOf = (page: Page) =>
   page.getByRole("navigation", { name: NOTES });
 
-/** A new **Note** on a computer, which opens no editor by itself. */
+/** A new **Note**, from the grid. */
 export const startNote = async (page: Page) => {
   await page.getByRole("button", { name: NEW }).click();
   const body = page.getByRole("textbox", { name: BODY });
   await expect(body).toBeFocused();
+  if ((page.viewportSize()?.width ?? 0) < 768) {
+    // It fills a phone, a moment after it opened.
+    await expect(gridOf(page)).toBeHidden();
+  }
   return body;
 };
 
-/** Until the app is open: ready to write on a phone, on the grid elsewhere. */
-export const inTheApp = async (page: Page) => {
-  const { width = 0 } = page.viewportSize() ?? {};
-  await (width < 768
-    ? expect(page.getByRole("textbox", { name: BODY })).toBeFocused()
-    : expect(gridOf(page)).toBeVisible());
+/** Closes the **Note** on a phone, with the arrow at the top. */
+export const backToNotes = async (page: Page) => {
+  await page.getByRole("link", { name: "Voltar às notas" }).click();
+  await expect(page.getByRole("textbox", { name: BODY })).toBeHidden();
 };
+
+/** Until the app is open. */
+export const inTheApp = (page: Page) => expect(gridOf(page)).toBeVisible();

@@ -1,4 +1,3 @@
-import type { Gesture } from "@pingo/mascot";
 import { Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema } from "effect/ui";
@@ -9,7 +8,7 @@ import { DeleteAccount } from "./browsers/delete-account.ts";
 import { SignOut } from "./browsers/sign-out.ts";
 import { Icon } from "./icons.ts";
 import { MovingPingo } from "./mascot/face.ts";
-import type { Trouble } from "./notes/note-trouble.ts";
+import { faceOf } from "./mascot/trouble-face.ts";
 import { NoteTrouble } from "./notes/note-trouble.ts";
 import { AppRoute } from "./routes.ts";
 import { text } from "./text.ts";
@@ -47,14 +46,6 @@ const items = [
 
 const itemLook =
   "flex min-h-12 cursor-pointer items-center gap-3.5 rounded-xl px-3 py-1.5 leading-5.5 font-medium text-fg outline-none data-highlighted:bg-tint [&_svg]:text-soft";
-
-/** How he shows what the words beside him say. */
-const faceOf: Record<NonNullable<Trouble>, Gesture> = {
-  atRisk: "blocked",
-  refused: "blocked",
-  slow: "working",
-  unreachable: "waiting",
-};
 
 /**
  * Pingo himself, who opens the menu of the app: everything that is not about

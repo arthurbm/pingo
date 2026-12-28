@@ -2,6 +2,7 @@ import type { Browser, Page } from "@playwright/test";
 import { devices } from "@playwright/test";
 import { CHROME, expect, PHONE, test } from "../e2e/browsers.ts";
 import { rowOf } from "../e2e/card.ts";
+import { backToNotes, startNote } from "../e2e/computer.ts";
 import { away } from "../e2e/device.ts";
 import { asPage, pickAccount, seed } from "../e2e/people.ts";
 import { atRest } from "../e2e/sheet.ts";
@@ -158,15 +159,18 @@ test("photograph the app", async ({ openBrowser }) => {
   await photograph(phone, "start");
   await button(phone, "Entrar com o Google").click();
   await pickAccount(phone, ANA);
-  await expect(textOf(phone)).toBeFocused();
-  await photograph(phone, "editor");
+  await expect(phone.getByText("Suas notas aparecem aqui")).toBeVisible();
 
   // Every day.
   await seed(phone.context(), AT_HOME);
+  await expect(phone.getByRole("listitem")).toHaveCount(AT_HOME.length);
+  await startNote(phone);
+  await photograph(phone, "editor");
   await phone.keyboard.type(FIRST_NOTE);
   await saved(phone);
   await photograph(phone, "saved");
-  await button(phone, "Nova nota").click();
+  await backToNotes(phone);
+  await startNote(phone);
   await expect(textOf(phone)).toHaveValue("");
   await phone.context().setOffline(true);
   await phone.keyboard.type(IN_THE_TUNNEL);
@@ -174,9 +178,8 @@ test("photograph the app", async ({ openBrowser }) => {
   await photograph(phone, "offline");
   await phone.context().setOffline(false);
   await saved(phone);
-  await phone.getByRole("link", { exact: true, name: "Notas" }).click();
+  await backToNotes(phone);
   await expect(phone.getByRole("listitem")).toHaveCount(AT_HOME.length + 2);
-  await photograph(phone, "list");
 
   // Her own computer needs only Google, and the phone hears of it.
   const laptop = await open(HERS);
@@ -201,6 +204,13 @@ test("photograph the app", async ({ openBrowser }) => {
   });
   expect(made.ok()).toBe(true);
   await seed(phone.context(), FOR_WORK, { collection, hold: 0 });
+  // Once nothing says any more that it just came.
+  await phone.clock.fastForward(10_000);
+  await expect(phone.getByText("Nova", { exact: true })).toHaveCount(0);
+  await phone.evaluate(() =>
+    document.querySelector("[data-grid]")?.scrollTo({ top: 0 })
+  );
+  await photograph(phone, "list");
   const work = await open(AT_WORK);
   const choice = work.getByRole("link", { name: "Mostrar o QR code" });
   await expect(choice).toBeVisible();
@@ -209,7 +219,6 @@ test("photograph the app", async ({ openBrowser }) => {
   const code = work.getByLabel(CODE);
   await expect(code).toBeVisible();
   await photograph(work, "work-qr");
-  await phone.getByRole("link", { name: "Voltar ao texto" }).click();
   await button(phone, "Pingo, menu").click();
   await phone
     .getByRole("menuitem", { name: "Liberar computador do trabalho" })
@@ -226,9 +235,8 @@ test("photograph the app", async ({ openBrowser }) => {
   await expect(work.getByText("Vê só Trabalho, até ")).toBeVisible();
 
   // A note goes to work, five seconds after the choice.
-  await phone.getByRole("link", { name: "Voltar às notas" }).click();
-  await button(phone, "Nova nota").click();
-  await expect(textOf(phone)).toBeFocused();
+  await phone.getByRole("link", { name: "Voltar às notas" }).last().click();
+  await startNote(phone);
   await phone.keyboard.type(PROMPT);
   await saved(phone);
   await button(phone, "Destino:").click();
@@ -256,6 +264,7 @@ test("photograph the app", async ({ openBrowser }) => {
   await expect(button(phone, "Nota privada")).toBeVisible();
   await photograph(phone, "come-back");
   await button(phone, "Nota privada").click();
+  await backToNotes(phone);
 
   // Found and copied with the keyboard.
   await work.keyboard.press("Control+k");
@@ -304,9 +313,8 @@ test("photograph the app", async ({ openBrowser }) => {
   // What a note can do on the phone, and the way back from a mistake.
   const menuOf = async (note: string) => {
     await phone.goto("/notes");
-    await rowOf(phone, note)
-      .getByRole("button", { name: "Mais ações" })
-      .click();
+    await rowOf(phone, note).scrollIntoViewIfNeeded();
+    await rowOf(phone, note).getByRole("link").dispatchEvent("contextmenu");
     await expect(phone.getByRole("menu")).toBeVisible();
   };
   await menuOf(recipe);
@@ -426,7 +434,7 @@ test("photograph the app", async ({ openBrowser }) => {
   await phone.goto("/browsers");
 
   // She leaves for good.
-  await phone.getByRole("link", { name: "Voltar ao texto" }).click();
+  await phone.getByRole("link", { name: "Voltar às notas" }).click();
   await button(phone, "Pingo, menu").click();
   await phone.getByRole("menuitem", { name: "Apagar conta" }).click();
   const goodbye = phone.getByRole("alertdialog", { name: "Apagar sua conta?" });

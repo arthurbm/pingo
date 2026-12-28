@@ -3,10 +3,12 @@ import { Effect, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Mount, Router, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
+import { flyPlane, middleOf } from "#flight";
 import { FilterBar } from "#focus/filter-bar";
 import type { FocusOn } from "#focus/focus";
 import { Focus, isInFocus } from "#focus/focus";
 import { nothingInFocus } from "#focus/nothing-in-focus";
+import { usedPointer } from "#last-input";
 import { MovesItems } from "#moves/move-items";
 import { Moves } from "#moves/moves";
 import { missingFrom } from "#notes/absence";
@@ -39,7 +41,7 @@ import type { Measured } from "./measure-room.ts";
 import { MeasureRoom } from "./measure-room.ts";
 import { isMoveKey, MOVE_KEYS, NEARBY, neighbour } from "./neighbour.ts";
 import type { CardEvents } from "./note-card.ts";
-import { noteCard } from "./note-card.ts";
+import { noteCard, touch } from "./note-card.ts";
 import { pinnedCards } from "./pinned-cards.ts";
 import { pinnedRows } from "./pinned-rows.ts";
 import { GAP, LINE } from "./shape.ts";
@@ -66,7 +68,7 @@ const NoteGridMessage = UiSchema.TaggedEnum({
   ClickedShowNew: {},
   Copied: { id: Schema.String },
   FailedCopy: { id: Schema.String },
-  Focused: { id: Schema.String },
+  Focused: { byTouch: Schema.Boolean, id: Schema.String },
   LeftFocus: {},
   Measured: { size: Size },
   /** What came is not new any more. */
@@ -132,6 +134,22 @@ class BringUp extends Command.Service<BringUp>()("grid/BringUp", {
     })
   );
 }
+
+/** The new **Note** flies from where it was written to its card. */
+const LandOnCard = Command.make(
+  "LandOnCard",
+  { args: { id: Schema.String }, mode: "switch" },
+  ({ id }) =>
+    whenDrawn(cardAt(id), (card) => {
+      if (usedPointer()) {
+        flyPlane(
+          { x: innerWidth / 2, y: innerHeight * 0.45 },
+          middleOf(card.getBoundingClientRect()),
+          "kept"
+        );
+      }
+    })
+);
 
 /** Keeps in sight what was there before the grid got another size. */
 const ShowAgain = Command.make(
@@ -277,9 +295,22 @@ const standing = (book: NoteBook | undefined, count: number) => {
     case "signedOut":
       return false;
     default:
-      return text.connecting;
+      return book?.copied
+        ? count > 0 && text.noteCount(count)
+        : text.connecting;
   }
 };
+
+/** On a phone it only takes a line where it says that something is missing. */
+const standingLook = (book: NoteBook | undefined) =>
+  [
+    "text-[0.8125rem] text-soft max-md:w-full max-md:px-4 max-md:pb-2 max-md:empty:hidden",
+    (book?.connection === "live" ||
+      (book?.copied && book.connection === "connecting")) &&
+      "max-md:sr-only",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
 /** What a card says of the place of its **Note**. */
 const aboutPlace = (book: NoteBook, note: LocalNote, atWork: boolean) => {
@@ -290,6 +321,7 @@ const aboutPlace = (book: NoteBook, note: LocalNote, atWork: boolean) => {
     note.collection === null ? undefined : place.name,
     place.icon,
     place.color,
+    place.paper,
     atWork ? undefined : visibilityWords[visibilityOf(book, note, null)],
   ] as const;
 };
@@ -320,7 +352,8 @@ const keptWords = (book: NoteBook | undefined, { collection }: LocalNote) =>
 
 const cardEvents: CardEvents<typeof NoteGridMessage.Type> = {
   asked: (menu) => NoteGridMessage.AskedMenu({ menu }),
-  focused: (id) => NoteGridMessage.Focused({ id }),
+  focused: (id) =>
+    NoteGridMessage.Focused({ byTouch: touch.matches && usedPointer(), id }),
   archived: (id) => NoteGridMessage.ClickedArchive({ id }),
 };
 
@@ -442,7 +475,10 @@ export const NoteGrid = Html.component({
         return back === null
           ? told
           : told.run(
-              FocusCard.make({ id: back, whole: there }).pipe(Command.asNoop)
+              FocusCard.make({ id: back, whole: there }).pipe(Command.asNoop),
+              ...(there && id === $.model.fresh
+                ? [LandOnCard.make({ id }).pipe(Command.asNoop)]
+                : [])
             );
       },
       ChangedCover: ($, { left }) => {
@@ -542,13 +578,22 @@ export const NoteGrid = Html.component({
           .run(
             Navigation.ReadNote.push({ params: { id } }).pipe(Command.asNoop)
           ),
-      Focused: ($, { id }) =>
-        $.evolve({
-          current: id,
-          focused: true,
-          held: (held) => orderOf(bookOf($.queries.book), held, $.reads.focus),
-          moving: false,
-        }),
+      Focused: ($, { byTouch, id }) =>
+        byTouch
+          ? // A finger does not stay on a card, so nothing waits for it.
+            $.evolve({
+              current: id,
+              focused: false,
+              held: (held) => ($.model.scrolled ? held : null),
+              moving: false,
+            })
+          : $.evolve({
+              current: id,
+              focused: true,
+              held: (held) =>
+                orderOf(bookOf($.queries.book), held, $.reads.focus),
+              moving: false,
+            }),
       LeftFocus: ($) => {
         if ($.model.moving) {
           // The card it was on is gone. The next one has it in a moment.
@@ -691,19 +736,21 @@ export const NoteGrid = Html.component({
         .children(
           h.header
             .class(
-              "flex min-h-12 flex-none flex-wrap items-center gap-x-3 px-6 max-md:px-4"
+              "flex flex-none flex-wrap items-center gap-x-3 md:min-h-12 md:px-6"
             )
             .children(
-              h.h1.class("font-semibold text-fg text-lg").children(text.notes),
+              h.h1
+                .class("font-semibold text-fg text-lg max-md:sr-only")
+                .children(text.notes),
               h.span
-                .class("text-[0.8125rem] text-soft")
+                .class(standingLook(book))
                 .children(standing(book, total + arrived)),
               FilterBar(h, {})
             ),
           h.div
             .attr("data-grid", "")
             .class(
-              "relative min-h-0 flex-1 overflow-y-auto px-6 pb-6 [overflow-anchor:none] [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] max-md:px-4"
+              "relative min-h-0 flex-1 overflow-y-auto px-6 pb-6 max-md:pb-24 [overflow-anchor:none] [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] max-md:px-4"
             )
             .on("scroll", ({ top }) => {
               if (!size) {

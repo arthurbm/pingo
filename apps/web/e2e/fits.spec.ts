@@ -1,5 +1,6 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, PHONE, test } from "./browsers.ts";
+import { startNote } from "./computer.ts";
 import { asPage, seed } from "./people.ts";
 
 /** Every active note, as the server has it. */
@@ -70,7 +71,7 @@ const withArrival = (page: Page) =>
     });
   });
 
-test("+ stays on screen whatever else the editor has to say", async ({
+test("the way back stays on screen whatever else the editor has to say", async ({
   openBrowser,
   owner,
 }) => {
@@ -83,7 +84,7 @@ test("+ stays on screen whatever else the editor has to say", async ({
   const page = await phone.newPage();
   await withArrival(page);
   await page.goto("/");
-  const body = page.getByRole("textbox", { name: "Texto da nota" });
+  const body = await startNote(page);
   await body.fill("base");
   await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
 
@@ -105,7 +106,8 @@ test("+ stays on screen whatever else the editor has to say", async ({
   await expect(page.getByText("As duas versões foram guardadas")).toBeVisible();
   await expect(page.getByText("Um novo aparelho entrou")).toBeVisible();
 
-  const plus = page.getByRole("button", { name: "Nova nota" });
+  const back = page.getByRole("link", { name: "Voltar às notas" });
+  const place = page.getByRole("button", { name: "Destino:" });
   for (const [width, height, size] of [
     [320, 640, 200],
     [412, 839, 200],
@@ -116,9 +118,11 @@ test("+ stays on screen whatever else the editor has to say", async ({
     await page.evaluate((percent) => {
       document.documentElement.style.fontSize = `${percent}%`;
     }, size);
-    await expect.soft(plus, `${width} px, ${size}%`).toBeInViewport({
-      ratio: 1,
-    });
+    for (const action of [back, place]) {
+      await expect.soft(action, `${width} px, ${size}%`).toBeInViewport({
+        ratio: 1,
+      });
+    }
   }
 });
 
@@ -180,5 +184,10 @@ test("large text on a small phone leaves every action within reach", async ({
   await page.goto("/notes");
   await page.getByRole("link", { name: "uma ideia" }).tap();
   await expect(page.getByRole("article")).toBeVisible();
+  await fits();
+  await page.goto("/new");
+  await expect(
+    page.getByRole("textbox", { name: "Texto da nota" })
+  ).toBeFocused();
   await fits();
 });

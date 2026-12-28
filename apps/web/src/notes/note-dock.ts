@@ -4,15 +4,12 @@ import { Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { LabelsButton } from "#labels/labels-button";
 import { DestinationPicker } from "./destination-picker.ts";
-import { NewNoteBy } from "./keeping.ts";
-import { NewNoteButton } from "./new-note-button.ts";
 import { NotePaused } from "./note-paused.ts";
 import { PausedNote } from "./paused-note.ts";
 import { UndoMove } from "./undo-move.ts";
 
 /** What an editor passes on to whoever arranges the screen. */
 export const noteDockEvents = {
-  AskedNewNote: { by: NewNoteBy },
   /** They came back to a **Note** visible at work and want another place. */
   AskedPrivateNote: {},
 };
@@ -20,8 +17,7 @@ const NoteDockMessage = UiSchema.TaggedEnum(noteDockEvents);
 const NoteDockEvents = UiSchema.TaggedEnum(noteDockEvents);
 
 /**
- * Under the text: where the **Note** goes and **+**, or the question that
- * pauses it.
+ * Under the text: where the **Note** goes, or the question that pauses it.
  */
 export const NoteDock = Html.component({
   events: NoteDockEvents,
@@ -36,7 +32,6 @@ export const NoteDock = Html.component({
   .make({
     init: () => null,
     update: {
-      AskedNewNote: ($, { by }) => $.emit(NoteDockEvents.AskedNewNote({ by })),
       AskedPrivateNote: ($) => $.emit(NoteDockEvents.AskedPrivateNote()),
     },
     view: (h) => {
@@ -56,13 +51,7 @@ export const NoteDock = Html.component({
               props: { id },
             }),
           !paused && DestinationPicker(h, { props: { id } }),
-          !paused && LabelsButton(h, { props: { id, look: "dock" } }),
-          !paused &&
-            h.div
-              .class("flex-none md:hidden")
-              .children(
-                NewNoteButton(h, NoteDockMessage.AskedNewNote({ by: "tap" }))
-              )
+          !paused && LabelsButton(h, { props: { id, look: "dock" } })
         );
     },
   })

@@ -268,7 +268,7 @@ export const MovesItems = Mount.make(
             childList: true,
             subtree: true,
           });
-          // Another size of the list or of its letters is no movement.
+          // Another size of the grid or of its letters is no movement.
           const resized = new ResizeObserver(measure);
           resized.observe(list);
           list.addEventListener("scroll", scroll, { passive: true });

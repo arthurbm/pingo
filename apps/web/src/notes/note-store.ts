@@ -1,6 +1,8 @@
 import { Context, Effect, Layer } from "effect";
 import type { IDBPDatabase } from "idb";
 import { ThisBrowser } from "#this-browser";
+import type { ActiveCopy } from "./active-copy.ts";
+import { makeActiveKeeper, readActive } from "./active-copy.ts";
 import type { LastPlace } from "./last-place.ts";
 import type { NoteDatabase } from "./note-database.ts";
 import { isErased, openDatabase } from "./note-database.ts";
@@ -14,9 +16,15 @@ export interface Leftovers {
   readonly records: readonly NoteRecord[];
 }
 
+/** What the device had when this window opened. */
+interface Opened extends Leftovers {
+  /** The active **Notes** as last heard of, if there is a copy to show. */
+  readonly active: ActiveCopy | undefined;
+}
+
 /**
  * What this browser keeps on the device between openings: text the server has
- * not confirmed and the **Note** that was open. Only a personal browser keeps
+ * not confirmed, the **Note** that was open and a copy of the active ones. Only a personal browser keeps
  * anything, and each owner only ever gets their own back.
  */
 export class NoteStore extends Context.Service<
@@ -26,10 +34,14 @@ export class NoteStore extends Context.Service<
     readonly failed: () => boolean;
     /** Writes now. Resolves when it is on the device or has failed. */
     readonly flush: () => Promise<void>;
+    /** Hides the copy of the active **Notes** until it is kept again. */
+    readonly hideActive: () => void;
     /** Keeps a record as it is now, or stops keeping it. */
     readonly keep: (id: string, record: NoteRecord | undefined) => void;
+    /** Keeps the active **Notes**, as `current` says once it is time. */
+    readonly keepActive: (current: () => ActiveCopy) => void;
     readonly keepPlace: (place: LastPlace) => void;
-    readonly opened: Leftovers;
+    readonly opened: Opened;
     /** Hears about failures, recoveries and other windows' leftovers. */
     readonly watch: (watcher: StoreWatcher) => void;
   }
@@ -55,9 +67,11 @@ const nothing: Leftovers = { place: undefined, records: [] };
 const keepsNothing = NoteStore.of({
   failed: () => false,
   flush: () => Promise.resolve(),
+  hideActive: () => undefined,
   keep: () => undefined,
+  keepActive: () => undefined,
   keepPlace: () => undefined,
-  opened: nothing,
+  opened: { ...nothing, active: undefined },
   watch: () => undefined,
 });
 
@@ -124,6 +138,8 @@ const claim = async (
 };
 
 const openStore = async (owner: string): Promise<typeof NoteStore.Service> => {
+  // At the same time as the rest, so that nothing waits for it alone.
+  const reading = readActive(owner);
   const page = crypto.randomUUID();
   const watchers = new Set<StoreWatcher>();
   /** What the next write changes. `undefined` removes the record. */
@@ -290,9 +306,17 @@ const openStore = async (owner: string): Promise<typeof NoteStore.Service> => {
     connection = undefined;
   }
 
+  const active = await reading;
+  const keeper = makeActiveKeeper(owner, active);
+
   return NoteStore.of({
     failed: () => failed,
-    flush,
+    flush: () => {
+      keeper.flush();
+      return flush();
+    },
+    hideActive: keeper.hide,
+    keepActive: keeper.keep,
     keep: (id, record) => {
       if (record || stored.has(id) || waiting.has(id)) {
         latest.set(id, record);
@@ -305,7 +329,7 @@ const openStore = async (owner: string): Promise<typeof NoteStore.Service> => {
       waitingPlace = place;
       schedule();
     },
-    opened,
+    opened: { ...opened, active },
     watch: (watcher) => watchers.add(watcher),
   });
 };

@@ -14,12 +14,12 @@ const isUntouched = (note: LocalNote | undefined) =>
   (isEmpty(note) && note.collection === null && note.labels.length === 0);
 
 /**
- * Closes one **Note** and readies the opening editor for another. The text goes
+ * Closes one **Note** and readies an editor for another. The text goes
  * to the device and the server at once.
  */
 export class StartNote extends Command.Service<StartNote>()("notes/StartNote", {
   args: {
-    /** The **Note** of the opening editor now. */
+    /** The ID that the next **Note** has now. */
     captureId: Schema.String,
     /** The **Note** being left, if one was being written. */
     leaving: Schema.NullOr(Schema.String),

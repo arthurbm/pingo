@@ -16,6 +16,7 @@ const bookOf = (bodies: readonly string[]): NoteBook => ({
   limited: null,
   device: "kept",
   inbox: true,
+  copied: true,
   left: [],
   notes: new Map(
     bodies.map((body, index): [string, LocalNote] => [

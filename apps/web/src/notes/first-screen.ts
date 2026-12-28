@@ -12,7 +12,11 @@ export class FirstScreen extends Context.Service<FirstScreen, Opening>()(
     Effect.gen(function* () {
       const { opened } = yield* NoteStore;
       const when = situation(yield* Clock.currentTimeMillis);
-      return openingOf(opened.place, location.pathname, when);
+      const { place, records } = opened;
+      // An editor that nobody wrote in is nothing to come back to.
+      const isBlank =
+        place?.kind === "edit" && !records.some(({ id }) => id === place.id);
+      return openingOf(isBlank ? undefined : place, location.pathname, when);
     })
   );
 }

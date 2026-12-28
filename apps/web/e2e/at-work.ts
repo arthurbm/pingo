@@ -69,7 +69,7 @@ export const openBoth = async (
   await expect(
     work.getByText(`Vê só ${collections.join(" e ")}, até `)
   ).toBeVisible();
-  await app.getByRole("link", { name: "Voltar às notas" }).click();
+  await app.getByRole("link", { name: "Voltar às notas" }).last().click();
   await inTheApp(app);
   return { app, work };
 };

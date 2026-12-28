@@ -11,6 +11,7 @@ import type { NoteBook } from "#notes/note-sync";
 import { AppRoute } from "#routes";
 import { TakeCursor } from "#take-cursor";
 import { listOf, text, untilOf } from "#text";
+import { wayOut } from "#way-out";
 import {
   AllowMessage,
   CreateFirst,
@@ -215,7 +216,7 @@ export const AllowWork = Html.component({
       const words = (what: string) =>
         h.p.attr("role", "status").class(look.text).children(what);
       const backToNotes = h.a
-        .attr("href", AppRoute.Capture.href())
+        .attrs({ ...wayOut, href: AppRoute.Home.href() })
         .class("press mt-5 inline-flex items-center justify-center", look.plain)
         .children(text.backToNotes);
 
@@ -391,8 +392,9 @@ export const AllowWork = Html.component({
               .children(titleOf(step)),
             h.a
               .attrs({
+                ...wayOut,
                 "aria-label": h.props.close,
-                href: AppRoute.Capture.href(),
+                href: AppRoute.Home.href(),
               })
               .class(
                 "ml-auto grid size-tap flex-none place-items-center rounded-xl text-text"

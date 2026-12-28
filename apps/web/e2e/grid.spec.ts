@@ -153,7 +153,7 @@ test("letting a work computer in opens over the grid, and Escape closes it", asy
   await expect(gridOf(page)).toBeAttached();
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
-  await expect(page).toHaveURL("/notes");
+  await expect(page).toHaveURL("/");
 });
 
 test("a phone turned on its side keeps open what it was writing", async ({
@@ -167,8 +167,7 @@ test("a phone turned on its side keeps open what it was writing", async ({
     });
   });
   await page.goto("/");
-  const body = page.getByRole("textbox", { name: "Texto da nota" });
-  await expect(body).toBeFocused();
+  const body = await startNote(page);
   await page.keyboard.type("metade");
   const { height, width } = page.viewportSize() ?? { height: 0, width: 0 };
   await page.setViewportSize({ height: width, width: height });
@@ -176,8 +175,7 @@ test("a phone turned on its side keeps open what it was writing", async ({
   await expect(body).toBeFocused();
   await page.keyboard.type(" e o resto");
   await expect(body).toHaveValue("metade e o resto");
-  // Turned back, it is the opening editor again, with the way to everything.
   await page.setViewportSize({ height, width });
-  await expect(page.getByRole("button", { name: "Pingo, menu" })).toBeVisible();
   await expect(body).toHaveValue("metade e o resto");
+  await expect(body).toBeFocused();
 });

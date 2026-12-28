@@ -11,7 +11,7 @@ interface Point {
   readonly y: number;
 }
 
-/** Where the marked element is, such as `data-plane="to"`, if it is there. */
+/** Where the marked element is, such as `data-plane="code"`, if it is there. */
 export const boxOf = (mark: string): DOMRect | undefined => {
   const boxes = Array.from(
     document.querySelectorAll(`[data-plane="${mark}"]`),
@@ -27,7 +27,7 @@ export const middleOf = ({ height, left, top, width }: DOMRect): Point => ({
 
 /** How it turns on its way: into the page, to a place on it, or out of it. */
 export const ways = {
-  /** Into "Notas", where it gets smaller. */
+  /** Into the card of a new note, where it gets smaller. */
   kept: [
     { opacity: 0, transform: "rotate(16deg) scale(.9)" },
     { offset: 0.2, opacity: 1, transform: "rotate(14deg) scale(1)" },

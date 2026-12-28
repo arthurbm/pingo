@@ -1,6 +1,6 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./browsers.ts";
-import { keptOnDevice } from "./device.ts";
+import { inTheApp } from "./computer.ts";
 import { atRest } from "./sheet.ts";
 
 /** What the page looks like at one moment. */
@@ -54,9 +54,6 @@ const GRAFITE_MINT = {
   theme: "grafite",
 };
 
-const body = (page: Page) =>
-  page.getByRole("textbox", { name: "Texto da nota" });
-
 test("the look chosen in the menu is there before the page is drawn, also offline", async ({
   phone,
 }) => {
@@ -64,8 +61,7 @@ test("the look chosen in the menu is there before the page is drawn, also offlin
   const app = await phone.newPage();
   await app.goto("/");
   await app.evaluate(() => navigator.serviceWorker.ready);
-  await expect(body(app)).toBeFocused();
-  await app.keyboard.type("escrita antes de trocar");
+  await inTheApp(app);
   expect(await firstPaint(app)).toMatchObject({ bar: "#231c19", theme: "mel" });
 
   await app.getByRole("button", { name: "Pingo, menu" }).tap();
@@ -88,12 +84,10 @@ test("the look chosen in the menu is there before the page is drawn, also offlin
   await sheet.getByRole("button", { name: "Concluir" }).tap();
   await expect(sheet).toBeHidden();
   await expect(app.getByRole("button", { name: "Pingo, menu" })).toBeFocused();
-  await expect(body(app)).toHaveValue("escrita antes de trocar");
-  await keptOnDevice(app, "escrita antes de trocar");
 
   await phone.setOffline(true);
   await app.reload();
-  await expect(body(app)).toHaveValue("escrita antes de trocar");
+  await inTheApp(app);
   expect(await firstPaint(app)).toEqual(GRAFITE_MINT);
 });
 

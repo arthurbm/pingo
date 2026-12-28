@@ -1,5 +1,6 @@
 import type { BrowserContext } from "@playwright/test";
 import { expect, PHONE, test } from "./browsers.ts";
+import { backToNotes, inTheApp, startNote } from "./computer.ts";
 import { enter, newPerson, pickAccount } from "./people.ts";
 import { atRest } from "./sheet.ts";
 
@@ -29,14 +30,13 @@ test("anyone signs in with Google and starts writing", async ({
   await page.getByRole("button", { name: "Entrar com o Google" }).click();
   await pickAccount(page, email);
 
-  const body = page.getByRole("textbox", { name: "Texto da nota" });
-  await expect(body).toBeFocused();
+  const body = await startNote(page);
   await expect(body).toHaveValue("");
   await body.pressSequentially("minha primeira nota");
   await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
 
+  await backToNotes(page);
   await page.reload();
-  await page.getByRole("link", { name: "Notas" }).click();
   await expect(page.getByText("minha primeira nota")).toBeVisible();
 });
 
@@ -63,6 +63,7 @@ test("another device opens every note, and the first one hears of it", async ({
   const first = await openPage(phone);
   const email = await newPerson(first);
   await enter(first, email);
+  await startNote(first);
   await first.keyboard.type("só no celular");
   await expect(first.getByText("Salvo", { exact: true })).toBeVisible();
   const notice = first.getByRole("button", { name: "Um novo aparelho entrou" });
@@ -109,7 +110,6 @@ test("another device opens every note, and the first one hears of it", async ({
   await expect(
     reopened.getByRole("textbox", { name: "Texto da nota" })
   ).toBeVisible();
-  await expect(reopened.getByRole("link", { name: "Notas" })).toBeVisible();
   await expect(later).toHaveCount(0);
 });
 
@@ -126,7 +126,7 @@ test("signing in again never costs text that only this window has", async ({
   const body = page.getByRole("textbox", { name: "Texto da nota" });
   const notice = page.getByText("Sua entrada expirou.");
   await expect(notice).toBeVisible();
-  await body.focus();
+  await startNote(page);
 
   // The device refuses the text, and the tap comes before anyone knows that.
   // Leaving this window would lose it.
@@ -142,9 +142,7 @@ test("signing in again never costs text that only this window has", async ({
   ]);
   await again.getByRole("button", { name: "Entrar com o Google" }).click();
   await pickAccount(again, email);
-  await expect(
-    again.getByRole("textbox", { name: "Texto da nota" })
-  ).toBeFocused();
+  await inTheApp(again);
 
   // Coming back to the first window tries again at once.
   await page.evaluate(() =>

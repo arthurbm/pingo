@@ -1,6 +1,6 @@
 # Pingo
 
-A private, real-time inbox for thoughts, prompts and snippets across your devices. A phone opens it on an empty page and saves what you dictate, with or without a connection. A computer opens it on your **Notes**, ready to copy.
+A private, real-time inbox for thoughts, prompts and snippets across your devices. It opens on your **Notes**, ready to copy, on a phone also without a connection. **+** starts another one and saves what you type or dictate.
 
 Anyone with a Google account can sign in on any device of theirs. A work computer signs in nowhere: it shows a QR code, and your phone chooses which **Collections** it may see and for how long. **Labels**, pins, an archive and **Trash** keep things in order. Everything can leave as Markdown files, and the account can be deleted with everything in it.
 

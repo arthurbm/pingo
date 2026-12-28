@@ -151,8 +151,10 @@ const followPanel = (desk: HTMLElement, surface: HTMLElement) => {
   const pressed = makePressed();
   let open: { readonly id: string; readonly panel: HTMLElement } | undefined;
   let last: Box | undefined;
+  /** The browser moved the page itself, as Safari does under a finger. */
+  let moved = false;
 
-  const mayMove = () => usedPointer() && !calm.matches;
+  const mayMove = () => usedPointer() && !(calm.matches || moved);
   const opened = (id: string, panel: HTMLElement) => {
     const from = moving.box() ?? cardOf(id)?.getBoundingClientRect();
     if (from && pressed.is(id) && mayMove()) {
@@ -181,6 +183,10 @@ const followPanel = (desk: HTMLElement, surface: HTMLElement) => {
       } else if (before && !open) {
         closed(before.id);
       }
+      moved = false;
+    },
+    left: ({ hasUAVisualTransition }: PopStateEvent) => {
+      moved = hasUAVisualTransition;
     },
     /** Closing removes the panel, so its place is known before that. */
     measure: () => {
@@ -215,13 +221,17 @@ export const GrowsFromCard = Mount.make(
         if (!desk) {
           return () => undefined;
         }
-        const { follow, measure, press, stop } = followPanel(desk, surface);
+        const { follow, left, measure, press, stop } = followPanel(
+          desk,
+          surface
+        );
         const changes = new MutationObserver(follow);
         changes.observe(desk, { childList: true });
         const early = { capture: true };
         desk.addEventListener("click", press, early);
         addEventListener("pointerdown", measure, early);
         addEventListener("popstate", measure, early);
+        addEventListener("popstate", left, early);
         follow();
         return () => {
           stop();
@@ -229,6 +239,7 @@ export const GrowsFromCard = Mount.make(
           desk.removeEventListener("click", press, early);
           removeEventListener("pointerdown", measure, early);
           removeEventListener("popstate", measure, early);
+          removeEventListener("popstate", left, early);
         };
       }),
       (stop) => Effect.sync(stop)

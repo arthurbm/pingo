@@ -16,18 +16,28 @@ export interface Over {
 }
 
 /**
- * The screen of a computer under its top bar: every **Note** on the grid, and
- * over it the one being read or written. The grid stays as it was, so closing
- * gives back the same place.
+ * Every **Note** on the grid, and over it the one being read or written, which
+ * fills a phone. The grid stays as it was, so closing gives back the same place.
  */
-export const Desk = <M, R = never>(
+export const Desk = <M, R = never, Around = never>(
   h: Html.H<M>,
   {
+    around,
     clickedBeside,
     over,
     atWork,
     searching,
   }: {
+    /**
+     * What a phone has above the grid and floating over it. A computer has its
+     * bar above all of this.
+     */
+    readonly around?:
+      | {
+          readonly above: View.Input<M, Around>;
+          readonly below: View.Input<M, Around>;
+        }
+      | undefined;
     /** `undefined` where a stray click may not close anything. */
     readonly clickedBeside: M | undefined;
     readonly over: Over | null;
@@ -40,9 +50,23 @@ export const Desk = <M, R = never>(
     h.div
       .attr("inert", over ? "" : undefined)
       // Nothing that moves in it may go over what is open.
-      .class("absolute inset-0 isolate flex flex-col")
+      .class(
+        "absolute inset-0 isolate flex flex-col",
+        // Where what is open fills the screen, nothing under it is there for
+        // anybody, once it has grown over it.
+        over &&
+          "max-md:invisible max-md:[transition:visibility_0s_var(--transition-duration-move)]"
+      )
       .children(
-        NoteGrid(h, { props: { over: over?.id ?? null, atWork, searching } })
+        around?.above,
+        NoteGrid(h, {
+          props: {
+            over: over?.id ?? null,
+            atWork,
+            searching,
+          },
+        }),
+        around?.below
       ),
     h.div
       .key("beside")

@@ -1,6 +1,6 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./browsers.ts";
-import { startNote } from "./computer.ts";
+import { backToNotes, startNote } from "./computer.ts";
 import { seed } from "./people.ts";
 
 const WRITES = "**/api/notes/*";
@@ -33,7 +33,7 @@ test("typing keeps its text and caret while other windows save", async ({
   await app.goto("/");
   const computer = await open(desktop);
   await startNote(computer);
-  const body = bodyOf(app);
+  const body = await startNote(app);
   await body.pressSequentially("começo fim");
   await body.evaluate((node: HTMLTextAreaElement) =>
     node.setSelectionRange(7, 7)
@@ -57,7 +57,7 @@ test("typing keeps its text and caret while other windows save", async ({
       node.selectionEnd,
     ])
   ).toEqual([20, 20]);
-  await app.getByRole("link", { name: "Notas" }).click();
+  await backToNotes(app);
   await expect(app.getByRole("listitem")).toHaveCount(2);
 });
 
@@ -247,12 +247,9 @@ test("an arriving note does not move a scrolled grid", async ({
   await expect(counter).toBeHidden();
 });
 
-test("the phone's list returns to the same place after reading", async ({
-  phone,
-}) => {
+test("the phone returns to the same place after reading", async ({ phone }) => {
   await seed(phone, numbered(30, "nota"));
   const app = await open(phone);
-  await app.getByRole("link", { name: "Notas" }).tap();
   const row = app.getByRole("link", { name: "nota 8" });
   await row.scrollIntoViewIfNeeded();
   const before = await row.boundingBox();
@@ -263,14 +260,15 @@ test("the phone's list returns to the same place after reading", async ({
   await app.getByRole("link", { name: "Voltar às notas" }).tap();
 
   await expect(row).toBeVisible();
-  // The list slides back, and stops exactly where it was.
+  // The grid under it never moved.
   await expect.poll(() => row.boundingBox()).toEqual(before);
   await row.tap();
   await app.goBack();
   await expect.poll(() => row.boundingBox()).toEqual(before);
 
-  await app.getByRole("link", { name: "Voltar ao texto" }).tap();
-  await expect(bodyOf(app)).toBeFocused();
+  // Closed by the arrow or by Back, nothing is left to go back to: the grid is
+  // where the app opened.
+  expect(await app.evaluate(() => navigation.currentEntry?.index)).toBe(0);
 });
 
 test("when copying fails the app says so and selects the text", async ({
@@ -307,6 +305,7 @@ test("a title is enough for a note and clearing it keeps the note", async ({
 }) => {
   const [app, computer] = await Promise.all([open(phone), open(desktop)]);
   await expect(computer.getByText("Your notes show up here")).toBeVisible();
+  await startNote(app);
   const title = app.getByRole("textbox", { name: "Título opcional" });
   await title.fill("Só o título");
   await expect(

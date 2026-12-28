@@ -244,7 +244,7 @@ test("a tap outside a sheet gives the text its cursor back", async ({
 }) => {
   const app = await phone.newPage();
   await app.goto("/");
-  const body = app.getByRole("textbox", { name: "Texto da nota" });
+  const body = await startNote(app);
   await body.fill("uma nota");
   const picker = app.getByRole("dialog", { name: "Guardar em" });
   await app.getByRole("button", { name: "Destino:" }).tap();

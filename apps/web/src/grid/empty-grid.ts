@@ -1,7 +1,17 @@
 import type { Html } from "effect/ui/html";
 import { PingoFlight } from "#mascot/scene";
+import { situation } from "#notes/last-place";
 import { keyLook, mainKey } from "#search/search-button";
 import { listOf, text } from "#text";
+
+const hintOf = (sees: readonly string[] | null) => {
+  if (sees) {
+    return text.emptyGridWork(listOf(sees));
+  }
+  return situation(0).onPhone
+    ? text.emptyGridOnPhone
+    : text.emptyGridHint(location.host);
+};
 
 /**
  * A grid with nothing on it: how the first **Note** gets there. `sees` names
@@ -23,18 +33,13 @@ export const EmptyGrid = <M>(
       h.h2
         .class("mt-6 text-balance font-bold text-2xl text-fg leading-tight")
         .children(text.emptyGrid),
-      h.p
-        .class("mt-2.5 text-pretty")
-        .children(
-          sees
-            ? text.emptyGridWork(listOf(sees))
-            : text.emptyGridHint(location.host)
-        ),
-      h.p
-        .class("mt-5 text-[0.9375rem] text-soft")
-        .children(
-          text.emptyGridHere,
-          " ",
-          h.kbd.class(keyLook, "font-sans").children(`${mainKey} Enter`)
-        )
+      h.p.class("mt-2.5 text-pretty").children(hintOf(sees)),
+      !situation(0).onPhone &&
+        h.p
+          .class("mt-5 text-[0.9375rem] text-soft")
+          .children(
+            text.emptyGridHere,
+            " ",
+            h.kbd.class(keyLook, "font-sans").children(`${mainKey} Enter`)
+          )
     );

@@ -1,6 +1,6 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { CHROME, expect, PHONE, test } from "./browsers.ts";
-import { gridOf } from "./computer.ts";
+import { gridOf, startNote } from "./computer.ts";
 import { askAtWork, asPage, enter, newPerson, seed } from "./people.ts";
 import { atRest } from "./sheet.ts";
 
@@ -112,8 +112,8 @@ test("a phone creates, changes and chooses its collections", async ({
   await expect(notes(app)).toHaveText(FAVORITE_FIRST);
 
   // The favorite comes first in the picker too.
-  await app.getByRole("link", { name: "Voltar ao texto" }).tap();
-  const body = app.getByRole("textbox", { name: "Texto da nota" });
+  await app.getByRole("link", { name: "Voltar às notas" }).tap();
+  const body = await startNote(app);
   await body.fill("ata da reunião");
   await app.getByRole("button", { name: "Destino:" }).tap();
   const places = app.getByRole("dialog").getByRole("button");
@@ -193,7 +193,7 @@ test("deleting a collection says what work loses, and work loses it at once", as
   await expect(filters(app)).toHaveCount(0);
 });
 
-test("the phone's list shows one collection, also after reading", async ({
+test("the phone shows one collection, also after reading", async ({
   openBrowser,
   owner,
 }) => {
