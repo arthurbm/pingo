@@ -45,7 +45,6 @@ test("text written at work waits for the server, and its end leaves only what wa
 }) => {
   test.setTimeout(60_000);
   const { app, work } = await openBoth(openBrowser);
-  await app.getByRole("link", { exact: true, name: "Notas" }).click();
 
   const body = await startNote(work);
   await work.keyboard.type("resposta do trabalho");
@@ -138,8 +137,7 @@ test("a note at work goes where the person says, and ending access clears its te
   await expect(cards(work)).toHaveCount(1);
   await pick(work, "rascunho", "Mover para a Lixeira");
   await work.clock.fastForward(8000);
-  await app.getByRole("link", { exact: true, name: "Notas" }).click();
-  await expect(app.getByText("Nenhuma nota aqui")).toBeVisible();
+  await expect(app.getByText("Suas notas aparecem aqui")).toBeVisible();
 
   await startNote(work);
   await choose(work, "Trabalho");

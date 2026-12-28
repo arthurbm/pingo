@@ -333,7 +333,6 @@ const en = {
   browsersFailed:
     "The list did not arrive. It comes back by itself with the connection.",
   cancel: "Cancel",
-  close: "Back to the text",
   connectedNow: "Connected now",
   connecting: "Connecting…",
   copied: "Text copied",
@@ -349,6 +348,8 @@ const en = {
   emptyGrid: "Your notes show up here",
   emptyGridHint: (address: string) =>
     `Open ${address} on your phone, sign in with the same Google account and write the first one. It gets here by itself.`,
+  emptyGridOnPhone:
+    "Tap + and write the first one. It gets to your other devices by itself.",
   emptyGridHere: "To write on this computer:",
   emptyGridWork: (names: string) =>
     `What you keep in ${names} on your phone gets here by itself.`,
@@ -371,13 +372,13 @@ const en = {
   newNote: "New note",
   newNotes: (count: number) =>
     count === 1 ? "1 new note" : `${count} new notes`,
-  noNotes: "No notes yet",
   noteCount: (count: number) => (count === 1 ? "1 note" : `${count} notes`),
   notes: "Notes",
   notFound: "This page does not exist.",
   noteNotFound: "This note is not here.",
   notSaved: "Not saved",
   offline: "Offline.",
+  offlineArchive: "The archive and Trash come back with the connection.",
   offlineList: "Your other notes come back with the connection.",
   onlyHere: "What you wrote is only in this window.",
   pending: "Pending",
@@ -777,7 +778,6 @@ const ptBR: Catalog = {
   browserOn: (name, system) => `${name} no ${system}`,
   browsersFailed: "A lista não chegou. Ela volta sozinha com a conexão.",
   cancel: "Cancelar",
-  close: "Voltar ao texto",
   connectedNow: "Conectado agora",
   connecting: "Conectando…",
   copied: "Texto copiado",
@@ -793,6 +793,8 @@ const ptBR: Catalog = {
   emptyGrid: "Suas notas aparecem aqui",
   emptyGridHint: (address) =>
     `Abra ${address} no celular, entre com a mesma conta Google e escreva a primeira. Ela chega aqui sozinha.`,
+  emptyGridOnPhone:
+    "Toque no + e escreva a primeira. Ela chega sozinha aos seus outros aparelhos.",
   emptyGridHere: "Para escrever neste computador:",
   emptyGridWork: (names) =>
     `O que você guardar em ${names} no celular chega aqui sozinho.`,
@@ -813,13 +815,13 @@ const ptBR: Catalog = {
   menu: "Pingo, menu",
   newNote: "Nova nota",
   newNotes: (count) => (count === 1 ? "1 nota nova" : `${count} notas novas`),
-  noNotes: "Nenhuma nota aqui",
   noteCount: (count) => (count === 1 ? "1 nota" : `${count} notas`),
   notes: "Notas",
   notFound: "Esta página não existe.",
   noteNotFound: "Esta nota não está aqui.",
   notSaved: "Não salva",
   offline: "Sem conexão.",
+  offlineArchive: "O arquivo e a Lixeira voltam com a conexão.",
   offlineList: "Suas outras notas voltam com a conexão.",
   onlyHere: "O que você escreveu está só nesta janela.",
   pending: "Pendente",

@@ -16,6 +16,9 @@ const worker = self as unknown as ServiceWorkerGlobalScope;
 const PREFIX = "pingo-shell-";
 const cacheName = PREFIX + __SHELL_VERSION__;
 
+/** How long a new version leaves the connection to the app that opens. */
+const UPDATE_PAUSE_MILLIS = 4000;
+
 const PAGE = "/";
 const ASSET = /\/assets\/[^"]+/gu;
 
@@ -49,6 +52,12 @@ const fetchOwn = async (file: string) => {
  * version it has, and the next opening of the app tries again.
  */
 const install = async () => {
+  if (worker.registration.active) {
+    // Somebody just opened the version before, and waits for the notes.
+    await new Promise((resolve) => {
+      setTimeout(resolve, UPDATE_PAUSE_MILLIS);
+    });
+  }
   const files = await Promise.all(__SHELL_FILES__.map(fetchOwn));
   const cache = await caches.open(cacheName);
   await Promise.all(files.map((kept) => cache.put(kept.file, kept.response)));

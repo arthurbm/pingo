@@ -24,6 +24,7 @@ import {
 } from "@pingo/domain";
 import { Clock, Effect, Layer, Queue, Stream } from "effect";
 import { TestClock } from "effect/testing";
+import type { ActiveCopy } from "#notes/active-copy";
 import type { NoteRecord } from "#notes/note-record";
 import { NoteStore } from "#notes/note-store";
 import { NoteSync } from "#notes/note-sync";
@@ -507,12 +508,25 @@ export const makeServer = ({
 
 export type FakeServer = ReturnType<typeof makeServer>;
 
-/** Keeps what a window leaves on the device, for the next one. */
-const deviceOf = (records: NoteRecord[]) => {
+/** What a window leaves on the device, for the next one. */
+export interface Device {
+  /** The copy of the active **Notes**, written at once. */
+  active?: ActiveCopy | undefined;
+  readonly records: NoteRecord[];
+}
+
+const storeOn = (device: Device) => {
+  const { active, records } = device;
   const opened = [...records];
   return NoteStore.of({
     failed: () => false,
     flush: () => Promise.resolve(),
+    hideActive: () => {
+      device.active = undefined;
+    },
+    keepActive: (current) => {
+      device.active = current();
+    },
     keep: (id, record) => {
       const at = records.findIndex((kept) => kept.id === id);
       records.splice(
@@ -522,7 +536,7 @@ const deviceOf = (records: NoteRecord[]) => {
       );
     },
     keepPlace: () => undefined,
-    opened: { place: undefined, records: opened },
+    opened: { active, place: undefined, records: opened },
     watch: () => undefined,
   });
 };
@@ -532,18 +546,18 @@ const runIn = (
   test: (sync: NoteSync["Service"]) => Effect.Effect<void>,
   {
     checkSignIn,
+    device,
     personal,
-    records,
   }: {
     readonly checkSignIn: Effect.Effect<SignIn>;
+    readonly device: Device;
     readonly personal: boolean;
-    readonly records: NoteRecord[];
   }
 ) => {
   const browser = Layer.mergeAll(
     server.layer,
     Layer.succeed(ThisBrowser, { checkSignIn, owner: "ana", personal }),
-    Layer.succeed(NoteStore, deviceOf(records))
+    Layer.succeed(NoteStore, storeOn(device))
   );
   return Effect.gen(function* () {
     // The snapshot arrives first.
@@ -563,21 +577,30 @@ export const onPhone = (
   test: (sync: NoteSync["Service"]) => Effect.Effect<void>,
   /** What the last window left on the device, and then what this one does. */
   records: NoteRecord[] = []
+) => onDevice(server, test, { records });
+
+/** The same, with everything the device keeps. */
+export const onDevice = (
+  server: FakeServer,
+  test: (sync: NoteSync["Service"]) => Effect.Effect<void>,
+  device: Device,
+  standing: SignIn = "current"
 ) =>
   runIn(server, test, {
-    checkSignIn: Effect.succeed("current"),
+    checkSignIn: Effect.succeed(standing),
+    device,
     personal: true,
-    records,
   });
 
 /** The same as a work browser. `standing` is what the server says of it. */
 export const atWork = (
   server: FakeServer,
   test: (sync: NoteSync["Service"]) => Effect.Effect<void>,
-  standing: () => SignIn = () => "current"
+  standing: () => SignIn = () => "current",
+  device: Device = { records: [] }
 ) =>
   runIn(server, test, {
     checkSignIn: Effect.sync(standing),
+    device,
     personal: false,
-    records: [],
   });

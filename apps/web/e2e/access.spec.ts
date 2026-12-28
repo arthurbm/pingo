@@ -1,14 +1,12 @@
 import type { Page } from "@playwright/test";
 import { expect, PHONE, test } from "./browsers.ts";
-import { startNote } from "./computer.ts";
+import { backToNotes, inTheApp, startNote } from "./computer.ts";
 import { onDevice } from "./device.ts";
 import { enter, newPerson, pickAccount } from "./people.ts";
 import { atRest } from "./sheet.ts";
 
 const computer = { locale: "pt-BR", viewport: { height: 800, width: 1280 } };
 
-const bodyOf = (page: Page) =>
-  page.getByRole("textbox", { name: "Texto da nota" });
 const menuItem = async (page: Page, name: string) => {
   await page.getByRole("button", { name: "Pingo, menu" }).click();
   await page.getByRole("menuitem", { name }).click();
@@ -70,8 +68,9 @@ test("signing out says what it would cost, and the same person gets back in", as
   await enter(app, email);
 
   await browser.setOffline(true);
-  await bodyOf(app).fill("ainda aqui");
+  await (await startNote(app)).fill("ainda aqui");
   await expect(app.getByText("Pendente. Sem conexão")).toBeVisible();
+  await backToNotes(app);
   await menuItem(app, "Sair");
   const sheet = app.getByRole("alertdialog", { name: "Sair do Pingo?" });
   await expect(sheet).toContainText("1 nota ainda não foi enviada.");
@@ -82,10 +81,10 @@ test("signing out says what it would cost, and the same person gets back in", as
   await expect(sheet).toBeHidden();
 
   await browser.setOffline(false);
-  await expect(app.getByText("Salvo", { exact: true })).toBeVisible();
+  await expect(app.getByText("Pendente")).toHaveCount(0);
   const otherWindow = await browser.newPage();
   await otherWindow.goto("/");
-  await expect(bodyOf(otherWindow)).toBeVisible();
+  await inTheApp(otherWindow);
   await menuItem(app, "Sair");
   await expect(sheet).toContainText("Para voltar, entre com o Google.");
   await expect(sheet).not.toContainText("ainda não foi enviada");
@@ -101,6 +100,5 @@ test("signing out says what it would cost, and the same person gets back in", as
   expect(await onDevice(app)).toBe("[]");
   await again.click();
   await pickAccount(app, email);
-  await app.getByRole("link", { name: "Notas" }).click();
   await expect(app.getByText("ainda aqui")).toBeVisible();
 });

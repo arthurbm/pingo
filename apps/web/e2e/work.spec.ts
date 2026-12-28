@@ -13,6 +13,7 @@ import {
   SERVER,
 } from "./at-work.ts";
 import { expect, PHONE, test } from "./browsers.ts";
+import { backToNotes, inTheApp, startNote } from "./computer.ts";
 import { away } from "./device.ts";
 import { askAtWork, enter, newPerson, seed } from "./people.ts";
 import { atRest } from "./sheet.ts";
@@ -149,7 +150,7 @@ test("the first real test: dictated on the phone, found and copied at work", asy
   await app.evaluate(() => navigator.serviceWorker.ready);
 
   // The destination is chosen in the middle of the text, which goes on.
-  await expect(bodyOf(app)).toBeFocused();
+  await startNote(app);
   await dictate(app, [FIRST]);
   await expect(destination(app)).toHaveAccessibleName(PRIVATE_PLACE);
   await bodyOf(app).evaluate((node: HTMLTextAreaElement) =>
@@ -176,7 +177,8 @@ test("the first real test: dictated on the phone, found and copied at work", asy
   await saved(app);
 
   // The next note is private again. The signal goes, and so does the app.
-  await app.getByRole("button", { name: "Nova nota" }).click();
+  await backToNotes(app);
+  await startNote(app);
   await expect(destination(app)).toHaveAccessibleName(PRIVATE_PLACE);
   await phoneContext.setOffline(true);
   await dictate(app, PRIVATE);
@@ -281,8 +283,7 @@ test("the first real test: dictated on the phone, found and copied at work", asy
   await expect(work.getByRole("option", { selected: true })).toContainText(
     "Reunião de sexta"
   );
-  await app.getByRole("link", { name: "Voltar às notas" }).click();
-  await app.getByRole("link", { exact: true, name: "Notas" }).click();
+  await app.getByRole("link", { name: "Voltar às notas" }).last().click();
   await app.getByRole("link", { name: "Reunião de sexta" }).click();
   await app.getByRole("link", { name: "Editar" }).click();
   await expect(destination(app)).toHaveAccessibleName(
@@ -330,7 +331,7 @@ test("text kept by an app without destinations is sent to the inbox", async ({
 }) => {
   const app = await context.newPage();
   await app.goto("/");
-  await expect(bodyOf(app)).toBeFocused();
+  await inTheApp(app);
   await app.evaluate(
     (id) =>
       new Promise<void>((resolve) => {
@@ -369,7 +370,6 @@ test("text kept by an app without destinations is sent to the inbox", async ({
 
   await app.reload();
 
-  await app.getByRole("link", { name: "Notas" }).click();
   await app.getByRole("link", { name: "de antes, e mais" }).click();
   await app.getByRole("link", { name: "Editar" }).click();
   await expect(destination(app)).toHaveAccessibleName(PRIVATE_PLACE);
@@ -396,6 +396,7 @@ test("a destination chosen by mistake can be undone before anyone sees it", asyn
     }
   });
   // The time to undo starts with the first words, however late they come.
+  await startNote(app);
   await moveTo(app, "Trabalho");
   await expect(destination(app)).toHaveAccessibleName(
     "Destino: Trabalho. Vai aparecer no trabalho"
@@ -436,12 +437,14 @@ test("a destination chosen by mistake can be undone before anyone sees it", asyn
   expect(sent.find(({ collection }) => collection)?.hold).toBe(5000);
   await expect(destination(app)).toHaveAccessibleName(PRIVATE_PLACE);
 
-  await app.getByRole("button", { name: "Nova nota" }).click();
+  await backToNotes(app);
+  await startNote(app);
   await app.context().setOffline(true);
   await bodyOf(app).fill("do túnel");
   await moveTo(app, "Trabalho");
   // Going on to the next note cancels nothing.
-  await app.getByRole("button", { name: "Nova nota" }).click();
+  await backToNotes(app);
+  await startNote(app);
   await expect(bodyOf(app)).toHaveValue("");
   await app.clock.fastForward(6000);
   await app.context().setOffline(false);
@@ -455,7 +458,7 @@ test("a note visible at work asks before it goes on after an absence", async ({
   const { app } = await openBoth(openBrowser);
   const question = app.getByRole("alert").filter({ hasText: QUESTION });
   const goOn = app.getByRole("button", { name: "Continuar" });
-  await bodyOf(app).fill("para a reunião");
+  await (await startNote(app)).fill("para a reunião");
   await away(app, MINUTE);
   await expect(bodyOf(app)).toBeEditable();
   await moveTo(app, "Trabalho");
@@ -485,7 +488,7 @@ test("a note visible at work asks before it goes on after an absence", async ({
     "Destino: Inbox. Só aparelhos pessoais"
   );
   await app.keyboard.type("segredo");
-  await app.getByRole("link", { exact: true, name: "Notas" }).click();
+  await backToNotes(app);
   await expect(listed(app)).toHaveText(KEPT);
 
   // Choosing to edit it is a choice already, and coming back to that asks too.
@@ -496,14 +499,14 @@ test("a note visible at work asks before it goes on after an absence", async ({
   await expect(question).toBeVisible();
   await away(app, 15 * MINUTE);
   await expect(question).toHaveCount(0);
-  await expect(bodyOf(app)).toHaveValue("");
+  await expect(bodyOf(app)).toHaveCount(0);
 });
 
 test("work access warns, ends on time and ends from the phone", async ({
   openBrowser,
 }) => {
   const { app, work } = await openBoth(openBrowser);
-  await bodyOf(app).fill("ata da reunião");
+  await (await startNote(app)).fill("ata da reunião");
   await app.context().setOffline(true);
   await moveTo(app, "Trabalho");
   await app.clock.fastForward(6000);
@@ -550,6 +553,7 @@ test("work access warns, ends on time and ends from the phone", async ({
   await work.clock.fastForward(30_000);
   await expect(reading).toBeVisible();
 
+  await backToNotes(app);
   await app.getByRole("button", { name: "Pingo, menu" }).click();
   await app.getByRole("menuitem", { name: "Aparelhos com acesso" }).click();
   await app.getByRole("button", { name: "Encerrar acesso" }).click();

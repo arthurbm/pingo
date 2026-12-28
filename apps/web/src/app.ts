@@ -12,8 +12,10 @@ import { ExportScreen } from "./export/export-screen.ts";
 import { Focus } from "./focus/focus.ts";
 import type { Over } from "./grid/desk.ts";
 import { Desk } from "./grid/desk.ts";
+import { idle } from "./idle.ts";
 import { LabelsScreen } from "./labels/labels-screen.ts";
 import { LetGo } from "./let-go.ts";
+import { pingo } from "./mascot/pingo.ts";
 import { menuScreen } from "./menu-screen.ts";
 import { CopyPill } from "./notes/both-versions.ts";
 import { CopyNotice } from "./notes/copy-notice.ts";
@@ -90,6 +92,15 @@ const WatchReturns = Mount.makeStream("WatchReturns", {}, () =>
         )
       )
     )
+  )
+);
+
+/** Pingo moves once the notes are on the page. Nothing had to wait for him. */
+const StartMotion = Mount.make("StartMotion", {}, () =>
+  idle.pipe(
+    Effect.andThen(Effect.sync(() => pingo.startMotion())),
+    Effect.forkScoped,
+    Effect.as(Component.noop)
   )
 );
 
@@ -370,6 +381,7 @@ export const App = Html.component({
         turn,
       } = model;
       const isGrid = overOn(route) === null;
+      const close = text.backToNotes;
 
       const editor = (id: string, active: boolean) =>
         NoteEditor(h, {
@@ -394,7 +406,7 @@ export const App = Html.component({
           props: { atWork: false, fromArchive, id },
         });
 
-      const allowing = (close: string) =>
+      const allowing = () =>
         (route._tag === "Allow" || route._tag === "AllowRequest") &&
         AllowWork(h, {
           props: {
@@ -404,7 +416,7 @@ export const App = Html.component({
         });
 
       /** The screens of the menu that need nothing but a way back. */
-      const menuScreens = (close: string) => [
+      const menuScreens = () => [
         ...(route._tag === "Archive"
           ? [ArchiveScreen(h, { props: { close } })]
           : []),
@@ -443,11 +455,11 @@ export const App = Html.component({
           spare: false,
         },
       });
-      const close = onPhone ? text.close : text.backToNotes;
       return h.div
         .class("app-height flex flex-col overflow-hidden")
         .onMount(WatchReturns())
         .children(
+          h.span.attr("hidden", "").onMount(StartMotion()),
           h.span
             .attr("hidden", "")
             .onMount(
@@ -511,8 +523,8 @@ export const App = Html.component({
               .children(
                 route._tag === "ReadNote" && reader(route.params.id),
                 route._tag === "EditNote" && written(route.params.id),
-                allowing(close),
-                ...menuScreens(close),
+                allowing(),
+                ...menuScreens(),
                 route._tag === "Browsers" &&
                   BrowserList(h, { props: { close } }),
                 route._tag === "Collections" &&

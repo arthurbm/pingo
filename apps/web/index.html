@@ -23,5 +23,20 @@
   </head>
   <body>
     <div id="app"></div>
+    <!-- Until the script draws the grid here, for whoever is in. See first-paint.ts. -->
+    <div aria-hidden="true" id="opening">
+      <div
+        class="border-line flex h-15 items-center gap-1.5 px-3.5 md:border-b"
+      >
+        <span class="size-11 md:size-10"><!-- pingo --></span>
+        <b class="text-fg text-xl md:text-[1.1875rem]">Pingo</b>
+      </div>
+      <div class="mt-14.5 grid grid-cols-2 gap-3 px-4 opacity-60 md:hidden">
+        <i class="bg-panel col-span-2 h-26 rounded-xl"></i>
+        <i class="bg-panel h-26 rounded-xl"></i>
+        <i class="bg-panel h-26 rounded-xl"></i>
+        <i class="bg-panel col-span-2 h-38 rounded-xl"></i>
+      </div>
+    </div>
   </body>
 </html>

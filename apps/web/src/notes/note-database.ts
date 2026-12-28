@@ -1,5 +1,6 @@
 import type { DBSchema, IDBPDatabase } from "idb";
 import { openDB } from "idb";
+import { forgetActive } from "./active-copy.ts";
 import type { LastPlace } from "./last-place.ts";
 import type { NoteRecord } from "./note-record.ts";
 import { isUnsent } from "./note-record.ts";
@@ -59,6 +60,15 @@ export const isErased = () => erased;
 
 /** Removes what `goes`, of everyone or of one owner only. */
 const forget = async (
+  goes: (kept: NoteDatabase["notes"]["value"]) => boolean,
+  only?: string
+) => {
+  // One failing must not spare the other.
+  const active = forgetActive(only);
+  await forgetUnsent(goes, only).finally(() => active);
+};
+
+const forgetUnsent = async (
   goes: (kept: NoteDatabase["notes"]["value"]) => boolean,
   only?: string
 ) => {

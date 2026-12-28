@@ -1,12 +1,11 @@
 import type { BrowserContext } from "@playwright/test";
 import { expect, test } from "./browsers.ts";
 import { pick, pickHere, rowOf } from "./card.ts";
-import { gridOf } from "./computer.ts";
+import { backToNotes, gridOf, startNote } from "./computer.ts";
 import { seed } from "./people.ts";
 import { atRest } from "./sheet.ts";
 
 const DELETE = "Mover para a Lixeira";
-const TEXT = { name: "Texto da nota" };
 
 const open = async (browser: BrowserContext, path: string) => {
   const page = await browser.newPage();
@@ -14,7 +13,7 @@ const open = async (browser: BrowserContext, path: string) => {
   return page;
 };
 
-test("a phone throws notes away from the list and from reading, and undoes it", async ({
+test("a phone throws notes away from the grid and from reading, and undoes it", async ({
   phone,
 }) => {
   await seed(phone, ["primeira", "segunda", "terceira"]);
@@ -33,18 +32,16 @@ test("a phone throws notes away from the list and from reading, and undoes it", 
   await expect(page.getByRole("listitem")).toHaveCount(2);
 });
 
-test("the opening editor starts over once its note is thrown away", async ({
+test("the next note is a new one after the last was thrown away", async ({
   phone,
 }) => {
   const page = await open(phone, "/");
-  const body = page.getByRole("textbox", TEXT);
-  await expect(body).toBeFocused();
-  await body.fill("engano");
-  await page.getByRole("link", { name: "Notas" }).tap();
+  await (await startNote(page)).fill("engano");
+  await backToNotes(page);
   await pick(page, "engano", DELETE);
   await expect(rowOf(page, "engano")).toBeHidden();
 
-  await page.getByRole("link", { name: "Voltar ao texto" }).tap();
+  const body = await startNote(page);
   await expect(body).toHaveValue("");
   await body.fill("agora sim");
   await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
@@ -84,7 +81,6 @@ test("Trash says when, restores, and erases only after asking", async ({
   for (const text of ["um", "dois", "três"]) {
     await pick(page, text, DELETE);
   }
-  await page.getByRole("link", { name: "Voltar ao texto" }).tap();
   await page.getByRole("button", { name: "Pingo, menu" }).tap();
   await page.getByRole("menuitem", { name: "Lixeira" }).tap();
   await expect(page.getByText("Será apagada em")).toHaveCount(3);

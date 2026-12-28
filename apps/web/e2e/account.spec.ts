@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, PHONE, test } from "./browsers.ts";
+import { backToNotes, inTheApp, startNote } from "./computer.ts";
 import {
   allow,
   askAtWork,
@@ -16,23 +17,23 @@ const computer = { locale: "pt-BR", viewport: { height: 800, width: 1280 } };
 /** How many notes this browser keeps on the device. */
 const keptIn = (page: Page) =>
   page.evaluate(async () => {
-    const [first] = await indexedDB.databases();
-    if (!first?.name) {
-      return 0;
+    let kept = 0;
+    for (const { name = "" } of await indexedDB.databases()) {
+      const opening = indexedDB.open(name);
+      await new Promise((resolve) => {
+        opening.onsuccess = resolve;
+      });
+      const counting = opening.result
+        .transaction("notes")
+        .objectStore("notes")
+        .count();
+      await new Promise((resolve) => {
+        counting.onsuccess = resolve;
+      });
+      opening.result.close();
+      kept += counting.result;
     }
-    const opening = indexedDB.open(first.name);
-    await new Promise((resolve) => {
-      opening.onsuccess = resolve;
-    });
-    const counting = opening.result
-      .transaction("notes")
-      .objectStore("notes")
-      .count();
-    await new Promise((resolve) => {
-      counting.onsuccess = resolve;
-    });
-    opening.result.close();
-    return counting.result;
+    return kept;
   });
 
 test("a person deletes the account and every open browser lets go of it", async ({
@@ -55,7 +56,9 @@ test("a person deletes the account and every open browser lets go of it", async 
 
   // Text that does not get out is counted before anyone confirms.
   await page.route("**/api/notes/**", (route) => route.abort());
+  await startNote(page);
   await page.keyboard.type("nunca enviada");
+  await backToNotes(page);
   await page.getByRole("button", { name: "Pingo, menu" }).click();
   await page.getByRole("menuitem", { name: "Apagar conta" }).click();
   const sheet = page.getByRole("alertdialog", { name: "Apagar sua conta?" });
@@ -123,7 +126,9 @@ test("a page left open does nothing to whoever signed in after it", async ({
   await ana.goto("/");
   await enter(ana, await newPerson(ana));
   await ana.route("**/api/notes/**", (route) => route.abort());
+  await startNote(ana);
   await ana.keyboard.type("da Ana");
+  await backToNotes(ana);
   // Her login ends, and somebody else signs in from another window.
   await tablet.clearCookies();
   const bruno = await tablet.newPage();
@@ -131,14 +136,12 @@ test("a page left open does nothing to whoever signed in after it", async ({
   const email = await newPerson(bruno);
   await bruno.goto("/sign-in");
   // The browser remembers her, so his window opens as hers until it hears who
-  // signed in. Only then does it let him in, and the editor is his.
+  // signed in. Only then does it let him in.
   const letIn = bruno.waitForResponse("**/api/browser/entry");
   await bruno.getByRole("button", { name: "Entrar com o Google" }).click();
   await pickAccount(bruno, email);
   expect((await letIn).ok()).toBe(true);
-  await expect(
-    bruno.getByRole("textbox", { name: "Texto da nota" })
-  ).toBeFocused();
+  await inTheApp(bruno);
   await seed(tablet, ["do Bruno"]);
 
   const menu = ana.getByRole("button", { name: "Pingo, menu" });
@@ -160,7 +163,6 @@ test("a page left open does nothing to whoever signed in after it", async ({
   await atRest(leaving);
   await leaving.getByRole("button", { name: "Sair" }).click();
   for (const page of [ana, bruno]) {
-    await page.getByRole("link", { exact: true, name: "Notas" }).click();
     await expect(page.getByRole("link", { name: "do Bruno" })).toBeVisible();
     await expect(page.getByText("da Ana")).toHaveCount(0);
   }

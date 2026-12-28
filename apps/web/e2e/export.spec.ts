@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, test } from "./browsers.ts";
+import { backToNotes, startNote } from "./computer.ts";
 import { seed } from "./people.ts";
 
 const DATED = /^pingo-\d{4}-\d\d-\d\d\.zip$/u;
@@ -40,8 +41,9 @@ test("a phone downloads every note as it was written, and hears what is missing"
 
   // Text that cannot leave this phone is not left out in silence.
   await page.route("**/api/notes/*", (route) => route.abort());
-  await page.getByRole("link", { name: "Voltar ao texto" }).tap();
-  await page.getByRole("textbox", { name: "Texto da nota" }).fill("no túnel");
+  await page.getByRole("link", { name: "Voltar às notas" }).tap();
+  await (await startNote(page)).fill("no túnel");
+  await backToNotes(page);
   await page.getByRole("button", { name: "Pingo, menu" }).tap();
   await page.getByRole("menuitem", { name: "Exportar notas" }).tap();
   await expect(

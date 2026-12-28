@@ -33,11 +33,11 @@ const colors: Record<CollectionColor, string> = {
 };
 
 const papers: Record<CollectionColor, string> = {
-  blue: "paper-collection-blue",
-  green: "paper-collection-green",
-  olive: "paper-collection-olive",
-  pink: "paper-collection-pink",
-  violet: "paper-collection-violet",
+  blue: "paper [--tint:var(--collection-blue)]",
+  green: "paper [--tint:var(--collection-green)]",
+  olive: "paper [--tint:var(--collection-olive)]",
+  pink: "paper [--tint:var(--collection-pink)]",
+  violet: "paper [--tint:var(--collection-violet)]",
 };
 
 /** The utility that colors the icon of a **Collection**. */

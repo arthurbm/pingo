@@ -2,10 +2,8 @@ import type { Locator, Page } from "@playwright/test";
 import { openBoth } from "./at-work.ts";
 import { expect, test } from "./browsers.ts";
 import { pick, pickHere, rowOf } from "./card.ts";
-import { gridOf, startNote } from "./computer.ts";
+import { backToNotes, gridOf, startNote } from "./computer.ts";
 import { seed } from "./people.ts";
-
-const TEXT = { name: "Texto da nota" };
 
 /** Adds a **Label** in the open sheet. */
 const add = async (page: Page, name: string, field: string) => {
@@ -46,8 +44,7 @@ test("a label goes on a text while it is dictated, and finds it later", async ({
 }) => {
   const page = await phone.newPage();
   await page.goto("/");
-  const body = page.getByRole("textbox", TEXT);
-  await expect(body).toBeFocused();
+  const body = await startNote(page);
   await body.fill("revise este texto sem mudar o tom");
   await body.evaluate((field: HTMLTextAreaElement) =>
     field.setSelectionRange(17, 17)
@@ -64,7 +61,8 @@ test("a label goes on a text while it is dictated, and finds it later", async ({
   ).toBeVisible();
 
   // The next note starts without it.
-  await page.getByRole("button", { name: "Nova nota" }).tap();
+  await backToNotes(page);
+  await startNote(page);
   await expect(
     page.getByRole("button", { exact: true, name: "Etiquetas" })
   ).toBeVisible();
@@ -243,7 +241,7 @@ test("a work browser archives and labels what it sees, and learns of nothing els
   await work.reload();
 
   // A private note has a label that work must not hear of.
-  await app.getByRole("textbox", TEXT).fill("só minha");
+  await (await startNote(app)).fill("só minha");
   await app.getByRole("button", { exact: true, name: "Etiquetas" }).tap();
   await add(app, "segredo do chefe", FIELD);
   await app.getByRole("button", { name: "Concluir" }).tap();

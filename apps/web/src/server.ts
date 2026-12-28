@@ -1,12 +1,5 @@
 import type { Arrival, LiveEvent } from "@pingo/domain";
-import {
-  LIVE_PATH,
-  LiveFrame,
-  LoginApi,
-  OWNER_HEADER,
-  OWNER_PARAMETER,
-  PingoApi,
-} from "@pingo/domain";
+import { LiveFrame, LoginApi, OWNER_HEADER, PingoApi } from "@pingo/domain";
 import {
   Context,
   Effect,
@@ -20,6 +13,7 @@ import {
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { Socket } from "effect/socket";
+import { liveAddress, liveSockets } from "#live-socket";
 import { ThisBrowser } from "#this-browser";
 
 const decodeFrame = Schema.decodeUnknownEffect(LiveFrame);
@@ -72,10 +66,8 @@ export class Server extends Context.Service<
         ),
       };
       const { login } = yield* HttpApiClient.make(LoginApi, options);
-      const url = new URL(LIVE_PATH, location.origin.replace("http", "ws"));
-      url.searchParams.set(OWNER_PARAMETER, owner);
       const arrivals = yield* SubscriptionRef.make<readonly Arrival[]>([]);
-      const socket = yield* Socket.makeWebSocket(url.href);
+      const socket = yield* Socket.makeWebSocket(liveAddress(owner));
       return {
         api: yield* HttpApiClient.make(PingoApi, options),
         login,
@@ -113,10 +105,5 @@ export class Server extends Context.Service<
           ),
       };
     })
-  ).pipe(
-    Layer.provide([
-      FetchHttpClient.layer,
-      Socket.layerWebSocketConstructorGlobal,
-    ])
-  );
+  ).pipe(Layer.provide([FetchHttpClient.layer, liveSockets]));
 }

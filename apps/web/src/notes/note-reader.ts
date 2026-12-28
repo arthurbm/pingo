@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import type { View } from "effect/ui";
 import { Command, Component, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { BringBackButton } from "#archive/bring-back-button";
@@ -14,11 +15,13 @@ import { absence } from "./absence.ts";
 import { BothVersions } from "./both-versions.ts";
 import { CopyButton } from "./copy-button.ts";
 import { CopyNotice } from "./copy-notice.ts";
+import type { Destination } from "./destination.ts";
 import { destinationOf } from "./destination.ts";
 import { bookOf, LiveNotes } from "./live-notes.ts";
 import { continueAtEnd, StartAtEnd } from "./long-text.ts";
 import { isMenuOpen, MenuFor, moreButton, NoteMenu } from "./note-menu.ts";
 import type { LocalNote } from "./note-record.ts";
+import type { NoteBook } from "./note-sync.ts";
 import { PutAwayButton } from "./put-away-button.ts";
 import { ReadingText } from "./reading-text.ts";
 import { RefusedNote } from "./refused-note.ts";
@@ -98,6 +101,31 @@ const wayOut = (thrown: boolean, fromArchive: boolean) => {
     : { href: AppRoute.Notes.href(), label: text.backToNotes };
 };
 
+const placeOf = (book: NoteBook | undefined, note: LocalNote | undefined) =>
+  destinationOf(book?.collections ?? [], note?.collection ?? null);
+
+/** The name of its **Collection**, in its color. Nothing for the **Inbox**. */
+const nameIn = <M>(h: Html.H<M>, { color, id, name }: Destination) =>
+  id !== null && h.span.class(color, "font-medium").children(name, ", ");
+
+/** What a phone has above the text: the way back, and about the **Note**. */
+const phoneBar = <M>(
+  h: Html.H<M>,
+  exit: ReturnType<typeof wayOut>,
+  about: readonly View.Input<M>[]
+) =>
+  h.header
+    .class("flex h-15 flex-none items-center gap-1 px-2.5 md:hidden")
+    .children(
+      h.a
+        .attrs({ ...closes, "aria-label": exit.label, href: exit.href })
+        .class(
+          "press grid size-tap flex-none place-items-center rounded-xl text-text"
+        )
+        .children(Icon(h, "back")),
+      h.span.class("min-w-0 truncate text-sm text-soft").children(...about)
+    );
+
 /** The **Labels** of a **Note**, under its text. */
 const labelsUnder = <M>(h: Html.H<M>, note: LocalNote) =>
   note.labels.length > 0 &&
@@ -156,30 +184,13 @@ export const NoteReader = Html.component({
       const moment =
         (thrown && erasureOf(thrown.eraseAt)) ||
         (note && `${dayOf(note.editedAt)}, ${timeOf(note.editedAt)}`);
-      const place =
-        note && destinationOf(book?.collections ?? [], note.collection);
+      const place = placeOf(book, note);
       const exit = wayOut(thrown !== undefined, fromArchive);
-      const back = h.header
-        .class("flex h-15 flex-none items-center gap-1 px-2.5 md:hidden")
-        .children(
-          h.a
-            .attrs({ ...closes, "aria-label": exit.label, href: exit.href })
-            .class(
-              "press grid size-tap flex-none place-items-center rounded-xl text-text"
-            )
-            .children(Icon(h, "back")),
-          h.span
-            .class("min-w-0 truncate text-sm text-soft")
-            .children(
-              note?.archived && `${text.archived}. `,
-              place &&
-                place.id !== null &&
-                h.span
-                  .class(place.color, "font-medium")
-                  .children(place.name, ", "),
-              moment
-            )
-        );
+      const back = phoneBar(h, exit, [
+        note?.archived && `${text.archived}. `,
+        nameIn(h, place),
+        moment,
+      ]);
       const closing = h.a
         .attrs({
           ...closes,
@@ -191,7 +202,7 @@ export const NoteReader = Html.component({
           "ml-1 grid size-10 flex-none place-items-center rounded-xl text-soft hover:bg-tint hover:text-fg max-md:hidden"
         )
         .children(Icon(h, "close"));
-      if (!(note && place)) {
+      if (!note) {
         return h.article
           .class("flex min-h-0 flex-1 flex-col")
           .children(

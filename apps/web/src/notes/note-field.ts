@@ -92,10 +92,17 @@ export const NoteField = Mount.makeStream(
             blank: isBlank(sync.get(id) ?? { body: "", title: "" }),
           });
         };
+        let composing = "";
+        const onCompositionUpdate = ({ data }: CompositionEvent) => {
+          composing = data;
+        };
         const onCompositionEnd = ({ data }: CompositionEvent) => {
+          // Some keyboards say nothing here when the cursor goes elsewhere.
+          const word = data || composing;
+          composing = "";
           // Only a word this note really kept can be a repetition elsewhere.
-          if (data !== "" && node.value.includes(data)) {
-            late.finished(data);
+          if (word !== "" && node.value.includes(word)) {
+            late.finished(word);
           }
         };
         /** The first focus gives back the caret of an editor that was closed. */
@@ -141,6 +148,7 @@ export const NoteField = Mount.makeStream(
             show();
             pause();
             node.addEventListener("input", onInput);
+            node.addEventListener("compositionupdate", onCompositionUpdate);
             node.addEventListener("compositionend", onCompositionEnd);
             node.addEventListener("keydown", onKeyDown);
             node.addEventListener("scroll", onMoved);
@@ -156,6 +164,10 @@ export const NoteField = Mount.makeStream(
             Effect.sync(() => {
               stop();
               node.removeEventListener("input", onInput);
+              node.removeEventListener(
+                "compositionupdate",
+                onCompositionUpdate
+              );
               node.removeEventListener("compositionend", onCompositionEnd);
               node.removeEventListener("keydown", onKeyDown);
               node.removeEventListener("scroll", onMoved);

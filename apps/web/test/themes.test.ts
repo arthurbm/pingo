@@ -157,7 +157,7 @@ describe.each(
   });
 
   it("can be read on a card in the color of its Collection", () => {
-    // See `paper-*` in `styles.css`.
+    // See `paper` in `styles.css`.
     const [share] = percents(/--paper: color-mix\([^%]*?(?<percent>\d+)%/gu);
     const unread = COLLECTIONS.flatMap((name) => {
       const paper = colorOf(

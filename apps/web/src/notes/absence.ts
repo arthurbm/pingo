@@ -6,6 +6,10 @@ import { isPending } from "./note-sync.ts";
 const limitIn = ({ limited }: NoteBook) =>
   limited === null ? undefined : text.limited(waitOf(limited));
 
+/** What comes back with the connection. */
+const othersOf = ({ copied }: NoteBook) =>
+  copied ? text.offlineArchive : text.offlineList;
+
 /** Why some **Notes** may not be here yet, or `undefined` if all of them are. */
 export const absence = (
   book: NoteBook | undefined,
@@ -16,7 +20,7 @@ export const absence = (
   }
   switch (book?.connection) {
     case "lost":
-      return limitIn(book) ?? `${text.offline} ${text.offlineList}`;
+      return limitIn(book) ?? `${text.offline} ${othersOf(book)}`;
     case "signedOut":
       return signedOut;
     default:
@@ -50,7 +54,7 @@ export const missingFrom = (book: NoteBook): string | undefined => {
     // `SignInNotice` already asks for the login.
     !signedOut && text.offline,
     waiting && where[book.device],
-    !book.complete && (signedOut ? text.signedOutList : text.offlineList),
+    !book.complete && (signedOut ? text.signedOutList : othersOf(book)),
   ]
     .filter(Boolean)
     .join(" ");

@@ -29,7 +29,7 @@ const COMPACT = 13;
  * A finger that stays on a card opens its menu, as the button of a wider one
  * does. On an iPhone that does nothing, and the open note has the same menu.
  */
-const touch = matchMedia("not (pointer: fine)");
+export const touch = matchMedia("not (pointer: fine)");
 /** What a screen reader calls a **Note** without a title. */
 const NAME = 120;
 
@@ -156,103 +156,106 @@ export const noteCard = <M>(
   const shown = lines - title;
   const compact = width < COMPACT;
   const time = [whenOf(note.editedAt), ...note.labels].join(" · ");
-  return h.li
-    .key(note.id)
-    .attrs({
-      "aria-posinset": `${card.index + 1}`,
-      "aria-setsize": `${count}`,
-      "data-item": note.id,
-    })
-    .class(
-      "group contain-strict absolute scroll-my-4 overflow-hidden rounded-xl border border-(--edge,var(--line)) bg-(--paper,var(--panel)) px-4 pt-[0.8125rem] hover:border-control has-[>a:focus-visible]:outline-2 has-[>a:focus-visible]:outline-accent has-[>a:focus-visible]:-outline-offset-2",
-      paper,
-      look
-    )
-    .style({
-      height: `${(lines + FRAME_LINES) * LINE - GAP}rem`,
-      left: `${card.column * column}rem`,
-      top: `${card.top * LINE}rem`,
-      width: `${width}rem`,
-    })
-    .on("focusin", events.focused(note.id))
-    .children(
-      h.a
-        .attrs({
-          "aria-describedby": `${meta} ${meta}-who`,
-          "aria-label": nameOf(preview),
-          "data-card": note.id,
-          href: AppRoute.ReadNote.href({ params: { id: note.id } }),
-        })
-        .class("absolute inset-0 z-1 rounded-xl outline-none")
-        .on(
-          "contextmenu",
-          () =>
-            touch.matches
-              ? events.asked({ id: note.id, method: "touch", open: true })
-              : undefined,
-          { preventDefault: touch.matches }
-        ),
-      h.div
-        .class("overflow-hidden")
-        .style({ height: `${lines * LINE}rem` })
-        .children(
-          preview.title !== "" &&
-            h.h3
-              .class(
-                "wrap-anywhere line-clamp-2 font-bold text-[1.0625rem] text-fg leading-6"
-              )
-              .children(preview.title),
-          shown > 0 &&
-            h.p
-              .class(
-                "wrap-anywhere line-clamp-(--lines) whitespace-pre-wrap [tab-size:2]",
-                bodyLook(preview, card)
-              )
-              .style({ "--lines": `${shown}` })
-              .children(
-                preview.start ||
-                  (preview.title === "" &&
-                    h.span.class("text-soft").children(text.emptyNote))
-              )
-        ),
-      h.div
-        .class(
-          "absolute inset-x-0 bottom-1.5 flex h-9 flex-col justify-center pr-1.5 pl-4 text-[0.8125rem] text-soft leading-4.25"
-        )
-        .children(
-          h.div.class("flex h-4.25 items-center gap-2").children(
-            name !== undefined &&
-              h.span
-                .class(color, "flex-none [&_svg]:size-4")
-                .children(Icon(h, icon)),
-            h.p
-              .id(meta)
-              .class("min-w-0 truncate")
-              .children(
-                fresh && freshBadge(h),
-                status
-                  ? h.b.class("font-semibold text-notice").children(status)
-                  : name !== undefined &&
-                      h.span.class(color, "font-medium").children(name),
-                compact && name !== undefined
-                  ? h.span.class("sr-only").children(`, ${time}`)
-                  : [(status || name !== undefined) && ", ", time]
-              ),
-            actions(h, note, grip, menuOpen, width, events)
+  return (
+    h.li
+      .key(note.id)
+      .attrs({
+        "aria-posinset": `${card.index + 1}`,
+        "aria-setsize": `${count}`,
+        "data-item": note.id,
+      })
+      .class(
+        "group contain-strict absolute scroll-my-4 overflow-hidden rounded-xl border border-(--edge,var(--line)) bg-(--paper,var(--panel)) px-4 pt-[0.8125rem] hover:border-control has-[>a:focus-visible]:outline-2 has-[>a:focus-visible]:outline-accent has-[>a:focus-visible]:-outline-offset-2",
+        paper,
+        look
+      )
+      .style({
+        height: `${(lines + FRAME_LINES) * LINE - GAP}rem`,
+        left: `${card.column * column}rem`,
+        top: `${card.top * LINE}rem`,
+        width: `${width}rem`,
+      })
+      // Asked as it happens, because how it happens matters.
+      .on("focusin", () => events.focused(note.id))
+      .children(
+        h.a
+          .attrs({
+            "aria-describedby": `${meta} ${meta}-who`,
+            "aria-label": nameOf(preview),
+            "data-card": note.id,
+            href: AppRoute.ReadNote.href({ params: { id: note.id } }),
+          })
+          .class("absolute inset-0 z-1 rounded-xl outline-none")
+          .on(
+            "contextmenu",
+            () =>
+              touch.matches
+                ? events.asked({ id: note.id, method: "touch", open: true })
+                : undefined,
+            { preventDefault: touch.matches }
           ),
-          // Who sees it has a line of its own, over the actions, so that none
-          // of them ever cuts it.
-          (words !== undefined || (!atWork && note.held)) &&
-            h.p
-              .id(`${meta}-who`)
-              .class(
-                "pointer-events-none relative z-2 truncate pl-6 font-semibold text-notice"
-              )
-              .children(
-                note.held
-                  ? WhoSees(h, { key: note.id, props: { id: note.id } })
-                  : words
-              )
-        )
-    );
+        h.div
+          .class("overflow-hidden")
+          .style({ height: `${lines * LINE}rem` })
+          .children(
+            preview.title !== "" &&
+              h.h3
+                .class(
+                  "wrap-anywhere line-clamp-2 font-bold text-[1.0625rem] text-fg leading-6"
+                )
+                .children(preview.title),
+            shown > 0 &&
+              h.p
+                .class(
+                  "wrap-anywhere line-clamp-(--lines) whitespace-pre-wrap [tab-size:2]",
+                  bodyLook(preview, card)
+                )
+                .style({ "--lines": `${shown}` })
+                .children(
+                  preview.start ||
+                    (preview.title === "" &&
+                      h.span.class("text-soft").children(text.emptyNote))
+                )
+          ),
+        h.div
+          .class(
+            "absolute inset-x-0 bottom-1.5 flex h-9 flex-col justify-center pr-1.5 pl-4 text-[0.8125rem] text-soft leading-4.25"
+          )
+          .children(
+            h.div.class("flex h-4.25 items-center gap-2").children(
+              name !== undefined &&
+                h.span
+                  .class(color, "flex-none [&_svg]:size-4")
+                  .children(Icon(h, icon)),
+              h.p
+                .id(meta)
+                .class("min-w-0 truncate")
+                .children(
+                  fresh && freshBadge(h),
+                  status
+                    ? h.b.class("font-semibold text-notice").children(status)
+                    : name !== undefined &&
+                        h.span.class(color, "font-medium").children(name),
+                  compact && name !== undefined
+                    ? h.span.class("sr-only").children(`, ${time}`)
+                    : [(status || name !== undefined) && ", ", time]
+                ),
+              actions(h, note, grip, menuOpen, width, events)
+            ),
+            // Who sees it has a line of its own, over the actions, so that none
+            // of them ever cuts it.
+            (words !== undefined || (!atWork && note.held)) &&
+              h.p
+                .id(`${meta}-who`)
+                .class(
+                  "pointer-events-none relative z-2 truncate pl-6 font-semibold text-notice"
+                )
+                .children(
+                  note.held
+                    ? WhoSees(h, { key: note.id, props: { id: note.id } })
+                    : words
+                )
+          )
+      )
+  );
 };

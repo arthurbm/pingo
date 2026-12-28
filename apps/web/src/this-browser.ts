@@ -4,6 +4,7 @@ import { Context, Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { appearance } from "#appearance/appearance";
+import { connectEarly } from "#live-socket";
 import { firstDelivery } from "#notes/first-delivery";
 import { knownCollections } from "#notes/known-collections";
 import {
@@ -12,31 +13,7 @@ import {
   forgetSentNotes,
 } from "#notes/note-database";
 import { installOfflineShell, removeOfflineShell } from "#offline-shell";
-
-/** Remembers the owner who trusts this browser, so it can open offline. */
-const MARKER = "pingo-personal-owner";
-
-/** Storage can be blocked. Then every opening asks the server first. */
-const marker = {
-  get: () => {
-    try {
-      return localStorage.getItem(MARKER) ?? undefined;
-    } catch {
-      // Reads as a browser nobody trusted yet, so the server is asked first.
-    }
-  },
-  set: (owner: string | undefined) => {
-    try {
-      if (owner === undefined) {
-        localStorage.removeItem(MARKER);
-      } else {
-        localStorage.setItem(MARKER, owner);
-      }
-    } catch {
-      // Nothing was remembered, which is the safe outcome.
-    }
-  },
-};
+import { marker } from "#owner-marker";
 
 /**
  * Only to ask whose browser this is, before anyone knows. A page that has an
@@ -308,6 +285,7 @@ export const identifyBrowser = Effect.fnUntraced(function* (options: {
       ? open(current.owner, current.personal)
       : yield* Effect.fail(barrier(current.status, current.restricted));
   }
+  connectEarly(remembered);
   yield* askServer.pipe(
     Effect.tap((current) => settle(current, remembered)),
     Effect.tap((current) =>
@@ -320,8 +298,13 @@ export const identifyBrowser = Effect.fnUntraced(function* (options: {
           !(current.personal && isReady(current))
         ) {
           // Someone else signed in, or this browser is no longer trusted. What
-          // is on screen belongs to the remembered owner.
-          location.reload();
+          // is on screen belongs to the remembered owner, and so does the
+          // address of a note.
+          if (location.pathname.startsWith("/notes/")) {
+            location.replace("/");
+          } else {
+            location.reload();
+          }
         }
       })
     ),

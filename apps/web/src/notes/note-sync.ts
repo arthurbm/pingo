@@ -113,6 +113,8 @@ export const NoteBook = Schema.Struct({
   collections: Schema.Array(Collection),
   /** Whether the server's notes ever arrived, or this is only what was here. */
   complete: Schema.Boolean,
+  /** Whether the active **Notes** are here, at least as last heard of. */
+  copied: Schema.Boolean,
   /**
    * `lost` while there is no connection and `signedOut` while the owner of
    * these notes is not the one signed in. Both keep trying.
@@ -389,6 +391,7 @@ export class NoteSync extends Context.Service<
         access: "open",
         collections: browser.personal ? knownCollections.of(browser.owner) : [],
         complete: false,
+        copied: false,
         connection: "connecting",
         device: deviceState(),
         inbox: browser.personal,
@@ -412,10 +415,21 @@ export class NoteSync extends Context.Service<
       /** Pins that the person moved and the server has not, in order. */
       const pinning: PinEdit[] = [];
 
+      /** What the server has of the active **Notes**. */
+      const activeNow = () => ({
+        notes: Array.from(records.values()).flatMap(({ saved }) =>
+          saved && !saved.archived && !isTrashed(saved) ? [saved] : []
+        ),
+        pins: overall.pins,
+      });
+
       const publish = (next: NoteBook) => {
         // Each one is news. To find that out, the framework would read every
         // letter of what changed, at each key typed in a long **Note**.
         book = Equal.byReferenceUnsafe(organized(next, book, overall, pinning));
+        if (browser.personal && book.complete && book.connection === "live") {
+          store.keepActive(activeNow);
+        }
         for (const watcher of watchers) {
           watcher(book);
         }
@@ -463,6 +477,7 @@ export class NoteSync extends Context.Service<
           access,
           collections: [],
           complete: false,
+          copied: false,
           left:
             access === "over"
               ? Array.from(records.values(), (record) => ({
@@ -960,6 +975,7 @@ export class NoteSync extends Context.Service<
           ...book,
           complete: true,
           connection: "live",
+          copied: true,
           limited: null,
           ...everything(),
         });
@@ -1035,7 +1051,33 @@ export class NoteSync extends Context.Service<
         found: ({ records: kept }) => resume(kept),
         settled: () => publish({ ...book, device: deviceState() }),
       });
+      const { active } = store.opened;
+      if (active) {
+        for (const note of active.notes) {
+          records.set(note.id, heard(emptyRecord(note.id), note));
+        }
+        overall = { ...overall, pins: active.pins };
+        publish({ ...book, copied: true, ...everything() });
+      }
       resume(store.opened.records);
+
+      /**
+       * The login expired, so what is only here as a copy waits for its owner.
+       * What this window heard from the server stays, as text does.
+       */
+      const hideCopy = () => {
+        store.hideActive();
+        if (book.complete) {
+          return;
+        }
+        for (const [id, record] of records) {
+          if (!(isUnsent(record) || isToTell(record) || id === openId)) {
+            records.delete(id);
+          }
+        }
+        overall = { labels: [], pins: { notes: [] } };
+        publish({ ...book, copied: false, ...everything() });
+      };
 
       const lost = () => {
         if (book.connection === "live" || book.connection === "connecting") {
@@ -1099,6 +1141,9 @@ export class NoteSync extends Context.Service<
             }
             const limit = typeof signIn === "number";
             setLimited(limit ? signIn : null);
+            if (signIn === "expired") {
+              hideCopy();
+            }
             if (signIn !== "unknown" && !limit) {
               publish({
                 ...book,

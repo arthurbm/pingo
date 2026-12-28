@@ -50,7 +50,13 @@ export const Desk = <M, R = never, Around = never>(
     h.div
       .attr("inert", over ? "" : undefined)
       // Nothing that moves in it may go over what is open.
-      .class("absolute inset-0 isolate flex flex-col")
+      .class(
+        "absolute inset-0 isolate flex flex-col",
+        // Where what is open fills the screen, nothing under it is there for
+        // anybody, once it has grown over it.
+        over &&
+          "max-md:invisible max-md:[transition:visibility_0s_var(--transition-duration-move)]"
+      )
       .children(
         around?.above,
         NoteGrid(h, {

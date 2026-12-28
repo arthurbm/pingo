@@ -19,15 +19,13 @@ const after = (minutes: number, onPhone = true) => ({
 });
 
 it.each([
-  // On a phone, 15 minutes start a new private note, whoever sees the old one.
-  ["capture", 14, "phone", "resume", "ask"],
-  ["capture", 15, "phone", "fresh", "fresh"],
+  // On a phone, 15 minutes lead back to the grid, whoever sees the note.
   ["edit", 14, "phone", "resume", "ask"],
-  ["edit", 15, "phone", "fresh", "fresh"],
-  // Reading publishes nothing.
+  ["edit", 15, "phone", "grid", "grid"],
+  // Reading publishes nothing, and neither does the grid.
   ["read", 15, "phone", "resume", "resume"],
-  // A computer never starts over, but it asks just the same.
-  ["capture", 600, "computer", "resume", "ask"],
+  ["capture", 15, "phone", "resume", "resume"],
+  // A computer never goes back by itself, but it asks just the same.
   ["edit", 600, "computer", "resume", "ask"],
   ["read", 600, "computer", "resume", "resume"],
 ] as const)(
@@ -40,14 +38,11 @@ it.each([
 );
 
 it("opens where the person was", () => {
-  expect(openingOf(place("capture"), "/", after(14))).toEqual({
-    captureId: ID,
-    path: "/",
-  });
+  expect(openingOf(place("capture"), "/", after(14)).path).toBe("/");
   expect(openingOf(place("edit"), "/", after(14)).path).toBe(EDIT);
   expect(openingOf(place("read"), "/", after(600)).path).toBe(READ);
   // An address the person asked for wins.
-  expect(openingOf(place("edit"), "/notes", after(14)).path).toBe("/notes");
+  expect(openingOf(place("edit"), "/archive", after(14)).path).toBe("/archive");
   expect(openingOf(undefined, "/notes", after(0)).path).toBe("/notes");
 });
 
@@ -58,13 +53,18 @@ it("opens a computer on every note, unless the address says otherwise", () => {
   }
 });
 
-it("opens in a new note after 15 minutes, except what was being read", () => {
-  for (const kind of ["capture", "edit"] as const) {
-    const { captureId, path } = openingOf(place(kind), EDIT, after(15));
-    expect(path).toBe("/");
+it("opens on the grid after 15 minutes, except what was being read", () => {
+  expect(openingOf(place("edit"), "/", after(15)).path).toBe("/");
+  expect(openingOf(place("edit"), EDIT, after(15)).path).toBe("/");
+  expect(openingOf(place("read"), READ, after(15)).path).toBe(READ);
+});
+
+it("starts a note from the icon, whatever was open", () => {
+  for (const kind of ["capture", "edit", "read"] as const) {
+    const { captureId, path } = openingOf(place(kind), "/new", after(1));
+    expect(path).toBe(`/notes/${captureId}/edit`);
     expect(captureId).not.toBe(ID);
   }
-  expect(openingOf(place("edit"), READ, after(15)).path).toBe(READ);
 });
 
 it("opens the request a phone scanned, however long it was away", () => {
@@ -72,8 +72,4 @@ it("opens the request a phone scanned, however long it was away", () => {
   for (const kind of ["capture", "edit", "read"] as const) {
     expect(openingOf(place(kind), request, after(600)).path).toBe(request);
   }
-  // The note of before the absence is still over.
-  expect(openingOf(place("capture"), request, after(600)).captureId).not.toBe(
-    ID
-  );
 });
