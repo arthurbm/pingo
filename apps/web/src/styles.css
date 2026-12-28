@@ -145,20 +145,15 @@
   height: min(2.875rem, 14vw);
 }
 
-/* The text left with a tap on + fades as the plane takes it. */
-@media (prefers-reduced-motion: no-preference) {
-  .leaving {
-    pointer-events: none;
-    animation: leave var(--transition-duration-swap) var(--ease-out);
-  }
-  .leaving textarea {
-    animation: lift var(--transition-duration-swap) var(--ease-out);
-  }
-  .arriving textarea {
-    animation: arrive var(--transition-duration-swap) var(--ease-out) 80ms
-      backwards;
-  }
+/*
+ * A card in the color of its Collection, light enough for every word on it.
+ * test/themes.test.ts reads how light. Without one, a card is a plain panel.
+ */
+@utility paper-* {
+  --paper: color-mix(in oklab, --value(--color- *) 16%, var(--panel));
+  --edge: color-mix(in oklab, --value(--color- *) 34%, var(--line));
 }
+
 /* A small paper plane that brings a note. */
 @media (prefers-reduced-motion: no-preference) {
   .lands {
@@ -194,22 +189,5 @@
   }
   30% {
     opacity: 1;
-  }
-}
-@keyframes leave {
-  from,
-  to {
-    visibility: visible;
-  }
-}
-@keyframes lift {
-  to {
-    opacity: 0;
-    transform: translate(14px, 2px) scale(0.98);
-  }
-}
-@keyframes arrive {
-  from {
-    opacity: 0;
   }
 }

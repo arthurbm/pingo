@@ -156,6 +156,24 @@ describe.each(
     expect(close).toEqual([]);
   });
 
+  it("can be read on a card in the color of its Collection", () => {
+    // See `paper-*` in `styles.css`.
+    const [share] = percents(/--paper: color-mix\([^%]*?(?<percent>\d+)%/gu);
+    const unread = COLLECTIONS.flatMap((name) => {
+      const paper = colorOf(
+        `color-mix(in oklab, var(--collection-${name}) ${share}%, var(--panel))`,
+        inForce
+      );
+      return [...INKS, `collection-${name}`]
+        .map((ink) => ({
+          pair: `${ink} on paper-${name}`,
+          ratio: contrast(color(ink), paper),
+        }))
+        .filter(({ ratio }) => ratio < WORDS);
+    });
+    expect(unread).toEqual([]);
+  });
+
   it("paints Pingo in the same tones as his package", () => {
     const painted = Object.entries(variables).map(([tone, variable]) => [
       tone,

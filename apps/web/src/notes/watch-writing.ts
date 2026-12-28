@@ -5,8 +5,8 @@ import { NoteSync } from "./note-sync.ts";
 /** What happened to a **Note** that an editor holds. */
 export const WritingNews = UiSchema.TaggedEnum({
   /**
-   * There is nothing to go on with in the opening editor: its **Note** went to
-   * **Trash** behind the person's back, or was erased for good.
+   * The ID for the next new **Note** is taken by one that went to **Trash** or
+   * was erased for good.
    */
   LostCapture: {
     /** The ID of the next one. */
@@ -21,11 +21,7 @@ export const WritingNews = UiSchema.TaggedEnum({
 export const WatchWriting = Mount.makeStream(
   "WatchWriting",
   {
-    args: {
-      captureId: Schema.String,
-      /** Whether the opening editor is on screen. */
-      capturing: Schema.Boolean,
-    },
+    args: { captureId: Schema.String },
   },
   (_node, _args, changes) =>
     Stream.unwrap(
@@ -40,16 +36,15 @@ export const WatchWriting = Mount.makeStream(
             (stop) => Effect.sync(stop)
           )
         );
-        /** The last opening editor whose **Note** existed. */
+        /** The last ID whose **Note** existed. */
         let known: string | undefined;
         const lost = Stream.zipLatest(changes, sync.changes).pipe(
-          Stream.filter(([{ captureId, capturing }, { notes, trash }]) => {
+          Stream.filter(([{ captureId }, { notes, trash }]) => {
             if (notes.has(captureId)) {
               known = captureId;
               return false;
             }
-            // In front of the person it stays, and says where it is.
-            return trash.has(captureId) ? !capturing : known === captureId;
+            return trash.has(captureId) || known === captureId;
           }),
           Stream.map(([{ captureId: id }]) =>
             WritingNews.LostCapture({ fresh: crypto.randomUUID(), id })

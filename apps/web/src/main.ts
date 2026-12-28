@@ -19,6 +19,7 @@ import { NoteStore } from "./notes/note-store.ts";
 import { AppRoute, WORK_PATH } from "./routes.ts";
 import { language } from "./text.ts";
 import { identifyBrowser, ThisBrowser } from "./this-browser.ts";
+import { followWaysOut } from "./way-out.ts";
 import { WorkApp } from "./work/work-app.ts";
 
 const root = document.querySelector("#app");
@@ -28,6 +29,7 @@ if (!root) {
 
 document.documentElement.lang = language;
 followKeyboard();
+followWaysOut();
 appearance.follow();
 
 const signingIn = location.pathname === SIGN_IN_PATH;
@@ -71,7 +73,12 @@ const app = (browser: ThisBrowser["Service"]) => {
         Effect.map(FirstScreen, ({ path }) => {
           // Before the router reads the address.
           if (path !== location.pathname) {
-            history.replaceState(null, "", path);
+            // The grid is under what opens first, for the Back button too.
+            const grid = AppRoute.Home.href();
+            history.replaceState(null, "", grid);
+            if (path !== grid) {
+              history.pushState(null, "", path);
+            }
           }
           return BrowserRouter.layer({
             // Each pane keeps its own cursor and scroll position.

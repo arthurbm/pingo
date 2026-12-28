@@ -75,6 +75,7 @@ const isScreen = (pathname: string) =>
   pathname === "/collections" ||
   pathname === "/export" ||
   pathname === "/labels" ||
+  pathname === "/new" ||
   pathname === "/notes" ||
   pathname.startsWith("/notes/") ||
   pathname === "/trash";

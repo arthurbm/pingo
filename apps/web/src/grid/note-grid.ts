@@ -290,6 +290,7 @@ const aboutPlace = (book: NoteBook, note: LocalNote, atWork: boolean) => {
     note.collection === null ? undefined : place.name,
     place.icon,
     place.color,
+    place.paper,
     atWork ? undefined : visibilityWords[visibilityOf(book, note, null)],
   ] as const;
 };
@@ -691,19 +692,25 @@ export const NoteGrid = Html.component({
         .children(
           h.header
             .class(
-              "flex min-h-12 flex-none flex-wrap items-center gap-x-3 px-6 max-md:px-4"
+              "flex flex-none flex-wrap items-center gap-x-3 md:min-h-12 md:px-6"
             )
             .children(
-              h.h1.class("font-semibold text-fg text-lg").children(text.notes),
+              h.h1
+                .class("font-semibold text-fg text-lg max-md:sr-only")
+                .children(text.notes),
               h.span
-                .class("text-[0.8125rem] text-soft")
+                .class(
+                  "text-[0.8125rem] text-soft max-md:w-full max-md:px-4 max-md:pb-2 max-md:empty:hidden",
+                  // On a phone only what is wrong is worth a line.
+                  connection === "live" && "max-md:sr-only"
+                )
                 .children(standing(book, total + arrived)),
               FilterBar(h, {})
             ),
           h.div
             .attr("data-grid", "")
             .class(
-              "relative min-h-0 flex-1 overflow-y-auto px-6 pb-6 [overflow-anchor:none] [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] max-md:px-4"
+              "relative min-h-0 flex-1 overflow-y-auto px-6 pb-6 max-md:pb-24 [overflow-anchor:none] [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] max-md:px-4"
             )
             .on("scroll", ({ top }) => {
               if (!size) {

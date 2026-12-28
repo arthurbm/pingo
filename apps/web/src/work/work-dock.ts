@@ -198,7 +198,11 @@ export const WorkDock = Html.component({
           h.div
             .class("flex-none md:hidden")
             .children(
-              NewNoteButton(h, WorkDockMessage.AskedNewNote({ by: "tap" }))
+              NewNoteButton(
+                h,
+                WorkDockMessage.AskedNewNote({ by: "tap" }),
+                "bar"
+              )
             ),
           Dialog(h, {
             onEmit: {

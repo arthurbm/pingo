@@ -4,16 +4,17 @@ import { Component, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { Icon } from "#icons";
 import { LabelsButton } from "#labels/labels-button";
+import { MovingPingo } from "#mascot/face";
 import { PingoFlight } from "#mascot/scene";
-import { PingoMenu } from "#pingo-menu";
+import { faceOf } from "#mascot/trouble-face";
 import { AppRoute } from "#routes";
 import { text, waitOf } from "#text";
+import { wayOut } from "#way-out";
 import { Preserved } from "#work/preserved";
 import { WorkDock } from "#work/work-dock";
 import { BothVersions } from "./both-versions.ts";
 import { DeviceNotice, OfflineNotice } from "./device-notice.ts";
-import type { NewNoteBy } from "./keeping.ts";
-import { Keeping } from "./keeping.ts";
+import { Keeping, NewNoteBy } from "./keeping.ts";
 import { goToEnd } from "./long-text.ts";
 import { NoteDock, noteDockEvents } from "./note-dock.ts";
 import { NoteField } from "./note-field.ts";
@@ -53,12 +54,11 @@ const newsOf = (others: number, slow: boolean) => {
   return slow ? text.saving : undefined;
 };
 
-const Purpose = Schema.Literals(["capture", "edit", "grid"]);
+const Purpose = Schema.Literals(["edit", "grid"]);
 
-/** Where the editor goes back to, unless it is where everything starts. */
+/** Where the editor goes back to. */
 const wayBack = (purpose: typeof Purpose.Type, id: string) =>
   ({
-    capture: undefined,
     edit: {
       href: AppRoute.ReadNote.href({ params: { id } }),
       label: text.backToReading,
@@ -66,9 +66,13 @@ const wayBack = (purpose: typeof Purpose.Type, id: string) =>
     grid: { href: AppRoute.Notes.href(), label: text.backToNotes },
   })[purpose];
 
-const NoteEditorMessage = UiSchema.TaggedEnum(noteDockEvents);
+const editorEvents = {
+  AskedNewNote: { by: NewNoteBy },
+  ...noteDockEvents,
+};
+const NoteEditorMessage = UiSchema.TaggedEnum(editorEvents);
 /** The person asked for another **Note** while this one is open. */
-const NoteEditorEvents = UiSchema.TaggedEnum(noteDockEvents);
+const NoteEditorEvents = UiSchema.TaggedEnum(editorEvents);
 
 type EditorMessage = typeof NoteEditorMessage.Type;
 const askedNewNote = ({ by }: { readonly by: typeof NewNoteBy.Type }) =>
@@ -92,7 +96,6 @@ const under = (
     ? NoteInTrash(h, { props: { id } })
     : NoteDock(h, {
         onEmit: {
-          AskedNewNote: askedNewNote,
           AskedPrivateNote: () => NoteEditorMessage.AskedPrivateNote(),
         },
         props: { id },
@@ -113,10 +116,9 @@ export const NoteEditor = Html.component({
     /** Whether it is on screen, and so holds the cursor. */
     active: Schema.Boolean,
     id: Schema.String,
-    /**
-     * `capture` is the opening screen of a phone. `edit` came from reading and
-     * goes back there, and `grid` came from the grid of a computer.
-     */
+    /** Whether Pingo keeps the person company in the header, as on a phone. */
+    onPhone: Schema.Boolean,
+    /** `edit` came from reading and goes back there, and `grid` from the grid. */
     purpose: Purpose,
     /** A new number, above zero, brings the cursor back to the body. */
     turn: Schema.Number,
@@ -156,7 +158,7 @@ export const NoteEditor = Html.component({
       AskedPrivateNote: ($) => $.emit(NoteEditorEvents.AskedPrivateNote()),
     },
     view: (h) => {
-      const { active, id, purpose, turn, work } = h.props;
+      const { active, id, onPhone, purpose, turn, work } = h.props;
       const status = AsyncResult.match(h.queries.status, {
         onFailure: () => "blank" as const,
         onInitial: () => "blank" as const,
@@ -172,7 +174,6 @@ export const NoteEditor = Html.component({
       const back = wayBack(purpose, id);
       const refusal = refusalOf(status);
       const blank = status === "blank";
-      const mark = outcome ?? (others > 0 ? "pending" : null);
       const news =
         outcome === "kept"
           ? text.keptNotes(kept)
@@ -188,30 +189,12 @@ export const NoteEditor = Html.component({
               "flex h-15 flex-none items-center gap-1.5 pr-2.5 pl-3.5 md:mt-2 md:h-13 md:pr-4 md:pl-14"
             )
             .children(
-              back
-                ? h.a
-                    .attrs({ "aria-label": back.label, href: back.href })
-                    .class(
-                      "press grid size-tap flex-none place-items-center rounded-xl text-text md:hidden"
-                    )
-                    .children(Icon(h, "back"))
-                : h.div
-                    .class(
-                      "flex-none md:hidden",
-                      // Large text on a small phone needs the room for words.
-                      !(blank && news === undefined) && "@max-[18rem]:hidden"
-                    )
-                    .children(
-                      PingoMenu(h, {
-                        props: {
-                          named:
-                            blank && (news === undefined || outcome === "kept"),
-                          noteId: id,
-                          shown: active,
-                          spare: blank,
-                        },
-                      })
-                    ),
+              h.a
+                .attrs({ ...wayOut, "aria-label": back.label, href: back.href })
+                .class(
+                  "press grid size-tap flex-none place-items-center rounded-xl text-text md:hidden"
+                )
+                .children(Icon(h, "back")),
               blank &&
                 outcome === "kept" &&
                 h.span
@@ -219,50 +202,28 @@ export const NoteEditor = Html.component({
                   .children(Icon(h, "check")),
               h.span
                 .attr("role", "status")
-                .class(
-                  "min-w-0 text-sm text-soft leading-tight",
-                  // The mark on "Notas" already shows it on a phone.
-                  blank && outcome === "kept" && "max-md:sr-only"
-                )
+                .class("min-w-0 text-sm text-soft leading-tight")
                 .children(blank ? news : wordsOf(status)),
-              h.a
-                .attr("href", AppRoute.Notes.href())
-                .class(
-                  "press ml-auto flex h-11.5 flex-none items-center gap-2 rounded-xl px-2.5 text-[0.9375rem] text-text md:hidden"
-                )
-                .children(
-                  h.span
-                    .attrs({ "data-mark": mark ?? "none", "data-plane": "to" })
-                    .class("group relative size-5 flex-none")
-                    .children(
-                      (
-                        [
-                          ["list", "none", ""],
-                          ["check", "kept", "text-accent"],
-                          ["clock", "pending", "text-notice"],
-                        ] as const
-                      ).map(([icon, shownFor, color]) =>
-                        h.span
-                          .key(icon)
-                          .class(
-                            "absolute inset-0 transition duration-swap ease-out motion-reduce:transition-none",
-                            color,
-                            (mark ?? "none") === shownFor
-                              ? "opacity-100"
-                              : "scale-90 opacity-0"
-                          )
-                          .children(Icon(h, icon))
-                      )
-                    ),
-                  h.span.class("@max-[18rem]:sr-only").children(text.notes)
-                ),
-              back &&
-                h.a
-                  .attr("href", back.href)
+              onPhone &&
+                h.span
                   .class(
-                    "press ml-auto flex min-h-10 items-center rounded-xl bg-control px-4 font-semibold text-fg max-md:hidden"
+                    "ml-auto size-11 flex-none",
+                    // Large text on a small phone needs the room for words.
+                    "@max-[18rem]:hidden"
                   )
-                  .children(text.done)
+                  .children(
+                    MovingPingo(h, h.id("brand"), {
+                      holds: trouble && faceOf[trouble],
+                      part: "header",
+                      shown: active,
+                    })
+                  ),
+              h.a
+                .attrs({ ...wayOut, href: back.href })
+                .class(
+                  "press ml-auto flex min-h-10 items-center rounded-xl bg-control px-4 font-semibold text-fg max-md:hidden"
+                )
+                .children(text.done)
             ),
           h.div
             .class(
@@ -293,7 +254,6 @@ export const NoteEditor = Html.component({
                     .attrs({
                       "aria-label": text.body,
                       autocomplete: "off",
-                      "data-plane": "from",
                       name: "body",
                       placeholder: text.bodyHint,
                     })
@@ -307,7 +267,7 @@ export const NoteEditor = Html.component({
                 ),
               status !== "trashed" &&
                 LabelsButton(h, { props: { id, look: "below" } }),
-              purpose === "capture" &&
+              onPhone &&
                 blank &&
                 h.div
                   .class(

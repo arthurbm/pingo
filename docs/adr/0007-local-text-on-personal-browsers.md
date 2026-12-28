@@ -2,6 +2,8 @@
 
 A phone closes apps without warning and loses its connection. A personal browser therefore keeps unsent text, the open **Note** and the caret in IndexedDB, and opens offline through a service worker. A [restricted browser](0003-restricted-sessions.md) gets neither. The server's answer to "whose browser is this, and is it personal?" is the single condition for both.
 
+It also keeps a copy of the active **Notes**, for the reasons in [ADR 0012](0012-active-notes-on-personal-browsers.md).
+
 Local text belongs to the owner who wrote it. The browser stores it under that owner's ID.
 
 **A page speaks for its own owner only.** Another person can sign in from a second window while the first still shows somebody else's notes. So a page names its owner with every request and live connection. In the app, `Server` in `apps/web/src/server.ts` is the only client of a page that has an owner, and it always does so. The Worker decides in one place, `isOfOwner` in `apps/worker/src/worker.ts`. It refuses a request for another owner than the one signed in, and also one that names nobody, so a new route is protected before anyone thinks about it.

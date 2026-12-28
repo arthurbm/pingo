@@ -23,6 +23,13 @@ const LARGE_LINES = 4;
  * would say the same, and work out every card again in each frame it moves.
  */
 const ROOMY = 14.125;
+/** Under this width the name of the **Collection** takes the place of the time. */
+const COMPACT = 13;
+/**
+ * A finger that stays on a card opens its menu, as the button of a wider one
+ * does. On an iPhone that does nothing, and the open note has the same menu.
+ */
+const touch = matchMedia("not (pointer: fine)");
 /** What a screen reader calls a **Note** without a title. */
 const NAME = 120;
 
@@ -66,8 +73,8 @@ const actions = <M>(
   note: LocalNote,
   grip: View.Input<M>,
   menuOpen: boolean,
-  /** Whether the archive has room beside the others. */
-  roomy: boolean,
+  /** The width of the card, in rem. */
+  width: number,
   { archived, asked }: CardEvents<M>
 ) =>
   h.div
@@ -75,10 +82,12 @@ const actions = <M>(
     .children(
       h.div
         .class(
-          "flex h-4.25 items-center pointer-fine:absolute pointer-fine:right-full bg-panel pointer-fine:pl-2 pointer-fine:opacity-0 pointer-fine:group-focus-within:opacity-100 pointer-fine:group-hover:opacity-100",
+          "flex h-4.25 items-center pointer-fine:absolute pointer-fine:right-full bg-(--paper,var(--panel)) pointer-fine:pl-2 pointer-fine:opacity-0 pointer-fine:group-focus-within:opacity-100 pointer-fine:group-hover:opacity-100",
           // At once for the keyboard, which is already there.
           "transition-opacity duration-hint ease-out group-focus-within:duration-0 motion-reduce:duration-0",
-          menuOpen && "pointer-fine:opacity-100"
+          menuOpen && "pointer-fine:opacity-100",
+          // It stays for a screen reader, and for the menu to open there.
+          width < COMPACT && !grip && "pointer-coarse:sr-only"
         )
         .children(
           grip ||
@@ -92,7 +101,7 @@ const actions = <M>(
                 })
                 .class(
                   "hidden size-9 place-items-center rounded-lg text-soft hover:bg-tint hover:text-fg",
-                  roomy && "pointer-fine:grid"
+                  width >= ROOMY && "pointer-fine:grid"
                 )
                 .on("click", archived(note.id))
                 .children(Icon(h, "archive"))),
@@ -128,6 +137,7 @@ export const noteCard = <M>(
   name: string | undefined,
   icon: IconName,
   color: string,
+  paper: string | undefined,
   /** Who sees it there, when that is anyone else. */
   words: string | undefined,
   /** Whether the menu is open for it. */
@@ -144,6 +154,8 @@ export const noteCard = <M>(
   const refused = note.state._tag === "Refused";
   const status = (refused && text.notSaved) || (pending && text.pending);
   const shown = lines - title;
+  const compact = width < COMPACT;
+  const time = [whenOf(note.editedAt), ...note.labels].join(" · ");
   return h.li
     .key(note.id)
     .attrs({
@@ -152,7 +164,8 @@ export const noteCard = <M>(
       "data-item": note.id,
     })
     .class(
-      "group contain-strict absolute scroll-my-4 overflow-hidden rounded-xl border border-line/70 bg-panel px-4 pt-[0.8125rem] hover:border-control has-[>a:focus-visible]:outline-2 has-[>a:focus-visible]:outline-accent has-[>a:focus-visible]:-outline-offset-2",
+      "group contain-strict absolute scroll-my-4 overflow-hidden rounded-xl border border-(--edge,var(--line)) bg-(--paper,var(--panel)) px-4 pt-[0.8125rem] hover:border-control has-[>a:focus-visible]:outline-2 has-[>a:focus-visible]:outline-accent has-[>a:focus-visible]:-outline-offset-2",
+      paper,
       look
     )
     .style({
@@ -170,7 +183,15 @@ export const noteCard = <M>(
           "data-card": note.id,
           href: AppRoute.ReadNote.href({ params: { id: note.id } }),
         })
-        .class("absolute inset-0 z-1 rounded-xl outline-none"),
+        .class("absolute inset-0 z-1 rounded-xl outline-none")
+        .on(
+          "contextmenu",
+          () =>
+            touch.matches
+              ? events.asked({ id: note.id, method: "touch", open: true })
+              : undefined,
+          { preventDefault: touch.matches }
+        ),
       h.div
         .class("overflow-hidden")
         .style({ height: `${lines * LINE}rem` })
@@ -211,12 +232,13 @@ export const noteCard = <M>(
                 fresh && freshBadge(h),
                 status
                   ? h.b.class("font-semibold text-notice").children(status)
-                  : name,
-                (status || name !== undefined) && ", ",
-                whenOf(note.editedAt),
-                note.labels.length > 0 && ` · ${note.labels.join(", ")}`
+                  : name !== undefined &&
+                      h.span.class(color, "font-medium").children(name),
+                compact && name !== undefined
+                  ? h.span.class("sr-only").children(`, ${time}`)
+                  : [(status || name !== undefined) && ", ", time]
               ),
-            actions(h, note, grip, menuOpen, width >= ROOMY, events)
+            actions(h, note, grip, menuOpen, width, events)
           ),
           // Who sees it has a line of its own, over the actions, so that none
           // of them ever cuts it.

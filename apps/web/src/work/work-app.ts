@@ -20,7 +20,6 @@ import { NoteEditor } from "#notes/note-editor";
 import { NoteReader } from "#notes/note-reader";
 import type { NoteBook } from "#notes/note-sync";
 import { NoteSync } from "#notes/note-sync";
-import { PaperPlane } from "#notes/paper-plane";
 import { unsentIn } from "#notes/send-unsent";
 import { isEmpty } from "#notes/start-note";
 import { Visit } from "#notes/visit";
@@ -33,6 +32,7 @@ import { Server } from "#server";
 import { listOf, text, timeOf, untilOf } from "#text";
 import { Toast, ToastView, toast } from "#toast";
 import { Undo } from "#undo";
+import { Leave } from "#way-out";
 import { LeftTexts } from "./left-texts.ts";
 import { StartAtWork } from "./start-at-work.ts";
 import { UnsentPill } from "./unsent-pill.ts";
@@ -81,6 +81,7 @@ const services = Layer.mergeAll(
   AwaitAnswer.layer,
   Deliveries.layer,
   LateText.layer,
+  Leave.layer,
   LetGo.layer,
   LiveNotes.layer,
   SignOutNow.layer,
@@ -179,7 +180,8 @@ const topBar = (
             WorkMessage.AskedNewNote({
               by: "tap",
               leaving,
-            })
+            }),
+            "bar"
           )
         ),
       isOpen &&
@@ -287,7 +289,8 @@ export const WorkApp = Html.component({
               )
             );
       },
-      Closed: ($) => $.run(Navigation.Notes.push().pipe(Command.asNoop)),
+      Closed: ($) =>
+        $.run(Leave.make({ to: AppRoute.Home.href() }).pipe(Command.asNoop)),
       ClosedSignOut: ($) => $.evolve({ signingOut: false }),
       HeldBack: ($, { id }) => {
         const next = $.evolve({ heldBack: id });
@@ -336,6 +339,7 @@ export const WorkApp = Html.component({
           props: {
             active: true,
             id,
+            onPhone: false,
             purpose: reading ? "edit" : "grid",
             turn: 1,
             work: { waits: heldBack === id },
@@ -380,7 +384,6 @@ export const WorkApp = Html.component({
             },
           }),
         ToastView(h, {}),
-        PaperPlane(h, {}),
         signingOut &&
           SignOut(h, {
             onEmit: { Closed: () => WorkMessage.ClosedSignOut() },

@@ -1,12 +1,11 @@
-import { ALLOW_PATH } from "@pingo/domain";
-import { AppRoute } from "#routes";
+import { AppRoute, NEW_NOTE_PATH } from "#routes";
 
-/** Away for this long, the phone starts a new private **Note**. */
-const FRESH_AFTER_MILLIS = 15 * 60 * 1000;
+/** Away for this long, the phone goes back to the grid. */
+const LONG_AGO_MILLIS = 15 * 60 * 1000;
 
 /**
  * Where one pane fills the screen. A narrow window on a computer, or large text
- * there, is no phone: whoever has a mouse finds the grid.
+ * there, is no phone.
  */
 export const PHONE = "(width < 48rem) and (not (pointer: fine))";
 const phone = matchMedia(PHONE);
@@ -34,22 +33,25 @@ export interface Caret {
 export interface LastPlace {
   readonly caret: Caret | undefined;
   readonly id: string;
-  /** `capture` is the opening editor. `edit` and `read` came from the list. */
+  /**
+   * `capture` is the grid, with the ID that the next **Note** gets. An app from
+   * before kept it for the editor that it opened in.
+   */
   readonly kind: "capture" | "edit" | "read";
   /** When the app was last in front of them. */
   readonly seenAt: number;
 }
 
 /**
- * What a person coming back finds: a new private **Note**, the same one, or the
- * same one paused until they say whether to go on with it.
+ * What a person coming back finds: the grid, the same **Note**, or the same one
+ * paused until they say whether to go on with it.
  */
-export type Return = "ask" | "fresh" | "resume";
+export type Return = "ask" | "grid" | "resume";
 
 type Left = Pick<LastPlace, "kind" | "seenAt">;
 
-const isFresh = ({ kind, seenAt }: Left, { now, onPhone }: Situation) =>
-  onPhone && kind !== "read" && now - seenAt >= FRESH_AFTER_MILLIS;
+const isLongAgo = ({ kind, seenAt }: Left, { now, onPhone }: Situation) =>
+  onPhone && kind === "edit" && now - seenAt >= LONG_AGO_MILLIS;
 
 /**
  * The whole rule. A thought from after an absence, however short, may not
@@ -61,17 +63,15 @@ export const returnTo = (
   when: Situation,
   visibleAtWork: boolean
 ): Return => {
-  if (isFresh(left, when)) {
-    return "fresh";
+  if (isLongAgo(left, when)) {
+    return "grid";
   }
-  return visibleAtWork && left.kind !== "read" ? "ask" : "resume";
+  return visibleAtWork && left.kind === "edit" ? "ask" : "resume";
 };
-
-const isAllowing = (address: string) => address.startsWith(ALLOW_PATH);
 
 /** What the app shows first. */
 export interface Opening {
-  /** The **Note** of the opening editor. */
+  /** The ID of the next new **Note**. */
   readonly captureId: string;
   readonly path: string;
 }
@@ -86,24 +86,27 @@ export const openingOf = (
   when: Situation
 ): Opening => {
   const captureId = crypto.randomUUID();
-  const start = AppRoute.Capture.href();
-  if (!place) {
+  const grid = AppRoute.Home.href();
+  const editing = (id: string) => AppRoute.EditNote.href({ params: { id } });
+  if (address === NEW_NOTE_PATH) {
+    return { captureId, path: editing(captureId) };
+  }
+  if (!place || place.kind === "capture") {
     return { captureId, path: address };
   }
-  const reading = AppRoute.ReadNote.href({ params: { id: place.id } });
-  if (address === reading) {
+  if (isLongAgo(place, when)) {
+    return { captureId, path: address === editing(place.id) ? grid : address };
+  }
+  // A computer opens on every note, and any other address was asked for.
+  if (!when.onPhone || address !== grid) {
     return { captureId, path: address };
   }
-  if (isFresh(place, when)) {
-    // A phone that scanned a QR code came for that, and may never go back to it.
-    return { captureId, path: isAllowing(address) ? address : start };
-  }
-  if (place.kind === "capture") {
-    return { captureId: place.id, path: address };
-  }
-  const editing = AppRoute.EditNote.href({ params: { id: place.id } });
-  const there = place.kind === "read" ? reading : editing;
-  // A computer opens on every note.
-  const asked = address !== start || !when.onPhone;
-  return { captureId, path: asked ? address : there };
+  const params = { id: place.id };
+  return {
+    captureId,
+    path:
+      place.kind === "read"
+        ? AppRoute.ReadNote.href({ params })
+        : editing(place.id),
+  };
 };

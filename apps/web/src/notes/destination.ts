@@ -17,6 +17,8 @@ export interface Destination {
   /** `null` is the **Inbox**. */
   readonly id: string | null;
   readonly name: string;
+  /** The utility that tints the card of a **Note** in it. */
+  readonly paper: string | undefined;
   readonly shared: boolean;
   /** Who can see it, in words. */
   readonly visibility: string;
@@ -30,6 +32,14 @@ const colors: Record<CollectionColor, string> = {
   violet: "text-collection-violet",
 };
 
+const papers: Record<CollectionColor, string> = {
+  blue: "paper-collection-blue",
+  green: "paper-collection-green",
+  olive: "paper-collection-olive",
+  pink: "paper-collection-pink",
+  violet: "paper-collection-violet",
+};
+
 /** The utility that colors the icon of a **Collection**. */
 export const colorOf = (color: CollectionColor): string => colors[color];
 
@@ -38,6 +48,7 @@ const inbox: Destination = {
   icon: "inbox",
   id: null,
   name: text.inbox,
+  paper: undefined,
   shared: false,
   visibility: text.onlyPersonal,
 };
@@ -73,6 +84,7 @@ const describe = (collection: Collection): Destination => {
     icon: symbolOf(collection),
     id,
     name,
+    paper: papers[color],
     shared,
     visibility: shared ? seenIn(collection) : text.onlyPersonal,
   };

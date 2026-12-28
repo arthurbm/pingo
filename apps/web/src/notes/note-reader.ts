@@ -8,6 +8,7 @@ import { PinButton } from "#pins/pin-button";
 import { AppRoute } from "#routes";
 import { dayOf, erasureOf, text, timeOf } from "#text";
 import { RestoreButton } from "#trash/restore-button";
+import { wayOut as closes } from "#way-out";
 import { Preserved } from "#work/preserved";
 import { absence } from "./absence.ts";
 import { BothVersions } from "./both-versions.ts";
@@ -155,22 +156,33 @@ export const NoteReader = Html.component({
       const moment =
         (thrown && erasureOf(thrown.eraseAt)) ||
         (note && `${dayOf(note.editedAt)}, ${timeOf(note.editedAt)}`);
+      const place =
+        note && destinationOf(book?.collections ?? [], note.collection);
       const exit = wayOut(thrown !== undefined, fromArchive);
       const back = h.header
         .class("flex h-15 flex-none items-center gap-1 px-2.5 md:hidden")
         .children(
           h.a
-            .attrs({ "aria-label": exit.label, href: exit.href })
+            .attrs({ ...closes, "aria-label": exit.label, href: exit.href })
             .class(
               "press grid size-tap flex-none place-items-center rounded-xl text-text"
             )
             .children(Icon(h, "back")),
           h.span
-            .class("text-sm text-soft")
-            .children(note?.archived && `${text.archived}. `, moment)
+            .class("min-w-0 truncate text-sm text-soft")
+            .children(
+              note?.archived && `${text.archived}. `,
+              place &&
+                place.id !== null &&
+                h.span
+                  .class(place.color, "font-medium")
+                  .children(place.name, ", "),
+              moment
+            )
         );
       const closing = h.a
         .attrs({
+          ...closes,
           "aria-label": exit.label,
           href: exit.href,
           title: exit.label,
@@ -179,7 +191,7 @@ export const NoteReader = Html.component({
           "ml-1 grid size-10 flex-none place-items-center rounded-xl text-soft hover:bg-tint hover:text-fg max-md:hidden"
         )
         .children(Icon(h, "close"));
-      if (!note) {
+      if (!(note && place)) {
         return h.article
           .class("flex min-h-0 flex-1 flex-col")
           .children(
@@ -190,7 +202,6 @@ export const NoteReader = Html.component({
               .children(absence(book, text.signedOut) ?? text.noteNotFound)
           );
       }
-      const place = destinationOf(book?.collections ?? [], note.collection);
       return h.article.class("flex min-h-0 flex-1 flex-col").children(
         back,
         h.div
