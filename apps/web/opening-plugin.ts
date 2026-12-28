@@ -19,6 +19,6 @@ export const opening = (): Plugin => ({
     if (!html.includes(PLACE)) {
       throw new Error(`index.html has no ${PLACE}`);
     }
-    return html.replace(PLACE, markup(stillFace("opening")));
+    return html.replace(PLACE, markup(stillFace("opening-face")));
   },
 });

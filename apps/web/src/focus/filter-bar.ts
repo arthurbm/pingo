@@ -49,7 +49,7 @@ const placeLook =
   "max-w-56 border border-line px-3.5 text-text md:px-3 [&_svg]:size-4.5";
 
 /**
- * Limits the grid or the list to one **Collection**, the **Inbox** or one
+ * Limits the grid to one **Collection**, the **Inbox** or one
  * **Label**. While it does, only that one is left here, beside the way back to
  * everything. It shows nothing in a browser with a single place to look at and
  * no **Labels**.

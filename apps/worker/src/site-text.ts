@@ -51,7 +51,7 @@ const en: Catalog = {
   openApp: "Open Pingo",
   otherLanguage: "Português",
   privacy: {
-    lead: "Last changed on December 24, 2026.",
+    lead: "Last changed on December 27, 2026.",
     sections: [
       {
         heading: "Who can read your notes",
@@ -67,7 +67,7 @@ const en: Catalog = {
           "Your email address and your Google account identifier, which Google sends when you sign in. Pingo uses them only to recognize you. Your name and your picture are not kept.",
           "Each browser with access: a random identifier, a name such as Chrome on Windows and when it was last used. For a work computer, also which Collections it may see and until when. A work computer that asks for access is remembered for about a day.",
           "How many attempts came from a network, to limit abuse. The IP address itself is not stored, only a code made from it with a secret, and the count is good for a day at most.",
-          "Your own devices keep a copy of notes that were not sent yet and of the last one you had open. A work computer keeps none.",
+          "Your own devices keep a copy of your active notes, so that they open at once and without a connection, and of what was not sent yet. The archive and Trash stay out of it. Signing out removes the copy, and leaves only what was not sent, for you. A work computer keeps none.",
         ],
       },
       {
@@ -179,7 +179,7 @@ const ptBR: Catalog = {
   openApp: "Abrir o Pingo",
   otherLanguage: "English",
   privacy: {
-    lead: "Última mudança em 24 de dezembro de 2026.",
+    lead: "Última mudança em 27 de dezembro de 2026.",
     sections: [
       {
         heading: "Quem pode ler suas notas",
@@ -195,7 +195,7 @@ const ptBR: Catalog = {
           "Seu e-mail e o identificador da sua conta Google, que o Google envia quando você entra. O Pingo usa os dois só para reconhecer você. Seu nome e sua foto não ficam guardados.",
           "Cada navegador com acesso: um identificador aleatório, um nome como Chrome no Windows e quando ele foi usado pela última vez. De um computador do trabalho, também quais coleções ele pode ver e até quando. O pedido de um computador do trabalho fica guardado por cerca de um dia.",
           "Quantas tentativas vieram de uma rede, para limitar abusos. O endereço IP não é guardado, só um código feito a partir dele com um segredo, e a contagem vale por no máximo um dia.",
-          "Seus próprios aparelhos guardam uma cópia das notas que ainda não foram enviadas e da última que você abriu. Um computador do trabalho não guarda nenhuma.",
+          "Seus próprios aparelhos guardam uma cópia das suas notas ativas, para que elas abram na hora e sem conexão, e do que ainda não foi enviado. O arquivo e a Lixeira ficam de fora. Sair do Pingo remove a cópia e deixa só o que não foi enviado, para você. Um computador do trabalho não guarda nenhuma.",
         ],
       },
       {

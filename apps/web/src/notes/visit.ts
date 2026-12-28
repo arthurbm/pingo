@@ -16,8 +16,10 @@ export class Visit extends Command.Service<Visit>()("notes/Visit", {
       return (place) =>
         Effect.sync(() => {
           whereabouts.visit(place);
-          if (place.id !== open) {
-            open = place.id;
+          // The grid has the ID of the next note, which may be the one it shows.
+          const now = `${place.kind} ${place.id}`;
+          if (now !== open) {
+            open = now;
             pingo.opened();
           }
         });

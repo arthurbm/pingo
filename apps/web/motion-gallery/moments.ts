@@ -24,60 +24,55 @@ interface Moment {
   readonly label: string;
   /** How many notes are pinned. */
   readonly pins?: number;
-  /** Starts from a new device: the empty editor, or the grid. */
+  /** Starts from a new device, on the grid. */
   readonly play: (device: Device) => Promise<void>;
   readonly what: string;
 }
 
-const FIRST_ROW = "nav li a";
+const FIRST_ROW = "[data-item] [data-card]";
 
 /** Add a moment here and it gets a button. */
 export const moments: readonly Moment[] = [
   {
-    label: "Guardar com +",
+    label: "Escrever e voltar",
     play: async ({ tap, type, wait }) => {
+      await tap("Nova nota");
+      await wait(600);
       await type("Uma ideia para guardar");
       await wait(1200);
-      await tap("Nova nota");
+      await tap("Voltar às notas");
     },
-    what: "O avião leva o texto, o visto troca o ícone e o Pingo confirma depois do servidor.",
+    what: "Um avião leva o texto até o cartão novo.",
   },
   {
     label: "Uma volta de avião",
-    play: async ({ tap }) => {
-      await tap("Dar uma volta com o Pingo");
+    play: async ({ tap, wait }) => {
+      await tap("Nova nota");
+      await wait(600);
+      await tap("form [aria-label='Dar uma volta com o Pingo']");
     },
     what: "Um circuito por toque. Escreva no meio para cancelar.",
   },
   {
     label: "Abrir uma nota e voltar",
     play: async ({ tap, wait }) => {
-      await tap("Notas");
-      await wait(600);
       await tap(FIRST_ROW);
       await wait(900);
       await tap("Voltar às notas");
     },
-    what: "A nota desliza sobre a lista e sai pelo mesmo lado.",
+    what: "O cartão cresce até encher a tela e volta para o lugar.",
   },
   {
     label: "Uma nota chega",
-    play: async ({ tap, wait, window: { world } }) => {
-      await tap("Notas");
-      await wait(900);
-      world.arrive();
+    play: async ({ window: { world } }) => {
+      await Promise.resolve(world.arrive());
     },
     what: "As vizinhas abrem espaço e a nova pousa de cima.",
   },
   {
-    label: "Uma nota chega com a lista rolada",
-    play: async ({ tap, wait, window: phone }) => {
-      await tap("Notas");
-      await wait(600);
-      phone.document
-        .querySelector("nav ul")
-        ?.closest("section")
-        ?.parentElement?.scrollTo({ top: 240 });
+    label: "Uma nota chega com a grade rolada",
+    play: async ({ wait, window: phone }) => {
+      phone.document.querySelector("[data-grid]")?.scrollTo({ top: 240 });
       await wait(400);
       phone.world.arrive();
     },
@@ -86,6 +81,8 @@ export const moments: readonly Moment[] = [
   {
     label: "Mandar para o trabalho",
     play: async ({ tap, type, wait }) => {
+      await tap("Nova nota");
+      await wait(600);
       await type("Ata da reunião de terça");
       await tap("Destino");
       await wait(500);
@@ -95,7 +92,9 @@ export const moments: readonly Moment[] = [
   },
   {
     label: "Ficar sem conexão e voltar",
-    play: async ({ type, wait, window: { world } }) => {
+    play: async ({ tap, type, wait, window: { world } }) => {
+      await tap("Nova nota");
+      await wait(600);
       world.turn("off");
       await type("Escrito no metrô");
       await wait(5000);
@@ -105,7 +104,9 @@ export const moments: readonly Moment[] = [
   },
   {
     label: "Um envio lento",
-    play: async ({ type, wait, window: { world } }) => {
+    play: async ({ tap, type, wait, window: { world } }) => {
+      await tap("Nova nota");
+      await wait(600);
       world.turn("slow");
       await type("Vai demorar um pouco");
       await wait(8000);
@@ -115,7 +116,9 @@ export const moments: readonly Moment[] = [
   },
   {
     label: "Um texto recusado",
-    play: async ({ type, wait, window: { world } }) => {
+    play: async ({ tap, type, wait, window: { world } }) => {
+      await tap("Nova nota");
+      await wait(600);
       await type("Primeira versão");
       await wait(1300);
       world.turn("refusing");
@@ -127,11 +130,7 @@ export const moments: readonly Moment[] = [
   },
   {
     label: "Copiar",
-    play: async ({ tap, wait }) => {
-      await tap("Notas");
-      await wait(600);
-      await tap("Copiar texto");
-    },
+    play: ({ tap }) => tap("Copiar texto"),
     what: "O aviso sobe e o Pingo pisca.",
   },
   {
@@ -142,8 +141,6 @@ export const moments: readonly Moment[] = [
   {
     label: "Uma busca sem resultado",
     play: async ({ tap, wait, window: phone }) => {
-      await tap("Notas");
-      await wait(600);
       await tap("Buscar notas");
       await wait(400);
       const field = phone.document.querySelector<HTMLInputElement>(
@@ -156,7 +153,7 @@ export const moments: readonly Moment[] = [
   },
   {
     label: "Soneca",
-    play: () => Promise.resolve(),
+    play: ({ tap }) => tap("Nova nota"),
     what: "Deixe o telefone quieto por 22 segundos. Depois de três respirações ele para.",
   },
   {

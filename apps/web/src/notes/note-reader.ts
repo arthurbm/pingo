@@ -91,7 +91,7 @@ const changes = (
     ),
 ];
 
-/** Where closing leads: to the list that the **Note** was opened from. */
+/** Where closing leads: to the screen that the **Note** was opened from. */
 const wayOut = (thrown: boolean, fromArchive: boolean) => {
   if (thrown) {
     return { href: AppRoute.Trash.href(), label: text.backToTrash };

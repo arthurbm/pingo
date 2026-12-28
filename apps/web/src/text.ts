@@ -22,9 +22,9 @@ const en = {
   archive: "Archive",
   archiveEmpty: "Nothing in the archive",
   archiveEmptyHint:
-    "Archive a note to take it off the list. Search still finds it.",
+    "Archive a note to take it off the grid. Search still finds it.",
   archiveHint:
-    "These notes are off the list. Search still finds them, and whoever saw them at work still does.",
+    "These notes are off the grid. Search still finds them, and whoever saw them at work still does.",
   archiveNote: "Archive",
   archived: "In the archive",
   backToArchive: "Back to the archive",
@@ -344,7 +344,6 @@ const en = {
     "This device could not keep your text. It is only in this window until it is sent.",
   done: "Done",
   edit: "Edit",
-  emptyListHint: "What you write shows up here.",
   emptyGrid: "Your notes show up here",
   emptyGridHint: (address: string) =>
     `Open ${address} on your phone, sign in with the same Google account and write the first one. It gets here by itself.`,
@@ -473,7 +472,7 @@ const ptBR: Catalog = {
   archiveEmptyHint:
     "Arquive uma nota para tirar da lista. A busca continua encontrando.",
   archiveHint:
-    "Estas notas saíram da lista. A busca ainda encontra todas, e quem via no trabalho continua vendo.",
+    "Estas notas saíram da grade. A busca ainda encontra todas, e quem via no trabalho continua vendo.",
   archiveNote: "Arquivar",
   archived: "No arquivo",
   backToArchive: "Voltar ao arquivo",
@@ -789,7 +788,6 @@ const ptBR: Catalog = {
     "Este aparelho não conseguiu guardar o texto. Ele está só nesta janela até ser enviado.",
   done: "Concluir",
   edit: "Editar",
-  emptyListHint: "O que você guardar aparece aqui.",
   emptyGrid: "Suas notas aparecem aqui",
   emptyGridHint: (address) =>
     `Abra ${address} no celular, entre com a mesma conta Google e escreva a primeira. Ela chega aqui sozinha.`,

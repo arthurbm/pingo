@@ -6,7 +6,7 @@ import type { LocalNote } from "#notes/note-record";
 import type { NoteBook } from "#notes/note-sync";
 
 /**
- * What the grid and the list are limited to. `null` is everything. It is only a
+ * What the grid is limited to. `null` is everything. It is only a
  * view: it never reaches the server and changes no permission.
  */
 export const FocusOn = Schema.NullOr(

@@ -161,8 +161,8 @@
  * test/themes.test.ts reads how light. Without one, a card is a plain panel.
  */
 @utility paper {
-  --paper: color-mix(in oklab, var(--tint) 16%, var(--panel));
-  --edge: color-mix(in oklab, var(--tint) 34%, var(--line));
+  --paper: color-mix(in oklab, var(--collection) 16%, var(--panel));
+  --edge: color-mix(in oklab, var(--collection) 34%, var(--line));
 }
 
 /* A small paper plane that brings a note. */

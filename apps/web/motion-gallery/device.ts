@@ -23,7 +23,6 @@ declare global {
 }
 window.world = world;
 const { search } = location;
-const isComputer = search.includes("computer");
 const isWork = search.includes("work");
 history.replaceState(null, "", isWork ? "/work" : "/");
 
@@ -59,19 +58,15 @@ const browserOf = (isPersonal: boolean) =>
     personal: isPersonal,
   });
 
-const personal = Effect.suspend(() => {
-  if (isComputer) {
-    // On a phone the editor starts it.
-    pingo.startMotion();
-  }
-  return Layer.launch(
+const personal = Effect.suspend(() =>
+  Layer.launch(
     BrowserHost.mount(App, props, root).pipe(
       Layer.provide(router),
       Layer.provideMerge(NoteStore.layer),
       Layer.provide(browserOf(true))
     )
-  );
-});
+  )
+);
 
 /** A work computer: the QR code, and its notes once a phone answers it. */
 const work = Effect.gen(function* () {

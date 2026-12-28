@@ -301,11 +301,13 @@ const standing = (book: NoteBook | undefined, count: number) => {
   }
 };
 
-/** On a phone it only takes a line to say that the notes are on their way. */
+/** On a phone it only takes a line where it says that something is missing. */
 const standingLook = (book: NoteBook | undefined) =>
   [
     "text-[0.8125rem] text-soft max-md:w-full max-md:px-4 max-md:pb-2 max-md:empty:hidden",
-    (book?.connection === "live" || book?.copied) && "max-md:sr-only",
+    (book?.connection === "live" ||
+      (book?.copied && book.connection === "connecting")) &&
+      "max-md:sr-only",
   ]
     .filter(Boolean)
     .join(" ");

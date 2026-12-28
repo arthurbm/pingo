@@ -336,7 +336,7 @@ export const SearchPanel = Html.component({
           )
           // Leaves the cursor in the field.
           .on("mousedown", () => undefined, { preventDefault: "always" })
-          // A finger has no Ctrl+Enter, so it opens as in the list, where
+          // A finger has no Ctrl+Enter, so it opens as on the grid, where
           // copying is one more tap.
           .on("click", ({ pointerType }) =>
             pointerType === "touch"

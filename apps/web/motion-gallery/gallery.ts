@@ -236,7 +236,7 @@ const handsOn = (page: Page): Device => {
 /** What says that a device is ready: it takes text, or shows its notes. */
 const READY = {
   computer: "[data-item], [data-pingo=scene]",
-  phone: "[data-pingo=scene][data-live]",
+  phone: "[data-item], [data-pingo=scene]",
   work: '[data-plane="code"]',
 };
 

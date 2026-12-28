@@ -21,7 +21,7 @@ Deleted **Notes** stay here for 30 days unless the owner restores or permanently
 _Avoid_: Archive
 
 **Archive**:
-**Notes** that left the grid and the list and are still found by searching. They keep their **Collection**, their **Labels** and who sees them, and lose their pin. Editing one leaves it here.
+**Notes** that left the grid and are still found by searching. They keep their **Collection**, their **Labels** and who sees them, and lose their pin. Editing one leaves it here.
 _Avoid_: Trash, Done
 
 **Inbox**:

@@ -135,7 +135,7 @@ Use the [two dark themes and adjusted accents](#appearance-preferences) with sub
 - **A slower processor.** With Chromium slowed four times on a busy laptop, opening and the first letter each took about 0.9 s, and later letters 0.2 s. No real phone was measured.
 - **`Notes.list`.** 48 ms for 5,000 **Notes** in `workerd`, and 14 ms to encode them. The clock there stands still while code runs, so both come from repeating the step 20 times within one connection and timing it from outside. The object does nothing else for those 60 ms, once per connection.
 - **The snapshot.** 4.5 MB of JSON in one frame. It arrived 0.5–0.9 s after the page asked, and the list was on screen 0.7–1.2 s later. Over a real network its size decides: uncompressed, it takes 3.6 s at 10 Mbit/s, on every connection and reconnection. This is fine for the pilot and the first thing to change if someone gets near 5,000 **Notes**. Whether Cloudflare compresses it was not checked.
-- **Rows out of sight.** Opening any dialog restyled all 45,000 elements of the list, twice, and took 0.7 s. The list, now only on the phone, lets the browser skip those rows (`content-visibility`), which leaves 5,000 elements and the times above. The computer opens on the [grid](#grid-on-the-computer).
+- **Rows out of sight.** Opening any dialog restyled all 45,000 elements of the list there was then, twice, and took 0.7 s. The [grid](#the-grid) that replaced it only has the cards near the screen.
 
 **Misspellings, 2026-12-22.** The same laptop, now with 5,000 synthetic **Notes** of 18,000 distinct words, before and after suggestions. From an input to the frame that shows it, as medians, in headless Chromium 161 on the built app.
 
@@ -178,7 +178,7 @@ Showing the grid or the phone's list with all four of them takes 230 to 470 ms, 
 
 Firefox was tried by hand once: reading, the jump, continuing at the end and copying all were right. No Safari and no real phone.
 
-### Grid on the computer
+### The grid
 
 **Decided 2026-12-22.** The computer opens on a grid of **Notes** instead of a list beside one open **Note**. Two layouts were built with the same 40 texts in Portuguese and compared at 800, 1440 and 1920 px.
 
@@ -201,7 +201,7 @@ Cards are placed by position and size alone, so a later animation can use `trans
 
 The last column goes from a quiet to a busier moment of the laptop. Without slowing, everything stays near one frame. Slowed four times on the wide window, ordinary scrolling can drop to about 36 frames per second, and dragging the scroll bar across thousands of **Notes** visibly lags. A **Note** that arrives causes no long task. No other computer, no Safari or Firefox and no screen reader was tried.
 
-**Filter, 2026-12-22.** The grid and the phone's list start with a row of places: the **Inbox** and each **Collection**, the favorites first. Choosing one leaves only that one in the row, beside “Mostrar tudo”. Three rows were compared. One that always shows every place keeps the names of everything else in sight, and on a phone the chosen one can scroll out of view. A single button that opens a list hides what there is and takes two taps every time. With more than seven places, the last button opens a list of all.
+**Filter, 2026-12-22.** The grid starts with a row of places: the **Inbox** and each **Collection**, the favorites first. Choosing one leaves only that one in the row, beside “Mostrar tudo”. Three rows were compared. One that always shows every place keeps the names of everything else in sight, and on a phone the chosen one can scroll out of view. A single button that opens a list hides what there is and takes two taps every time. With more than seven places, the last button opens a list of all.
 
 **Actions of a card, 2026-12-22.** With editing, pins, **Labels**, the archive and **Trash**, a card has five actions besides Copy. Three ways to show them were compared on the same cards.
 
@@ -230,6 +230,25 @@ Archiving ten cards in a row, 300 ms apart, with 5,000 synthetic **Notes** and t
 
 Without slowing, the median from the click is 58 ms at 1440 (40 before) and 115 ms at 1920 (58 before).
 
+**On the phone, 2026-12-27.** The phone opened in an empty editor, with a list one tap away. In real use its owner mostly opens it to look at a **Note** and copy it, and does not mind one more tap to write. So the phone now has the same grid, and the list is gone. Three arrangements were compared with the same notes: blocks, as on the computer, lanes as in Google Keep, and one section for each **Collection**. Lanes make it hard to tell what comes next, and sections can leave the newest note far below.
+
+- **Four narrow columns.** Two short notes share a row, and a longer one takes all of it. A short one alone in a row costs more there, or the grid would be a list again. A phone narrower than 19 rem, or with large text, has one card in each row.
+- **The color of the Collection** tints the card, in both themes and at work, with its icon and name below the text. All words on it keep a contrast of 4.5 to 1. **Labels** stay neutral.
+- **A narrow card has Copy only**, and the name of its **Collection** in place of the time. A finger that stays on it opens the menu, which the open **Note** has as well. An iPhone says nothing of such a press, so there it is only in the **Note**.
+- **Back instead of +.** Under text that is already saved, **+** looked like a button to send it. An arrow at the top closes the editor instead, and **+** floats over the grid. Writing two notes in a row takes two taps.
+- **Closing goes back in the history** instead of adding to it. So Back leaves the app from the grid, and never opens again what was just closed.
+- **Under what is open** the grid is hidden on a phone once the card has grown over it, so that nothing reads or reaches what nobody sees.
+
+**Opening, 2026-12-27.** The built app in headless Chromium with the processor slowed four times, 200 invented **Notes**, the installed version. “Now” is the median of five openings against the local server. “Before” is the version with the list, the median of seven, through a proxy that stood for the network, so the two columns are close but not the same trial.
+
+| | First paint | Notes on screen, before | Notes on screen, now |
+| --- | --- | --- | --- |
+| Good connection | 0.72 s before, 0.17 s now | 1.15 s | 1.02 s |
+| Server one second slower | the same | 2.31 s | 1.01 s |
+| No connection | the same | never | 1.00 s |
+
+A [copy of the active notes](../adr/0012-active-notes-on-personal-browsers.md) shows first. The live connection starts before the app does, so its answer arrives sooner. A page without any script draws the bar and a few empty cards. A new version waits four seconds before it downloads. What is left is mostly the script of the app itself. No real phone was measured, and starting the browser comes on top of it.
+
 ### Keyboard acceptance checks
 
 Exercise the dialog with [inline Combobox navigation](https://github.com/Effect-TS/effect/blob/effect@4.2.1/packages/effect/src/ui/kit/internal/combobox.ts#L1645-L1652). Verify shortcuts in context before wiring selection to clipboard writes.
@@ -241,7 +260,7 @@ Exercise the dialog with [inline Combobox navigation](https://github.com/Effect-
 
 ## Capture and draft checks
 
-**One editor.** Nova nota replaces the manual Save action in the [mobile study](../../prototypes/capture.html). A second temporary editor and automatic return to a previous note added a mode the owner did not need. Use Notas to revisit an earlier entry. Show **+** above the keyboard and a tag icon for **Labels**. Give each icon an accessible name and a desktop tooltip. Keep the destination and visibility warning explicit because choosing a collection can expose text to another browser. Preserve the last keystroke even if the user taps before the autosave delay. From a personal browser, reset to the **Inbox** with no title or labels. Never copy the work destination into the next capture.
+**One editor.** [Since 2026-12-27](#the-grid) **+** is on the grid, and an arrow closes the editor. What follows is how it began. Nova nota replaces the manual Save action in the [mobile study](../../prototypes/capture.html). A second temporary editor and automatic return to a previous note added a mode the owner did not need. Use Notas to revisit an earlier entry. Show **+** above the keyboard and a tag icon for **Labels**. Give each icon an accessible name and a desktop tooltip. Keep the destination and visibility warning explicit because choosing a collection can expose text to another browser. Preserve the last keystroke even if the user taps before the autosave delay. From a personal browser, reset to the **Inbox** with no title or labels. Never copy the work destination into the next capture.
 
 **References.** [Apple Notes on Mac](https://support.apple.com/pt-br/guide/notes/not9474646a9/mac) and [iCloud.com](https://support.apple.com/pt-br/guide/icloud/mmc0cd6edf/icloud) document saving while writing. [Keep on Android](https://support.google.com/keep/answer/2888246?co=GENIE.Platform%3DAndroid&hl=pt-BR) uses Back to finish. Neither interaction defines a safe publication boundary for a Pingo **Restricted Session**.
 
@@ -249,7 +268,7 @@ Exercise the dialog with [inline Combobox navigation](https://github.com/Effect-
 
 **Work visibility.** Show which browsers can see Trabalho before selection. Selecting it is the deliberate action that places this note in scope. Continue sending changes while the owner writes. A work browser may copy a partial thought. Keep text private until complete by staying in the **Inbox**. Moving a note back cannot recall copies.
 
-**Resume.** On a personal phone, measure time away when the app returns to the foreground. Before 15 minutes restore the same text, caret and destination, with the work warning still visible. At or after 15 minutes preserve the previous capture, then start in the **Inbox**. An idle foreground editor stays open.
+**Resume.** [Since 2026-12-27](#the-grid) a phone goes back to the grid at 15 minutes. On a personal phone, measure time away when the app returns to the foreground. Before 15 minutes restore the same text, caret and destination, with the work warning still visible. At or after 15 minutes preserve the previous capture, then start in the **Inbox**. An idle foreground editor stays open.
 
 **Prototype checks.** On desktop Chrome at simulated widths of 320–728 px, an immediate Nova nota tap preserved the last work edit, reset labels and destination and focused the next body. Ctrl/Cmd+Enter uses the same action in the editor. A double tap added no blank entry. Simulated returns at 14:59 and 15:00 preserved the previous text and chose the expected editor. The study stores notes only in page memory, including a title-only entry. It simulates visibility and times a hidden tab. Reloading loses changes. Real phone keyboard behavior, restart restoration and server enforcement are unverified.
 

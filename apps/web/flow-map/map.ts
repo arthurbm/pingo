@@ -166,26 +166,26 @@ export const screens = {
     title: "Primeira tela",
     x: 618,
   },
+  list: {
+    about:
+      "Todas as notas, da mais nova para a mais antiga, cada uma na cor da sua coleção. Daqui você lê, copia, busca ou começa outra.",
+    door: "Todo dia",
+    row: "phone",
+    title: "Notas no celular",
+    x: 926,
+  },
   editor: {
     about:
       "A folha em branco, pronta para escrever ou ditar. Tudo começa na Inbox, que só seus aparelhos pessoais veem.",
-    door: "Todo dia",
     row: "phone",
     title: "Pronto para escrever",
-    x: 926,
+    x: 1235,
   },
   saved: {
     about:
-      "A nota é salva sozinha enquanto você escreve. O botão + guarda esta e já abre outra.",
+      "A nota é salva sozinha enquanto você escreve. A seta no alto volta para todas.",
     row: "phone",
     title: "Nota salva",
-    x: 1235,
-  },
-  list: {
-    about:
-      "Todas as notas, da mais nova para a mais antiga. Daqui você lê, copia, edita ou busca.",
-    row: "phone",
-    title: "Lista de notas",
     x: 1544,
   },
   offline: {
@@ -403,7 +403,7 @@ export const screens = {
   },
   undo: {
     about:
-      "Tudo o que tira uma nota da lista pode ser desfeito na hora. No computador, Ctrl Z também desfaz.",
+      "Tudo o que tira uma nota da grade pode ser desfeito na hora. No computador, Ctrl Z também desfaz.",
     row: "phone",
     title: "Desfazer",
     x: 2780,
@@ -461,7 +461,7 @@ export const screens = {
   },
   archive: {
     about:
-      "As notas que saíram da lista. A busca ainda encontra todas, e um toque traz cada uma de volta.",
+      "As notas que saíram da grade. A busca ainda encontra todas, e um toque traz cada uma de volta.",
     row: "phone-2",
     title: "Arquivo",
     x: 4016,
@@ -538,26 +538,25 @@ export const flows: readonly Flow[] = [
         ...right(0.5),
         from: "start",
         label: "Entra com o Google",
-        to: "editor",
+        to: "list",
       },
     ],
     name: "Primeiro uso",
     start: "start",
-    steps: ["start", "editor"],
-    summary:
-      "Da conta Google à primeira folha em branco, sem cadastro nem convite.",
+    steps: ["start", "list"],
+    summary: "Da conta Google à tela das notas, sem cadastro nem convite.",
   },
   {
     arrows: [
+      { ...right(0.36), from: "list", label: "Nova nota (+)", to: "editor" },
       { ...right(0.36), from: "editor", label: "Escreve ou dita", to: "saved" },
       {
-        ...left(0.62),
+        enter: ["top", 0.7],
         from: "saved",
-        label: "Nova nota (+)",
-        labelSide: "below",
-        to: "editor",
+        label: "Volta para as notas",
+        leave: ["top", 0.3],
+        to: "list",
       },
-      { ...right(0.5), from: "saved", label: "Abre as notas", to: "list" },
       {
         both: true,
         enter: ["top", 0.5],
@@ -570,8 +569,8 @@ export const flows: readonly Flow[] = [
       },
     ],
     name: "Captura do dia a dia",
-    start: "editor",
-    steps: ["editor", "saved", "offline", "list"],
+    start: "list",
+    steps: ["list", "editor", "saved", "offline"],
     summary:
       "Abrir, escrever e seguir a vida. O Pingo salva sozinho, com ou sem internet.",
   },
@@ -584,7 +583,7 @@ export const flows: readonly Flow[] = [
         labelWidth: 150,
         leave: ["bottom", 0.1],
         to: "come-back",
-        turn: 0.5,
+        turn: 0.62,
       },
       {
         enter: ["bottom", 0.594],
@@ -593,20 +592,21 @@ export const flows: readonly Flow[] = [
         labelWidth: 90,
         leave: ["top", 0.21],
         to: "editor",
+        turn: 0.38,
       },
       {
         enter: ["top", 0.72],
         from: "saved",
         label: "Volta depois de 15 min",
         leave: ["top", 0.78],
-        to: "editor",
+        to: "list",
       },
     ],
     name: "Voltar ao app",
     start: "come-back",
-    steps: ["saved", "come-back", "editor"],
+    steps: ["saved", "come-back", "editor", "list"],
     summary:
-      "Voltou logo? Continua onde parou. Se o trabalho vê a nota, o Pingo pergunta antes. Depois de 15 minutos, folha nova.",
+      "Voltou logo? Continua onde parou. Se o trabalho vê a nota, o Pingo pergunta antes. Depois de 15 minutos, a tela das notas.",
   },
   {
     arrows: [
@@ -747,7 +747,7 @@ export const flows: readonly Flow[] = [
       { ...left(0.5), from: "ending", label: "O prazo acaba", to: "ended" },
       {
         enter: ["top", 0.5],
-        from: "editor",
+        from: "list",
         label: "Abre o menu, Aparelhos",
         leave: ["bottom", 0.1],
         side: true,
@@ -825,7 +825,7 @@ export const flows: readonly Flow[] = [
       {
         enter: ["top", 0.5],
         from: "list",
-        label: "Toca nos três pontos",
+        label: "Segura o cartão",
         leave: ["top", 0.7],
         to: "note-menu",
       },
