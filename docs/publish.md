@@ -14,7 +14,7 @@ Work goes to `dev` first and is tried there. Merging `dev` into `main` publishes
 A push to `dev` or `main` starts [`publish.yml`](../.github/workflows/publish.yml). No other branch publishes, and neither does a pull request. It does this in order and stops at the first problem:
 
 1. Finds what changed in the app and in the page since each was last published from GitHub. Only what changed is published. The first lines of the run say what it decided and why.
-2. Runs every check of a pull request, for the same commit.
+2. Runs every check of a pull request, unless the pull request that was just merged passed them on exactly these files. They run for a direct push, a run by hand, a branch that was behind `main`, and when something from before is still waiting to go out, such as after a run that failed.
 3. Builds, and checks the build. For the app, it then applies the migrations that are missing, before the new Worker.
 4. Uploads what it built, and checks what is online. The app must open, keep every answer from somebody without a session, and lead to Google. For up to three minutes two versions can answer, so it asks again until all answers come from this commit. Data for somebody without a session fails the run at once.
 

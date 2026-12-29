@@ -2,9 +2,18 @@
 
 ## What to run, and when
 
-- **While building:** only what you touch. `pnpm --filter @pingo/web test:e2e notes.spec.ts -g "caret"` runs one browser test. `pnpm --filter @pingo/worker test login.test.ts` runs one file.
-- **Before the pull request:** `pnpm lint`, `pnpm typecheck` and `pnpm test`.
-- **Every browser test:** CI runs them all, in about four minutes. Run them all here only to study a failure that needs it.
+CI runs everything for each pull request, so nothing has to run twice on the way there.
+
+| The change | On this computer | Review |
+| --- | --- | --- |
+| **Small:** a screen, a text, a style, a fix in one place | `pnpm lint`, `pnpm typecheck`, and the one test of what changed. Without one, use the change once in the app | Read your own diff |
+| **Risky:** unsent text, sync, who can see what, signing in, migrations | The same, and the tests of the parts it touches | One review by another agent |
+
+- One browser test: `pnpm --filter @pingo/web test:e2e notes.spec.ts -g "caret"`. One file of the Worker: `pnpm --filter @pingo/worker test login.test.ts`.
+- **Never the whole browser suite here.** The command asks for `--all`, which is only for a failure that nothing smaller shows.
+- Open the pull request as soon as the change works, and do what is left while CI runs.
+- **One round of review.** Fix in place what costs a person text, privacy or access. Say the rest in the pull request, or leave it. A finding is no reason for a new design, another agent or a second review, unless the owner asks.
+- Do not wait for a quiet computer. If it is too busy for a browser test, let CI answer.
 
 Browser tests queue by themselves across worktrees, so call them through `test:e2e`, not `playwright` directly.
 
@@ -33,4 +42,6 @@ For looks, movement, wording and how a new screen feels, open the app and use it
 
 ## A test that fails without a reason
 
-Find what it waits for. Wait for that, not for a time. A longer limit or a second try on one test hides the cause. The one limit of each suite is in its configuration.
+CI tries a failed browser test once more. One that then passes is listed as `flaky` and holds nothing up. Fix it with the next change nearby, or delete it if it does not pass the two questions above.
+
+To fix it, find what it waits for. Wait for that, not for a time. The one limit of each suite is in its configuration.

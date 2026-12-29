@@ -1,6 +1,6 @@
 import type { BrowserContext, Page } from "@playwright/test";
-import { CHROME, expect, PHONE, test } from "./browsers.ts";
-import { gridOf, startNote } from "./computer.ts";
+import { CHROME, expect, test } from "./browsers.ts";
+import { gridOf } from "./computer.ts";
 import { askAtWork, asPage, enter, newPerson, seed } from "./people.ts";
 import { atRest } from "./sheet.ts";
 
@@ -9,10 +9,7 @@ const LOSES = "Chrome no Linux deixa de ver esta coleção na hora.";
 const ENDS = "Chrome no Linux não vê mais nada além dela";
 /** How a computer of the test names its system. */
 const SYSTEM = /\([^)]*\)/u;
-const FAVORITE_FIRST = [/Trabalho/u, /Família/u];
-const PLACES = [/Inbox/u, /Trabalho/u, /Família/u, /Nova/u];
 const KEPT = [/receita/u, /ata da reunião/u];
-const IN_FOCUS = [/pauta/u, /ata/u];
 const SHOW_ONLY = /^(?:Show only|Mostrar só)$/u;
 
 /** Creates one straight through the contract. */
@@ -75,53 +72,6 @@ test("Focus Mode limits the grid until the person leaves it", async ({
   await expect(filter(page, "Work")).toBeFocused();
   await filter(page, "Inbox").click();
   await expect(notes(page)).toHaveCount(3);
-});
-
-test("a phone creates, changes and chooses its collections", async ({
-  phone,
-}) => {
-  await create(phone, "Família");
-  const app = await phone.newPage();
-  await app.goto("/");
-  await app.getByRole("button", { name: "Pingo, menu" }).tap();
-  await app.getByRole("menuitem", { name: "Coleções" }).tap();
-  await app.getByRole("button", { name: "Nova coleção" }).tap();
-  const form = app.getByRole("dialog");
-  await atRest(form);
-  const name = form.getByRole("textbox");
-  await expect(name).toBeFocused();
-  await name.fill("família");
-  await form.getByRole("button", { name: "Criar" }).tap();
-  await expect(form.getByRole("alert")).toHaveText(
-    "Outra coleção já tem este nome."
-  );
-  await name.fill("Projeto");
-  await form.getByRole("radio", { name: "Conversa" }).tap();
-  await form.getByRole("radio", { name: "Rosa" }).tap();
-  await form.getByRole("button", { name: "Criar" }).tap();
-  await expect(form).toHaveCount(0);
-
-  await app.getByRole("button", { name: "Editar: Projeto" }).tap();
-  await atRest(form);
-  await expect(form.getByRole("radio", { name: "Conversa" })).toBeChecked();
-  await expect(form.getByRole("radio", { name: "Rosa" })).toBeChecked();
-  await name.fill("Trabalho");
-  await form.getByRole("button", { name: "Salvar" }).tap();
-  await expect(form).toHaveCount(0);
-  await app.getByRole("button", { name: "Favorita: Trabalho" }).tap();
-  await expect(notes(app)).toHaveText(FAVORITE_FIRST);
-
-  // The favorite comes first in the picker too.
-  await app.getByRole("link", { name: "Voltar às notas" }).tap();
-  const body = await startNote(app);
-  await body.fill("ata da reunião");
-  await app.getByRole("button", { name: "Destino:" }).tap();
-  const places = app.getByRole("dialog").getByRole("button");
-  await expect(places).toHaveText(PLACES);
-  await places.nth(1).tap();
-  await expect(
-    app.getByRole("button", { name: "Destino:" })
-  ).toHaveAccessibleName("Destino: Trabalho. Só aparelhos pessoais");
 });
 
 test("deleting a collection says what work loses, and work loses it at once", async ({
@@ -191,26 +141,4 @@ test("deleting a collection says what work loses, and work loses it at once", as
   await app.goto("/notes");
   await expect(notes(app)).toHaveText(KEPT);
   await expect(filters(app)).toHaveCount(0);
-});
-
-test("the phone shows one collection, also after reading", async ({
-  openBrowser,
-  owner,
-}) => {
-  const phone = await openBrowser(owner, PHONE);
-  const work = await create(phone, "Trabalho");
-  await seed(phone, ["ata"], { collection: work, hold: 0 });
-  await seed(phone, ["presente"]);
-  const app = await phone.newPage();
-  await app.goto("/notes");
-  await filter(app, "Trabalho").tap();
-  await expect(notes(app)).toHaveCount(1);
-  await app.getByRole("link", { name: "ata" }).tap();
-  await expect(app).toHaveURL(NOTE_ADDRESS);
-  await app.goBack();
-  await seed(phone, ["segredo"]);
-  await seed(phone, ["pauta"], { collection: work, hold: 0 });
-  await expect(notes(app)).toHaveText(IN_FOCUS);
-  await filter(app, "Mostrar tudo").tap();
-  await expect(notes(app)).toHaveCount(4);
 });

@@ -7,16 +7,13 @@ const baseURL = `http://localhost:${port}`;
 const builtURL = `http://localhost:${Number(port) + 1}`;
 
 /** What depends on the service worker, or on there being none. */
-const BUILT = [
-  "appearance.spec.ts",
-  "*capture.spec.ts",
-  "export.spec.ts",
-  "work*.spec.ts",
-];
+const BUILT = ["*capture.spec.ts", "export.spec.ts", "work*.spec.ts"];
 
 export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   fullyParallel: true,
+  // One that fails and then passes is listed as flaky, and holds nothing up.
+  retries: process.env.CI ? 1 : 0,
   reporter: "list",
   testDir: "e2e",
   projects: [

@@ -17,8 +17,10 @@ const calm: Situation = {
   appIsOn: true,
   commit: "d4",
   environment: "production",
-  isAffected: (name, base) =>
-    HISTORY.slice(at(base) + 1).some(({ packages }) => packages.includes(name)),
+  isAffected: (name, base, head) =>
+    HISTORY.slice(at(base) + 1, at(head) + 1).some(({ packages }) =>
+      packages.includes(name)
+    ),
   isBefore: (one, other) => at(one) >= 0 && at(one) <= at(other),
   lastGreen: "c3",
   manual: false,
@@ -49,6 +51,28 @@ test("a change that failed before is still there, and is checked again", () => {
     from: ["c3", "a1"],
     site: false,
   });
+});
+
+test("what a pull request passed is not checked again, unless more goes out", () => {
+  const checks = (change: Partial<Situation>) =>
+    decide({
+      ...calm,
+      checkedOnto: "b2",
+      commit: "c3",
+      lastGreen: "b2",
+      published: { app: "b2", site: "a1" },
+      tip: "c3",
+      ...change,
+    }).check;
+  expect(checks({})).toBe(false);
+  expect(checks({ checkedOnto: undefined })).toBe(true);
+  expect(checks({ manual: true })).toBe(true);
+  // The run of b2 failed, so its app goes out with c3.
+  expect(
+    checks({ lastGreen: "a1", published: { app: "a1", site: "a1" } })
+  ).toBe(true);
+  // It was green, but its app was on hold.
+  expect(checks({ published: { app: "a1", site: "a1" } })).toBe(true);
 });
 
 test("the first publication and a run by hand check and publish everything", () => {

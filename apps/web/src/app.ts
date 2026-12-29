@@ -17,6 +17,7 @@ import { LabelsScreen } from "./labels/labels-screen.ts";
 import { LetGo } from "./let-go.ts";
 import { pingo } from "./mascot/pingo.ts";
 import { menuScreen } from "./menu-screen.ts";
+import { NewVersion } from "./new-version.ts";
 import { CopyPill } from "./notes/both-versions.ts";
 import { CopyNotice } from "./notes/copy-notice.ts";
 import { Deliveries } from "./notes/deliveries.ts";
@@ -545,7 +546,10 @@ export const App = Html.component({
               quiet: !h.reads.search.open && isGrid,
             },
           }),
-          ToastView(h, {})
+          ToastView(h, {}),
+          NewVersion(h, {
+            props: { quiet: !h.reads.search.open && isGrid },
+          })
         );
     },
   })
