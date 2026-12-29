@@ -80,6 +80,8 @@ test("Trash says when, restores, and erases only after asking", async ({
   const page = await open(phone, "/notes");
   for (const text of ["um", "dois", "três"]) {
     await pick(page, text, DELETE);
+    // The cursor goes to the next card, which would close a menu opened by then.
+    await expect(rowOf(page, text)).toHaveCount(0);
   }
   await page.getByRole("button", { name: "Pingo, menu" }).tap();
   await page.getByRole("menuitem", { name: "Lixeira" }).tap();
