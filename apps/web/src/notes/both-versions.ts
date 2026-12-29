@@ -1,21 +1,19 @@
 import { Effect, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Router, UiSchema } from "effect/ui";
+import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { LiveArrivals } from "#browsers/live-arrivals";
 import { noticePill } from "#notice-pill";
-import { AppRoute } from "#routes";
 import { text } from "#text";
 import { bookOf, LiveNotes } from "./live-notes.ts";
 import { NoteSync } from "./note-sync.ts";
+import { OpenNote } from "./open-note.ts";
 
 /*
  * How a person learns that their text became a **Note** of its own. The copy
  * says it, in its editor or open to read, until they answer. Anywhere else a
  * notice leads there.
  */
-
-const Navigation = Router.navigable(AppRoute);
 
 /** The person knows where their text is. */
 export class Tell extends Command.Service<Tell>()("notes/Tell", {
@@ -51,7 +49,7 @@ export const BothVersions = Html.component({
       ClickedOther: ($, { id }) =>
         $.run(
           Tell.make({ id: $.props.id }),
-          Navigation.ReadNote.push({ params: { id } }).pipe(Command.asNoop)
+          OpenNote.make({ id, to: "read" }).pipe(Command.asNoop)
         ),
     },
     view: (h) => {
@@ -119,9 +117,7 @@ export const CopyPill = Html.component({
     init: () => null,
     update: {
       Clicked: ($, { id }) =>
-        $.run(
-          Navigation.ReadNote.push({ params: { id } }).pipe(Command.asNoop)
-        ),
+        $.run(OpenNote.make({ id, to: "read" }).pipe(Command.asNoop)),
     },
     view: (h) => {
       const book = bookOf(h.queries.book);

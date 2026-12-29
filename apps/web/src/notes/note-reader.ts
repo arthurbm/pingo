@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 import type { View } from "effect/ui";
-import { Command, Component, Router, UiSchema } from "effect/ui";
+import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { BringBackButton } from "#archive/bring-back-button";
 import { Icon } from "#icons";
@@ -9,7 +9,7 @@ import { PinButton } from "#pins/pin-button";
 import { AppRoute } from "#routes";
 import { dayOf, erasureOf, text, timeOf } from "#text";
 import { RestoreButton } from "#trash/restore-button";
-import { wayOut as closes } from "#way-out";
+import { wayOut as closes, wayBack } from "#way-out";
 import { Preserved } from "#work/preserved";
 import { absence } from "./absence.ts";
 import { BothVersions } from "./both-versions.ts";
@@ -22,16 +22,16 @@ import { continueAtEnd, StartAtEnd } from "./long-text.ts";
 import { isMenuOpen, MenuFor, moreButton, NoteMenu } from "./note-menu.ts";
 import type { LocalNote } from "./note-record.ts";
 import type { NoteBook } from "./note-sync.ts";
+import { OpenNote } from "./open-note.ts";
 import { PutAwayButton } from "./put-away-button.ts";
 import { ReadingText } from "./reading-text.ts";
 import { RefusedNote } from "./refused-note.ts";
 import { WhoSees } from "./who-sees.ts";
 
-const Navigation = Router.navigable(AppRoute);
-
 const NoteReaderMessage = UiSchema.TaggedEnum({
   AskedMenu: { menu: MenuFor },
   ClosedMenu: {},
+  ClickedEdit: {},
   /** The person goes on writing after the last word. */
   ContinuedAtEnd: {},
   ThrewAway: {},
@@ -85,6 +85,15 @@ const changes = (
     .class(
       "press flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-xl font-semibold text-soft hover:bg-tint hover:text-fg max-md:min-h-12.5 max-md:bg-control max-md:px-5 max-md:text-text"
     )
+    // Any other click opens it in another tab, as a link does.
+    .on(
+      "click",
+      ({ alt, button, ctrl, meta, shift }) =>
+        button === 0 && !(alt || ctrl || meta || shift)
+          ? NoteReaderMessage.ClickedEdit()
+          : undefined,
+      { preventDefault: true }
+    )
     .children(
       Icon(h, "pen"),
       h.span.class("@max-[18rem]:sr-only md:sr-only").children(text.edit)
@@ -96,9 +105,7 @@ const wayOut = (thrown: boolean, fromArchive: boolean) => {
   if (thrown) {
     return { href: AppRoute.Trash.href(), label: text.backToTrash };
   }
-  return fromArchive
-    ? { href: AppRoute.Archive.href(), label: text.backToArchive }
-    : { href: AppRoute.Notes.href(), label: text.backToNotes };
+  return wayBack(fromArchive);
 };
 
 const placeOf = (book: NoteBook | undefined, note: LocalNote | undefined) =>
@@ -165,13 +172,15 @@ export const NoteReader = Html.component({
       AskedMenu: (_, { menu }) => ({ menu }),
       ClosedMenu: ($) =>
         $.evolve({ menu: (menu) => menu && { ...menu, open: false } }),
-      ContinuedAtEnd: ($) => {
-        const params = { id: $.props.id };
-        return $.run(
-          StartAtEnd.make(params),
-          Navigation.EditNote.push({ params }).pipe(Command.asNoop)
-        );
-      },
+      ClickedEdit: ($) =>
+        $.run(
+          OpenNote.make({ id: $.props.id, to: "edit" }).pipe(Command.asNoop)
+        ),
+      ContinuedAtEnd: ($) =>
+        $.run(
+          StartAtEnd.make({ id: $.props.id }),
+          OpenNote.make({ id: $.props.id, to: "edit" }).pipe(Command.asNoop)
+        ),
       ThrewAway: ($) => $.emit(NoteReaderEvents.ThrewAway()),
     },
     view: (h, { menu }) => {

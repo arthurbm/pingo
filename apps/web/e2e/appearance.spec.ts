@@ -1,6 +1,6 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./browsers.ts";
-import { inTheApp } from "./computer.ts";
+import { inTheApp, openSettings } from "./computer.ts";
 import { atRest } from "./sheet.ts";
 
 /** What the page looks like at one moment. */
@@ -64,8 +64,8 @@ test("the look chosen in the menu is there before the page is drawn, also offlin
   await inTheApp(app);
   expect(await firstPaint(app)).toMatchObject({ bar: "#231c19", theme: "mel" });
 
-  await app.getByRole("button", { name: "Pingo, menu" }).tap();
-  await app.getByRole("menuitem", { name: "Aparência" }).tap();
+  await openSettings(app);
+  await app.getByRole("button", { name: "Aparência" }).tap();
   const sheet = await atRest(app.getByRole("dialog", { name: "Aparência" }));
   await expect(sheet.getByRole("radio", { name: "Laranja" })).toBeChecked();
   await sheet.getByRole("radio", { name: "Grafite" }).tap();
@@ -83,7 +83,7 @@ test("the look chosen in the menu is there before the page is drawn, also offlin
   );
   await sheet.getByRole("button", { name: "Concluir" }).tap();
   await expect(sheet).toBeHidden();
-  await expect(app.getByRole("button", { name: "Pingo, menu" })).toBeFocused();
+  await expect(app.getByRole("button", { name: "Aparência" })).toBeFocused();
 
   await phone.setOffline(true);
   await app.reload();

@@ -7,9 +7,8 @@ import { LabelsButton } from "#labels/labels-button";
 import { MovingPingo } from "#mascot/face";
 import { PingoFlight } from "#mascot/scene";
 import { faceOf } from "#mascot/trouble-face";
-import { AppRoute } from "#routes";
 import { text, waitOf } from "#text";
-import { wayOut } from "#way-out";
+import { wayBack, wayOut } from "#way-out";
 import { Preserved } from "#work/preserved";
 import { WorkDock } from "#work/work-dock";
 import { BothVersions } from "./both-versions.ts";
@@ -53,18 +52,6 @@ const newsOf = (others: number, slow: boolean) => {
   }
   return slow ? text.saving : undefined;
 };
-
-const Purpose = Schema.Literals(["edit", "grid"]);
-
-/** Where the editor goes back to. */
-const wayBack = (purpose: typeof Purpose.Type, id: string) =>
-  ({
-    edit: {
-      href: AppRoute.ReadNote.href({ params: { id } }),
-      label: text.backToReading,
-    },
-    grid: { href: AppRoute.Notes.href(), label: text.backToNotes },
-  })[purpose];
 
 const editorEvents = {
   AskedNewNote: { by: NewNoteBy },
@@ -115,11 +102,11 @@ export const NoteEditor = Html.component({
   props: Schema.Struct({
     /** Whether it is on screen, and so holds the cursor. */
     active: Schema.Boolean,
+    /** Whether it was opened from the archive, which is then the way back. */
+    fromArchive: Schema.Boolean,
     id: Schema.String,
     /** Whether Pingo keeps the person company in the header, as on a phone. */
     onPhone: Schema.Boolean,
-    /** `edit` came from reading and goes back there, and `grid` from the grid. */
-    purpose: Purpose,
     /** A new number, above zero, brings the cursor back to the body. */
     turn: Schema.Number,
     /** `null` on a personal browser. */
@@ -158,7 +145,7 @@ export const NoteEditor = Html.component({
       AskedPrivateNote: ($) => $.emit(NoteEditorEvents.AskedPrivateNote()),
     },
     view: (h) => {
-      const { active, id, onPhone, purpose, turn, work } = h.props;
+      const { active, fromArchive, id, onPhone, turn, work } = h.props;
       const status = AsyncResult.match(h.queries.status, {
         onFailure: () => "blank" as const,
         onInitial: () => "blank" as const,
@@ -171,7 +158,7 @@ export const NoteEditor = Html.component({
       });
       const trouble = AsyncResult.getOrElse(h.queries.trouble, () => null);
       const { notes: kept, outcome } = h.reads.keeping;
-      const back = wayBack(purpose, id);
+      const back = wayBack(fromArchive);
       const refusal = refusalOf(status);
       const blank = status === "blank";
       const news =

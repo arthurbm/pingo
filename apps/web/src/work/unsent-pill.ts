@@ -1,13 +1,11 @@
 import { isBlank } from "@pingo/domain";
 import { Schema } from "effect";
-import { Command, Component, Router, UiSchema } from "effect/ui";
+import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { bookOf, LiveNotes } from "#notes/live-notes";
+import { OpenNote } from "#notes/open-note";
 import { noticePill } from "#notice-pill";
-import { AppRoute } from "#routes";
 import { text } from "#text";
-
-const Navigation = Router.navigable(AppRoute);
 
 const UnsentPillMessage = UiSchema.TaggedEnum({
   Clicked: { id: Schema.String },
@@ -31,9 +29,7 @@ export const UnsentPill = Html.component({
     init: () => null,
     update: {
       Clicked: ($, { id }) =>
-        $.run(
-          Navigation.EditNote.push({ params: { id } }).pipe(Command.asNoop)
-        ),
+        $.run(OpenNote.make({ id, to: "edit" }).pipe(Command.asNoop)),
     },
     view: (h) => {
       const others = Array.from(

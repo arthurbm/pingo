@@ -1,16 +1,11 @@
-import type { Page } from "@playwright/test";
 import { expect, PHONE, test } from "./browsers.ts";
-import { backToNotes, inTheApp, startNote } from "./computer.ts";
+import { backToNotes, inTheApp, openSettings, startNote } from "./computer.ts";
 import { onDevice } from "./device.ts";
 import { enter, newPerson, pickAccount } from "./people.ts";
 import { atRest } from "./sheet.ts";
 
 const computer = { locale: "pt-BR", viewport: { height: 800, width: 1280 } };
 
-const menuItem = async (page: Page, name: string) => {
-  await page.getByRole("button", { name: "Pingo, menu" }).click();
-  await page.getByRole("menuitem", { name }).click();
-};
 test("ending a browser's access erases it, even text it never sent", async ({
   openBrowser,
 }) => {
@@ -28,7 +23,8 @@ test("ending a browser's access erases it, even text it never sent", async ({
   await (await startNote(other)).fill("nunca enviada");
   await expect.poll(() => onDevice(other)).toContain("nunca enviada");
 
-  await menuItem(app, "Aparelhos com acesso");
+  await openSettings(app);
+  await app.getByRole("link", { name: "Aparelhos com acesso" }).click();
   await expect(app.getByRole("listitem")).toHaveCount(2);
   await expect(app.getByRole("listitem").first()).toContainText(
     "Este aparelho"
@@ -71,7 +67,8 @@ test("signing out says what it would cost, and the same person gets back in", as
   await (await startNote(app)).fill("ainda aqui");
   await expect(app.getByText("Pendente. Sem conexão")).toBeVisible();
   await backToNotes(app);
-  await menuItem(app, "Sair");
+  await openSettings(app);
+  await app.getByRole("button", { name: "Sair" }).click();
   const sheet = app.getByRole("alertdialog", { name: "Sair do Pingo?" });
   await expect(sheet).toContainText("1 nota ainda não foi enviada.");
   await atRest(sheet);
@@ -85,7 +82,7 @@ test("signing out says what it would cost, and the same person gets back in", as
   const otherWindow = await browser.newPage();
   await otherWindow.goto("/");
   await inTheApp(otherWindow);
-  await menuItem(app, "Sair");
+  await app.getByRole("button", { name: "Sair" }).click();
   await expect(sheet).toContainText("Para voltar, entre com o Google.");
   await expect(sheet).not.toContainText("ainda não foi enviada");
   await atRest(sheet);

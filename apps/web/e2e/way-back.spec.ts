@@ -204,7 +204,7 @@ test("a closed dialog does not take the cursor from where the person went", asyn
   await seed(desktop, ["um", "dois"]);
   const page = await open(desktop);
   const body = bodyOf(page);
-  const title = page.getByRole("textbox", { name: "Optional title" });
+  const title = page.getByRole("textbox", { name: "Title" });
   await body.fill("velha");
 
   /** A press that reaches the page together with the Escape before it. */

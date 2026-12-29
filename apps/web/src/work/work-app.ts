@@ -20,6 +20,7 @@ import { NoteEditor } from "#notes/note-editor";
 import { NoteReader } from "#notes/note-reader";
 import type { NoteBook } from "#notes/note-sync";
 import { NoteSync } from "#notes/note-sync";
+import { OpenNote } from "#notes/open-note";
 import { unsentIn } from "#notes/send-unsent";
 import { isEmpty } from "#notes/start-note";
 import { Visit } from "#notes/visit";
@@ -56,8 +57,6 @@ const WorkMessage = UiSchema.TaggedEnum({
   TriedSignOut: { problem: Schema.NullOr(Schema.String) },
 });
 
-const Navigation = Router.navigable(AppRoute);
-
 /** The **Note** open over the grid. */
 const openOn = (route: typeof AppRoute.Type) =>
   route._tag === "EditNote" || route._tag === "ReadNote"
@@ -84,6 +83,7 @@ const services = Layer.mergeAll(
   Leave.layer,
   LetGo.layer,
   LiveNotes.layer,
+  OpenNote.layer,
   SignOutNow.layer,
   StartAtWork.layer,
   Undo.layer,
@@ -206,8 +206,6 @@ export const WorkApp = Html.component({
   model: Schema.Struct({
     /** The **Note** that the next one waits for, since the last **+**. */
     heldBack: Schema.NullOr(Schema.String),
-    /** Whether the **Note** being edited was open to read before. */
-    reading: Schema.Boolean,
     route: AppRoute,
     signingOut: Schema.Boolean,
   }),
@@ -225,7 +223,6 @@ export const WorkApp = Html.component({
     init: ($) =>
       $.set({
         heldBack: null,
-        reading: false,
         route: $.props.route,
         signingOut: false,
       }).run(...follow($.props.route)),
@@ -275,7 +272,6 @@ export const WorkApp = Html.component({
         const same = from?.id === to?.id;
         return $.evolve({
           heldBack: same ? $.model.heldBack : null,
-          reading: same && ($.model.reading || from?.writing === false),
           route,
         }).run(...follow(route));
       },
@@ -297,13 +293,11 @@ export const WorkApp = Html.component({
         const open = openOn($.model.route);
         return open?.writing && open.id === id
           ? next
-          : next.run(
-              Navigation.EditNote.push({ params: { id } }).pipe(Command.asNoop)
-            );
+          : next.run(OpenNote.make({ id, to: "edit" }).pipe(Command.asNoop));
       },
       StartedNote: ($, { by, id, left }) => {
         const next = $.evolve({ heldBack: null }).run(
-          Navigation.EditNote.push({ params: { id } }).pipe(Command.asNoop)
+          OpenNote.make({ id, to: "edit" }).pipe(Command.asNoop)
         );
         return left === null
           ? next
@@ -314,7 +308,7 @@ export const WorkApp = Html.component({
           ? $.model
           : $.send(Toast, toast.Said({ mood: "serious", words: problem })),
     },
-    view: (h, { heldBack, reading, route, signingOut }) => {
+    view: (h, { heldBack, route, signingOut }) => {
       const book = bookOf(h.queries.book);
       const access = book?.access ?? "open";
       const open = openOn(route);
@@ -340,7 +334,7 @@ export const WorkApp = Html.component({
             active: true,
             id,
             onPhone: false,
-            purpose: reading ? "edit" : "grid",
+            fromArchive: false,
             turn: 1,
             work: { waits: heldBack === id },
           },

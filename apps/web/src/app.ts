@@ -29,6 +29,7 @@ import { NewNoteButton } from "./notes/new-note-button.ts";
 import { NoteEditor } from "./notes/note-editor.ts";
 import { NoteReader } from "./notes/note-reader.ts";
 import { NoteSync } from "./notes/note-sync.ts";
+import { OpenNote } from "./notes/open-note.ts";
 import { StartNote } from "./notes/start-note.ts";
 import { Visit } from "./notes/visit.ts";
 import { WatchWriting, WritingNews } from "./notes/watch-writing.ts";
@@ -39,6 +40,7 @@ import { Search } from "./search/search.ts";
 import { SearchButton } from "./search/search-button.ts";
 import { SearchView } from "./search/search-view.ts";
 import { Server } from "./server.ts";
+import { SettingsScreen } from "./settings-screen.ts";
 import { text } from "./text.ts";
 import { Toast, ToastView } from "./toast.ts";
 import { TrashScreen } from "./trash/trash-screen.ts";
@@ -66,8 +68,6 @@ const AppMessage = UiSchema.TaggedEnum({
   ThrewAway: {},
   WritingChanged: { news: WritingNews },
 });
-
-const Navigation = Router.navigable(AppRoute);
 
 /** Closes what is open, back to the grid or to the archive. */
 const leave = (toArchive: boolean) =>
@@ -158,6 +158,7 @@ const overOn = (route: typeof AppRoute.Type): Over | null => {
           Export: text.exportNotes,
           Labels: text.labels,
           NotFound: text.notFound,
+          Settings: text.settings,
           Trash: text.trash,
         }[route._tag],
         takesCursor: false,
@@ -192,6 +193,7 @@ const services = Layer.mergeAll(
   Leave.layer,
   LetGo.layer,
   LiveNotes.layer,
+  OpenNote.layer,
   StartNote.layer,
   Undo.layer,
   Visit.layer
@@ -219,8 +221,6 @@ export const App = Html.component({
      * the keyboard still hands to the old one is saved where it belongs.
      */
     previous: Schema.NullOr(Schema.String),
-    /** Whether the **Note** being edited was open to read before. */
-    reading: Schema.Boolean,
     /** See `keyOf`. */
     renamed: Schema.Record(Schema.String, Schema.String),
     route: AppRoute,
@@ -241,7 +241,6 @@ export const App = Html.component({
         fromArchive: false,
         onPhone,
         previous: null,
-        reading: false,
         renamed: {},
         route,
         turn: 1,
@@ -286,12 +285,11 @@ export const App = Html.component({
         ),
       ChangedLayout: ($, { onPhone }) => $.evolve({ onPhone }),
       ChangedRoute: ($, { route }) => {
-        const { captureId, reading, route: from } = $.model;
+        const { captureId, route: from } = $.model;
         const same = overOn(from)?.id === overOn(route)?.id;
         return $.evolve({
           fromArchive: from._tag === "Archive" || (same && $.model.fromArchive),
           previous: (previous) => (route._tag === "EditNote" ? previous : null),
-          reading: same && (reading || from._tag === "ReadNote"),
           route,
         }).run(Visit.make(placeOf(route, captureId)), ...follow(route));
       },
@@ -315,9 +313,10 @@ export const App = Html.component({
         const params = { id: captureId };
         const next = $.evolve({
           captureId,
+          // It is on the grid, wherever the one before it was opened.
+          fromArchive: false,
           previous:
             writing === null || writing === captureId ? previous : writing,
-          reading: false,
           // The next editor takes the cursor in the same step, so that no key
           // falls between the two.
           route: AppRoute.EditNote({ params }),
@@ -330,10 +329,8 @@ export const App = Html.component({
         if (writing === captureId) {
           return told;
         }
-        // From one **Note** to the next, Back still leads to the grid.
-        const { push, replace } = Navigation.EditNote;
         return told.run(
-          (writing === null ? push : replace)({ params }).pipe(Command.asNoop)
+          OpenNote.make({ id: captureId, to: "edit" }).pipe(Command.asNoop)
         );
       },
       ThrewAway: ($) => $.run(leave($.model.fromArchive)),
@@ -364,7 +361,7 @@ export const App = Html.component({
         });
         return editing
           ? next.run(
-              Navigation.EditNote.replace({ params }).pipe(Command.asNoop)
+              OpenNote.make({ id: copy, to: "edit" }).pipe(Command.asNoop)
             )
           : next;
       },
@@ -375,7 +372,6 @@ export const App = Html.component({
         fromArchive,
         onPhone,
         previous,
-        reading,
         renamed,
         route,
         turn,
@@ -395,7 +391,7 @@ export const App = Html.component({
             active,
             id,
             onPhone,
-            purpose: reading ? "edit" : "grid",
+            fromArchive,
             turn,
             work: null,
           },
@@ -425,6 +421,9 @@ export const App = Html.component({
           : []),
         ...(route._tag === "Labels"
           ? [LabelsScreen(h, { props: { close } })]
+          : []),
+        ...(route._tag === "Settings"
+          ? [SettingsScreen(h, { props: { close } })]
           : []),
       ];
 

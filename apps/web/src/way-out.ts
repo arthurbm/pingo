@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect";
 import { Command, Router } from "effect/ui";
 import { AppRoute } from "#routes";
+import { text } from "#text";
 
 /**
  * Closing something goes back to where it was opened from, instead of adding
@@ -45,6 +46,15 @@ export class Leave extends Command.Service<Leave>()("app/Leave", {
     })
   );
 }
+
+/**
+ * Where closing a **Note** leads: to the notes, whether it was being read or
+ * written, or to the archive if it was opened from there.
+ */
+export const wayBack = (fromArchive: boolean) =>
+  fromArchive
+    ? { href: AppRoute.Archive.href(), label: text.backToArchive }
+    : { href: AppRoute.Notes.href(), label: text.backToNotes };
 
 /** Marks a link that closes what it is in. */
 export const wayOut = { "data-way-out": "" };

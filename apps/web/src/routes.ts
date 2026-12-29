@@ -27,6 +27,8 @@ export const AppRoute = Route.union({
   Notes: Route.make("/notes"),
   NotFound: Route.make("/*"),
   ReadNote: Route.make("/notes/:id", { params: { id: Schema.String } }),
+  /** What is about this browser and the account. */
+  Settings: Route.make("/settings"),
   /** Deleted **Notes**, until they are erased. */
   Trash: Route.make("/trash"),
 });

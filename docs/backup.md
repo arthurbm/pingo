@@ -18,7 +18,7 @@ Notes are in one Durable Object per person. D1 only knows who the people are and
 | The notes of each person | 30 days | [Durable Objects point-in-time recovery](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/) |
 | Accounts, in D1 | 7 days on Free, 30 on Paid | [D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/) |
 
-This is not a copy somewhere else: it goes away with the Cloudflare account. Each person can keep one with **Exportar notas** in Pingo's menu. The operator can also download the object of a person, as below, but **it has their notes in plain text**. Do it only when they ask, and delete it afterwards.
+This is not a copy somewhere else: it goes away with the Cloudflare account. Each person can keep one with **Exportar notas**, in the settings of Pingo's menu. The operator can also download the object of a person, as below, but **it has their notes in plain text**. Do it only when they ask, and delete it afterwards.
 
 ## Prepare the terminal
 

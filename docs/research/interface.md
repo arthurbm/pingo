@@ -38,7 +38,7 @@ In the full editor, tap Pingo to change the palette, pick a drop color or try fo
 
 - The action of Céu is lighter and closer to cyan, because the study's blue was hard to tell from the **Collection** Trabalho.
 - Selected text takes the drop color instead of the browser's blue.
-- The choice is under “Aparência” in the Pingo menu, in a sheet that hardly dims the page. Search finds only **Notes**, so it does not lead there.
+- The choice is under “Aparência” in the settings, which the Pingo menu opens, in a sheet that hardly dims the page. Search finds only **Notes**, so it does not lead there.
 - The choice is stored under `pingo-appearance`. It outlives a sign-out, so the sign-in screens keep it. A work browser stores nothing and stays in Mel with Laranja.
 
 **Adjusted accents.** Each of the twelve theme and drop combinations has a tuned action color. Apply it automatically to Nova nota and Copy, with a lighter shade for focus and selection. A fixed orange action competed with a blue plane on Mel. Using Goiaba unchanged made Copy look destructive. Keep **Labels** and filter names neutral. Highlight the active filter icon. Preserve **Collection** markers and visibility warnings independently. In the editor, Ctrl/Cmd+K followed by “Aparência” also finds the controls.

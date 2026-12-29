@@ -271,6 +271,47 @@ test("the phone returns to the same place after reading", async ({ phone }) => {
   expect(await app.evaluate(() => navigation.currentEntry?.index)).toBe(0);
 });
 
+test("a note closes in one step, whatever was open before it", async ({
+  desktop,
+  phone,
+}) => {
+  await seed(phone, ["primeira", "segunda"]);
+  const [app, computer] = await Promise.all([open(phone), open(desktop)]);
+  const step = (page: Page) =>
+    page.evaluate(() => navigation.currentEntry?.index);
+
+  // Read, and then written: the arrow and Back lead to the grid alike.
+  const row = app.getByRole("link", { name: "primeira" });
+  const edit = app.getByRole("article").getByRole("link", { name: "Editar" });
+  await row.tap();
+  await edit.tap();
+  await expect(bodyOf(app)).toBeFocused();
+  await backToNotes(app);
+  await expect(row).toBeVisible();
+  expect(await step(app)).toBe(0);
+  await row.tap();
+  await edit.tap();
+  await expect(bodyOf(app)).toBeFocused();
+  await app.goBack();
+  await expect(row).toBeVisible();
+  await expect(app).toHaveURL("/");
+
+  // On a computer, a new one starts from a note that is open.
+  await computer.getByRole("link", { name: "segunda" }).click();
+  await expect(computer.getByRole("article")).toBeVisible();
+  await computer.keyboard.press("Control+Enter");
+  const body = computer.getByRole("textbox", { name: "Note text" });
+  await expect(body).toBeFocused();
+  await computer.keyboard.type("terceira");
+  await computer.keyboard.press("Control+Enter");
+  await expect(body).toHaveValue("");
+  expect(await step(computer)).toBe(1);
+  await computer.goBack();
+  await expect(body).toHaveCount(0);
+  await expect(computer.getByRole("article")).toHaveCount(0);
+  await expect(computer).toHaveURL("/");
+});
+
 test("when copying fails the app says so and selects the text", async ({
   desktop,
   phone,
@@ -306,7 +347,7 @@ test("a title is enough for a note and clearing it keeps the note", async ({
   const [app, computer] = await Promise.all([open(phone), open(desktop)]);
   await expect(computer.getByText("Your notes show up here")).toBeVisible();
   await startNote(app);
-  const title = app.getByRole("textbox", { name: "Título opcional" });
+  const title = app.getByRole("textbox", { name: "Título" });
   await title.fill("Só o título");
   await expect(
     computer.getByRole("link", { name: "Só o título" })

@@ -13,7 +13,7 @@ import {
   SERVER,
 } from "./at-work.ts";
 import { expect, PHONE, test } from "./browsers.ts";
-import { backToNotes, inTheApp, startNote } from "./computer.ts";
+import { backToNotes, inTheApp, openSettings, startNote } from "./computer.ts";
 import { away } from "./device.ts";
 import { askAtWork, enter, newPerson, seed } from "./people.ts";
 import { atRest } from "./sheet.ts";
@@ -171,9 +171,7 @@ test("the first real test: dictated on the phone, found and copied at work", asy
   );
   await expect(bodyOf(app)).toBeFocused();
   await dictate(app, [REST]);
-  await app
-    .getByRole("textbox", { name: "Título opcional" })
-    .fill("Reunião de sexta");
+  await app.getByRole("textbox", { name: "Título" }).fill("Reunião de sexta");
   await saved(app);
 
   // The next note is private again. The signal goes, and so does the app.
@@ -554,8 +552,8 @@ test("work access warns, ends on time and ends from the phone", async ({
   await expect(reading).toBeVisible();
 
   await backToNotes(app);
-  await app.getByRole("button", { name: "Pingo, menu" }).click();
-  await app.getByRole("menuitem", { name: "Aparelhos com acesso" }).click();
+  await openSettings(app);
+  await app.getByRole("link", { name: "Aparelhos com acesso" }).click();
   await app.getByRole("button", { name: "Encerrar acesso" }).click();
   const sure = app.getByRole("alertdialog", {
     name: "Encerrar o acesso de trabalho",

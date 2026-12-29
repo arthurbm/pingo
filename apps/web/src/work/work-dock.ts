@@ -4,6 +4,7 @@ import { Html } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
 import { Icon } from "#icons";
 import { LabelsButton } from "#labels/labels-button";
+import { CopyButton } from "#notes/copy-button";
 import type { Destination } from "#notes/destination";
 import { destinationOf } from "#notes/destination";
 import { NewNoteBy } from "#notes/keeping";
@@ -194,6 +195,13 @@ export const WorkDock = Html.component({
             )
             .children(destination()),
           LabelsButton(h, { props: { id, look: "dock" } }),
+          CopyButton(h, {
+            props: {
+              blank: (note?.body ?? "").trim() === "",
+              id,
+              look: "dock",
+            },
+          }),
           asks && DiscardButton(h, { props: { id } }),
           h.div
             .class("flex-none md:hidden")

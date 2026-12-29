@@ -6,15 +6,16 @@ Os testes automáticos rodam em navegadores de computador. Esta lista tem só o 
 
 1. **Instale.** Abra o Pingo no navegador, entre com o Google e use “Adicionar à tela inicial”. Ele abre na tela das notas, na hora? Tocar no **+** abre a folha em branco já com o teclado?
 2. **Dite uma nota longa andando**, uns 3 a 5 minutos, com o microfone do teclado. Escolha **Trabalho** no meio e continue ditando. O texto segue no mesmo lugar? Nada se repete nem some?
-3. **Toque na seta do alto e no +**, e dite uma ideia privada. O teclado abre sozinho? A nova nota começa na Inbox?
-4. **Ligue o modo avião** e escreva duas notas. Feche o Pingo, abra de novo e desligue o modo avião. As duas saem de “Pendente” sozinhas?
-5. **Com o modo avião ligado, feche e abra o Pingo.** As notas de antes estão lá, e copiar funciona?
-6. **Troque de app no meio de um ditado**, espere um minuto e volte. O texto e o cursor estão onde você deixou?
-7. **Use o botão Voltar do Android** dentro de uma nota, de um menu e da busca. Ele fecha só o que está aberto, e na tela das notas sai do app?
-8. **Segure um cartão.** O menu dele abre? Num iPhone, ele fica dentro da nota.
-9. **Segure o ícone do Pingo** na tela inicial. Aparece “Nova nota”?
-10. **Aumente a letra do celular** nas configurações e abra o editor, as notas e o menu. A seta e o **+** continuam na tela?
-11. **Exporte** pelo menu do Pingo. O arquivo ZIP abre no celular ou no computador, com os textos iguais?
+3. **Dite algo só para mandar a alguém** e toque em copiar, ao lado das etiquetas. O teclado continua aberto, e o texto cola inteiro em outro app?
+4. **Toque na seta do alto e no +**, e dite uma ideia privada. O teclado abre sozinho? A nova nota começa na Inbox?
+5. **Ligue o modo avião** e escreva duas notas. Feche o Pingo, abra de novo e desligue o modo avião. As duas saem de “Pendente” sozinhas?
+6. **Com o modo avião ligado, feche e abra o Pingo.** As notas de antes estão lá, e copiar funciona?
+7. **Troque de app no meio de um ditado**, espere um minuto e volte. O texto e o cursor estão onde você deixou?
+8. **Use o botão Voltar do Android** dentro de uma nota, de um menu e da busca. Ele fecha só o que está aberto, e na tela das notas sai do app?
+9. **Segure um cartão.** O menu dele abre? Num iPhone, ele fica dentro da nota.
+10. **Segure o ícone do Pingo** na tela inicial. Aparece “Nova nota”?
+11. **Aumente a letra do celular** nas configurações e abra o editor, as notas e o menu. A seta e o **+** continuam na tela?
+12. **Exporte** pelo menu do Pingo, em “Ajustes”. O arquivo ZIP abre no celular ou no computador, com os textos iguais?
 
 ## No computador do trabalho
 

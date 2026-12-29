@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./browsers.ts";
-import { backToNotes, inTheApp, startNote } from "./computer.ts";
+import { backToNotes, inTheApp, openSettings, startNote } from "./computer.ts";
 import { keptOnDevice } from "./device.ts";
 import { newPerson, pickAccount } from "./people.ts";
 import { atRest } from "./sheet.ts";
@@ -87,8 +87,8 @@ test("text written after the sign-in expired waits for its owner, even past a si
   await expect(app.getByText("Suas notas aparecem aqui")).toBeVisible();
   await expect(app.getByText("ainda não enviada")).toHaveCount(0);
 
-  await app.getByRole("button", { name: "Pingo, menu" }).tap();
-  await app.getByRole("menuitem", { name: "Sair" }).tap();
+  await openSettings(app);
+  await app.getByRole("button", { name: "Sair" }).tap();
   const sheet = app.getByRole("alertdialog", { name: "Sair do Pingo?" });
   await atRest(sheet);
   await sheet.getByRole("button", { name: "Sair" }).tap();

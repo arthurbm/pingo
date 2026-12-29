@@ -177,7 +177,10 @@ test("large text on a small phone leaves every action within reach", async ({
   await page.getByRole("button", { name: "Pingo, menu" }).tap();
   await expect(page.getByRole("menu")).toBeVisible();
   await fits();
-  await page.getByRole("menuitem", { name: "Apagar conta" }).tap();
+  await page.getByRole("menuitem", { name: "Ajustes" }).tap();
+  await expect(page).toHaveURL("/settings");
+  await fits();
+  await page.getByRole("button", { name: "Apagar conta" }).tap();
   await expect(page.getByRole("alertdialog")).toBeVisible();
   await fits();
   await page.keyboard.press("Escape");
