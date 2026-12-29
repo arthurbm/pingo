@@ -119,6 +119,12 @@ const serverNotes = async (browser: BrowserContext) => {
   await page.close();
   return notes.sort();
 };
+/**
+ * Until the server has these notes. The page says "pending" only after two
+ * seconds, so a note that says nothing can still be on its way.
+ */
+const reached = (browser: BrowserContext, notes: readonly string[]) =>
+  expect.poll(() => serverNotes(browser)).toEqual(notes);
 
 test("the offline copy holds no private response and leaves the API alone", async ({
   phone,
@@ -334,10 +340,7 @@ test("captures made offline survive a restart and arrive once", async ({
   await phone.setOffline(false);
   await expect(rows(again).filter({ hasText: PENDING })).toHaveCount(0);
   await expect(rows(again)).toHaveCount(2);
-  expect(await serverNotes(desktop)).toEqual([
-    "primeira ideia",
-    "segunda ideia",
-  ]);
+  await reached(desktop, ["primeira ideia", "segunda ideia"]);
 });
 
 test("a killed app loses at most the last second and sends no duplicate", async ({
@@ -481,10 +484,7 @@ test("an expired login keeps capturing and sends once the owner is back", async 
   );
   await expect(rows(app).filter({ hasText: PENDING })).toHaveCount(0);
   await expect(app.getByText("já estava aqui")).toBeVisible();
-  expect(await serverNotes(desktop)).toEqual([
-    "escrita sem login",
-    "já estava aqui",
-  ]);
+  await reached(desktop, ["escrita sem login", "já estava aqui"]);
 });
 
 test("two windows never send the same pending text twice", async ({
@@ -551,10 +551,7 @@ test("a window leaves alone what another one did not send", async ({
   ).toHaveCount(1);
   await phone.setOffline(false);
   await expect(rows(again).filter({ hasText: PENDING })).toHaveCount(0);
-  expect(await serverNotes(desktop)).toEqual([
-    "lista da segunda janela",
-    "outra ideia",
-  ]);
+  await reached(desktop, ["lista da segunda janela", "outra ideia"]);
 });
 
 test("the texts of two windows for one note both outlive them, once each", async ({
@@ -591,8 +588,8 @@ test("the texts of two windows for one note both outlive them, once each", async
   await expect(rows(again).filter({ hasText: PENDING })).toHaveCount(2);
   await phone.setOffline(false);
   await expect(rows(again).filter({ hasText: PENDING })).toHaveCount(0);
+  await reached(desktop, ["lista dois", "lista um"]);
   await again.close();
-  expect(await serverNotes(desktop)).toEqual(["lista dois", "lista um"]);
   // Nothing is left to be sent once more.
   await (await phone.newPage()).goto("/notes");
   expect(await serverNotes(desktop)).toEqual(["lista dois", "lista um"]);
