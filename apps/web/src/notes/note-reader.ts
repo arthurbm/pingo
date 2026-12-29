@@ -9,7 +9,7 @@ import { PinButton } from "#pins/pin-button";
 import { AppRoute } from "#routes";
 import { dayOf, erasureOf, text, timeOf } from "#text";
 import { RestoreButton } from "#trash/restore-button";
-import { wayOut as closes, wayBack } from "#way-out";
+import { ListBehind, wayBack, wayOut } from "#way-out";
 import { Preserved } from "#work/preserved";
 import { absence } from "./absence.ts";
 import { BothVersions } from "./both-versions.ts";
@@ -100,14 +100,6 @@ const changes = (
     ),
 ];
 
-/** Where closing leads: to the screen that the **Note** was opened from. */
-const wayOut = (thrown: boolean, fromArchive: boolean) => {
-  if (thrown) {
-    return { href: AppRoute.Trash.href(), label: text.backToTrash };
-  }
-  return wayBack(fromArchive);
-};
-
 const placeOf = (book: NoteBook | undefined, note: LocalNote | undefined) =>
   destinationOf(book?.collections ?? [], note?.collection ?? null);
 
@@ -118,14 +110,14 @@ const nameIn = <M>(h: Html.H<M>, { color, id, name }: Destination) =>
 /** What a phone has above the text: the way back, and about the **Note**. */
 const phoneBar = <M>(
   h: Html.H<M>,
-  exit: ReturnType<typeof wayOut>,
+  exit: ReturnType<typeof wayBack>,
   about: readonly View.Input<M>[]
 ) =>
   h.header
     .class("flex h-15 flex-none items-center gap-1 px-2.5 md:hidden")
     .children(
       h.a
-        .attrs({ ...closes, "aria-label": exit.label, href: exit.href })
+        .attrs({ ...wayOut, "aria-label": exit.label, href: exit.href })
         .class(
           "press grid size-tap flex-none place-items-center rounded-xl text-text"
         )
@@ -157,11 +149,11 @@ export const NoteReader = Html.component({
   model: Schema.Struct({ menu: MenuFor }),
   name: "NoteReader",
   props: Schema.Struct({
-    /** Whether it was opened from the archive, which is then the way back. */
-    fromArchive: Schema.Boolean,
     /** In a **Restricted Session**, where who sees it goes without saying. */
     atWork: Schema.Boolean,
     id: Schema.String,
+    /** What it was opened from, which is then the way back. */
+    list: ListBehind,
   }),
   queries: { book: { args: () => ({}), query: LiveNotes } },
   reads: { notice: CopyNotice },
@@ -184,17 +176,17 @@ export const NoteReader = Html.component({
       ThrewAway: ($) => $.emit(NoteReaderEvents.ThrewAway()),
     },
     view: (h, { menu }) => {
-      const { atWork, fromArchive, id } = h.props;
+      const { atWork, id, list } = h.props;
       const book = bookOf(h.queries.book);
       const thrown = book?.trash.get(id);
       const note = book?.notes.get(id) ?? thrown;
       const { failed } = h.reads.notice;
-      const byHand = failed?.id === id ? failed.attempt : 0;
+      const byHand = failed?.id === id && !failed.writing ? failed.attempt : 0;
       const moment =
         (thrown && erasureOf(thrown.eraseAt)) ||
         (note && `${dayOf(note.editedAt)}, ${timeOf(note.editedAt)}`);
       const place = placeOf(book, note);
-      const exit = wayOut(thrown !== undefined, fromArchive);
+      const exit = wayBack(list);
       const back = phoneBar(h, exit, [
         note?.archived && `${text.archived}. `,
         nameIn(h, place),
@@ -202,7 +194,7 @@ export const NoteReader = Html.component({
       ]);
       const closing = h.a
         .attrs({
-          ...closes,
+          ...wayOut,
           "aria-label": exit.label,
           href: exit.href,
           title: exit.label,
@@ -312,7 +304,14 @@ export const NoteReader = Html.component({
           ? Preserved(h, { props: { id } })
           : BothVersions(h, { props: { id } }),
         note.state._tag === "Refused" &&
-          RefusedNote(h, { props: { atWork, id, reason: note.state.reason } })
+          RefusedNote(h, {
+            props: {
+              atWork,
+              id,
+              reason: note.state.reason,
+              writing: false,
+            },
+          })
       );
     },
   })

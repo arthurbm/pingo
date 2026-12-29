@@ -1,6 +1,6 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./browsers.ts";
-import { inTheApp, openSettings } from "./computer.ts";
+import { backToNotes, inTheApp, openSettings } from "./computer.ts";
 import { atRest } from "./sheet.ts";
 
 /** What the page looks like at one moment. */
@@ -84,6 +84,7 @@ test("the look chosen in the menu is there before the page is drawn, also offlin
   await sheet.getByRole("button", { name: "Concluir" }).tap();
   await expect(sheet).toBeHidden();
   await expect(app.getByRole("button", { name: "Aparência" })).toBeFocused();
+  await backToNotes(app);
 
   await phone.setOffline(true);
   await app.reload();

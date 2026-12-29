@@ -123,6 +123,13 @@ test("the way back stays on screen whatever else the editor has to say", async (
         ratio: 1,
       });
     }
+    if (size === 200) {
+      // Who sees the note is there in full, whatever is beside it.
+      const cut = place
+        .getByText("Só aparelhos pessoais")
+        .evaluate((words) => words.scrollWidth - words.clientWidth);
+      expect.soft(await cut, `${width} px`).toBe(0);
+    }
   }
 });
 

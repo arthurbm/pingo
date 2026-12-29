@@ -6,7 +6,9 @@ import { text } from "#text";
 import { Toast, toast } from "#toast";
 import { CopyBody } from "./copy-body.ts";
 import { CopyNotice, copyNotice } from "./copy-notice.ts";
+import { bookOf, LiveNotes } from "./live-notes.ts";
 import { OpenNote } from "./open-note.ts";
+import { SelectBody } from "./select-body.ts";
 
 const CopyButtonMessage = UiSchema.TaggedEnum({
   Clicked: { quick: Schema.Boolean },
@@ -14,10 +16,15 @@ const CopyButtonMessage = UiSchema.TaggedEnum({
   SucceededCopyBody: { quick: Schema.Boolean },
 });
 
+/** Under a text being written. A phone has a square, beside the labels. */
+const square =
+  "flex h-12.5 min-w-12.5 flex-none items-center justify-center gap-2 rounded-xl bg-solid px-3 font-semibold text-on transition-colors duration-swap ease-out aria-disabled:bg-control aria-disabled:text-soft md:ml-auto md:px-4";
+
 const looks = {
+  below: square,
   card: "grid size-9 place-items-center rounded-lg text-text hover:bg-tint hover:text-fg",
-  /** Under an editor. A phone has a square there, beside the labels. */
-  dock: "flex h-12.5 min-w-12.5 flex-none items-center justify-center gap-2 rounded-xl bg-solid px-3 font-semibold text-on transition-colors duration-swap ease-out aria-disabled:bg-control aria-disabled:text-soft md:ml-auto md:px-4",
+  /** Gives its room to the destination, as the labels do. */
+  dock: `${square} @max-[18rem]:hidden`,
   icon: "grid h-7 w-9 place-items-center rounded-lg text-soft hover:bg-tint hover:text-fg max-md:size-11.5 max-md:text-text",
   main: "flex min-h-10 items-center justify-center gap-2 rounded-xl bg-solid px-4 font-semibold text-on max-md:min-h-12.5 max-md:flex-1",
   plain:
@@ -44,7 +51,7 @@ const bothIcons = <M>(
 
 /**
  * Copies the exact body of a **Note**. If the browser refuses, it opens the
- * note so the text can be selected there.
+ * note so the text can be selected there. An editor stays open, and selects it.
  */
 export const CopyButton = Html.component({
   message: CopyButtonMessage,
@@ -55,7 +62,9 @@ export const CopyButton = Html.component({
     blank: Schema.optional(Schema.Boolean),
     id: Schema.String,
     label: Schema.optional(Schema.String),
-    look: Schema.Literals(["card", "dock", "icon", "main", "plain"]),
+    look: Schema.Literals(["below", "card", "dock", "icon", "main", "plain"]),
+    /** Whether it is in an editor, which keeps the cursor and the keyboard. */
+    writing: Schema.optional(Schema.Boolean),
   }),
   reads: { notice: CopyNotice },
 })
@@ -72,12 +81,16 @@ export const CopyButton = Html.component({
             )
           )
         ),
-      FailedCopyBody: ($) =>
-        $.send(CopyNotice, copyNotice.FailedCopy({ id: $.props.id }))
+      FailedCopyBody: ($) => {
+        const { id, writing = false } = $.props;
+        return $.send(CopyNotice, copyNotice.FailedCopy({ id, writing }))
           .send(Toast, toast.Withdrawn())
           .run(
-            OpenNote.make({ id: $.props.id, to: "read" }).pipe(Command.asNoop)
-          ),
+            writing
+              ? SelectBody.make().pipe(Command.asNoop)
+              : OpenNote.make({ id, to: "read" }).pipe(Command.asNoop)
+          );
+      },
       SucceededCopyBody: ($, { quick }) =>
         $.send(CopyNotice, copyNotice.Copied({ id: $.props.id, quick })).send(
           Toast,
@@ -85,17 +98,22 @@ export const CopyButton = Html.component({
         ),
     },
     view: (h) => {
-      const { blank = false, label = text.copyText, look } = h.props;
+      const {
+        blank = false,
+        label = text.copyText,
+        look,
+        writing = false,
+      } = h.props;
       const { copied: last } = h.reads.notice;
       const copied = last?.id === h.props.id ? last : null;
       const bare = look === "card" || look === "icon";
-      const inDock = look === "dock";
+      const isSquare = look === "below" || look === "dock";
       return (
         h.button
           .attrs({
             "aria-disabled": blank ? "true" : undefined,
-            "aria-label": bare || inDock ? label : undefined,
-            title: bare || inDock ? label : undefined,
+            "aria-label": bare || isSquare ? label : undefined,
+            title: bare || isSquare ? label : undefined,
             type: "button",
           })
           .class(looks[look])
@@ -107,13 +125,37 @@ export const CopyButton = Html.component({
           )
           // Under a text, it leaves the cursor and the phone's keyboard there.
           .on("pointerdown", () => undefined, {
-            preventDefault: inDock ? "always" : false,
+            preventDefault: writing ? "always" : false,
           })
           .children(
             bothIcons(h, copied),
-            !bare && h.span.class(inDock && "max-md:hidden").children(label)
+            !bare && h.span.class(isSquare && "max-md:hidden").children(label)
           )
       );
     },
   })
   .pipe(Component.provide(CopyBody.layer));
+
+/** For the text being written. Until there is some, it has nothing to copy. */
+export const CopyWritten = Html.component({
+  message: Schema.Never,
+  model: Schema.Null,
+  name: "CopyWritten",
+  props: Schema.Struct({
+    id: Schema.String,
+    look: Schema.Literals(["below", "dock"]),
+  }),
+  queries: { book: { args: () => ({}), query: LiveNotes } },
+})
+  .make({
+    init: () => null,
+    update: ($) => $.model,
+    view: (h) => {
+      const { id, look } = h.props;
+      const body = bookOf(h.queries.book)?.notes.get(id)?.body ?? "";
+      return CopyButton(h, {
+        props: { blank: body.trim() === "", id, look, writing: true },
+      });
+    },
+  })
+  .pipe(Component.provide(LiveNotes.layer));

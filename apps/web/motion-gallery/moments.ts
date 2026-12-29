@@ -302,6 +302,8 @@ export const moments: readonly Moment[] = [
     play: async ({ click, wait }) => {
       await click("Pingo, menu");
       await wait(400);
+      await click("Ajustes");
+      await wait(400);
       await click("Aparência");
       await wait(700);
       for (const name of ["Menta", "Goiaba", "Céu", "Laranja"]) {
@@ -316,6 +318,8 @@ export const moments: readonly Moment[] = [
     label: "Trocar o tema",
     play: async ({ click, wait }) => {
       await click("Pingo, menu");
+      await wait(400);
+      await click("Ajustes");
       await wait(400);
       await click("Aparência");
       await wait(700);

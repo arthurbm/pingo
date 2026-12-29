@@ -4,7 +4,7 @@ import { Html } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
 import { Icon } from "#icons";
 import { LabelsButton } from "#labels/labels-button";
-import { CopyButton } from "#notes/copy-button";
+import { CopyWritten } from "#notes/copy-button";
 import type { Destination } from "#notes/destination";
 import { destinationOf } from "#notes/destination";
 import { NewNoteBy } from "#notes/keeping";
@@ -110,27 +110,39 @@ export const WorkDock = Html.component({
             h.span.class(place.color).children(Icon(h, place.icon)),
             h.span.class("truncate").children(place.name)
           );
+      // Large text on a small phone leaves room for the name beside **+**, and
+      // the bar at the top says who sees it.
       const label = (place: Destination | undefined) => [
         h.span
-          .class(place?.color ?? "text-soft")
+          .class(place?.color ?? "text-soft", "@max-[18rem]:hidden")
           .children(Icon(h, place?.icon ?? "inbox")),
         h.span
           .class("min-w-0 flex-1 leading-5")
           .children(
             h.b
-              .class("block truncate font-semibold")
+              .class(
+                "block truncate font-semibold @max-[18rem]:wrap-anywhere @max-[18rem]:line-clamp-2 @max-[18rem]:whitespace-normal"
+              )
               .children(place?.name ?? text.chooseWhere),
             place &&
               h.span
-                .class("block truncate text-[0.8125rem] text-soft leading-4.5")
+                .class(
+                  "block truncate text-[0.8125rem] text-soft leading-4.5 @max-[18rem]:sr-only"
+                )
                 .children(text.seenAtWork)
           ),
       ];
-      const box = "flex min-h-12.5 items-center gap-2.75 rounded-xl px-3";
+      const box =
+        "flex min-h-12.5 items-center gap-2.75 rounded-xl px-3 @max-[18rem]:px-1.5";
       const destination = () => {
         if (places.length <= 1) {
           // Nothing to choose, so nothing to press.
-          return chosen && h.div.class(box, "-ml-3").children(label(chosen));
+          return (
+            chosen &&
+            h.div
+              .class(box, "-ml-3 @max-[18rem]:-ml-1.5")
+              .children(label(chosen))
+          );
         }
         if (!chosen && places.length <= AT_HAND) {
           return h.div
@@ -163,7 +175,9 @@ export const WorkDock = Html.component({
           .on("click", WorkDockMessage.ClickedOpen())
           .children(
             label(chosen),
-            h.span.class("text-soft [&_svg]:size-3.5").children(Icon(h, "down"))
+            h.span
+              .class("text-soft @max-[18rem]:hidden [&_svg]:size-3.5")
+              .children(Icon(h, "down"))
           );
       };
 
@@ -195,13 +209,7 @@ export const WorkDock = Html.component({
             )
             .children(destination()),
           LabelsButton(h, { props: { id, look: "dock" } }),
-          CopyButton(h, {
-            props: {
-              blank: (note?.body ?? "").trim() === "",
-              id,
-              look: "dock",
-            },
-          }),
+          CopyWritten(h, { props: { id, look: "dock" } }),
           asks && DiscardButton(h, { props: { id } }),
           h.div
             .class("flex-none md:hidden")

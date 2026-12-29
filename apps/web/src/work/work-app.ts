@@ -334,7 +334,7 @@ export const WorkApp = Html.component({
             active: true,
             id,
             onPhone: false,
-            fromArchive: false,
+            list: null,
             turn: 1,
             work: { waits: heldBack === id },
           },
@@ -365,7 +365,7 @@ export const WorkApp = Html.component({
                 : NoteReader(h, {
                     key: `read-${open.id}`,
                     onEmit: { ThrewAway: () => WorkMessage.Closed() },
-                    props: { atWork: true, fromArchive: false, id: open.id },
+                    props: { atWork: true, id: open.id, list: null },
                   }))
           ),
         isOpen && SearchView(h, { props: { atWork: true } }),

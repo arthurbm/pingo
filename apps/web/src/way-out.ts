@@ -1,6 +1,7 @@
-import { Effect, Schema } from "effect";
+import { Effect, Layer, Schema } from "effect";
 import { Command, Router } from "effect/ui";
 import { AppRoute } from "#routes";
+import { goBackTo, pathBehind } from "#steps-back";
 import { text } from "#text";
 
 /**
@@ -9,61 +10,71 @@ import { text } from "#text";
  * never opens again what a person just closed.
  */
 
-/** The grid has two addresses. */
-const isGrid = (path: string) =>
-  path === AppRoute.Home.href() || path === AppRoute.Notes.href();
-const isSame = (a: string, b: string) => a === b || (isGrid(a) && isGrid(b));
-
-/**
- * How many steps ago this page was last at this address. Nothing where it never
- * was, or in a browser that does not say.
- */
-const stepsTo = (path: string): number | undefined => {
-  const { navigation } = window;
-  const here = navigation?.currentEntry?.index;
-  if (here === undefined) {
-    return;
-  }
-  const before = navigation.entries().slice(0, here);
-  const at = before.findLastIndex(
-    // Another page there would load the app again.
-    ({ sameDocument, url }) =>
-      sameDocument && url !== null && isSame(new URL(url).pathname, path)
+/** With nothing to go back to, it takes the place of what closes. */
+const leaveTo = (router: Router.Router, to: string) =>
+  Effect.suspend(() =>
+    goBackTo(to)
+      ? Effect.void
+      : Effect.asVoid(router.navigate(to, { replace: true }))
   );
-  return at < 0 ? undefined : here - at;
-};
 
 /** Closes what is open and shows what is at this address. */
 export class Leave extends Command.Service<Leave>()("app/Leave", {
   args: { to: Schema.String },
 }) {
   static readonly layer = this.toLayer(
-    Effect.map(Router.Router, (router) => ({ to }) => {
-      const steps = stepsTo(to);
-      return steps === undefined
-        ? Effect.asVoid(router.navigate(to, { replace: true }))
-        : Effect.sync(() => history.go(-steps));
-    })
+    Effect.map(
+      Router.Router,
+      (router) =>
+        ({ to }) =>
+          leaveTo(router, to)
+    )
   );
 }
 
+/** The list that a **Note** was opened from. `null` is the grid. */
+export const ListBehind = Schema.NullOr(Schema.Literals(["Archive", "Trash"]));
+type ListBehind = typeof ListBehind.Type;
+
+/** The list that is on screen. */
+export const listOn = ({ _tag }: typeof AppRoute.Type): ListBehind =>
+  _tag === "Archive" || _tag === "Trash" ? _tag : null;
+
+/** For a page that was loaded again, which only has the browser to ask. */
+export const listBehind = (): ListBehind => {
+  switch (pathBehind()) {
+    case AppRoute.Archive.href():
+      return "Archive";
+    case AppRoute.Trash.href():
+      return "Trash";
+    default:
+      return null;
+  }
+};
+
 /**
  * Where closing a **Note** leads: to the notes, whether it was being read or
- * written, or to the archive if it was opened from there.
+ * written, or to the list it was opened from.
  */
-export const wayBack = (fromArchive: boolean) =>
-  fromArchive
-    ? { href: AppRoute.Archive.href(), label: text.backToArchive }
-    : { href: AppRoute.Notes.href(), label: text.backToNotes };
+export const wayBack = (list: ListBehind) => {
+  switch (list) {
+    case "Archive":
+      return { href: AppRoute.Archive.href(), label: text.backToArchive };
+    case "Trash":
+      return { href: AppRoute.Trash.href(), label: text.backToTrash };
+    default:
+      return { href: AppRoute.Notes.href(), label: text.backToNotes };
+  }
+};
 
 /** Marks a link that closes what it is in. */
 export const wayOut = { "data-way-out": "" };
 
-/** Makes every link with `wayOut` go back, for as long as the page is open. */
-export const followWaysOut = () => {
-  addEventListener(
-    "click",
-    (event) => {
+/** Makes every link with `wayOut` go back, for as long as the app is open. */
+export const followWaysOut = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const router = yield* Router.Router;
+    const onClick = (event: MouseEvent) => {
       const link =
         event.target instanceof Element
           ? event.target.closest<HTMLAnchorElement>("a[data-way-out]")
@@ -71,12 +82,15 @@ export const followWaysOut = () => {
       const plain =
         event.button === 0 &&
         !(event.altKey || event.ctrlKey || event.metaKey || event.shiftKey);
-      const steps = link && plain ? stepsTo(link.pathname) : undefined;
-      if (steps !== undefined) {
+      if (link && plain) {
         event.preventDefault();
-        history.go(-steps);
+        Effect.runSync(leaveTo(router, link.pathname));
       }
-    },
-    { capture: true }
-  );
-};
+    };
+    const early = { capture: true };
+    yield* Effect.acquireRelease(
+      Effect.sync(() => addEventListener("click", onClick, early)),
+      () => Effect.sync(() => removeEventListener("click", onClick, early))
+    );
+  })
+);

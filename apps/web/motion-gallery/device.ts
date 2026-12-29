@@ -1,6 +1,7 @@
 import { Effect, Layer } from "effect";
 import { Router } from "effect/ui";
-import { BrowserHost, BrowserRouter } from "effect/ui/html";
+import { BrowserHost } from "effect/ui/html";
+import { addressBar } from "../src/address-bar.ts";
 import { App } from "../src/app.ts";
 import { Entry, screenFor } from "../src/entry/entry.ts";
 import { wasLetIn } from "../src/entry/let-in.ts";
@@ -45,12 +46,7 @@ const props = Effect.gen(function* () {
   };
 });
 
-const router = BrowserRouter.layer({
-  focus: false,
-  restore: false,
-  routes: AppRoute,
-  scroll: false,
-});
+const router = addressBar("/");
 const browserOf = (isPersonal: boolean) =>
   Layer.succeed(ThisBrowser, {
     checkSignIn: Effect.succeed("current" as const),

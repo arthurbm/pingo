@@ -53,7 +53,12 @@ export const DeviceNotice = Html.component({
           .children(text.deviceFailed),
         h.div.class("flex flex-wrap gap-2").children(
           CopyButton(h, {
-            props: { id: h.props.id, label: text.copyMine, look: "plain" },
+            props: {
+              id: h.props.id,
+              label: text.copyMine,
+              look: "plain",
+              writing: true,
+            },
           }),
           RetryButton(h, {})
         )
@@ -86,7 +91,12 @@ export const OfflineNotice = Html.component({
             .children(device === "kept" ? text.keptHere : text.onlyHere),
           device === "unused" &&
             CopyButton(h, {
-              props: { id: h.props.id, label: text.copyMine, look: "plain" },
+              props: {
+                id: h.props.id,
+                label: text.copyMine,
+                look: "plain",
+                writing: true,
+              },
             }),
           RetryButton(h, {})
         );

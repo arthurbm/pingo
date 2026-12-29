@@ -1,6 +1,6 @@
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Component, UiSchema } from "effect/ui";
+import { Command, Component, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { Icon } from "#icons";
 import { LabelsButton } from "#labels/labels-button";
@@ -8,10 +8,12 @@ import { MovingPingo } from "#mascot/face";
 import { PingoFlight } from "#mascot/scene";
 import { faceOf } from "#mascot/trouble-face";
 import { text, waitOf } from "#text";
-import { wayBack, wayOut } from "#way-out";
+import { ListBehind, wayBack, wayOut } from "#way-out";
 import { Preserved } from "#work/preserved";
 import { WorkDock } from "#work/work-dock";
 import { BothVersions } from "./both-versions.ts";
+import { CopyWritten } from "./copy-button.ts";
+import { CopyNotice, copyNotice } from "./copy-notice.ts";
 import { DeviceNotice, OfflineNotice } from "./device-notice.ts";
 import { Keeping, NewNoteBy } from "./keeping.ts";
 import { goToEnd } from "./long-text.ts";
@@ -57,9 +59,18 @@ const editorEvents = {
   AskedNewNote: { by: NewNoteBy },
   ...noteDockEvents,
 };
-const NoteEditorMessage = UiSchema.TaggedEnum(editorEvents);
+const NoteEditorMessage = UiSchema.TaggedEnum({
+  ...editorEvents,
+  /** They wrote after a copy that failed, so its text is not selected now. */
+  WentOn: {},
+});
 /** The person asked for another **Note** while this one is open. */
 const NoteEditorEvents = UiSchema.TaggedEnum(editorEvents);
+
+/** What an earlier editor said about a copy is over. */
+const StartAfresh = Command.make("StartAfresh", {}, () =>
+  Effect.succeed(NoteEditorMessage.WentOn())
+);
 
 type EditorMessage = typeof NoteEditorMessage.Type;
 const askedNewNote = ({ by }: { readonly by: typeof NewNoteBy.Type }) =>
@@ -102,9 +113,9 @@ export const NoteEditor = Html.component({
   props: Schema.Struct({
     /** Whether it is on screen, and so holds the cursor. */
     active: Schema.Boolean,
-    /** Whether it was opened from the archive, which is then the way back. */
-    fromArchive: Schema.Boolean,
     id: Schema.String,
+    /** What it was opened from, which is then the way back. */
+    list: ListBehind,
     /** Whether Pingo keeps the person company in the header, as on a phone. */
     onPhone: Schema.Boolean,
     /** A new number, above zero, brings the cursor back to the body. */
@@ -122,10 +133,10 @@ export const NoteEditor = Html.component({
     trouble: { args: ({ props }) => ({ id: props.id }), query: NoteTrouble },
     waiting: { args: ({ props }) => ({ id: props.id }), query: WaitingNotes },
   },
-  reads: { keeping: Keeping },
+  reads: { keeping: Keeping, notice: CopyNotice },
 })
   .make({
-    init: () => null,
+    init: ($) => $.set(null).run(StartAfresh.make()),
     subscriptions: ({ props }) =>
       props.active
         ? [
@@ -143,9 +154,10 @@ export const NoteEditor = Html.component({
       AskedNewNote: ($, { by }) =>
         $.emit(NoteEditorEvents.AskedNewNote({ by })),
       AskedPrivateNote: ($) => $.emit(NoteEditorEvents.AskedPrivateNote()),
+      WentOn: ($) => $.send(CopyNotice, copyNotice.WentOn()),
     },
     view: (h) => {
-      const { active, fromArchive, id, onPhone, turn, work } = h.props;
+      const { active, id, list, onPhone, turn, work } = h.props;
       const status = AsyncResult.match(h.queries.status, {
         onFailure: () => "blank" as const,
         onInitial: () => "blank" as const,
@@ -158,7 +170,10 @@ export const NoteEditor = Html.component({
       });
       const trouble = AsyncResult.getOrElse(h.queries.trouble, () => null);
       const { notes: kept, outcome } = h.reads.keeping;
-      const back = wayBack(fromArchive);
+      const { failed } = h.reads.notice;
+      const byHand = failed?.writing === true && failed.id === id;
+      const wrote = () => (byHand ? NoteEditorMessage.WentOn() : undefined);
+      const back = wayBack(list);
       const refusal = refusalOf(status);
       const blank = status === "blank";
       const news =
@@ -230,6 +245,7 @@ export const NoteEditor = Html.component({
                 .class(
                   "field-sizing-content mb-2.5 max-h-22 w-full max-w-160 flex-none resize-none font-bold text-2xl text-fg leading-tight placeholder-shown:mb-1.5 placeholder-shown:font-normal placeholder-shown:text-base placeholder-shown:leading-6 md:text-[1.625rem] md:placeholder-shown:mb-2 md:placeholder-shown:text-[1.0625rem] md:placeholder-shown:leading-9"
                 )
+                .on("input", wrote)
                 .onMount(NoteField({ field: "title", focus: 0, id })),
               h.div
                 .class(
@@ -247,13 +263,19 @@ export const NoteEditor = Html.component({
                     .class(
                       "min-h-0 w-full flex-1 resize-none pb-3 text-lg leading-7 [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] md:text-[1.0625rem] md:leading-6.75"
                     )
+                    .on("input", wrote)
                     .onMount(
                       NoteField({ field: "body", focus: active ? turn : 0, id })
                     ),
                   goToEnd(h)
                 ),
               status !== "trashed" &&
-                LabelsButton(h, { props: { id, look: "below" } }),
+                h.div
+                  .class("hidden flex-none gap-2.5 pb-3 @max-[18rem]:flex")
+                  .children(
+                    LabelsButton(h, { props: { id, look: "below" } }),
+                    CopyWritten(h, { props: { id, look: "below" } })
+                  ),
               onPhone &&
                 blank &&
                 h.div
@@ -272,12 +294,25 @@ export const NoteEditor = Html.component({
           // With large text they never take the place of the text and of **+**:
           // they are the only part that gives way, and scroll.
           h.div.class("max-h-1/2 min-h-0 overflow-y-auto").children(
+            byHand &&
+              h.p
+                .key(`${failed.attempt}`)
+                .attr("role", "alert")
+                .class(
+                  "border-line border-t bg-panel px-5.5 py-3 text-notice md:px-14"
+                )
+                .children(text.copyFailed),
             work
               ? Preserved(h, { props: { id } })
               : BothVersions(h, { props: { id } }),
             refusal &&
               RefusedNote(h, {
-                props: { atWork: work !== null, id, reason: refusal },
+                props: {
+                  atWork: work !== null,
+                  id,
+                  reason: refusal,
+                  writing: true,
+                },
               }),
             atRisk && DeviceNotice(h, { props: { id } }),
             trouble === "unreachable" &&
