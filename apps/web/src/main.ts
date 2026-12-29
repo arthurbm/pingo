@@ -1,7 +1,8 @@
 import { ALLOW_PATH, SIGN_IN_PATH } from "@pingo/domain";
 import { Effect, Layer } from "effect";
 import { Router } from "effect/ui";
-import { BrowserHost, BrowserRouter } from "effect/ui/html";
+import { BrowserHost } from "effect/ui/html";
+import { addressBar } from "./address-bar.ts";
 import { App } from "./app.ts";
 import { appearance } from "./appearance/appearance.ts";
 import {
@@ -18,7 +19,6 @@ import { NoteStore } from "./notes/note-store.ts";
 import { AppRoute, WORK_PATH } from "./routes.ts";
 import { language } from "./text.ts";
 import { identifyBrowser, ThisBrowser } from "./this-browser.ts";
-import { followWaysOut } from "./way-out.ts";
 import { WorkApp } from "./work/work-app.ts";
 
 const root = document.querySelector("#app");
@@ -28,7 +28,6 @@ if (!root) {
 
 document.documentElement.lang = language;
 followKeyboard();
-followWaysOut();
 appearance.follow();
 
 const signingIn = location.pathname === SIGN_IN_PATH;
@@ -48,14 +47,7 @@ const workApp = (browser: ThisBrowser["Service"], connected: boolean) => {
     connected,
   }));
   return BrowserHost.mount(WorkApp, first, root).pipe(
-    Layer.provide(
-      BrowserRouter.layer({
-        focus: false,
-        restore: false,
-        routes: AppRoute,
-        scroll: false,
-      })
-    ),
+    Layer.provide(addressBar(location.pathname)),
     Layer.provideMerge(NoteStore.layer),
     Layer.provide(Layer.succeed(ThisBrowser, browser))
   );
@@ -64,27 +56,7 @@ const workApp = (browser: ThisBrowser["Service"], connected: boolean) => {
 const app = (browser: ThisBrowser["Service"]) =>
   BrowserHost.mount(App, props, root).pipe(
     Layer.provide(
-      Layer.unwrap(
-        Effect.map(FirstScreen, ({ path }) => {
-          // Before the router reads the address.
-          if (path !== location.pathname) {
-            // The grid is under what opens first, for the Back button too.
-            const grid = AppRoute.Home.href();
-            history.replaceState(null, "", grid);
-            if (path !== grid) {
-              history.pushState(null, "", path);
-            }
-          }
-          return BrowserRouter.layer({
-            // Each pane keeps its own cursor and scroll position.
-            focus: false,
-            // Would copy every note into the browser's session history.
-            restore: false,
-            routes: AppRoute,
-            scroll: false,
-          });
-        })
-      )
+      Layer.unwrap(Effect.map(FirstScreen, ({ path }) => addressBar(path)))
     ),
     Layer.provide(FirstScreen.layer),
     Layer.provideMerge(NoteStore.layer),

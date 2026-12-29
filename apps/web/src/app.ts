@@ -29,6 +29,7 @@ import { NewNoteButton } from "./notes/new-note-button.ts";
 import { NoteEditor } from "./notes/note-editor.ts";
 import { NoteReader } from "./notes/note-reader.ts";
 import { NoteSync } from "./notes/note-sync.ts";
+import { OpenNote } from "./notes/open-note.ts";
 import { StartNote } from "./notes/start-note.ts";
 import { Visit } from "./notes/visit.ts";
 import { WatchWriting, WritingNews } from "./notes/watch-writing.ts";
@@ -39,11 +40,13 @@ import { Search } from "./search/search.ts";
 import { SearchButton } from "./search/search-button.ts";
 import { SearchView } from "./search/search-view.ts";
 import { Server } from "./server.ts";
+import { SettingsScreen } from "./settings-screen.ts";
+import { SlipOnGrid } from "./slip-on-grid.ts";
 import { text } from "./text.ts";
 import { Toast, ToastView } from "./toast.ts";
 import { TrashScreen } from "./trash/trash-screen.ts";
 import { Undo } from "./undo.ts";
-import { Leave } from "./way-out.ts";
+import { Leave, ListBehind, listBehind, listOn, wayBack } from "./way-out.ts";
 
 const AppMessage = UiSchema.TaggedEnum({
   /** A new private **Note** in place of the one before an absence. */
@@ -67,13 +70,15 @@ const AppMessage = UiSchema.TaggedEnum({
   WritingChanged: { news: WritingNews },
 });
 
-const Navigation = Router.navigable(AppRoute);
+/** Closes what is open, back to the grid or to the list it came from. */
+const leave = (list: typeof ListBehind.Type) =>
+  Leave.make({ to: wayBack(list).href }).pipe(Command.asNoop);
 
-/** Closes what is open, back to the grid or to the archive. */
-const leave = (toArchive: boolean) =>
-  Leave.make({
-    to: toArchive ? AppRoute.Archive.href() : AppRoute.Home.href(),
-  }).pipe(Command.asNoop);
+/** Only a **Note** that came from a list has anything between it and the grid. */
+const slip = (route: typeof AppRoute.Type, list: typeof ListBehind.Type) =>
+  list === null && (route._tag === "EditNote" || route._tag === "ReadNote")
+    ? [SlipOnGrid.make().pipe(Command.asNoop)]
+    : [];
 
 /** Hears that the person is back after too long to go on with the same note. */
 const WatchReturns = Mount.makeStream("WatchReturns", {}, () =>
@@ -158,6 +163,7 @@ const overOn = (route: typeof AppRoute.Type): Over | null => {
           Export: text.exportNotes,
           Labels: text.labels,
           NotFound: text.notFound,
+          Settings: text.settings,
           Trash: text.trash,
         }[route._tag],
         takesCursor: false,
@@ -192,6 +198,8 @@ const services = Layer.mergeAll(
   Leave.layer,
   LetGo.layer,
   LiveNotes.layer,
+  OpenNote.layer,
+  SlipOnGrid.layer,
   StartNote.layer,
   Undo.layer,
   Visit.layer
@@ -210,8 +218,8 @@ export const App = Html.component({
   model: Schema.Struct({
     /** The ID that the next new **Note** gets. */
     captureId: Schema.String,
-    /** Whether the open **Note** was reached from the archive. */
-    fromArchive: Schema.Boolean,
+    /** The list that the open **Note** was reached from. */
+    list: ListBehind,
     onPhone: Schema.Boolean,
     /**
      * The **Note** written before this one. Its editor stays in place, out of sight,
@@ -219,8 +227,6 @@ export const App = Html.component({
      * the keyboard still hands to the old one is saved where it belongs.
      */
     previous: Schema.NullOr(Schema.String),
-    /** Whether the **Note** being edited was open to read before. */
-    reading: Schema.Boolean,
     /** See `keyOf`. */
     renamed: Schema.Record(Schema.String, Schema.String),
     route: AppRoute,
@@ -238,10 +244,9 @@ export const App = Html.component({
       const { onPhone } = situation(0);
       return $.set({
         captureId,
-        fromArchive: false,
+        list: listBehind(),
         onPhone,
         previous: null,
-        reading: false,
         renamed: {},
         route,
         turn: 1,
@@ -286,18 +291,22 @@ export const App = Html.component({
         ),
       ChangedLayout: ($, { onPhone }) => $.evolve({ onPhone }),
       ChangedRoute: ($, { route }) => {
-        const { captureId, reading, route: from } = $.model;
+        const { captureId, route: from } = $.model;
         const same = overOn(from)?.id === overOn(route)?.id;
+        const list = listOn(from) ?? (same ? $.model.list : null);
         return $.evolve({
-          fromArchive: from._tag === "Archive" || (same && $.model.fromArchive),
+          list,
           previous: (previous) => (route._tag === "EditNote" ? previous : null),
-          reading: same && (reading || from._tag === "ReadNote"),
           route,
-        }).run(Visit.make(placeOf(route, captureId)), ...follow(route));
+        }).run(
+          Visit.make(placeOf(route, captureId)),
+          ...slip(route, list),
+          ...follow(route)
+        );
       },
-      Closed: ($) => $.run(leave($.model.fromArchive)),
+      Closed: ($) => $.run(leave($.model.list)),
       ReturnedLate: ($) =>
-        $.model.route._tag === "EditNote" ? $.run(leave(false)) : $.model,
+        $.model.route._tag === "EditNote" ? $.run(leave(null)) : $.model,
       AskedFreshNote: ($) =>
         $.run(
           StartNote.make({
@@ -315,9 +324,10 @@ export const App = Html.component({
         const params = { id: captureId };
         const next = $.evolve({
           captureId,
+          // It is on the grid, wherever the one before it was opened.
+          list: null,
           previous:
             writing === null || writing === captureId ? previous : writing,
-          reading: false,
           // The next editor takes the cursor in the same step, so that no key
           // falls between the two.
           route: AppRoute.EditNote({ params }),
@@ -330,13 +340,11 @@ export const App = Html.component({
         if (writing === captureId) {
           return told;
         }
-        // From one **Note** to the next, Back still leads to the grid.
-        const { push, replace } = Navigation.EditNote;
         return told.run(
-          (writing === null ? push : replace)({ params }).pipe(Command.asNoop)
+          OpenNote.make({ id: captureId, to: "new" }).pipe(Command.asNoop)
         );
       },
-      ThrewAway: ($) => $.run(leave($.model.fromArchive)),
+      ThrewAway: ($) => $.run(leave($.model.list)),
       WritingChanged: ($, { news }) => {
         const { captureId, previous, renamed, route } = $.model;
         if (news._tag === "LostCapture") {
@@ -364,22 +372,14 @@ export const App = Html.component({
         });
         return editing
           ? next.run(
-              Navigation.EditNote.replace({ params }).pipe(Command.asNoop)
+              OpenNote.make({ id: copy, to: "edit" }).pipe(Command.asNoop)
             )
           : next;
       },
     },
     view: (h, model) => {
-      const {
-        captureId,
-        fromArchive,
-        onPhone,
-        previous,
-        reading,
-        renamed,
-        route,
-        turn,
-      } = model;
+      const { captureId, list, onPhone, previous, renamed, route, turn } =
+        model;
       const isGrid = overOn(route) === null;
       const close = text.backToNotes;
 
@@ -395,7 +395,7 @@ export const App = Html.component({
             active,
             id,
             onPhone,
-            purpose: reading ? "edit" : "grid",
+            list,
             turn,
             work: null,
           },
@@ -403,7 +403,7 @@ export const App = Html.component({
       const reader = (id: string) =>
         NoteReader(h, {
           onEmit: { ThrewAway: () => AppMessage.ThrewAway() },
-          props: { atWork: false, fromArchive, id },
+          props: { atWork: false, id, list },
         });
 
       const allowing = () =>
@@ -425,6 +425,9 @@ export const App = Html.component({
           : []),
         ...(route._tag === "Labels"
           ? [LabelsScreen(h, { props: { close } })]
+          : []),
+        ...(route._tag === "Settings"
+          ? [SettingsScreen(h, { props: { close } })]
           : []),
       ];
 

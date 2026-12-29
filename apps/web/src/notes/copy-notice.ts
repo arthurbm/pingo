@@ -8,9 +8,15 @@ const CopyNoticeMessage = UiSchema.TaggedEnum({
     /** By the keyboard, so the answer is there at once. */
     quick: Schema.optional(Schema.Boolean),
   },
-  FailedCopy: { id: Schema.String },
+  FailedCopy: {
+    id: Schema.String,
+    /** In an editor, which stays open and says so itself. */
+    writing: Schema.optional(Schema.Boolean),
+  },
   /** The check mark was there long enough. */
   Passed: {},
+  /** The text to copy by hand is no longer selected. */
+  WentOn: {},
 });
 
 /** How long a button says that it copied. */
@@ -30,12 +36,16 @@ export const CopyNotice = Component.define({
       Schema.Struct({ id: Schema.String, quick: Schema.Boolean })
     ),
     failed: Schema.NullOr(
-      Schema.Struct({ attempt: Schema.Number, id: Schema.String })
+      Schema.Struct({
+        attempt: Schema.Number,
+        id: Schema.String,
+        writing: Schema.Boolean,
+      })
     ),
   }),
   name: "CopyNotice",
   shares: {
-    receives: ["Copied", "FailedCopy"],
+    receives: ["Copied", "FailedCopy", "WentOn"],
     value: ({ model }) => model,
   },
 }).make({
@@ -43,12 +53,17 @@ export const CopyNotice = Component.define({
   update: {
     Copied: ($, { id, quick = false }) =>
       $.evolve({ copied: { id, quick }, failed: null }).run(Pass.make()),
-    FailedCopy: ($, { id }) =>
+    FailedCopy: ($, { id, writing = false }) =>
       $.evolve({
         copied: null,
-        failed: (failed) => ({ attempt: (failed?.attempt ?? 0) + 1, id }),
+        failed: (failed) => ({
+          attempt: (failed?.attempt ?? 0) + 1,
+          id,
+          writing,
+        }),
       }),
     Passed: ($) => $.evolve({ copied: null }),
+    WentOn: ($) => $.evolve({ failed: null }),
   },
 });
 

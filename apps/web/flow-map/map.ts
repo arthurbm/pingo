@@ -304,7 +304,7 @@ export const screens = {
   },
   "delete-account": {
     about:
-      "No menu do Pingo, num aparelho seu. Ele conta o que ainda não foi enviado e pede para confirmar duas vezes, porque nada volta.",
+      "Nos ajustes do Pingo, num aparelho seu. Ele conta o que ainda não foi enviado e pede para confirmar duas vezes, porque nada volta.",
     door: "Para ir embora",
     row: "phone",
     title: "Apagar a conta?",
@@ -347,7 +347,7 @@ export const screens = {
   },
   "computer-menu": {
     about:
-      "O mesmo menu do celular, no rosto do Pingo. Aparelhos, exportar e sair da conta também ficam aqui e mostram as mesmas telas do celular.",
+      "O mesmo menu do celular, no rosto do Pingo. Os ajustes também ficam aqui e mostram as mesmas telas do celular.",
     row: "computer-2",
     title: "Menu no computador",
     x: 1950,
@@ -418,7 +418,7 @@ export const screens = {
   },
   menu: {
     about:
-      "Tocar no Pingo abre o que não é sobre uma nota só: computador do trabalho, aparelhos, coleções, etiquetas, arquivo, Lixeira e aparência.",
+      "Tocar no Pingo abre o que não é sobre uma nota só: coleções, etiquetas, arquivo, Lixeira, computador do trabalho e ajustes.",
     door: "No Pingo",
     row: "phone-2",
     title: "Menu do Pingo",
@@ -431,40 +431,47 @@ export const screens = {
     title: "Coleções",
     x: 2471,
   },
-  trash: {
-    about:
-      "O que você joga fora fica aqui por 30 dias. Restaurar devolve a nota à Inbox, que é privada.",
-    row: "phone-2",
-    title: "Lixeira",
-    x: 2780,
-  },
-  appearance: {
-    about:
-      "Dois temas, Mel e Grafite, e seis cores para o Pingo. Cada tema lembra a cor que você escolheu.",
-    row: "phone-2",
-    title: "Aparência",
-    x: 3089,
-  },
-  export: {
-    about:
-      "Baixa todas as notas em um ZIP, uma por arquivo, com o texto exato. Serve de cópia de segurança ou para ir embora.",
-    row: "phone-2",
-    title: "Exportar notas",
-    x: 3398,
-  },
   labels: {
     about:
       "Todas as suas etiquetas, para mudar o nome ou excluir. As notas continuam onde estão.",
     row: "phone-2",
     title: "Organizar etiquetas",
-    x: 3707,
+    x: 2780,
   },
   archive: {
     about:
       "As notas que saíram da grade. A busca ainda encontra todas, e um toque traz cada uma de volta.",
     row: "phone-2",
     title: "Arquivo",
+    x: 3089,
+  },
+  trash: {
+    about:
+      "O que você joga fora fica aqui por 30 dias. Restaurar devolve a nota à Inbox, que é privada.",
+    row: "phone-2",
+    title: "Lixeira",
+    x: 3398,
+  },
+  settings: {
+    about:
+      "O que se muda pouco: aparência, aparelhos com acesso, exportar, sair e apagar a conta.",
+    row: "phone-2",
+    title: "Ajustes",
+    x: 3707,
+  },
+  appearance: {
+    about:
+      "Dois temas, Mel e Grafite, e seis cores para o Pingo. Cada tema lembra a cor que você escolheu.",
+    row: "phone-2",
+    title: "Aparência",
     x: 4016,
+  },
+  export: {
+    about:
+      "Baixa todas as notas em um ZIP, uma por arquivo, com o texto exato. Serve de cópia de segurança ou para ir embora.",
+    row: "phone-2",
+    title: "Exportar notas",
+    x: 4325,
   },
   ended: {
     about:
@@ -748,7 +755,7 @@ export const flows: readonly Flow[] = [
       {
         enter: ["top", 0.5],
         from: "list",
-        label: "Abre o menu, Aparelhos",
+        label: "Abre Ajustes, Aparelhos",
         leave: ["bottom", 0.1],
         side: true,
         to: "browsers",
@@ -888,33 +895,39 @@ export const flows: readonly Flow[] = [
         enter: ["bottom", 0.5],
         from: "menu",
         label: "Etiquetas",
-        leave: ["bottom", 0.35],
-        to: "labels",
-        turn: 0.7,
-      },
-      {
-        enter: ["bottom", 0.5],
-        from: "menu",
-        label: "Aparência",
         leave: ["bottom", 0.75],
-        to: "appearance",
+        to: "labels",
         turn: 0.1,
       },
       {
         enter: ["bottom", 0.5],
         from: "menu",
-        label: "Exportar notas",
+        label: "Arquivo",
         leave: ["bottom", 0.55],
-        to: "export",
+        to: "archive",
         turn: 0.4,
       },
       {
         enter: ["bottom", 0.5],
         from: "menu",
-        label: "Arquivo",
+        label: "Ajustes",
         leave: ["bottom", 0.15],
-        to: "archive",
+        to: "settings",
         turn: 1,
+      },
+      {
+        ...right(0.5),
+        from: "settings",
+        label: "Aparência",
+        to: "appearance",
+      },
+      {
+        enter: ["bottom", 0.5],
+        from: "settings",
+        label: "Exportar notas",
+        leave: ["bottom", 0.75],
+        to: "export",
+        turn: 0.1,
       },
     ],
     name: "Cuidar do Pingo",
@@ -922,11 +935,12 @@ export const flows: readonly Flow[] = [
     steps: [
       "menu",
       "collections",
-      "trash",
-      "appearance",
-      "export",
       "labels",
       "archive",
+      "trash",
+      "settings",
+      "appearance",
+      "export",
     ],
     summary: "O que não é sobre uma nota só fica no menu, no rosto do Pingo.",
   },
@@ -988,7 +1002,7 @@ export const flows: readonly Flow[] = [
       {
         enter: ["bottom", 0.5],
         from: "computer-menu",
-        label: "Aparência",
+        label: "Ajustes, Aparência",
         leave: ["top", 0.8],
         to: "computer-appearance",
       },

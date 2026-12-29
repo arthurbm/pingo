@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, test } from "./browsers.ts";
-import { backToNotes, startNote } from "./computer.ts";
+import { backToNotes, openSettings, startNote } from "./computer.ts";
 import { seed } from "./people.ts";
 
 const DATED = /^pingo-\d{4}-\d\d-\d\d\.zip$/u;
@@ -18,8 +18,8 @@ test("a phone downloads every note as it was written, and hears what is missing"
   await seed(phone, ["antiga", body]);
   const page = await phone.newPage();
   await page.goto("/");
-  await page.getByRole("button", { name: "Pingo, menu" }).tap();
-  await page.getByRole("menuitem", { name: "Exportar notas" }).tap();
+  await openSettings(page);
+  await page.getByRole("link", { name: "Exportar notas" }).tap();
   const trash = page.getByRole("checkbox", { name: "Incluir a Lixeira" });
   await expect(trash).not.toBeChecked();
 
@@ -44,8 +44,8 @@ test("a phone downloads every note as it was written, and hears what is missing"
   await page.getByRole("link", { name: "Voltar às notas" }).tap();
   await (await startNote(page)).fill("no túnel");
   await backToNotes(page);
-  await page.getByRole("button", { name: "Pingo, menu" }).tap();
-  await page.getByRole("menuitem", { name: "Exportar notas" }).tap();
+  await openSettings(page);
+  await page.getByRole("link", { name: "Exportar notas" }).tap();
   await expect(
     page.getByText("1 nota tem texto que ainda não saiu deste aparelho.")
   ).toBeVisible();

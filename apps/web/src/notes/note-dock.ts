@@ -3,6 +3,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { LabelsButton } from "#labels/labels-button";
+import { CopyWritten } from "./copy-button.ts";
 import { DestinationPicker } from "./destination-picker.ts";
 import { NotePaused } from "./note-paused.ts";
 import { PausedNote } from "./paused-note.ts";
@@ -17,7 +18,8 @@ const NoteDockMessage = UiSchema.TaggedEnum(noteDockEvents);
 const NoteDockEvents = UiSchema.TaggedEnum(noteDockEvents);
 
 /**
- * Under the text: where the **Note** goes, or the question that pauses it.
+ * Under the text: where the **Note** goes and the way to copy it, or the
+ * question that pauses it.
  */
 export const NoteDock = Html.component({
   events: NoteDockEvents,
@@ -51,7 +53,8 @@ export const NoteDock = Html.component({
               props: { id },
             }),
           !paused && DestinationPicker(h, { props: { id } }),
-          !paused && LabelsButton(h, { props: { id, look: "dock" } })
+          !paused && LabelsButton(h, { props: { id, look: "dock" } }),
+          !paused && CopyWritten(h, { props: { id, look: "dock" } })
         );
     },
   })

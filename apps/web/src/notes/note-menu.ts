@@ -1,16 +1,16 @@
 import { Effect, Schema } from "effect";
-import { Command, Component, Router, UiSchema } from "effect/ui";
+import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Menu, MenuInteraction, MenuTrigger } from "effect/ui/kit";
 import type { IconName } from "#icons";
 import { Icon } from "#icons";
 import { LabelPicker } from "#labels/label-picker";
 import { FIRST, Pin } from "#pins/change-pins";
-import { AppRoute } from "#routes";
 import { text } from "#text";
 import { Toast, toast } from "#toast";
 import { BringBack } from "./bring-back.ts";
 import { bookOf, LiveNotes } from "./live-notes.ts";
+import { OpenNote } from "./open-note.ts";
 import { PutAway, putAwayToast } from "./put-away.ts";
 
 /** Which **Note** the menu is about, and whether it is open. */
@@ -84,8 +84,6 @@ const MenuEvents = UiSchema.TaggedEnum({
   Leaves: { id: Schema.String },
 });
 
-const Navigation = Router.navigable(AppRoute);
-
 const itemLook =
   "flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2.5 text-fg outline-none data-highlighted:bg-tint max-md:min-h-12 [&_svg]:text-soft";
 
@@ -148,7 +146,7 @@ export const NoteMenu = Html.component({
           }
           case "edit":
             return $.run(
-              Navigation.EditNote.push({ params: { id } }).pipe(Command.asNoop)
+              OpenNote.make({ id, to: "edit" }).pipe(Command.asNoop)
             );
           case "labels":
             return $.evolve({ labelling: { id, open: true } });

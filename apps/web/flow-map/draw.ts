@@ -2,7 +2,7 @@ import type { Browser, Page } from "@playwright/test";
 import { devices } from "@playwright/test";
 import { CHROME, expect, PHONE, test } from "../e2e/browsers.ts";
 import { rowOf } from "../e2e/card.ts";
-import { backToNotes, startNote } from "../e2e/computer.ts";
+import { backToNotes, openSettings, startNote } from "../e2e/computer.ts";
 import { away } from "../e2e/device.ts";
 import { asPage, pickAccount, seed } from "../e2e/people.ts";
 import { atRest } from "../e2e/sheet.ts";
@@ -280,8 +280,8 @@ test("photograph the app", async ({ openBrowser }) => {
   await expect(work.getByText("O acesso acaba às ")).toBeVisible();
   await expect(work.getByText("Texto copiado")).toBeHidden();
   await photograph(work, "ending");
-  await button(phone, "Pingo, menu").click();
-  await phone.getByRole("menuitem", { name: "Aparelhos com acesso" }).click();
+  await openSettings(phone);
+  await phone.getByRole("link", { name: "Aparelhos com acesso" }).click();
   await phone
     .getByRole("listitem")
     .filter({ hasText: "Trabalho" })
@@ -370,7 +370,10 @@ test("photograph the app", async ({ openBrowser }) => {
   await button(phone, "Pingo, menu").click();
   await expect(phone.getByRole("menu")).toBeVisible();
   await photograph(phone, "menu");
-  await phone.getByRole("menuitem", { name: "Aparência" }).click();
+  await phone.getByRole("menuitem", { name: "Ajustes" }).click();
+  await expect(button(phone, "Aparência")).toBeVisible();
+  await photograph(phone, "settings");
+  await button(phone, "Aparência").click();
   await atRest(phone.getByRole("dialog", { name: "Aparência" }));
   await photograph(phone, "appearance", pick);
 
@@ -384,7 +387,8 @@ test("photograph the app", async ({ openBrowser }) => {
   await button(laptop, "Pingo, menu").click();
   await expect(laptop.getByRole("menu")).toBeVisible();
   await photograph(laptop, "computer-menu");
-  await laptop.getByRole("menuitem", { name: "Aparência" }).click();
+  await laptop.getByRole("menuitem", { name: "Ajustes" }).click();
+  await button(laptop, "Aparência").click();
   await atRest(laptop.getByRole("dialog", { name: "Aparência" }));
   await photograph(laptop, "computer-appearance", pick);
   await laptop.keyboard.press("Escape");
@@ -435,8 +439,8 @@ test("photograph the app", async ({ openBrowser }) => {
 
   // She leaves for good.
   await phone.getByRole("link", { name: "Voltar às notas" }).click();
-  await button(phone, "Pingo, menu").click();
-  await phone.getByRole("menuitem", { name: "Apagar conta" }).click();
+  await openSettings(phone);
+  await button(phone, "Apagar conta").click();
   const goodbye = phone.getByRole("alertdialog", { name: "Apagar sua conta?" });
   await atRest(goodbye);
   await goodbye.getByRole("checkbox", { name: "Quero apagar tudo" }).click();

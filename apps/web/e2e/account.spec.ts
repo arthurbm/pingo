@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, PHONE, test } from "./browsers.ts";
-import { backToNotes, inTheApp, startNote } from "./computer.ts";
+import { backToNotes, inTheApp, openSettings, startNote } from "./computer.ts";
 import {
   allow,
   askAtWork,
@@ -59,8 +59,8 @@ test("a person deletes the account and every open browser lets go of it", async 
   await startNote(page);
   await page.keyboard.type("nunca enviada");
   await backToNotes(page);
-  await page.getByRole("button", { name: "Pingo, menu" }).click();
-  await page.getByRole("menuitem", { name: "Apagar conta" }).click();
+  await openSettings(page);
+  await page.getByRole("button", { name: "Apagar conta" }).click();
   const sheet = page.getByRole("alertdialog", { name: "Apagar sua conta?" });
   await atRest(sheet);
   await expect(sheet).toContainText("1 nota ainda não foi enviada");
@@ -144,9 +144,8 @@ test("a page left open does nothing to whoever signed in after it", async ({
   await inTheApp(bruno);
   await seed(tablet, ["do Bruno"]);
 
-  const menu = ana.getByRole("button", { name: "Pingo, menu" });
-  await menu.click();
-  await ana.getByRole("menuitem", { name: "Apagar conta" }).click();
+  await openSettings(ana);
+  await ana.getByRole("button", { name: "Apagar conta" }).click();
   const sheet = ana.getByRole("alertdialog", { name: "Apagar sua conta?" });
   await atRest(sheet);
   await sheet.getByRole("checkbox", { name: "Quero apagar tudo" }).click();
@@ -157,8 +156,7 @@ test("a page left open does nothing to whoever signed in after it", async ({
   await sheet.getByRole("button", { name: "Cancelar" }).click();
 
   // Signing out from there leaves her page, and him where he is.
-  await menu.click();
-  await ana.getByRole("menuitem", { name: "Sair" }).click();
+  await ana.getByRole("button", { name: "Sair" }).click();
   const leaving = ana.getByRole("alertdialog", { name: "Sair do Pingo?" });
   await atRest(leaving);
   await leaving.getByRole("button", { name: "Sair" }).click();

@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 import type { View } from "effect/ui";
-import { Command, Component, Router, UiSchema } from "effect/ui";
+import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { BringBackButton } from "#archive/bring-back-button";
 import { Icon } from "#icons";
@@ -9,7 +9,7 @@ import { PinButton } from "#pins/pin-button";
 import { AppRoute } from "#routes";
 import { dayOf, erasureOf, text, timeOf } from "#text";
 import { RestoreButton } from "#trash/restore-button";
-import { wayOut as closes } from "#way-out";
+import { ListBehind, wayBack, wayOut } from "#way-out";
 import { Preserved } from "#work/preserved";
 import { absence } from "./absence.ts";
 import { BothVersions } from "./both-versions.ts";
@@ -22,16 +22,16 @@ import { continueAtEnd, StartAtEnd } from "./long-text.ts";
 import { isMenuOpen, MenuFor, moreButton, NoteMenu } from "./note-menu.ts";
 import type { LocalNote } from "./note-record.ts";
 import type { NoteBook } from "./note-sync.ts";
+import { OpenNote } from "./open-note.ts";
 import { PutAwayButton } from "./put-away-button.ts";
 import { ReadingText } from "./reading-text.ts";
 import { RefusedNote } from "./refused-note.ts";
 import { WhoSees } from "./who-sees.ts";
 
-const Navigation = Router.navigable(AppRoute);
-
 const NoteReaderMessage = UiSchema.TaggedEnum({
   AskedMenu: { menu: MenuFor },
   ClosedMenu: {},
+  ClickedEdit: {},
   /** The person goes on writing after the last word. */
   ContinuedAtEnd: {},
   ThrewAway: {},
@@ -85,21 +85,20 @@ const changes = (
     .class(
       "press flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-xl font-semibold text-soft hover:bg-tint hover:text-fg max-md:min-h-12.5 max-md:bg-control max-md:px-5 max-md:text-text"
     )
+    // Any other click opens it in another tab, as a link does.
+    .on(
+      "click",
+      ({ alt, button, ctrl, meta, shift }) =>
+        button === 0 && !(alt || ctrl || meta || shift)
+          ? NoteReaderMessage.ClickedEdit()
+          : undefined,
+      { preventDefault: true }
+    )
     .children(
       Icon(h, "pen"),
       h.span.class("@max-[18rem]:sr-only md:sr-only").children(text.edit)
     ),
 ];
-
-/** Where closing leads: to the screen that the **Note** was opened from. */
-const wayOut = (thrown: boolean, fromArchive: boolean) => {
-  if (thrown) {
-    return { href: AppRoute.Trash.href(), label: text.backToTrash };
-  }
-  return fromArchive
-    ? { href: AppRoute.Archive.href(), label: text.backToArchive }
-    : { href: AppRoute.Notes.href(), label: text.backToNotes };
-};
 
 const placeOf = (book: NoteBook | undefined, note: LocalNote | undefined) =>
   destinationOf(book?.collections ?? [], note?.collection ?? null);
@@ -111,14 +110,14 @@ const nameIn = <M>(h: Html.H<M>, { color, id, name }: Destination) =>
 /** What a phone has above the text: the way back, and about the **Note**. */
 const phoneBar = <M>(
   h: Html.H<M>,
-  exit: ReturnType<typeof wayOut>,
+  exit: ReturnType<typeof wayBack>,
   about: readonly View.Input<M>[]
 ) =>
   h.header
     .class("flex h-15 flex-none items-center gap-1 px-2.5 md:hidden")
     .children(
       h.a
-        .attrs({ ...closes, "aria-label": exit.label, href: exit.href })
+        .attrs({ ...wayOut, "aria-label": exit.label, href: exit.href })
         .class(
           "press grid size-tap flex-none place-items-center rounded-xl text-text"
         )
@@ -150,11 +149,11 @@ export const NoteReader = Html.component({
   model: Schema.Struct({ menu: MenuFor }),
   name: "NoteReader",
   props: Schema.Struct({
-    /** Whether it was opened from the archive, which is then the way back. */
-    fromArchive: Schema.Boolean,
     /** In a **Restricted Session**, where who sees it goes without saying. */
     atWork: Schema.Boolean,
     id: Schema.String,
+    /** What it was opened from, which is then the way back. */
+    list: ListBehind,
   }),
   queries: { book: { args: () => ({}), query: LiveNotes } },
   reads: { notice: CopyNotice },
@@ -165,27 +164,29 @@ export const NoteReader = Html.component({
       AskedMenu: (_, { menu }) => ({ menu }),
       ClosedMenu: ($) =>
         $.evolve({ menu: (menu) => menu && { ...menu, open: false } }),
-      ContinuedAtEnd: ($) => {
-        const params = { id: $.props.id };
-        return $.run(
-          StartAtEnd.make(params),
-          Navigation.EditNote.push({ params }).pipe(Command.asNoop)
-        );
-      },
+      ClickedEdit: ($) =>
+        $.run(
+          OpenNote.make({ id: $.props.id, to: "edit" }).pipe(Command.asNoop)
+        ),
+      ContinuedAtEnd: ($) =>
+        $.run(
+          StartAtEnd.make({ id: $.props.id }),
+          OpenNote.make({ id: $.props.id, to: "edit" }).pipe(Command.asNoop)
+        ),
       ThrewAway: ($) => $.emit(NoteReaderEvents.ThrewAway()),
     },
     view: (h, { menu }) => {
-      const { atWork, fromArchive, id } = h.props;
+      const { atWork, id, list } = h.props;
       const book = bookOf(h.queries.book);
       const thrown = book?.trash.get(id);
       const note = book?.notes.get(id) ?? thrown;
       const { failed } = h.reads.notice;
-      const byHand = failed?.id === id ? failed.attempt : 0;
+      const byHand = failed?.id === id && !failed.writing ? failed.attempt : 0;
       const moment =
         (thrown && erasureOf(thrown.eraseAt)) ||
         (note && `${dayOf(note.editedAt)}, ${timeOf(note.editedAt)}`);
       const place = placeOf(book, note);
-      const exit = wayOut(thrown !== undefined, fromArchive);
+      const exit = wayBack(list);
       const back = phoneBar(h, exit, [
         note?.archived && `${text.archived}. `,
         nameIn(h, place),
@@ -193,7 +194,7 @@ export const NoteReader = Html.component({
       ]);
       const closing = h.a
         .attrs({
-          ...closes,
+          ...wayOut,
           "aria-label": exit.label,
           href: exit.href,
           title: exit.label,
@@ -303,7 +304,14 @@ export const NoteReader = Html.component({
           ? Preserved(h, { props: { id } })
           : BothVersions(h, { props: { id } }),
         note.state._tag === "Refused" &&
-          RefusedNote(h, { props: { atWork, id, reason: note.state.reason } })
+          RefusedNote(h, {
+            props: {
+              atWork,
+              id,
+              reason: note.state.reason,
+              writing: false,
+            },
+          })
       );
     },
   })

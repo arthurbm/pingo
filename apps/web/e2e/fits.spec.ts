@@ -123,6 +123,13 @@ test("the way back stays on screen whatever else the editor has to say", async (
         ratio: 1,
       });
     }
+    if (size === 200) {
+      // Who sees the note is there in full, whatever is beside it.
+      const cut = place
+        .getByText("Só aparelhos pessoais")
+        .evaluate((words) => words.scrollWidth - words.clientWidth);
+      expect.soft(await cut, `${width} px`).toBe(0);
+    }
   }
 });
 
@@ -177,7 +184,10 @@ test("large text on a small phone leaves every action within reach", async ({
   await page.getByRole("button", { name: "Pingo, menu" }).tap();
   await expect(page.getByRole("menu")).toBeVisible();
   await fits();
-  await page.getByRole("menuitem", { name: "Apagar conta" }).tap();
+  await page.getByRole("menuitem", { name: "Ajustes" }).tap();
+  await expect(page).toHaveURL("/settings");
+  await fits();
+  await page.getByRole("button", { name: "Apagar conta" }).tap();
   await expect(page.getByRole("alertdialog")).toBeVisible();
   await fits();
   await page.keyboard.press("Escape");

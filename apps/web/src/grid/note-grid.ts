@@ -1,7 +1,7 @@
 import { PinPlace } from "@pingo/domain";
 import { Effect, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Mount, Router, UiSchema } from "effect/ui";
+import { Command, Component, Mount, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { flyPlane, middleOf } from "#flight";
 import { FilterBar } from "#focus/filter-bar";
@@ -24,12 +24,12 @@ import { isMenuOpen, MenuFor, NoteMenu } from "#notes/note-menu";
 import type { LocalNote } from "#notes/note-record";
 import type { NoteBook } from "#notes/note-sync";
 import { isPending, NoteSync } from "#notes/note-sync";
+import { OpenNote } from "#notes/open-note";
 import { PutAway, putAwayToast } from "#notes/put-away";
 import { isEmpty } from "#notes/start-note";
 import { visibilityOf, visibilityWords } from "#notes/visibility";
 import { Pin } from "#pins/change-pins";
 import { FocusGrip } from "#pins/focus-grip";
-import { AppRoute } from "#routes";
 import { text } from "#text";
 import { Toast, toast } from "#toast";
 import { whenDrawn } from "#when-drawn";
@@ -85,7 +85,6 @@ const NoteGridMessage = UiSchema.TaggedEnum({
   MovedPin: { id: Schema.String, place: PinPlace },
 });
 
-const Navigation = Router.navigable(AppRoute);
 const Top = Html.ref("NoteGridTop", "div");
 
 const cardAt = (id: string) => `[data-card="${CSS.escape(id)}"]`;
@@ -575,9 +574,7 @@ export const NoteGrid = Html.component({
       FailedCopy: ($, { id }) =>
         $.send(CopyNotice, copyNotice.FailedCopy({ id }))
           .send(Toast, toast.Withdrawn())
-          .run(
-            Navigation.ReadNote.push({ params: { id } }).pipe(Command.asNoop)
-          ),
+          .run(OpenNote.make({ id, to: "read" }).pipe(Command.asNoop)),
       Focused: ($, { byTouch, id }) =>
         byTouch
           ? // A finger does not stay on a card, so nothing waits for it.

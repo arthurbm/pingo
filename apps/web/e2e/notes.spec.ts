@@ -271,6 +271,100 @@ test("the phone returns to the same place after reading", async ({ phone }) => {
   expect(await app.evaluate(() => navigation.currentEntry?.index)).toBe(0);
 });
 
+test("a note closes in one step, whatever was open before it", async ({
+  desktop,
+  phone,
+}) => {
+  await seed(phone, ["primeira", "segunda"]);
+  const [app, computer] = await Promise.all([open(phone), open(desktop)]);
+  const step = (page: Page) =>
+    page.evaluate(() => navigation.currentEntry?.index);
+
+  // Read, and then written: the arrow and Back lead to the grid alike.
+  const row = app.getByRole("link", { name: "primeira" });
+  const edit = app.getByRole("article").getByRole("link", { name: "Editar" });
+  await row.tap();
+  await edit.tap();
+  await expect(bodyOf(app)).toBeFocused();
+  await backToNotes(app);
+  await expect(row).toBeVisible();
+  expect(await step(app)).toBe(0);
+  await row.tap();
+  await edit.tap();
+  await expect(bodyOf(app)).toBeFocused();
+  await app.goBack();
+  await expect(row).toBeVisible();
+  await expect(app).toHaveURL("/");
+
+  // On a computer, a new one starts from a note that is open.
+  await computer.getByRole("link", { name: "segunda" }).click();
+  await expect(computer.getByRole("article")).toBeVisible();
+  await computer.keyboard.press("Control+Enter");
+  const body = computer.getByRole("textbox", { name: "Note text" });
+  await expect(body).toBeFocused();
+  await computer.keyboard.type("terceira");
+  await computer.keyboard.press("Control+Enter");
+  await expect(body).toHaveValue("");
+  expect(await step(computer)).toBe(1);
+  const closes = async () => {
+    await expect.poll(() => step(computer)).toBe(1);
+    await computer.goBack();
+    await expect(body).toHaveCount(0);
+    await expect(computer.getByRole("article")).toHaveCount(0);
+    await expect(computer).toHaveURL("/");
+  };
+  await closes();
+
+  // Nor do the screens of the menu stay under it, or an archived note. What is
+  // typed meanwhile goes to the new one.
+  const goTo = async (screen: string) => {
+    await computer.getByRole("button", { name: "Pingo, menu" }).click();
+    await computer.getByRole("menuitem", { name: screen }).click();
+  };
+  const startsAnother = async (words: string) => {
+    await computer.keyboard.press("Control+Enter");
+    await expect(body).toBeFocused();
+    await computer.keyboard.type(words);
+    await expect(body).toHaveValue(words);
+  };
+  await goTo("Settings");
+  await computer.getByRole("link", { name: "Devices with access" }).click();
+  await expect(computer).toHaveURL("/browsers");
+  await startsAnother("dos ajustes");
+  await closes();
+  await computer.getByRole("link", { name: "segunda" }).click();
+  await computer
+    .getByRole("article")
+    .getByRole("button", { name: "Archive" })
+    .click();
+  await goTo("Archive");
+  await startsAnother("do arquivo");
+  await closes();
+  await goTo("Archive");
+  await computer.getByRole("link", { name: "segunda" }).click();
+  await expect(computer.getByRole("article")).toBeVisible();
+  // One that was opened there goes back there, also after a reload.
+  await computer.reload();
+  await computer.getByRole("link", { name: "Back to the archive" }).click();
+  await expect(computer).toHaveURL("/archive");
+  await computer.getByRole("link", { name: "segunda" }).click();
+  await startsAnother("de uma arquivada");
+  await closes();
+
+  // An address opened by itself has the grid under it, and only once.
+  await row.tap();
+  await edit.tap();
+  await expect(bodyOf(app)).toBeFocused();
+  const direct = await open(phone, new URL(app.url()).pathname);
+  await expect(bodyOf(direct)).toBeFocused();
+  await direct.reload();
+  await expect(bodyOf(direct)).toBeFocused();
+  expect(await step(direct)).toBe(1);
+  await backToNotes(direct);
+  await expect(direct).toHaveURL("/");
+  expect(await step(direct)).toBe(0);
+});
+
 test("when copying fails the app says so and selects the text", async ({
   desktop,
   phone,
@@ -297,6 +391,26 @@ test("when copying fails the app says so and selects the text", async ({
     .getByRole("button", { name: "Copy text" })
     .click();
   await expect.poll(selection).toBe("copie\n  à mão");
+
+  // While writing, the editor stays, with the keyboard and the text in it.
+  await computer.getByRole("article").getByRole("link", { name: EDIT }).click();
+  const body = bodyOf(computer);
+  await expect(body).toBeFocused();
+  await expect(computer.getByRole("alert")).toHaveCount(0);
+  await computer
+    .getByRole("region", { name: "Write note" })
+    .getByRole("button", { name: "Copy text" })
+    .click();
+  await expect(computer.getByRole("alert")).toContainText(
+    "did not let Pingo copy"
+  );
+  await expect(body).toBeFocused();
+  await expect.poll(selection).toBe("copie\n  à mão");
+  await computer.keyboard.press("End");
+  await computer.keyboard.type("!");
+  await expect(body).toHaveValue("copie\n  à mão!");
+  // Nothing is selected any more.
+  await expect(computer.getByRole("alert")).toHaveCount(0);
 });
 
 test("a title is enough for a note and clearing it keeps the note", async ({
@@ -306,7 +420,7 @@ test("a title is enough for a note and clearing it keeps the note", async ({
   const [app, computer] = await Promise.all([open(phone), open(desktop)]);
   await expect(computer.getByText("Your notes show up here")).toBeVisible();
   await startNote(app);
-  const title = app.getByRole("textbox", { name: "Título opcional" });
+  const title = app.getByRole("textbox", { name: "Título" });
   await title.fill("Só o título");
   await expect(
     computer.getByRole("link", { name: "Só o título" })

@@ -9,11 +9,12 @@ import { LabelPicker } from "./label-picker.ts";
 const ButtonMessage = UiSchema.TaggedEnum({ ClickedOpen: {}, Closed: {} });
 
 /**
- * Large text on a small phone leaves the dock no room for a third button, and
- * **+** always stays on screen. There this is `below` the text, which scrolls.
+ * Large text on a small phone leaves the dock no room beside the destination,
+ * which says who sees the **Note**. There this is `below` the text, which
+ * scrolls.
  */
 const places = {
-  below: "hidden flex-none pb-3 @max-[18rem]:block",
+  below: "min-w-0 flex-none",
   dock: "min-w-0 flex-none @max-[18rem]:hidden md:shrink",
   icon: "flex-none",
 };

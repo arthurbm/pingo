@@ -50,6 +50,8 @@ export const RefusedNote = Html.component({
     atWork: Schema.Boolean,
     id: Schema.String,
     reason: Refusal,
+    /** Whether it is under an editor. */
+    writing: Schema.Boolean,
   }),
   queries: { book: { args: () => ({}), query: LiveNotes } },
 })
@@ -60,7 +62,7 @@ export const RefusedNote = Html.component({
         $.run(DiscardText.make({ id: $.props.id }).pipe(Command.asNoop)),
     },
     view: (h) => {
-      const { atWork, id, reason } = h.props;
+      const { atWork, id, reason, writing } = h.props;
       const why = () => {
         if (reason === "TooLong") {
           const book = bookOf(h.queries.book);
@@ -81,7 +83,7 @@ export const RefusedNote = Html.component({
             .children(why()),
           h.div.class("flex flex-wrap gap-2").children(
             CopyButton(h, {
-              props: { id, label: text.copyMine, look: "plain" },
+              props: { id, label: text.copyMine, look: "plain", writing },
             }),
             atWork && DiscardButton(h, { props: { id } }),
             reason === "Stale" &&

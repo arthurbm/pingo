@@ -110,7 +110,11 @@ const labels = <M>(
   h.span.class("min-w-0 flex-1 leading-5").children(
     h.b.class("block truncate font-semibold").children(name),
     h.span
-      .class("block text-[0.8125rem] leading-4.5", !roomy && "truncate")
+      .class(
+        "block text-[0.8125rem] leading-4.5",
+        // Large text on a small phone takes a second line, never the words.
+        !roomy && "truncate @max-[18rem]:whitespace-normal"
+      )
       .class(shared ? "text-notice" : "text-soft")
       .children(visibility)
   );
@@ -227,7 +231,7 @@ export const DestinationPicker = Html.component({
             type: "button",
           })
           .class(
-            "flex h-12.5 w-full items-center gap-2.75 rounded-xl px-3 text-left text-fg transition-[background-color,box-shadow,scale] duration-swap ease-out md:min-w-56",
+            "flex min-h-12.5 w-full items-center gap-2.75 rounded-xl px-3 text-left text-fg transition-[background-color,box-shadow,scale] duration-swap ease-out @max-[18rem]:px-2.5 @max-[18rem]:py-1 md:min-w-56",
             atWork
               ? "bg-warned shadow-[inset_0_0_0_1.5px_var(--notice)]"
               : "bg-control"
@@ -241,7 +245,9 @@ export const DestinationPicker = Html.component({
               .onMount(Nudges({ turn: reveal.turn }))
               .children(Icon(h, here.icon)),
             labels(h, here),
-            h.span.class("text-soft [&_svg]:size-3.5").children(Icon(h, "down"))
+            h.span
+              .class("text-soft @max-[18rem]:hidden [&_svg]:size-3.5")
+              .children(Icon(h, "down"))
           ),
         Dialog(h, {
           onEmit: {

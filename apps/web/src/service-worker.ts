@@ -87,6 +87,7 @@ const isScreen = (pathname: string) =>
   pathname === "/new" ||
   pathname === "/notes" ||
   pathname.startsWith("/notes/") ||
+  pathname === "/settings" ||
   pathname === "/trash";
 
 /** The kept file that answers a request, or `undefined` to leave it alone. */

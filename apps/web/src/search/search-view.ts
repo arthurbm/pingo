@@ -1,11 +1,11 @@
 import { Schema } from "effect";
-import { Command, Router, UiSchema } from "effect/ui";
+import { Command, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
 import { CoversPingo } from "#mascot/covers";
 import { CopyNotice, copyNotice } from "#notes/copy-notice";
 import { FocusReader } from "#notes/focus-reader";
-import { AppRoute } from "#routes";
+import { OpenNote } from "#notes/open-note";
 import { text } from "#text";
 import { Toast, toast } from "#toast";
 import { GoOn, isEscape, WayBack } from "#way-back";
@@ -21,8 +21,6 @@ const SearchViewMessage = UiSchema.TaggedEnum({
 });
 
 const goOn = GoOn.make().pipe(Command.asNoop);
-const Navigation = Router.navigable(AppRoute);
-
 /**
  * The search over everything else, and the shortcut that opens it wherever the
  * cursor is. The app hosts it once. Closing gives the cursor back.
@@ -58,14 +56,11 @@ export const SearchView = Html.component({
       $.send(Search, search.Closed())
         .send(CopyNotice, copyNotice.FailedCopy({ id }))
         .send(Toast, toast.Withdrawn())
-        .run(
-          goOn,
-          Navigation.ReadNote.push({ params: { id } }).pipe(Command.asNoop)
-        ),
+        .run(goOn, OpenNote.make({ id, to: "read" }).pipe(Command.asNoop)),
     Opened: ($, { id }) =>
       $.send(Search, search.Closed()).run(
         goOn,
-        Navigation.ReadNote.push({ params: { id } }).pipe(Command.asNoop),
+        OpenNote.make({ id, to: "read" }).pipe(Command.asNoop),
         FocusReader.make({ id }).pipe(Command.asNoop)
       ),
     PressedShortcut: ($) =>

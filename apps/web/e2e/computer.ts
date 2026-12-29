@@ -21,6 +21,12 @@ export const startNote = async (page: Page) => {
   return body;
 };
 
+/** Pingo's menu, and what a person seldom needs in it. */
+export const openSettings = async (page: Page) => {
+  await page.getByRole("button", { name: "Pingo, menu" }).click();
+  await page.getByRole("menuitem", { name: "Ajustes" }).click();
+};
+
 /** Closes the **Note** on a phone, with the arrow at the top. */
 export const backToNotes = async (page: Page) => {
   await page.getByRole("link", { name: "Voltar às notas" }).click();
