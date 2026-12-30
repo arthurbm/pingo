@@ -163,6 +163,12 @@ test("an update does not move the text being read", async ({
   const text = computer.getByRole("article").getByText("linha 0 linha 1");
   await expect(text).toBeVisible();
   const scroller = computer.locator("[data-scroller]");
+  // The note is a little smaller until it is all the way open.
+  await computer
+    .locator("[data-panel]")
+    .evaluate((panel) =>
+      Promise.allSettled(panel.getAnimations().map(({ finished }) => finished))
+    );
   /**
    * Nothing while the browser did not draw the part of the text there yet. It
    * then names the start of that part, which is not where it was asked.
