@@ -55,7 +55,7 @@ export const Desk = <M, R = never, Around = never>(
         // Where what is open fills the screen, nothing under it is there for
         // anybody, once it has grown over it.
         over &&
-          "max-md:invisible max-md:[transition:visibility_0s_var(--transition-duration-move)]"
+          "max-md:invisible max-md:[transition:visibility_0s_var(--transition-duration-grow)]"
       )
       .children(
         around?.above,
@@ -79,9 +79,7 @@ export const Desk = <M, R = never, Around = never>(
     h.div
       .key("surface")
       .attr("aria-hidden", "true")
-      .class(
-        "pointer-events-none absolute origin-top-left border border-line bg-bg opacity-0 md:rounded-2xl md:shadow-[0_24px_70px_var(--shadow)]"
-      )
+      .class("pointer-events-none absolute inset-0")
       .onMount(GrowsFromCard()),
     over &&
       h.div
