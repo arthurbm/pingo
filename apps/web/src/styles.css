@@ -24,6 +24,8 @@
   --transition-duration-hint: 120ms;
   /* What travels: a pane, a row, a card. */
   --transition-duration-move: 240ms;
+  /* A card that becomes a whole page, and back. */
+  --transition-duration-grow: 400ms;
   /* A sheet from the bottom of the phone. */
   --transition-duration-sheet: 260ms;
   /* The icon of a destination, once a note is there. */

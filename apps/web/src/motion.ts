@@ -3,7 +3,7 @@ export const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 /** The names of `--transition-duration-*` and `--ease-*` in styles.css. */
 export type Duration =
-  "flight" | "hint" | "move" | "nudge" | "press" | "sheet" | "swap";
+  "flight" | "grow" | "hint" | "move" | "nudge" | "press" | "sheet" | "swap";
 export type Curve = "drawer" | "in-out" | "out";
 
 const DURATION = /^(?<amount>[\d.]+)(?<unit>m?s)$/u;
