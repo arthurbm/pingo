@@ -97,12 +97,53 @@ const lastGreen = ask(
   "--jq=.[0].headSha // empty"
 );
 
+const succeeds = (command: string, ...args: readonly string[]) =>
+  spawnSync(command, args).status === 0;
+const isBefore = (one: string, other: string) =>
+  succeeds("git", "merge-base", "--is-ancestor", one, other);
+
+/**
+ * The commit that this one was merged onto, if the pull request had all of it
+ * and passed `ci.yml` with exactly these files. Whatever cannot be found out
+ * counts as not checked.
+ */
+const checkedOnto = () => {
+  try {
+    const onto = ask("git", "rev-parse", `${commit}^1`);
+    const files = ask("git", "rev-parse", `${commit}^{tree}`);
+    const head = ask(
+      "gh",
+      "api",
+      `repos/${repository}/commits/${commit}/pulls`,
+      "--jq",
+      `[.[] | select(.merge_commit_sha == "${commit}")][0].head.sha // empty`
+    );
+    const isSame =
+      head !== "" &&
+      isBefore(onto, head) &&
+      ask("git", "rev-parse", `${head}^{tree}`) === files;
+    const passed =
+      isSame &&
+      ask(
+        "gh",
+        "api",
+        `repos/${repository}/actions/workflows/ci.yml/runs?head_sha=${head}&event=pull_request`,
+        "--jq",
+        ".workflow_runs[0].conclusion // empty"
+      ) === "success";
+    return passed ? onto : undefined;
+  } catch (error) {
+    console.log(`The checks of the pull request are unknown: ${error}`);
+  }
+};
+
 const decision = decide({
   appIsOn: APP_IN_PRODUCTION === "on",
+  checkedOnto: checkedOnto(),
   commit,
   environment,
   // Zero is the only answer that means "not affected".
-  isAffected: (name, since) =>
+  isAffected: (name, since, head) =>
     spawnSync("pnpm", [
       "exec",
       "turbo",
@@ -113,12 +154,11 @@ const decision = decide({
       "--base",
       since,
       "--head",
-      commit,
+      head,
       "--exit-code",
     ]).status !== 0,
   // A commit that Git does not know is before none.
-  isBefore: (one, other) =>
-    spawnSync("git", ["merge-base", "--is-ancestor", one, other]).status === 0,
+  isBefore,
   lastGreen: lastGreen || undefined,
   manual: GITHUB_EVENT_NAME === "workflow_dispatch",
   published: { app: lastAt(addresses.app), site: lastAt(addresses.site) },
@@ -138,6 +178,7 @@ appendFileSync(
     `app=${decision.app}`,
     `app-address=${addresses.app}`,
     `base=${base}`,
+    `check=${decision.check}`,
     `environment=${environment}`,
     `site=${decision.site}`,
     `site-address=${addresses.site}`,

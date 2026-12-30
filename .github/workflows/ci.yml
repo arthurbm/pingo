@@ -48,7 +48,11 @@ jobs:
       - run: pnpm test --affected
       - run: pnpm deploy:dry-run --affected
 
-  browser:
+  browser-part:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [ 1, 2, 3, 4 ]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -63,14 +67,23 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @pingo/web exec playwright install --with-deps chromium
-      - run: pnpm test:e2e --affected --filter=@pingo/web
+      - run: pnpm test:e2e --affected --filter=@pingo/web -- --shard=${{ matrix.part }}/4
       # Only invented people and notes are in them.
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-traces
+          name: playwright-traces-${{ matrix.part }}
           path: apps/web/test-results
           retention-days: 7
+
+  # What the rules of `main` ask for, by this name.
+  browser:
+    needs: browser-part
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "${{ needs.browser-part.result }}" = success
 
   site-browser:
     runs-on: ubuntu-latest

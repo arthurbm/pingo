@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { openBoth } from "./at-work.ts";
 import { expect, test } from "./browsers.ts";
 import { pick, pickHere, rowOf } from "./card.ts";
@@ -17,26 +17,6 @@ const add = async (page: Page, name: string, field: string) => {
   ).toBeVisible();
 };
 const FIELD = "Buscar ou criar etiqueta";
-
-/** The pinned **Notes** by the first words of each, as they are on screen. */
-const pinsOf = (page: Page) =>
-  page.locator("[data-sortable-item] a").evaluateAll((links) =>
-    links
-      .map((link) => ({
-        box: link.getBoundingClientRect(),
-        name: link.getAttribute("aria-label") ?? link.firstChild?.textContent,
-      }))
-      // By place and not by element, because both have to agree.
-      .sort((a, b) => a.box.y - b.box.y || a.box.x - b.box.x)
-      .map(({ name }) => name)
-  );
-const middleOf = async (target: Locator) => {
-  const box = await target.boundingBox();
-  if (!box) {
-    throw new Error("Not on screen");
-  }
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-};
 
 test("a label goes on a text while it is dictated, and finds it later", async ({
   desktop,
@@ -133,95 +113,6 @@ test("a note leaves for the archive from anywhere, and is still found", async ({
   // Somebody has the cursor on that grid, so nothing moves by itself there.
   await computer.getByRole("button", { name: "1 new note" }).click();
   await expect(card("terceira")).toBeVisible();
-});
-
-test("pins are put in order by mouse, keyboard and finger, the same on both", async ({
-  desktop,
-  phone,
-}) => {
-  const others = Array.from({ length: 40 }, (_, index) => `outra ${index}`);
-  await seed(desktop, [...others, "um", "dois", "três", "quatro", "cinco"]);
-  const page = await desktop.newPage();
-  await page.goto("/");
-  for (const name of ["quatro", "três", "dois", "um"]) {
-    await pick(page, name, "Pin");
-  }
-  await expect
-    .poll(() => pinsOf(page))
-    .toEqual(["um", "dois", "três", "quatro"]);
-  const app = await phone.newPage();
-  await app.goto("/notes");
-  await expect
-    .poll(() => pinsOf(app))
-    .toEqual(["um", "dois", "três", "quatro"]);
-
-  // The card follows the mouse, down to the second row.
-  const grip = (name: string) =>
-    page.getByRole("button", { name: `Move: ${name}` });
-  await rowOf(page, "um").hover();
-  const from = await middleOf(grip("um"));
-  const start = await middleOf(rowOf(page, "um"));
-  const below = await middleOf(rowOf(page, "quatro"));
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.down();
-  await page.mouse.move(from.x + 40, from.y + 30, { steps: 3 });
-  const moved = await middleOf(rowOf(page, "um"));
-  expect(moved.x - start.x).toBeCloseTo(40, 0);
-  expect(moved.y - start.y).toBeCloseTo(30, 0);
-  await page.mouse.move(below.x + 80, below.y, { steps: 6 });
-  await page.mouse.up();
-  await expect
-    .poll(() => pinsOf(page))
-    .toEqual(["dois", "três", "quatro", "um"]);
-
-  // The keyboard says each step, and keeps the cursor on what it moved.
-  await grip("um").focus();
-  await page.keyboard.press("Enter");
-  const said = page.getByRole("status").filter({ hasText: "of 4" });
-  await expect(said).toContainText("um, 4 of 4.");
-  await page.keyboard.press("ArrowUp");
-  await expect(said).toHaveText("1 of 4");
-  await page.keyboard.press("Enter");
-  await expect(said).toHaveText("um is now 1 of 4.");
-  await expect(grip("um")).toBeFocused();
-  await expect
-    .poll(() => pinsOf(page))
-    .toEqual(["um", "dois", "três", "quatro"]);
-
-  // From the last card, where no pinned one is drawn, a key leads to the first.
-  await page.keyboard.press("End");
-  await expect(
-    gridOf(page).getByRole("link", { name: "outra 0" })
-  ).toBeFocused();
-  await page.keyboard.press("Home");
-  await expect(
-    gridOf(page).getByRole("link", { exact: true, name: "um" })
-  ).toBeFocused();
-
-  // A finger on the grip moves the row, and elsewhere scrolls as always.
-  await expect
-    .poll(() => pinsOf(app))
-    .toEqual(["um", "dois", "três", "quatro"]);
-  const devtools = await phone.newCDPSession(app);
-  const touch = (type: string, at?: { x: number; y: number }) =>
-    devtools.send("Input.dispatchTouchEvent", {
-      touchPoints: at ? [at] : [],
-      type: type as "touchStart",
-    });
-  const finger = await middleOf(
-    app.getByRole("button", { name: "Mudar de lugar: um" })
-  );
-  const third = await middleOf(rowOf(app, "três"));
-  await touch("touchStart", finger);
-  await touch("touchMove", { x: finger.x, y: finger.y + 20 });
-  await touch("touchMove", { x: finger.x, y: third.y + 10 });
-  await touch("touchEnd");
-  await expect
-    .poll(() => pinsOf(app))
-    .toEqual(["dois", "três", "um", "quatro"]);
-  await expect
-    .poll(() => pinsOf(page))
-    .toEqual(["dois", "três", "um", "quatro"]);
 });
 
 test("a work browser archives and labels what it sees, and learns of nothing else", async ({

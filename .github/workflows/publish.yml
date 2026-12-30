@@ -32,10 +32,12 @@ jobs:
       actions: read
       contents: read
       deployments: read
+      pull-requests: read
     outputs:
       app: ${{ steps.changes.outputs.app }}
       app-address: ${{ steps.changes.outputs.app-address }}
       base: ${{ steps.changes.outputs.base }}
+      check: ${{ steps.changes.outputs.check }}
       environment: ${{ steps.changes.outputs.environment }}
       site: ${{ steps.changes.outputs.site }}
       site-address: ${{ steps.changes.outputs.site-address }}
@@ -60,6 +62,8 @@ jobs:
 
   checks:
     needs: changes
+    # Not again for exactly what a pull request passed.
+    if: needs.changes.outputs.check != 'false'
     uses: ./.github/workflows/ci.yml
     with:
       # The same commit, so nothing is published that was not checked.
@@ -69,7 +73,10 @@ jobs:
     needs: [ changes, checks ]
     # `changes` already looked at the switch, but it may be off by now, and
     # "Re-run failed jobs" keeps the answer from the first time.
+    # A job after one that was skipped only runs with a condition like the first.
     if: >-
+      !cancelled() && needs.changes.result == 'success' &&
+      (needs.checks.result == 'success' || needs.changes.outputs.check == 'false') &&
       needs.changes.outputs.app == 'true' &&
       (github.ref == 'refs/heads/dev' || vars.APP_IN_PRODUCTION == 'on')
     runs-on: ubuntu-latest
@@ -103,7 +110,10 @@ jobs:
 
   site:
     needs: [ changes, checks ]
-    if: needs.changes.outputs.site == 'true'
+    if: >-
+      !cancelled() && needs.changes.result == 'success' &&
+      (needs.checks.result == 'success' || needs.changes.outputs.check == 'false') &&
+      needs.changes.outputs.site == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:

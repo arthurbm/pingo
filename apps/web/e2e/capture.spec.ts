@@ -8,6 +8,7 @@ import { seed } from "./people.ts";
 const WRITES = "**/api/notes/*";
 const PENDING = /Pendente/u;
 const FROM_ICON = [/^pelo ícone/u];
+const IN_ONE_PIECE = [/^uma ideia comprida/u];
 const QUICK = [/^quase tudo/u];
 const MINUTE = 60_000;
 /** The script of the app, in its page. */
@@ -285,6 +286,27 @@ test("the offline copy only takes one whole version", async ({ phone }) => {
     await inTheApp(app);
   }
   expect(await installAgain(app)).toBe("activated");
+});
+
+test("a new version waits for whoever writes, and then opens by itself", async ({
+  phone,
+}) => {
+  const app = await openWriting(phone);
+  await app.evaluate(() => {
+    document.documentElement.dataset.before = "";
+    // What the browser says once the new service worker took over.
+    navigator.serviceWorker.dispatchEvent(new Event("controllerchange"));
+  });
+  const before = app.locator("html[data-before]");
+  await app.keyboard.type("uma ideia comprida");
+  // Longer than the grid has to be still.
+  await app.waitForTimeout(4500);
+  await expect(before).toBeAttached();
+  await expect(bodyOf(app)).toBeFocused();
+
+  await backToNotes(app);
+  await expect(before).not.toBeAttached({ timeout: 15_000 });
+  await expect(rows(app)).toHaveText(IN_ONE_PIECE);
 });
 
 test("a browser that stops being personal removes what it kept", async ({

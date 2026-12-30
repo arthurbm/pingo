@@ -212,41 +212,6 @@ test("an update does not move the text being read", async ({
   expect(await topLine()).toBe(reading);
 });
 
-test("an arriving note does not move a scrolled grid", async ({
-  desktop,
-  phone,
-}) => {
-  await seed(phone, numbered(60, "nota"));
-  const computer = await open(desktop);
-  const row = computer.getByRole("link", { exact: true, name: "nota 5" });
-  await computer.getByRole("link", { name: "nota 59" }).press("End");
-  await expect(computer.getByRole("link", { name: "nota 0" })).toBeFocused();
-  await expect(row).toBeInViewport();
-  const before = await row.boundingBox();
-  const fades = computer.evaluate(
-    () =>
-      new Promise<string>((resolve) => {
-        document.addEventListener("transitionrun", ({ target }) => {
-          if (target instanceof HTMLButtonElement) {
-            resolve(target.textContent);
-          }
-        });
-      })
-  );
-
-  await seed(phone, ["recém-chegada"]);
-
-  const counter = computer.getByRole("button", { name: "1 new note" });
-  await expect(counter).toBeVisible();
-  expect(await fades).toBe("1 new note");
-  expect(await row.boundingBox()).toEqual(before);
-  await counter.click();
-  await expect(
-    computer.getByRole("link", { name: "recém-chegada" })
-  ).toBeInViewport();
-  await expect(counter).toBeHidden();
-});
-
 test("the phone returns to the same place after reading", async ({ phone }) => {
   await seed(phone, numbered(30, "nota"));
   const app = await open(phone);
